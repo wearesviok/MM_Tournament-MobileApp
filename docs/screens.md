@@ -59,49 +59,45 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 | Sign In | ✅ | → `/auth/sign-in?returnTo=/(tabs)` |
 | Continue as Guest | ✅ | sets `hasOnboarded`, guest mode → `/(tabs)` |
 
-## 2 · Home ✅ (tournament-first)
-- **Route**: `/(tabs)` (index) → `src/screens/HomeScreen.tsx`
+## 2 · Home ✅ (exact layout spec, 390 pt base)
+- **Route**: `/(tabs)` (index) → `src/screens/HomeScreen.tsx`. Horizontal sizes scale by `width / 390`.
 - **Data**:
-  - `data.getHomeFeed(area)` → `live`, `upcomingTournaments`
-  - `data.listGroups(area)` → clubs. **No endpoint yet:** in `__DEV__` it returns flagged `isSample` records, shown with a "Sample" tag. Production returns `[]`.
-- **Layout**
-  - **Navy top:**
-    - Header: avatar, "Hello Guest" or the user's first name, and an area picker. Search and Notifications buttons on the right.
-    - Hero: "Find your game" plus a subtitle.
-    - Sport chips: All, Cricket, Football, Badminton, Pickleball, Basketball, Cycling, then "All sports" → `/sports`.
-    - **Live now**: a peeking carousel of 150 pt cards (85% width) with dots.
-  - **Grey sheet:**
-    - Four action cards
-    - Upcoming tournaments (max 3)
-    - Clubs and communities (max 3)
-- **Sport chips** filter Live now and Upcoming tournaments.
-- **Live now**
-  - Hidden when nothing is live. It falls back to a "Starting soon" carousel of upcoming tournaments, and hides entirely if that is empty too.
-  - Loading shows 1 skeleton card; an error shows a compact retry row.
+  - `data.getHomeFeed(area)` (live matches, upcoming tournaments)
+  - `data.getHomeStats(area)`: **stub**. The min entry fee is derived from tournaments. Team, player and tournament counts are DEV-only `isSample` values with a "Sample" tag; in production they are absent, and each card hides its meta block.
+- **A · Navy section**
+  - Header: 52 pt avatar, "Hello Guest" (or first name), area → location picker, lime heart (Favourites, gated `save`), Teams button (→ Teams tab).
+  - Hero: "FIND YOUR GAME" + subtitle.
+  - **LIVE NOW.**: centred 240 × 335 white cards with 20 pt gaps and neighbours peeking. With no live matches it becomes **STARTING SOON.** with same-size tournament cards.
+  - Page segments: up to 5.
+  - Lime sport tiles: tapping one toggles the live filter.
+  - "Explore all sports" → `/sports`.
+- **B · White sheet**
+  - 2 × 2 action cards (172 × 180 at 390 pt): Join Tournament, Challenge (gated), Find Players, Organise Tournament (gated).
+  - Lime **Clubs & Communities** banner with a 3D pitch → `/groups`.
 - **States**
-  - Upcoming tournaments: skeletons, empty ("No upcoming tournaments near {area} yet" + gated "Organise one"), and retry.
-  - Clubs: skeletons, empty (lime "Explore clubs and communities" banner), and retry.
-  - Preview with `?state=nolive` (Starting soon), `loading`, `empty`, `error` or `offline`.
+  - Live loading: a skeleton card of the same size.
+  - Live error, or a sport with nothing to show: a same-size message card with retry or "Show all sports". No blank cards.
+  - Card meta: skeleton while loading; hidden when absent; a retry row on error.
+  - Preview with `?state=loading|nolive|error|empty|offline`.
 
 | Action | Guest | Login-required | Goes to |
 |---|---|---|---|
-| Change area | ✅ | | area sheet |
-| Search / Notifications | ✅ | | `/search`, `/notifications` 🟡 |
-| Sport chip / All sports | ✅ | | filter / `/sports` 🟡 |
-| Live card | ✅ | | `/match/[id]` |
-| Join tournament card | ✅ | | Tournaments tab |
-| Challenge card | | 🔒 `sendChallenge` | `/challenges` 🟡 |
-| Find players card | ✅ | | `/players` 🟡 |
-| Organise tournament card / "Organise one" | | 🔒 `createTournament` | `/organise` 🟡 |
-| Tournament row / See all | ✅ | | `/tournament/[id]` / Tournaments tab |
-| Club row / See all | ✅ | | `/groups/[id]` / `/groups` 🟡 |
-| Join club | | 🔒 `joinGroup` | `/groups/[id]` |
+| Area | ✅ | | area sheet |
+| Heart (Favourites) | | 🔒 `save` | `/favourites` 🟡 |
+| Teams button | ✅ | | Teams tab |
+| Live / Starting soon card | ✅ | | `/match/[id]` / `/tournament/[id]` |
+| Sport tile / Explore all sports | ✅ | | filter / `/sports` 🟡 |
+| Join Tournament | ✅ | | Tournaments tab |
+| Challenge | | 🔒 `sendChallenge` | `/challenges` 🟡 |
+| Find Players | ✅ | | `/players` 🟡 |
+| Organise Tournament | | 🔒 `createTournament` | `/organise` 🟡 |
+| Clubs & Communities | ✅ | | `/groups` 🟡 |
 
-**Resume after login**: `requireAuth(action, onAllowed)` keeps `onAllowed` as the pending intent. After sign-in, the user returns to the original screen and the intent runs. For example, Organise → sign in → lands on `/organise`.
+**Resume after login**: a gated action is remembered and runs after sign-in. For example, Challenge → sign in → lands on `/challenges`.
 
 ## Tabs (floating pill): Home ✅ · Tournaments 🟡 · Highlights 🟡 · Teams 🟡 · Passport ✅ (guest)
 - **Routes**: `/(tabs)/index`, `/(tabs)/tournaments`, `/(tabs)/highlights`, `/(tabs)/teams`, `/(tabs)/passport`
-- **Bar**: 64 pt navy pill with 16 pt side margins, sitting above the bottom safe area. Tab screens pad their content with `useTabBarSpace()`.
+- **Bar**: 72 pt navy pill (radius 36, 1 pt lime border at 40%), 16 pt side margins, 8 pt above the safe area. Active tab: 30 pt filled lime icon + lime label. Tab screens pad their content with `useTabBarSpace()` (bar + inset + 24).
 - **Passport**
   - Guest: the "Build your Sports Passport" prompt.
   - Signed in: links to **Profile and settings** (`/profile`). There is no Profile tab.

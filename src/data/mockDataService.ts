@@ -6,7 +6,7 @@ import { teamById } from '@/mocks/teams';
 import { tournaments } from '@/mocks/tournaments';
 import { OfflineError, type DataService } from './DataService';
 import { previewScenario } from './previewScenario';
-import type { Area, HomeFeed } from './types';
+import type { Area, HomeFeed, HomeStats } from './types';
 
 const LATENCY_MS = 450;
 
@@ -83,6 +83,23 @@ export const mockDataService: DataService = {
   },
 
   listCoaches: () => respond(coaches, []),
+
+  getHomeStats(area) {
+    const fees = tournaments.filter((t) => t.status === 'registration-open' && t.entryFee > 0).map((t) => t.entryFee);
+    const now = new Date();
+    const thisMonth = tournaments.filter((t) => {
+      const d = new Date(t.startDate);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    }).length;
+    const stats: HomeStats = {
+      minEntryFee: fees.length ? Math.min(...fees) : undefined,
+      // No endpoint for these yet: DEV-only sample counts, flagged and tagged in the UI.
+      ...(__DEV__
+        ? { activeTeams: 25 + (area.length % 7), playersNearby: 140 + area.length * 3, tournamentsThisMonth: thisMonth, isSample: true }
+        : {}),
+    };
+    return respond(stats, {});
+  },
 
   listGroups(area) {
     // No endpoint yet. Sample data is DEV-only and flagged `isSample`; production returns [].

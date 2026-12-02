@@ -189,6 +189,20 @@ export type Group = {
   isSample?: boolean;
 };
 
+/**
+ * Counts shown on Home's action cards. Any field may be missing: the card
+ * then hides its meta block. STUB: no endpoint yet.
+ */
+export type HomeStats = {
+  /** Lowest entry fee among open tournaments (INR), from tournament data. */
+  minEntryFee?: number;
+  activeTeams?: number;
+  playersNearby?: number;
+  tournamentsThisMonth?: number;
+  /** DEV-only sample counts: the UI shows a "Sample" tag. */
+  isSample?: boolean;
+};
+
 export type HomeFeed = {
   live: Match[];
   upcomingTournaments: Tournament[];

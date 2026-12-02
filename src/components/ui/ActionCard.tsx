@@ -1,100 +1,115 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { ComponentProps } from 'react';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { colors, radius, spacing } from '@/theme';
+import { ActionArt, type ActionArtKind } from '@/components/brand/HomeArt';
+import { colors, radius } from '@/theme';
 import { PressableScale } from './Pressable';
+import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
 
-type MCI = ComponentProps<typeof MaterialCommunityIcons>['name'];
+export const ACTION_CARD = { height: 180, radius: 22, art: 92 } as const;
+/** Fixed-height card: cap font scaling so large system fonts never clip. */
+const MAX_SCALE = 1.15;
 
 export type ActionCardProps = {
   title: string;
+  /** Second heading line, e.g. "Tournament" under "Join". */
+  subtitle?: string;
   description: string;
-  /** Main illustration glyph, drawn inside the card's top-right corner. */
-  icon: MCI;
-  /** Small secondary glyph overlapping the main one (makes each card distinct). */
-  badgeIcon?: MCI;
-  /** Optional meta line, e.g. "From ₹300". */
-  meta?: string;
-  /** Shows a lock + "Sign-in required" hint for guests. */
-  locked?: boolean;
-  lockedLabel?: string;
+  /** Meta block (bottom-left). Hidden when `metaValue` is undefined. */
+  metaLabel?: string;
+  metaValue?: string;
+  metaLoading?: boolean;
+  /** DEV sample meta: shows a small "Sample" tag. */
+  sampleLabel?: string;
+  art: ActionArtKind;
+  width: number;
+  accessibilityHint?: string;
   onPress: () => void;
 };
 
-export const ACTION_CARD_MIN_HEIGHT = 196;
-
 /**
- * Home quick-action card. All four share size, padding and type scale:
- * illustration (top right), heading, description, optional meta line.
+ * Home action card (180 pt tall): heading (+ sub-heading), two-line
+ * description, meta block bottom-left, 92 pt illustration bottom-right
+ * clipped by the 22 pt radius.
  */
-export const ActionCard = memo(function ActionCard({ title, description, icon, badgeIcon, meta, locked, lockedLabel, onPress }: ActionCardProps) {
+export const ActionCard = memo(function ActionCard(p: ActionCardProps) {
+  // Illustration is 92 pt on a 172+ pt card; scales down with narrower cards.
+  const art = Math.round(ACTION_CARD.art * Math.min(1, p.width / 172));
+  const heading = p.subtitle ? `${p.title} ${p.subtitle}` : p.title;
   return (
     <PressableScale
-      onPress={onPress}
+      onPress={p.onPress}
       pressedScale={0.97}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${description}${meta ? ` ${meta}.` : ''}${locked && lockedLabel ? ` ${lockedLabel}.` : ''}`}
-      style={styles.card}
+      accessibilityLabel={`${heading}. ${p.description}${p.metaValue ? ` ${p.metaLabel ?? ''} ${p.metaValue}.` : ''}${p.sampleLabel ? ` ${p.sampleLabel}.` : ''}`}
+      accessibilityHint={p.accessibilityHint}
+      style={[styles.card, { width: p.width }]}
     >
-      <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no">
-        <View style={styles.disc}>
-          <MaterialCommunityIcons name={icon} size={28} color={colors.lime} />
-        </View>
-        {badgeIcon && (
-          <View style={styles.badge}>
-            <MaterialCommunityIcons name={badgeIcon} size={14} color={colors.navy} />
-          </View>
-        )}
+      <View style={[styles.artWrap, { transform: [{ scale: art / ACTION_CARD.art }] }, { right: -(ACTION_CARD.art - art) / 2, bottom: -(ACTION_CARD.art - art) / 2 }]}>
+        <ActionArt kind={p.art} />
       </View>
       <View style={styles.text}>
-        <Text variant="h3" numberOfLines={2}>
-          {title}
+        <Text variant="cardHeading" color="cardText" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE}>
+          {p.title}
         </Text>
-        <Text variant="bodyS" color="textSecondary" numberOfLines={4}>
-          {description}
+        {p.subtitle && (
+          <Text variant="cardSubheading" color="cardText" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE} style={styles.sub}>
+            {p.subtitle}
+          </Text>
+        )}
+        {/* 2 lines at 390 pt; a 3rd line is allowed on narrow phones instead of truncating. */}
+        <Text variant="cardBody" color="cardTextSecondary" numberOfLines={3} maxFontSizeMultiplier={MAX_SCALE} style={styles.desc}>
+          {p.description}
         </Text>
       </View>
-      {(meta || locked) && (
-        <View style={styles.meta}>
-          {locked && <Ionicons name="lock-closed" size={12} color={colors.textSecondary} />}
-          <Text variant="caption" color={meta ? 'success' : 'textSecondary'} numberOfLines={1}>
-            {meta ?? lockedLabel}
-          </Text>
+      {p.metaLoading ? (
+        <SkeletonGroup style={styles.meta}>
+          <Skeleton width={70} height={10} />
+          <Skeleton width={44} height={16} style={styles.metaGap} />
+        </SkeletonGroup>
+      ) : p.metaValue ? (
+        <View style={[styles.meta, { maxWidth: p.width - art + 8 }]}>
+          {p.metaLabel && (
+            <Text variant="metaSmall" color="cardTextSecondary" numberOfLines={2} maxFontSizeMultiplier={MAX_SCALE}>
+              {p.metaLabel}
+            </Text>
+          )}
+          <View style={styles.valueRow}>
+            <Text variant="metaLarge" color="cardText" numberOfLines={1} maxFontSizeMultiplier={MAX_SCALE}>
+              {p.metaValue}
+            </Text>
+            {p.sampleLabel && (
+              <View style={styles.sample}>
+                <Text variant="tileLabel" color="cardTextSecondary" maxFontSizeMultiplier={1}>
+                  {p.sampleLabel}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
-      )}
+      ) : null}
     </PressableScale>
   );
 });
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
-    minHeight: ACTION_CARD_MIN_HEIGHT,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    height: ACTION_CARD.height,
+    borderRadius: ACTION_CARD.radius,
+    backgroundColor: colors.cardSurface,
+    borderWidth: 1,
+    borderColor: 'rgba(8,27,69,0.04)',
+    boxShadow: '0px 4px 12px rgba(8,27,69,0.08)',
+    overflow: 'hidden',
+    paddingTop: 12,
+    paddingLeft: 12,
   },
-  art: { alignSelf: 'flex-end', width: 56, height: 52 },
-  disc: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
-  badge: {
-    position: 'absolute',
-    left: -4,
-    bottom: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  text: { flex: 1, gap: spacing.xs },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  artWrap: { position: 'absolute', right: 0, bottom: 0 },
+  text: { paddingRight: 12 },
+  sub: { marginTop: -2 },
+  desc: { marginTop: 4 },
+  meta: { position: 'absolute', left: 12, bottom: 14 },
+  metaGap: { marginTop: 4 },
+  valueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sample: { borderRadius: radius.xs, borderWidth: 1, borderColor: 'rgba(8,27,69,0.15)', paddingHorizontal: 3, backgroundColor: colors.cardSurface },
 });

@@ -26,6 +26,19 @@ export const typography = {
   displayM: { fontFamily: fontFamily.displayItalic, fontSize: 32, lineHeight: 36, letterSpacing: 0.2, textTransform: 'uppercase' },
   h1: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 32, letterSpacing: 0.2 },
   title: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 28, letterSpacing: 0.2 },
+  /* ---- Home layout spec (390 pt base) ---- */
+  heroDisplay: { fontFamily: fontFamily.displayHeavyItalic, fontSize: 40, lineHeight: 44, letterSpacing: -0.5, textTransform: 'uppercase' },
+  sectionDisplay: { fontFamily: fontFamily.displayHeavyItalic, fontSize: 22, lineHeight: 26, letterSpacing: 0, textTransform: 'uppercase' },
+  greeting: { fontFamily: fontFamily.bodyBold, fontSize: 22, lineHeight: 28 },
+  cardHeading: { fontFamily: fontFamily.display, fontSize: 26, lineHeight: 28 },
+  cardSubheading: { fontFamily: fontFamily.display, fontSize: 17, lineHeight: 20 },
+  cardBody: { fontFamily: fontFamily.body, fontSize: 11, lineHeight: 15 },
+  metaSmall: { fontFamily: fontFamily.body, fontSize: 12, lineHeight: 15 },
+  metaLarge: { fontFamily: fontFamily.bodyBold, fontSize: 17, lineHeight: 21 },
+  liveScore: { fontFamily: fontFamily.displayHeavyItalic, fontSize: 28, lineHeight: 32 },
+  teamName: { fontFamily: fontFamily.bodyBold, fontSize: 15, lineHeight: 19 },
+  tileLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: 10, lineHeight: 13 },
+  linkItalic: { fontFamily: fontFamily.displayItalic, fontSize: 11, lineHeight: 14, letterSpacing: 0.3 },
   /** Bold-italic uppercase section heading (Home). */
   sectionTitle: { fontFamily: fontFamily.displayItalic, fontSize: 22, lineHeight: 26, letterSpacing: 0.3, textTransform: 'uppercase' },
   h2: { fontFamily: fontFamily.display, fontSize: 22, lineHeight: 26, letterSpacing: 0.2 },
@@ -40,7 +53,7 @@ export const typography = {
   caption: { fontFamily: fontFamily.bodyMedium, fontSize: 12, lineHeight: 16 },
   button: { fontFamily: fontFamily.bodyBold, fontSize: 16, lineHeight: 20, letterSpacing: 0.2 },
   buttonS: { fontFamily: fontFamily.bodyBold, fontSize: 14, lineHeight: 18, letterSpacing: 0.2 },
-  tab: { fontFamily: fontFamily.bodySemiBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
+  tab: { fontFamily: fontFamily.bodySemiBold, fontSize: 10, lineHeight: 13, letterSpacing: 0 },
 } as const satisfies Record<string, Variant>;
 
 export type TypographyVariant = keyof typeof typography;

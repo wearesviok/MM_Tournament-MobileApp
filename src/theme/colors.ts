@@ -25,6 +25,10 @@ export const palette = {
   slate200: '#DCE1EC',
   slate100: '#EDF0F6',
   grey50: '#F3F5F7', // brand Light Grey
+  grey25: '#F7F8FA', // Home action-card surface
+  ink700: '#1C2E5C', // body text on light cards
+  ink500: '#3E4F7A', // secondary text on light cards (7:1 on #F7F8FA)
+  red500: '#E24B4A', // Home LIVE pill
 
   red600: '#C8283A', // 5.6:1 on white
   red50: '#FDEDEF',
@@ -42,6 +46,9 @@ export const colors = {
   surfaceMuted: palette.slate100,
   /** Light grey sheet behind Home's lower sections. */
   sheet: palette.grey50,
+  cardSurface: palette.grey25,
+  cardText: palette.ink700,
+  cardTextSecondary: palette.ink500,
 
   // brand (30%)
   navy: palette.navy900,
@@ -71,8 +78,8 @@ export const colors = {
   divider: palette.slate100,
 
   danger: palette.red600,
-  /** Red LIVE badge / pulsing dot on Home's live cards (white text: 5.6:1). */
-  live: palette.red600,
+  /** Red LIVE pill / pulsing dot on Home's live cards (per Home layout spec). */
+  live: palette.red500,
   dangerTint: palette.red50,
   success: palette.green600,
   successTint: palette.green50,

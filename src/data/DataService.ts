@@ -3,6 +3,7 @@ import type {
   Coach,
   Ground,
   Group,
+  HomeStats,
   Highlight,
   HomeFeed,
   Match,
@@ -42,6 +43,8 @@ export interface DataService {
   getGround(id: string): Promise<Ground | null>;
   listHighlights(sport?: Sport): Promise<Highlight[]>;
   listCoaches(): Promise<Coach[]>;
+  /** Action-card meta counts. STUB: counts are DEV-only samples; min fee is derived from tournaments. */
+  getHomeStats(area: Area): Promise<HomeStats>;
   /** Clubs and communities. STUB: no backend endpoint yet (sample data in __DEV__ only). */
   listGroups(area?: Area): Promise<Group[]>;
   getPlayer(id: string): Promise<PublicPlayer | null>;

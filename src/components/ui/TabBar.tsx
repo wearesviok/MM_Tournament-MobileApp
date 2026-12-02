@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useT, type TKey } from '@/i18n';
-import { colors, radius, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { Text } from './Text';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -19,33 +19,34 @@ export const TABS: Record<string, { label: TKey; icon: IconName; iconActive: Ico
   passport: { label: 'tabs.passport', icon: 'id-card-outline', iconActive: 'id-card' },
 };
 
-export const TAB_BAR_HEIGHT = 64;
+export const TAB_BAR_HEIGHT = 72;
 const SIDE_MARGIN = 16;
 const BOTTOM_GAP = 8;
 
 /**
  * Space a tab screen must leave at the bottom of its scroll content so the
- * floating bar never hides anything: bar + gap + safe-area inset + breathing room.
+ * floating bar never hides anything: bar + its 8 pt offset + safe-area inset + 24.
  */
 export function useTabBarSpace(): number {
   const { bottom } = useSafeAreaInsets();
-  return TAB_BAR_HEIGHT + BOTTOM_GAP + Math.max(bottom, BOTTOM_GAP) + spacing.lg;
+  return TAB_BAR_HEIGHT + BOTTOM_GAP + bottom + spacing.xxl;
 }
 
 /**
- * Floating navy pill navigation (16 pt side margins, above the bottom safe
- * area). Equal-width tabs, icon + label always. Active = lime, inactive = white.
+ * Floating navy pill navigation: 72 pt, radius 36, 16 pt side margins, sits
+ * 8 pt above the bottom safe area, 1 pt lime border at 40%. Equal-width tabs,
+ * icon + label always. Active = lime filled 30 pt icon + lime label; inactive = white 22 pt outline.
  * Tab screens stay mounted, so each keeps its own scroll position.
  */
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { t } = useT();
-  // Narrow phones (< 380 pt): slightly smaller labels so "Tournaments" fits on
-  // every platform (web ignores adjustsFontSizeToFit).
-  const compact = width < 380;
+  // Very narrow phones (< 360 pt): slightly smaller labels so "Tournaments"
+  // fits on every platform (web ignores adjustsFontSizeToFit).
+  const compact = width < 360;
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(bottom, BOTTOM_GAP) + BOTTOM_GAP }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottom + BOTTOM_GAP }]}>
       <View style={styles.pill} accessibilityRole="tablist">
         {state.routes.map((route, index) => {
           const cfg = TABS[route.name];
@@ -67,7 +68,7 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               accessibilityLabel={label}
               style={styles.item}
             >
-              <Ionicons name={focused ? cfg.iconActive : cfg.icon} size={22} color={focused ? colors.lime : colors.onNavy} />
+              <Ionicons name={focused ? cfg.iconActive : cfg.icon} size={focused ? 30 : 22} color={focused ? colors.lime : colors.onNavy} />
               <Text
                 variant="tab"
                 color={focused ? 'lime' : 'onNavy'}
@@ -91,11 +92,13 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     height: TAB_BAR_HEIGHT,
-    borderRadius: radius.pill,
+    borderRadius: 36,
     backgroundColor: colors.navy,
+    borderWidth: 1,
+    borderColor: 'rgba(215,255,0,0.4)',
     paddingHorizontal: spacing.xs,
-    boxShadow: '0px 8px 24px rgba(7,27,73,0.28)',
+    boxShadow: '0px 6px 16px rgba(8,27,69,0.2)',
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  compactLabel: { fontSize: 10, letterSpacing: 0 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  compactLabel: { fontSize: 9 },
 });
