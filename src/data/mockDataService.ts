@@ -95,7 +95,7 @@ export const mockDataService: DataService = {
       minEntryFee: fees.length ? Math.min(...fees) : undefined,
       // No endpoint for these yet: DEV-only sample counts, flagged and tagged in the UI.
       ...(__DEV__
-        ? { activeTeams: 25 + (area.length % 7), playersNearby: 140 + area.length * 3, tournamentsThisMonth: thisMonth, isSample: true }
+        ? { activeTeams: 25 + (area.length % 7), playersNearby: 140 + area.length * 3, tournamentsThisMonth: thisMonth, unreadNotifications: 2, isSample: true }
         : {}),
     };
     return respond(stats, {});

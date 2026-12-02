@@ -2,10 +2,12 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Group } from '@/data/types';
 import { useT } from '@/i18n';
-import { colors, radius, spacing, touch } from '@/theme';
+import { colors } from '@/theme';
 import { PressableScale } from './Pressable';
+import { SampleTag } from './SampleTag';
 import { Text } from './Text';
 
+const MAXF = 1.3;
 const initials = (name: string) =>
   name
     .split(' ')
@@ -16,21 +18,13 @@ const initials = (name: string) =>
     .toUpperCase();
 
 /**
- * Club / community row: initials avatar · name · sport + area + members ·
- * "Join" (navy with lime text) or "View" (outlined) when already a member or
- * when membership is restricted.
+ * Club row (inside the lime Clubs container): 32 pt navy avatar with lime
+ * initials · name · "Sport · N members" · Join (navy, lime text) or View
+ * (navy outline) for members and restricted groups.
  */
-export const GroupRow = memo(function GroupRow({
-  group: g,
-  onOpen,
-  onJoin,
-}: {
-  group: Group;
-  onOpen: (id: string) => void;
-  onJoin: (id: string) => void;
-}) {
+export const GroupRow = memo(function GroupRow({ group: g, onOpen, onJoin }: { group: Group; onOpen: (id: string) => void; onJoin: (id: string) => void }) {
   const { t } = useT();
-  const meta = t('home.clubMeta', { sport: t(`sports.${g.sport}`), area: g.area, n: g.members });
+  const meta = t('home.clubMeta', { sport: t(`sports.${g.sport}`), n: g.members });
   const canJoin = !g.isMember && g.membership === 'open';
   return (
     <View style={styles.row}>
@@ -38,28 +32,22 @@ export const GroupRow = memo(function GroupRow({
         onPress={() => onOpen(g.id)}
         pressedScale={0.98}
         accessibilityRole="button"
-        accessibilityLabel={`${g.name}. ${meta}.${g.isSample ? ` ${t('home.sample')}.` : ''}`}
+        accessibilityLabel={`${g.name}. ${meta}.${g.isSample ? ' Sample data.' : ''}`}
         style={styles.main}
       >
         <View style={styles.avatar}>
-          <Text variant="bodyStrong" color="navy">
+          <Text variant="microBold" color="lime" maxFontSizeMultiplier={1}>
             {initials(g.name)}
           </Text>
         </View>
         <View style={styles.body}>
           <View style={styles.titleRow}>
-            <Text variant="bodyStrong" numberOfLines={2} style={styles.shrink}>
+            <Text variant="bodySStrong" color="cardText" numberOfLines={1} style={styles.name} maxFontSizeMultiplier={MAXF}>
               {g.name}
             </Text>
-            {g.isSample && (
-              <View style={styles.sample}>
-                <Text variant="caption" color="textSecondary">
-                  {t('home.sample')}
-                </Text>
-              </View>
-            )}
+            {g.isSample && <SampleTag />}
           </View>
-          <Text variant="bodyS" color="textSecondary" numberOfLines={2}>
+          <Text variant="caption" color="cardTextMuted" numberOfLines={1} style={styles.small} maxFontSizeMultiplier={MAXF}>
             {meta}
           </Text>
         </View>
@@ -68,9 +56,10 @@ export const GroupRow = memo(function GroupRow({
         onPress={() => (canJoin ? onJoin(g.id) : onOpen(g.id))}
         accessibilityRole="button"
         accessibilityLabel={`${canJoin ? t('home.join') : t('home.view')} ${g.name}`}
-        style={[styles.btn, canJoin ? styles.join : styles.viewBtn]}
+        hitSlop={8}
+        style={[styles.btn, canJoin ? styles.join : styles.view]}
       >
-        <Text variant="buttonS" color={canJoin ? 'lime' : 'navy'}>
+        <Text variant="microBold" color={canJoin ? 'lime' : 'cardText'} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
           {canJoin ? t('home.join') : t('home.view')}
         </Text>
       </PressableScale>
@@ -79,23 +68,14 @@ export const GroupRow = memo(function GroupRow({
 });
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.navyTint, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, minWidth: 0, gap: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-  shrink: { flexShrink: 1 },
-  sample: { borderRadius: radius.xs, paddingHorizontal: 5, borderWidth: 1, borderColor: colors.border },
-  btn: { minHeight: touch.min, minWidth: 68, paddingHorizontal: spacing.lg, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, marginBottom: 6, borderRadius: 14, backgroundColor: colors.surface },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  avatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, minWidth: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  name: { fontSize: 12.5, lineHeight: 16, flexShrink: 1 },
+  small: { fontSize: 10.5, lineHeight: 13 },
+  btn: { minWidth: 56, height: 30, borderRadius: 99, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   join: { backgroundColor: colors.navy },
-  viewBtn: { borderWidth: 1.5, borderColor: colors.navy },
+  view: { borderWidth: 1.5, borderColor: colors.navy },
 });

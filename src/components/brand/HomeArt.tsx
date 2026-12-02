@@ -13,40 +13,37 @@ import { colors } from '@/theme';
 
 export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
 
-const SIZE = 92;
+/** 80 pt lime disc + 7 pt ring; the card places it at −16/−16 so the corner clips it. */
+export const ART_DISC = 80;
+export const ART_RING = 7;
+const OUTER = ART_DISC + ART_RING * 2;
 
-function Blob({ tone = 'lime' }: { tone?: 'lime' | 'navy' }) {
+type MCI = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+/** One "3D" style for every card: a soft drop-shadow copy under each navy glyph. */
+function Glyph3D({ name, size, color = colors.navy, style }: { name: MCI; size: number; color?: string; style: object }) {
   return (
-    <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>
-      <Circle cx={SIZE * 0.62} cy={SIZE * 0.66} r={SIZE * 0.5} fill={tone === 'lime' ? colors.lime : colors.navy} />
-      <Circle cx={SIZE * 0.62} cy={SIZE * 0.66} r={SIZE * 0.5} fill="none" stroke={colors.navy} strokeOpacity={0.08} strokeWidth={10} />
-    </Svg>
+    <View style={[styles.abs, style]}>
+      <MaterialCommunityIcons name={name} size={size} color="rgba(8,27,69,0.22)" style={styles.shadow} />
+      <MaterialCommunityIcons name={name} size={size} color={color} />
+    </View>
   );
 }
 
-function Glyph({ name, size, color, style }: { name: React.ComponentProps<typeof MaterialCommunityIcons>['name']; size: number; color: string; style: object }) {
-  return <MaterialCommunityIcons name={name} size={size} color={color} style={[styles.abs, style]} />;
-}
-
 export const ActionArt = memo(function ActionArt({ kind }: { kind: ActionArtKind }) {
+  // Glyphs sit in the visible (top-left) part of the disc; the rest is clipped.
   return (
     <View style={styles.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Blob />
-      {kind === 'join' && (
-        <>
-          {/* racket + basketball + rugby ball */}
-          <Glyph name="badminton" size={40} color={colors.navy} style={{ right: 34, bottom: 30, transform: [{ rotate: '-18deg' }] }} />
-          <Glyph name="basketball" size={30} color={colors.navy} style={{ right: 8, bottom: 40 }} />
-          <Glyph name="rugby" size={28} color={colors.navy} style={{ right: 12, bottom: 8, transform: [{ rotate: '25deg' }] }} />
-        </>
-      )}
+      <View style={styles.ring}>
+        <View style={styles.disc} />
+      </View>
+      {kind === 'join' && <Glyph3D name="trophy" size={36} style={{ left: 18, top: 14 }} />}
       {kind === 'challenge' && (
         <>
-          {/* crossed bats + VS */}
-          <Glyph name="cricket" size={42} color={colors.navy} style={{ right: 30, bottom: 18, transform: [{ rotate: '-30deg' }] }} />
-          <Glyph name="cricket" size={42} color={colors.navy} style={{ right: 6, bottom: 18, transform: [{ scaleX: -1 }, { rotate: '-30deg' }] }} />
+          <Glyph3D name="cricket" size={30} style={{ left: 12, top: 14, transform: [{ rotate: '-20deg' }] }} />
+          <Glyph3D name="cricket" size={30} style={{ left: 28, top: 14, transform: [{ scaleX: -1 }, { rotate: '-20deg' }] }} />
           <View style={[styles.abs, styles.vs]}>
-            <Text variant="sectionDisplay" color="lime" style={styles.vsText} maxFontSizeMultiplier={1}>
+            <Text variant="microBold" color="lime" maxFontSizeMultiplier={1}>
               VS
             </Text>
           </View>
@@ -54,19 +51,15 @@ export const ActionArt = memo(function ActionArt({ kind }: { kind: ActionArtKind
       )}
       {kind === 'players' && (
         <>
-          {/* player + magnifier */}
-          <Glyph name="account" size={50} color={colors.navy} style={{ right: 22, bottom: 6 }} />
-          <View style={[styles.abs, styles.lens]}>
-            <MaterialCommunityIcons name="magnify" size={34} color={colors.navy} />
-          </View>
+          <Glyph3D name="account" size={34} style={{ left: 12, top: 14 }} />
+          <Glyph3D name="magnify" size={24} style={{ left: 36, top: 30 }} />
         </>
       )}
       {kind === 'organise' && (
         <>
-          {/* clipboard + trophy */}
-          <Glyph name="clipboard-text-outline" size={46} color={colors.navy} style={{ right: 30, bottom: 12, transform: [{ rotate: '-8deg' }] }} />
-          <View style={[styles.abs, styles.trophy]}>
-            <MaterialCommunityIcons name="trophy-variant" size={26} color={colors.lime} />
+          <Glyph3D name="clipboard-text-outline" size={32} style={{ left: 12, top: 14 }} />
+          <View style={[styles.abs, styles.badge]}>
+            <MaterialCommunityIcons name="trophy-variant" size={14} color={colors.lime} />
           </View>
         </>
       )}
@@ -111,10 +104,11 @@ export const PitchArt = memo(function PitchArt({ width = 120, height = 100 }: { 
 });
 
 const styles = StyleSheet.create({
-  art: { width: SIZE, height: SIZE },
+  art: { width: OUTER, height: OUTER },
   abs: { position: 'absolute' },
-  vs: { right: 24, bottom: 4, paddingHorizontal: 6, height: 22, borderRadius: 6, backgroundColor: colors.navy, justifyContent: 'center', transform: [{ skewX: '-10deg' }] },
-  vsText: { fontSize: 15, lineHeight: 18 },
-  lens: { right: 4, bottom: 34, width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  trophy: { right: 8, bottom: 40, width: 38, height: 38, borderRadius: 19, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: OUTER, height: OUTER, borderRadius: OUTER / 2, backgroundColor: colors.cardBorder, alignItems: 'center', justifyContent: 'center' },
+  disc: { width: ART_DISC, height: ART_DISC, borderRadius: ART_DISC / 2, backgroundColor: colors.lime },
+  shadow: { position: 'absolute', left: 2, top: 2 },
+  vs: { left: 26, top: 46, paddingHorizontal: 5, height: 16, borderRadius: 4, backgroundColor: colors.navy, justifyContent: 'center' },
+  badge: { left: 34, top: 36, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.lime },
 });

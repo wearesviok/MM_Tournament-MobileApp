@@ -19,8 +19,8 @@ export const TABS: Record<string, { label: TKey; icon: IconName; iconActive: Ico
   passport: { label: 'tabs.passport', icon: 'id-card-outline', iconActive: 'id-card' },
 };
 
-export const TAB_BAR_HEIGHT = 72;
-const SIDE_MARGIN = 16;
+export const TAB_BAR_HEIGHT = 70;
+const SIDE_MARGIN = 12;
 const BOTTOM_GAP = 8;
 
 /**
@@ -33,12 +33,12 @@ export function useTabBarSpace(): number {
 }
 
 /**
- * Floating navy pill navigation: 72 pt, radius 36, 16 pt side margins, sits
+ * Floating navy pill navigation: 70 pt, radius 35, 12 pt side margins, sits
  * 8 pt above the bottom safe area, 1 pt lime border at 40%. Equal-width tabs,
- * icon + label always. Active = lime filled 30 pt icon + lime label; inactive = white 22 pt outline.
+ * 22 pt outline icon + 10 pt bold label. Active = lime; inactive = white.
  * Tab screens stay mounted, so each keeps its own scroll position.
  */
-export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+export function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { t } = useT();
@@ -68,7 +68,8 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
               accessibilityLabel={label}
               style={styles.item}
             >
-              <Ionicons name={focused ? cfg.iconActive : cfg.icon} size={focused ? 30 : 22} color={focused ? colors.lime : colors.onNavy} />
+              {/* Outline icons throughout; the active Home icon is 28 pt. */}
+              <Ionicons name={cfg.icon} size={focused && route.name === 'index' ? 28 : 22} color={focused ? colors.lime : colors.onNavy} />
               <Text
                 variant="tab"
                 color={focused ? 'lime' : 'onNavy'}
@@ -92,13 +93,13 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     height: TAB_BAR_HEIGHT,
-    borderRadius: 36,
+    borderRadius: 35,
     backgroundColor: colors.navy,
     borderWidth: 1,
     borderColor: 'rgba(215,255,0,0.4)',
     paddingHorizontal: spacing.xs,
     boxShadow: '0px 6px 16px rgba(8,27,69,0.2)',
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
   compactLabel: { fontSize: 9 },
 });

@@ -87,8 +87,24 @@ export type Tournament = {
 };
 
 export type CricketInnings = { runs: number; wickets: number; overs: string };
+
+/** Optional live-only details. Every field may be missing; the UI hides what's absent. */
+export type MatchLiveDetail = {
+  /** Side currently batting (cricket) or in possession / attacking. */
+  activeSide?: 'home' | 'away';
+  /** Match clock shown on the LIVE pill, e.g. "62'" (football). */
+  clock?: string;
+  /** Key status for the footer chip, e.g. "Need 27 off 15" / "2nd half". */
+  keyStatus?: string;
+  /** Secondary footer chip, e.g. "RRR 10.8". Defaults to "Match centre". */
+  secondaryStatus?: string;
+  /** Percent for home side (away = 100 - home). Cricket: win probability. Football: possession. */
+  statPercentHome?: number;
+  /** Cricket: balls of the current over ("0","1","4","6","W","wd"...). */
+  thisOver?: string[];
+};
 export type MatchScore =
-  | { kind: 'cricket'; home?: CricketInnings; away?: CricketInnings; target?: number }
+  | { kind: 'cricket'; home?: CricketInnings; away?: CricketInnings; target?: number; maxOvers?: number }
   | { kind: 'goals'; home: number; away: number }
   | { kind: 'sets'; home: number[]; away: number[] };
 
@@ -100,6 +116,8 @@ export type MatchEvent = {
   type: 'goal' | 'wicket' | 'boundary' | 'card' | 'sub' | 'point' | 'milestone' | 'info';
   side?: 'home' | 'away';
   text: string;
+  /** Public display name of the player involved (minors: first name + initial). */
+  player?: string;
 };
 
 /** Line-up entry: public display name only (minors: first name + last initial). */
@@ -122,6 +140,7 @@ export type Match = {
   events: MatchEvent[];
   lineups?: { home: LineupEntry[]; away: LineupEntry[] };
   lastUpdated: string; // ISO
+  live?: MatchLiveDetail;
 };
 
 export type HighlightTag = 'goal-of-the-week' | 'best-performance';
@@ -199,6 +218,8 @@ export type HomeStats = {
   activeTeams?: number;
   playersNearby?: number;
   tournamentsThisMonth?: number;
+  /** Unread notifications for the signed-in user (0/absent for guests). */
+  unreadNotifications?: number;
   /** DEV-only sample counts: the UI shows a "Sample" tag. */
   isSample?: boolean;
 };

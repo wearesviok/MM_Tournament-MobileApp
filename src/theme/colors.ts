@@ -25,9 +25,15 @@ export const palette = {
   slate200: '#DCE1EC',
   slate100: '#EDF0F6',
   grey50: '#F3F5F7', // brand Light Grey
-  grey25: '#F7F8FA', // Home action-card surface
+  grey25: '#F6F7F9', // Home action-card surface
+  grey150: '#E6E9EF', // Home card border / art ring
   ink700: '#1C2E5C', // body text on light cards
-  ink500: '#3E4F7A', // secondary text on light cards (7:1 on #F7F8FA)
+  ink500: '#3E4F7A', // secondary text on light cards (7:1 on #F6F7F9)
+  ink400: '#5F6B85', // tertiary text on white (5.3:1)
+  openBg: '#EAF3DE',
+  openFg: '#27500A',
+  fillingBg: '#FAEEDA',
+  fillingFg: '#633806',
   red500: '#E24B4A', // Home LIVE pill
 
   red600: '#C8283A', // 5.6:1 on white
@@ -47,8 +53,15 @@ export const colors = {
   /** Light grey sheet behind Home's lower sections. */
   sheet: palette.grey50,
   cardSurface: palette.grey25,
-  cardText: palette.ink700,
+  cardBorder: palette.grey150,
+  /** Home final spec: card text is brand navy. */
+  cardText: palette.navy900,
   cardTextSecondary: palette.ink500,
+  cardTextMuted: palette.ink400,
+  statusOpenBg: palette.openBg,
+  statusOpen: palette.openFg,
+  statusFillingBg: palette.fillingBg,
+  statusFilling: palette.fillingFg,
 
   // brand (30%)
   navy: palette.navy900,

@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Tournament } from '@/data/types';
 import { useT } from '@/i18n';
-import { colors, radius, spacing } from '@/theme';
+import { colors, type ColorToken } from '@/theme';
 import { feeLabel, spotsLabel } from '@/utils/labels';
 import { PressableScale } from './Pressable';
 import { Text } from './Text';
@@ -15,15 +15,16 @@ export function tournamentStatus(tr: Tournament): TournamentStatus {
   return left / tr.slotsTotal <= 0.25 ? 'filling' : 'open';
 }
 
-const PILL: Record<TournamentStatus, { bg: string; fg: 'success' | 'warning' | 'textSecondary' }> = {
-  open: { bg: colors.successTint, fg: 'success' },
-  filling: { bg: colors.warningTint, fg: 'warning' },
-  closed: { bg: colors.surfaceMuted, fg: 'textSecondary' },
+const PILL: Record<TournamentStatus, { bg: string; fg: ColorToken }> = {
+  open: { bg: colors.statusOpenBg, fg: 'statusOpen' },
+  filling: { bg: colors.statusFillingBg, fg: 'statusFilling' },
+  closed: { bg: colors.surfaceMuted, fg: 'cardTextMuted' },
 };
+const MAXF = 1.3;
 
 /**
  * Upcoming-tournament row: navy date block (lime month/day) · name ·
- * sport + area · fee with unit · spots left · status pill.
+ * "Sport · Location" · "₹299 / player · 6 spots left" · status pill.
  */
 export const TournamentRow = memo(function TournamentRow({ tournament: tr, onPress }: { tournament: Tournament; onPress: (id: string) => void }) {
   const { t } = useT();
@@ -43,32 +44,27 @@ export const TournamentRow = memo(function TournamentRow({ tournament: tr, onPre
       accessibilityHint="Opens tournament details"
       style={styles.row}
     >
-      <View style={styles.date} accessibilityElementsHidden>
-        <Text variant="overline" color="lime">
+      <View style={styles.date} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text variant="microBold" color="lime" style={styles.month} maxFontSizeMultiplier={1}>
           {month}
         </Text>
-        <Text variant="scoreM" color="lime">
+        <Text variant="h2" color="lime" style={styles.day} maxFontSizeMultiplier={1}>
           {d.getDate()}
         </Text>
       </View>
       <View style={styles.body}>
-        <Text variant="h3" numberOfLines={2}>
+        <Text variant="bodySStrong" color="cardText" numberOfLines={1} style={styles.name} maxFontSizeMultiplier={MAXF}>
           {tr.name}
         </Text>
-        <Text variant="bodyS" color="textSecondary" numberOfLines={1}>
+        <Text variant="caption" color="cardTextMuted" numberOfLines={1} style={styles.small} maxFontSizeMultiplier={MAXF}>
           {where}
         </Text>
-        <View style={styles.meta}>
-          <Text variant="bodySStrong" numberOfLines={1}>
-            {fee}
-          </Text>
-          <Text variant="caption" color="textSecondary" numberOfLines={1}>
-            · {spots.text}
-          </Text>
-        </View>
+        <Text variant="caption" color="cardTextSecondary" numberOfLines={1} style={styles.small} maxFontSizeMultiplier={MAXF}>
+          {fee} · {spots.text}
+        </Text>
       </View>
       <View style={[styles.pill, { backgroundColor: PILL[status].bg }]}>
-        <Text variant="caption" color={PILL[status].fg} numberOfLines={1}>
+        <Text variant="microBold" color={PILL[status].fg} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
           {statusText}
         </Text>
       </View>
@@ -80,15 +76,19 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.lg,
+    gap: 10,
+    padding: 10,
+    marginBottom: 8,
+    borderRadius: 14,
     backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderWidth: 1,
+    borderColor: colors.cardBorder,
   },
-  date: { width: 52, height: 60, borderRadius: radius.md, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, minWidth: 0, gap: 2 },
-  meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 4 },
-  pill: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 3 },
+  date: { width: 40, paddingVertical: 6, borderRadius: 10, backgroundColor: colors.navy, alignItems: 'center' },
+  month: { fontSize: 9, lineHeight: 11 },
+  day: { fontSize: 18, lineHeight: 20 },
+  body: { flex: 1, minWidth: 0, gap: 1 },
+  name: { fontSize: 13, lineHeight: 17 },
+  small: { fontSize: 10.5, lineHeight: 13 },
+  pill: { borderRadius: 99, paddingHorizontal: 8, paddingVertical: 3 },
 });
