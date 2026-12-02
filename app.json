@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Mera Maidaan",
+    "slug": "mera-maidaan",
+    "scheme": "meramaidaan",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#071B49",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.meramaidaan.app"
+    },
+    "android": {
+      "package": "in.meramaidaan.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#071B49",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "backgroundColor": "#071B49"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#071B49",
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 140,
+          "resizeMode": "contain",
+          "android": {
+            "backgroundColor": "#071B49",
+            "image": "./assets/splash-logo.png",
+            "imageWidth": 140
+          },
+          "ios": {
+            "backgroundColor": "#071B49",
+            "image": "./assets/splash-logo.png",
+            "imageWidth": 140
+          }
+        }
+      ],
+      "expo-font",
+      "expo-image",
+      "expo-status-bar",
+      "expo-localization"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

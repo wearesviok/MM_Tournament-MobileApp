@@ -1,0 +1,108 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Area, Role, Sport } from '@/data/types';
+
+/** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
+export type Lang = 'en';
+
+/** Fake signed-in user (design preview). Phase 2: from the auth provider. */
+export type MockUser = {
+  id: string; // MM-XXXXXX
+  name: string;
+  role: Role;
+  verified: boolean;
+  sports: { sport: Sport; position?: string }[];
+};
+
+type Persisted = {
+  hasOnboarded: boolean;
+  mode: 'guest' | 'registered';
+  user: MockUser | null;
+  lang: Lang;
+  area: Area;
+};
+
+type Session = Persisted & {
+  hydrated: boolean;
+  isGuest: boolean;
+  finishOnboarding: (mode: 'guest' | 'registered') => void;
+  signInMock: (user?: Partial<MockUser>) => void;
+  signOut: () => void;
+  setArea: (area: Area) => void;
+};
+
+const STORAGE_KEY = 'mm.session.v1';
+
+const DEFAULTS: Persisted = {
+  hasOnboarded: false,
+  mode: 'guest',
+  user: null,
+  lang: 'en',
+  area: 'Kakkanad',
+};
+
+export const DEMO_USER: MockUser = {
+  id: 'MM-482913',
+  name: 'Arun Thomas',
+  role: 'athlete',
+  verified: true,
+  sports: [
+    { sport: 'cricket', position: 'Opening batter' },
+    { sport: 'football', position: 'Right winger' },
+  ],
+};
+
+const Ctx = createContext<Session | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<Persisted>(DEFAULTS);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    // Never block the app on storage: fall back to defaults after 1.5s or on error.
+    const timeout = setTimeout(() => alive && setHydrated(true), 1500);
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => {
+        if (alive && raw) setState({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>), lang: 'en' });
+      })
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(timeout);
+        if (alive) setHydrated(true);
+      });
+    return () => {
+      alive = false;
+      clearTimeout(timeout);
+    };
+  }, []);
+
+  const update = useCallback((patch: Partial<Persisted>) => {
+    setState((prev) => {
+      const next = { ...prev, ...patch };
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  const value = useMemo<Session>(
+    () => ({
+      ...state,
+      hydrated,
+      isGuest: state.mode !== 'registered',
+      finishOnboarding: (mode) => update({ hasOnboarded: true, mode }),
+      signInMock: (user) => update({ hasOnboarded: true, mode: 'registered', user: { ...DEMO_USER, ...user } }),
+      signOut: () => update({ mode: 'guest', user: null }),
+      setArea: (area) => update({ area }),
+    }),
+    [state, hydrated, update],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession(): Session {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useSession must be used inside <SessionProvider>');
+  return s;
+}

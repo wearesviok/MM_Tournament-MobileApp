@@ -1,0 +1,83 @@
+/**
+ * Mera Maidaan colour tokens: Premium Light Theme.
+ *
+ * Ratio rule: White ~60% (backgrounds, cards) · Navy ~30% (headers, nav,
+ * headings, scoreboards) · Lime ~10% (primary CTAs, LIVE, active tab, key scores).
+ * Lime is NEVER used for text on white (contrast ~1.1:1). Lime text only on navy.
+ */
+export const palette = {
+  navy900: '#071B49', // brand Dark Navy
+  navy800: '#0C2459',
+  navy700: '#13306D',
+  navy600: '#22407F',
+  navy100: '#E7ECF6',
+  navy50: '#F3F6FB',
+
+  lime500: '#D7FF00', // brand Neon Lime
+  lime300: '#E9FF66', // streak core / highlight
+  lime100: '#F6FFC2',
+
+  white: '#FFFFFF',
+  slate700: '#33415F', // 10.6:1 on white
+  slate500: '#56627D', // 6.2:1 on white
+  slate400: '#6E7894', // 4.6:1 on white (AA body minimum)
+  slate300: '#A9B1C5',
+  slate200: '#DCE1EC',
+  slate100: '#EDF0F6',
+
+  red600: '#C8283A', // 5.6:1 on white
+  red50: '#FDEDEF',
+  green600: '#13804A', // 5.1:1 on white
+  green50: '#E8F6EE',
+  amber600: '#9A5B00', // 5.2:1 on white
+  amber50: '#FFF5E0',
+} as const;
+
+export const colors = {
+  // surfaces (60%)
+  background: palette.white,
+  surface: palette.white,
+  surfaceSunken: palette.navy50,
+  surfaceMuted: palette.slate100,
+
+  // brand (30%)
+  navy: palette.navy900,
+  navyRaised: palette.navy800,
+  navyLine: palette.navy700,
+  navyTint: palette.navy100,
+
+  // accent (10%)
+  lime: palette.lime500,
+  limeBright: palette.lime300,
+  limeTint: palette.lime100,
+
+  // text on light
+  text: palette.navy900,
+  textSecondary: palette.slate500,
+  textMuted: palette.slate400,
+  textDisabled: palette.slate300,
+
+  // text on navy
+  onNavy: palette.white,
+  onNavySecondary: 'rgba(255,255,255,0.72)',
+  onNavyMuted: 'rgba(255,255,255,0.56)',
+  onLime: palette.navy900,
+
+  border: palette.slate200,
+  borderStrong: palette.slate300,
+  divider: palette.slate100,
+
+  danger: palette.red600,
+  dangerTint: palette.red50,
+  success: palette.green600,
+  successTint: palette.green50,
+  warning: palette.amber600,
+  warningTint: palette.amber50,
+
+  scrim: 'rgba(7,27,73,0.48)',
+  skeleton: palette.slate100,
+  skeletonHighlight: palette.navy50,
+  transparent: 'transparent',
+} as const;
+
+export type ColorToken = keyof typeof colors;

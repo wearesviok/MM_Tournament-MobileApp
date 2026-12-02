@@ -1,0 +1,180 @@
+/**
+ * Domain types shared by mocks (phase 1) and the real backend (phase 2).
+ * Everything here is PUBLIC-SAFE: no phone numbers, emails, home addresses or
+ * medical info ever appear on public types. Private fields live only on
+ * `PrivateProfile` (registered-user-only, never rendered for guests).
+ */
+
+export type Sport =
+  | 'cricket'
+  | 'football'
+  | 'badminton'
+  | 'pickleball'
+  | 'basketball'
+  | 'volleyball'
+  | 'swimming'
+  | 'athletics';
+
+/** The four sports with tournaments in phase 1. */
+export const CORE_SPORTS = ['cricket', 'football', 'badminton', 'pickleball'] as const satisfies readonly Sport[];
+
+export type Area =
+  | 'Kakkanad'
+  | 'Edappally'
+  | 'Kaloor'
+  | 'Vyttila'
+  | 'Fort Kochi'
+  | 'Panampilly Nagar'
+  | 'Palarivattom'
+  | 'Thrippunithura'
+  | 'Aluva'
+  | 'Marine Drive';
+
+export type AgeGroup = 'U-11' | 'U-14' | 'U-17' | 'U-19' | 'Open' | '35+';
+export type Participation = 'team' | 'solo' | 'doubles';
+export type TournamentFormat = 'knockout' | 'league' | 'league-knockout' | 'round-robin';
+export type TournamentStatus = 'registration-open' | 'registration-closed' | 'ongoing' | 'completed';
+
+export type Ground = {
+  id: string;
+  name: string;
+  area: Area;
+  /** Public landmark-level location. Never a private address. */
+  landmark: string;
+  sports: Sport[];
+  surface: string;
+  pricePerHour: number; // INR
+  rating: number; // 0–5
+  distanceKm: number; // from selected area (mock)
+  floodlit: boolean;
+  /** Static map image key (phase 2: real tile URL). */
+  mapKey: string;
+};
+
+export type Team = {
+  id: string;
+  name: string;
+  shortName: string;
+  /** Kit colour for the team crest. */
+  color: string;
+};
+
+export type Tournament = {
+  id: string;
+  name: string;
+  sport: Sport;
+  format: TournamentFormat;
+  startDate: string; // ISO date
+  endDate: string;
+  registrationCloses: string;
+  groundId: string;
+  area: Area;
+  entryFee: number; // INR per team/player, 0 = free
+  feeUnit: 'team' | 'player' | 'pair';
+  slotsTotal: number;
+  slotsFilled: number;
+  ageGroup: AgeGroup;
+  participation: Participation;
+  isMeraMaidaanRun: boolean;
+  organiser: string;
+  prizes: string[];
+  rules: string[];
+  status: TournamentStatus;
+  teamIds: string[];
+};
+
+export type CricketInnings = { runs: number; wickets: number; overs: string };
+export type MatchScore =
+  | { kind: 'cricket'; home?: CricketInnings; away?: CricketInnings; target?: number }
+  | { kind: 'goals'; home: number; away: number }
+  | { kind: 'sets'; home: number[]; away: number[] };
+
+export type MatchStatus = 'live' | 'scheduled' | 'completed';
+
+export type MatchEvent = {
+  id: string;
+  minute: string; // "67'" / "14.2" / "G2"
+  type: 'goal' | 'wicket' | 'boundary' | 'card' | 'sub' | 'point' | 'milestone' | 'info';
+  side?: 'home' | 'away';
+  text: string;
+};
+
+/** Line-up entry: public display name only (minors: first name + last initial). */
+export type LineupEntry = { name: string; role?: string; number?: number };
+
+export type Match = {
+  id: string;
+  tournamentId?: string;
+  sport: Sport;
+  status: MatchStatus;
+  homeTeamId: string;
+  awayTeamId: string;
+  score: MatchScore;
+  /** "18.3 ov", "67'", "Game 2", "FT", "Starts 6:30 PM" */
+  statusText: string;
+  result?: string;
+  groundId: string;
+  startTime: string; // ISO
+  stage?: string; // "Quarter-final", "Group A"
+  events: MatchEvent[];
+  lineups?: { home: LineupEntry[]; away: LineupEntry[] };
+  lastUpdated: string; // ISO
+};
+
+export type HighlightTag = 'goal-of-the-week' | 'best-performance';
+
+export type Highlight = {
+  id: string;
+  title: string;
+  sport: Sport;
+  /** Public display name. Minors: first name + last initial. */
+  athleteName: string;
+  teamName?: string;
+  matchId?: string;
+  durationSec: number;
+  views: number;
+  likes: number;
+  postedAt: string;
+  tag?: HighlightTag;
+  /** Only `approved && visibility === 'public'` clips are ever returned to guests. */
+  approved: boolean;
+  visibility: 'public' | 'private';
+};
+
+export type Coach = {
+  id: string;
+  name: string;
+  kind: 'coach' | 'academy';
+  sports: Sport[];
+  area: Area;
+  rating: number;
+  verified: boolean;
+  experienceYears: number;
+  ageGroups: AgeGroup[];
+};
+
+export type Role = 'athlete' | 'parent' | 'coach';
+
+/** What anyone (incl. guests) may see about a player. */
+export type PublicPlayer = {
+  id: string; // MM-XXXXXX
+  /** Already privacy-reduced for minors ("Arjun M."). */
+  displayName: string;
+  isMinor: boolean;
+  /** Minors: false unless a parent allowed a photo. */
+  showPhoto: boolean;
+  /** Profiles marked private are never returned to guests. */
+  visibility: 'public' | 'private';
+  area: Area;
+  sports: { sport: Sport; position?: string }[];
+  verified: boolean;
+  stats: { matches: number; tournaments: number; awards: number };
+};
+
+export type HomeFeed = {
+  live: Match[];
+  upcomingTournaments: Tournament[];
+  nearYou: Tournament[];
+  highlights: Highlight[];
+  grounds: Ground[];
+};

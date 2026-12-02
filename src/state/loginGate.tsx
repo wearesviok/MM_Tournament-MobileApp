@@ -1,0 +1,115 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, usePathname } from 'expo-router';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Button } from '@/components/ui/Button';
+import { Text } from '@/components/ui/Text';
+import { useT } from '@/i18n';
+import type { en } from '@/i18n/en';
+import { colors, spacing } from '@/theme';
+import { useSession } from './session';
+
+/** Every login-required action. Copy lives in i18n `gate.<action>`. */
+export type GateAction = keyof typeof en.gate;
+
+type Gate = {
+  /**
+   * Run `action` if signed in; otherwise show the contextual Login Required
+   * sheet. After fake sign-in the user returns to the current screen.
+   */
+  requireAuth: (action: GateAction, onAllowed?: () => void) => void;
+};
+
+const Ctx = createContext<Gate | null>(null);
+
+const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
+  joinTournament: 'trophy',
+  follow: 'notifications',
+  save: 'bookmark',
+  like: 'heart',
+  bookGround: 'calendar',
+  createTeam: 'people',
+  passport: 'id-card',
+  joinGame: 'flash',
+  talentId: 'sparkles',
+  liveScoring: 'stopwatch',
+  dashboard: 'grid',
+};
+
+export function LoginGateProvider({ children }: { children: ReactNode }) {
+  const { isGuest } = useSession();
+  const { t } = useT();
+  const pathname = usePathname();
+  const [action, setAction] = useState<GateAction | null>(null);
+  const [visible, setVisible] = useState(false);
+  const returnTo = useRef('/');
+
+  const requireAuth = useCallback(
+    (a: GateAction, onAllowed?: () => void) => {
+      if (!isGuest) {
+        onAllowed?.();
+        return;
+      }
+      returnTo.current = pathname;
+      setAction(a);
+      setVisible(true);
+    },
+    [isGuest, pathname],
+  );
+
+  const go = (path: '/auth/create' | '/auth/sign-in') => {
+    setVisible(false);
+    router.push({ pathname: path, params: { returnTo: returnTo.current, reason: action ?? '' } });
+  };
+
+  const value = useMemo(() => ({ requireAuth }), [requireAuth]);
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <BottomSheet visible={visible} onClose={() => setVisible(false)} hideClose accessibilityLabel={action ? t(`gate.${action}.title`) : undefined}>
+        {action && (
+          <View style={styles.body}>
+            <View style={styles.icon}>
+              <Ionicons name={ICON[action]} size={28} color={colors.lime} />
+            </View>
+            <Text variant="displayM" align="center" accessibilityRole="header">
+              {t(`gate.${action}.title`)}
+            </Text>
+            <Text variant="body" color="textSecondary" align="center" style={styles.copy}>
+              {t(`gate.${action}.body`)}
+            </Text>
+            <View style={styles.actions}>
+              <Button label={t('auth.createAccount')} onPress={() => go('/auth/create')} fullWidth />
+              <Button label={t('auth.signIn')} onPress={() => go('/auth/sign-in')} variant="secondary" fullWidth />
+              <Button label={t('auth.continueGuest')} onPress={() => setVisible(false)} variant="ghost" style={styles.ghost} />
+            </View>
+          </View>
+        )}
+      </BottomSheet>
+    </Ctx.Provider>
+  );
+}
+
+export function useLoginGate(): Gate {
+  const g = useContext(Ctx);
+  if (!g) throw new Error('useLoginGate must be used inside <LoginGateProvider>');
+  return g;
+}
+
+const styles = StyleSheet.create({
+  body: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
+  icon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+  },
+  copy: { maxWidth: 340, marginBottom: spacing.md },
+  actions: { alignSelf: 'stretch', gap: spacing.md },
+  ghost: { alignSelf: 'center' },
+});
