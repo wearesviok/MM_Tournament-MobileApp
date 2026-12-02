@@ -54,4 +54,3 @@ yarn-error.*
 
 # pnpm
 .pnpm-store/
-scripts/brand/logo.json

@@ -43,7 +43,7 @@ export function WelcomeScreen() {
     <View style={[styles.root, { paddingTop: insets.top + spacing.sm }]}>
       <StatusBar style="dark" />
       <View style={styles.top}>
-        <Logo width={92} color={colors.navy} />
+        <Logo width={132} color={colors.navy} />
       </View>
 
       <ScrollView

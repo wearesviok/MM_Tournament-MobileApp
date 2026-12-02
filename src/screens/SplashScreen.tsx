@@ -12,7 +12,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { G, Path, Rect } from 'react-native-svg';
-import { LOGO_ASPECT, LOGO_BAR, LOGO_MAIDAAN, LOGO_MERA, LOGO_SPOT, LOGO_VIEWBOX } from '@/components/brand/logoPaths';
+import { LOGO_ASPECT, LOGO_PATH, LOGO_VIEWBOX, LOGO_W } from '@/components/brand/logoPaths';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import { AthleteLoader } from './splash/AthleteLoader';
@@ -152,15 +152,15 @@ export function SplashScreen({ appReady, onFinish }: SplashScreenProps) {
       ],
     };
   });
-  const glowOuter = useAnimatedProps(() => ({ strokeWidth: 28 * pulseAmount(t.value), strokeOpacity: 0.1 * pulseAmount(t.value) }));
-  const glowInner = useAnimatedProps(() => ({ strokeWidth: 12 * pulseAmount(t.value), strokeOpacity: 0.22 * pulseAmount(t.value) }));
+  // Glow widths are in screen px; convert to logo viewBox units (stroke is centred, so ×2 for the outward halo).
+  const toUnits = LOGO_W / g.logoW;
+  const glowOuter = useAnimatedProps(() => ({ strokeWidth: 28 * toUnits * pulseAmount(t.value), strokeOpacity: 0.1 * pulseAmount(t.value) }));
+  const glowInner = useAnimatedProps(() => ({ strokeWidth: 12 * toUnits * pulseAmount(t.value), strokeOpacity: 0.22 * pulseAmount(t.value) }));
 
   const taglineStyle = useAnimatedStyle(() => ({ opacity: 0.7 * progress(t.value, T.intro.taglineStart, T.intro.taglineEnd) }));
   const loaderStyle = useAnimatedStyle(() => ({ opacity: progress(t.value, T.intro.loaderStart, T.intro.loaderEnd) }));
   const statusStyle = useAnimatedStyle(() => ({ opacity: 0.5 * progress(t.value, T.status.start, T.status.end) }));
   const whiteStyle = useAnimatedStyle(() => ({ opacity: exit.value }));
-
-  const logoAll = `${LOGO_MERA}${LOGO_MAIDAAN}${LOGO_BAR}M${LOGO_SPOT.cx - LOGO_SPOT.r} ${LOGO_SPOT.cy}a${LOGO_SPOT.r} ${LOGO_SPOT.r} 0 1 0 ${LOGO_SPOT.r * 2} 0a${LOGO_SPOT.r} ${LOGO_SPOT.r} 0 1 0 ${-LOGO_SPOT.r * 2} 0`;
 
   return (
     <View
@@ -203,17 +203,11 @@ export function SplashScreen({ appReady, onFinish }: SplashScreenProps) {
         <Svg width={g.logoW} height={g.logoH} viewBox={LOGO_VIEWBOX} style={styles.overflow}>
           {!reduced && (
             <>
-              <AnimatedPath d={logoAll} fill="none" stroke={SPLASH_COLORS.lime} strokeLinejoin="round" animatedProps={glowOuter} />
-              <AnimatedPath d={logoAll} fill="none" stroke={SPLASH_COLORS.lime} strokeLinejoin="round" animatedProps={glowInner} />
+              <AnimatedPath d={LOGO_PATH} fill="none" stroke={SPLASH_COLORS.lime} strokeLinejoin="round" animatedProps={glowOuter} />
+              <AnimatedPath d={LOGO_PATH} fill="none" stroke={SPLASH_COLORS.lime} strokeLinejoin="round" animatedProps={glowInner} />
             </>
           )}
-          <Path d={`${LOGO_MERA}${LOGO_MAIDAAN}${LOGO_BAR}`} fill={SPLASH_COLORS.lime} />
-          <Path
-            d={`M${LOGO_SPOT.cx - LOGO_SPOT.r} ${LOGO_SPOT.cy}a${LOGO_SPOT.r} ${LOGO_SPOT.r} 0 1 0 ${LOGO_SPOT.r * 2} 0a${LOGO_SPOT.r} ${LOGO_SPOT.r} 0 1 0 ${-LOGO_SPOT.r * 2} 0`}
-            fill="none"
-            stroke={SPLASH_COLORS.lime}
-            strokeWidth={LOGO_SPOT.strokeWidth}
-          />
+          <Path d={LOGO_PATH} fill={SPLASH_COLORS.lime} fillRule="evenodd" />
         </Svg>
       </Animated.View>
 
