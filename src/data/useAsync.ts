@@ -17,11 +17,23 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
   const [nonce, setNonce] = useState(0);
   const fnRef = useRef(fn);
-  fnRef.current = fn;
+
+  // Back to "loading" whenever the inputs change: set during render (React's
+  // "adjust state when props change" pattern) instead of inside the effect.
+  const key = [...deps, nonce, scenario];
+  const [prevKey, setPrevKey] = useState(key);
+  if (key.length !== prevKey.length || key.some((v, i) => !Object.is(v, prevKey[i]))) {
+    setPrevKey(key);
+    setState({ status: 'loading' });
+  }
+
+  // Keep the latest fetcher without re-running the request effect.
+  useEffect(() => {
+    fnRef.current = fn;
+  });
 
   useEffect(() => {
     let alive = true;
-    setState({ status: 'loading' });
     fnRef.current().then(
       (data) => alive && setState({ status: 'success', data }),
       (e: unknown) => {

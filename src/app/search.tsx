@@ -1,5 +1,5 @@
 import { PlaceholderScreen } from '@/screens/PlaceholderScreen';
 
 export default function Route() {
-  return <PlaceholderScreen titleKey="tabs.explore" />;
+  return <PlaceholderScreen title="Search" back />;
 }

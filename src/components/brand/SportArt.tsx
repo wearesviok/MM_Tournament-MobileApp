@@ -63,7 +63,7 @@ export const SportArt = memo(function SportArt({
               {sport === 'badminton' && <Rect x="40" y="26" width="240" height="108" />}
             </G>
           )}
-          {(sport === 'basketball' || sport === 'volleyball' || sport === 'swimming' || sport === 'athletics') && (
+          {(sport === 'basketball' || sport === 'volleyball' || sport === 'swimming' || sport === 'athletics' || sport === 'cycling') && (
             <G stroke={line} strokeWidth={2} fill="none">
               {[30, 58, 86, 114, 142].map((y) => (
                 <Line key={y} x1="-10" y1={y} x2="330" y2={y} />

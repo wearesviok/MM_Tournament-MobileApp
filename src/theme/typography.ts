@@ -25,6 +25,9 @@ export const typography = {
   displayL: { fontFamily: fontFamily.displayItalic, fontSize: 40, lineHeight: 44, letterSpacing: 0.2, textTransform: 'uppercase' },
   displayM: { fontFamily: fontFamily.displayItalic, fontSize: 32, lineHeight: 36, letterSpacing: 0.2, textTransform: 'uppercase' },
   h1: { fontFamily: fontFamily.display, fontSize: 28, lineHeight: 32, letterSpacing: 0.2 },
+  title: { fontFamily: fontFamily.display, fontSize: 24, lineHeight: 28, letterSpacing: 0.2 },
+  /** Bold-italic uppercase section heading (Home). */
+  sectionTitle: { fontFamily: fontFamily.displayItalic, fontSize: 22, lineHeight: 26, letterSpacing: 0.3, textTransform: 'uppercase' },
   h2: { fontFamily: fontFamily.display, fontSize: 22, lineHeight: 26, letterSpacing: 0.2 },
   h3: { fontFamily: fontFamily.display, fontSize: 18, lineHeight: 22, letterSpacing: 0.3 },
   overline: { fontFamily: fontFamily.bodyBold, fontSize: 11, lineHeight: 14, letterSpacing: 1.6, textTransform: 'uppercase' },

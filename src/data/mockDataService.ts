@@ -1,4 +1,5 @@
 import { grounds } from '@/mocks/grounds';
+import { sampleGroups } from '@/mocks/groups';
 import { matches } from '@/mocks/matches';
 import { coaches, highlights, players } from '@/mocks/people';
 import { teamById } from '@/mocks/teams';
@@ -34,7 +35,7 @@ export const mockDataService: DataService = {
     );
     const nearIds = new Set(nearGrounds.slice(0, 4).map((g) => g.id));
     const feed: HomeFeed = {
-      live: matches.filter((m) => m.status === 'live'),
+      live: previewScenario.get() === 'nolive' ? [] : matches.filter((m) => m.status === 'live'),
       upcomingTournaments: upcoming.slice(0, 6),
       nearYou: tournaments
         .filter((t) => t.status !== 'completed' && (t.area === area || nearIds.has(t.groundId)))
@@ -82,6 +83,12 @@ export const mockDataService: DataService = {
   },
 
   listCoaches: () => respond(coaches, []),
+
+  listGroups(area) {
+    // No endpoint yet. Sample data is DEV-only and flagged `isSample`; production returns [].
+    const list = __DEV__ ? [...sampleGroups].sort((a, b) => (a.area === area ? -1 : b.area === area ? 1 : 0)) : [];
+    return respond(list, []);
+  },
 
   getPlayer: (id) => respond(publicPlayers().find((p) => p.id === id) ?? null, null),
 

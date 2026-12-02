@@ -58,6 +58,7 @@ export const tournaments: Tournament[] = [
   {
     id: 'tr-u14-summer-cricket',
     name: 'Ernakulam U-14 Cricket Camp Cup',
+    shortName: 'U-14 Cricket Camp Cup',
     sport: 'cricket',
     format: 'league',
     startDate: dateOnly(10),
@@ -81,6 +82,7 @@ export const tournaments: Tournament[] = [
   {
     id: 'tr-u17-football-league',
     name: 'Kochi U-17 Football League',
+    shortName: 'Kochi U-17 League',
     sport: 'football',
     format: 'league',
     startDate: dateOnly(-5),
@@ -150,6 +152,7 @@ export const tournaments: Tournament[] = [
   {
     id: 'tr-panampilly-pickleball',
     name: 'Panampilly Pickleball Doubles Bash',
+    shortName: 'Panampilly Pickleball Bash',
     sport: 'pickleball',
     format: 'round-robin',
     startDate: dateOnly(0),
@@ -173,6 +176,7 @@ export const tournaments: Tournament[] = [
   {
     id: 'tr-pickleball-beginners',
     name: 'Kakkanad Pickleball Starter Series',
+    shortName: 'Kakkanad Pickleball Starters',
     sport: 'pickleball',
     format: 'round-robin',
     startDate: dateOnly(9),
@@ -219,6 +223,7 @@ export const tournaments: Tournament[] = [
   {
     id: 'tr-veterans-cricket',
     name: 'Aluva 35+ Veterans Cricket Bash',
+    shortName: 'Aluva Veterans Cricket Bash',
     sport: 'cricket',
     format: 'knockout',
     startDate: dateOnly(-20),

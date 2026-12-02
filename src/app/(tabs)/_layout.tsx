@@ -2,7 +2,7 @@ import { Tabs } from 'expo-router';
 import { TabBar } from '@/components/ui/TabBar';
 import { colors } from '@/theme';
 
-/** Bottom navigation, identical for guests and registered users. */
+/** Bottom navigation (floating pill), identical for guests and registered users. Profile lives inside Passport. */
 export default function TabsLayout() {
   return (
     <Tabs
@@ -11,9 +11,9 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="tournaments" />
-      <Tabs.Screen name="explore" />
+      <Tabs.Screen name="highlights" />
+      <Tabs.Screen name="teams" />
       <Tabs.Screen name="passport" />
-      <Tabs.Screen name="profile" />
     </Tabs>
   );
 }

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Header } from '@/components/ui/Header';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
@@ -10,11 +11,12 @@ import { useT, type TKey } from '@/i18n';
 import { colors, touch } from '@/theme';
 
 /** Temporary stand-in for screens designed in the next batch (3–8). */
-export function PlaceholderScreen({ titleKey, title, back }: { titleKey?: TKey; title?: string; back?: boolean }) {
+export function PlaceholderScreen({ titleKey, title, back, tab }: { titleKey?: TKey; title?: string; back?: boolean; tab?: boolean }) {
   const { t } = useT();
+  const tabSpace = useTabBarSpace();
   const label = title ?? (titleKey ? t(titleKey) : '');
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, tab && { paddingBottom: tabSpace }]}>
       <StatusBar style="light" />
       <Header
         leading={

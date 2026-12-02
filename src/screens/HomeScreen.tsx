@@ -1,250 +1,331 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { PitchBackdrop } from '@/screens/welcome/Illustrations';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ListRenderItem,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Chip } from '@/components/ui/Chip';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { GroundCard } from '@/components/ui/GroundCard';
-import { Header } from '@/components/ui/Header';
-import { HighlightThumb } from '@/components/ui/HighlightThumb';
+import { GroupRow } from '@/components/ui/GroupRow';
+import { LIVE_CARD_HEIGHT, LiveDot, LiveMatchCard, StartingSoonCard } from '@/components/ui/LiveMatchCard';
 import { PressableScale } from '@/components/ui/Pressable';
-import { ScoreCard } from '@/components/ui/ScoreCard';
-import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
+import { SportChip } from '@/components/ui/SportChip';
+import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
-import { TournamentCard } from '@/components/ui/TournamentCard';
-import { CORE_SPORTS, data, groundById, useAsync, type Area, type HomeFeed, type Sport } from '@/data';
+import { TournamentRow } from '@/components/ui/TournamentRow';
+import { data, useAsync, type Area, type Match, type Sport, type Tournament } from '@/data';
 import { useT } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { colors, gutter, radius, spacing, touch } from '@/theme';
+import { formatINR } from '@/utils/format';
 
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
+const CHIP_SPORTS: Sport[] = ['cricket', 'football', 'badminton', 'pickleball', 'basketball', 'cycling'];
+const MAX_ROWS = 3;
+const CARD_GAP = spacing.md;
 
-/** Screen 2: Home dashboard (guest + registered). */
+type ChipItem = { key: string; sport?: Sport; kind: 'all' | 'sport' | 'directory' };
+const CHIPS: ChipItem[] = [
+  { key: 'all', kind: 'all' },
+  ...CHIP_SPORTS.map((s) => ({ key: s, sport: s, kind: 'sport' as const })),
+  { key: 'directory', kind: 'directory' },
+];
+
+/**
+ * Home: tournament-first. Navy top (header, hero, sport chips, Live Now),
+ * then a light-grey sheet with four action cards, upcoming tournaments and
+ * clubs & communities. Everything public is browsable as a guest.
+ */
 export function HomeScreen() {
   const { t } = useT();
-  const { area, setArea, isGuest } = useSession();
+  const { area, setArea, isGuest, user } = useSession();
   const { requireAuth } = useLoginGate();
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
+  const { width } = useWindowDimensions();
   const [sport, setSport] = useState<Sport | null>(null);
   const [areaOpen, setAreaOpen] = useState(false);
+
   const feed = useAsync(() => data.getHomeFeed(area), [area]);
+  const groups = useAsync(() => data.listGroups(area), [area]);
 
-  // Client-side sport filter over the feed.
-  const f = useMemo<HomeFeed | undefined>(() => {
-    if (feed.status !== 'success') return undefined;
-    if (!sport) return feed.data;
-    const d = feed.data;
-    return {
-      live: d.live.filter((m) => m.sport === sport),
-      upcomingTournaments: d.upcomingTournaments.filter((x) => x.sport === sport),
-      nearYou: d.nearYou.filter((x) => x.sport === sport),
-      highlights: d.highlights.filter((x) => x.sport === sport),
-      grounds: d.grounds.filter((g) => g.sports.includes(sport)),
-    };
-  }, [feed, sport]);
+  const live = useMemo<Match[]>(
+    () => (feed.status === 'success' ? feed.data.live.filter((m) => !sport || m.sport === sport) : []),
+    [feed, sport],
+  );
+  const upcoming = useMemo<Tournament[]>(
+    () => (feed.status === 'success' ? feed.data.upcomingTournaments.filter((x) => !sport || x.sport === sport) : []),
+    [feed, sport],
+  );
+  // "From ₹X" only when real fee data exists.
+  const minFee = useMemo(() => {
+    if (feed.status !== 'success') return null;
+    const fees = feed.data.upcomingTournaments.map((x) => x.entryFee).filter((f) => f > 0);
+    return fees.length ? Math.min(...fees) : null;
+  }, [feed]);
 
-  const go = (href: Href) => router.push(href);
-  const loading = feed.status === 'loading';
+  const firstName = user?.name.split(' ')[0];
+  const cardW = Math.round(width * 0.85);
+
+  const openMatch = useCallback((id: string) => router.push({ pathname: '/match/[id]', params: { id } }), []);
+  const openTournament = useCallback((id: string) => router.push({ pathname: '/tournament/[id]', params: { id } }), []);
+  const openGroup = useCallback((id: string) => router.push({ pathname: '/groups/[id]', params: { id } }), []);
+  const joinGroup = useCallback(
+    (id: string) => requireAuth('joinGroup', () => router.push({ pathname: '/groups/[id]', params: { id } })),
+    [requireAuth],
+  );
+  const organise = useCallback(() => requireAuth('createTournament', () => router.push('/organise')), [requireAuth]);
+
+  const renderChip: ListRenderItem<ChipItem> = useCallback(
+    ({ item }) => {
+      if (item.kind === 'directory')
+        return <SportChip label={t('home.allSports')} icon="grid" onPress={() => router.push('/sports')} accessibilityHint={t('home.allSportsHint')} />;
+      if (item.kind === 'all') return <SportChip label={t('home.allChip')} icon="apps" selected={!sport} onPress={() => setSport(null)} />;
+      const s = item.sport!;
+      return <SportChip label={t(`sports.${s}`)} sport={s} selected={sport === s} onPress={() => setSport(sport === s ? null : s)} />;
+    },
+    [sport, t],
+  );
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.grow}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={feed.reload} tintColor={colors.navy} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={false}
+            onRefresh={() => {
+              feed.reload();
+              groups.reload();
+            }}
+            tintColor={colors.onNavy}
+          />
+        }
       >
-        <Header
-          rounded
-          leading={
+        {/* ================= NAVY TOP ================= */}
+        <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
+          {/* 1. HEADER */}
+          <View style={styles.header}>
             <PressableScale
-              onPress={() => setAreaOpen(true)}
+              onPress={() =>
+                isGuest ? router.push({ pathname: '/auth/sign-in', params: { returnTo: '/(tabs)' } }) : router.push('/profile')
+              }
               accessibilityRole="button"
-              accessibilityLabel={`${t('home.location')}: ${area}, Ernakulam. ${t('home.chooseArea')}`}
-              style={styles.location}
+              accessibilityLabel={isGuest ? t('home.signInA11y') : t('home.accountA11y')}
+              style={[styles.avatar, !isGuest && styles.avatarUser]}
             >
-              <View style={styles.pin}>
-                <Ionicons name="location-sharp" size={16} color={colors.navy} />
-              </View>
-              <View style={styles.flexShrink}>
-                <Text variant="caption" color="onNavyMuted">
-                  {t('home.location')}
+              {isGuest ? (
+                <Ionicons name="person" size={20} color={colors.onNavy} />
+              ) : (
+                <Text variant="bodyStrong" color="onLime">
+                  {firstName?.[0] ?? '?'}
                 </Text>
-                <View style={styles.areaRow}>
-                  <Text variant="bodyStrong" color="onNavy" numberOfLines={1} style={styles.flexShrink}>
-                    {area}, Ernakulam
-                  </Text>
-                  <Ionicons name="chevron-down" size={16} color={colors.onNavy} />
-                </View>
-              </View>
+              )}
             </PressableScale>
-          }
-        >
+            <View style={styles.hello}>
+              <Text variant="bodyStrong" color="onNavy" numberOfLines={1} ellipsizeMode="tail">
+                <Text variant="bodyStrong" color="lime">
+                  {t('home.hello')}
+                </Text>{' '}
+                {isGuest ? t('home.guestName') : firstName}
+              </Text>
+              <PressableScale
+                onPress={() => setAreaOpen(true)}
+                accessibilityRole="button"
+                accessibilityLabel={t('home.changeArea', { area })}
+                style={styles.location}
+                hitSlop={8}
+              >
+                <Ionicons name="location-sharp" size={13} color={colors.onNavySecondary} />
+                <Text variant="bodyS" color="onNavySecondary" numberOfLines={1} ellipsizeMode="tail" style={styles.shrink}>
+                  {area}
+                </Text>
+                <Ionicons name="chevron-down" size={14} color={colors.onNavySecondary} />
+              </PressableScale>
+            </View>
+            <IconButton icon="search" label={t('home.search')} onPress={() => router.push('/search')} />
+            <IconButton icon="notifications-outline" label={t('home.notifications')} onPress={() => router.push('/notifications')} />
+          </View>
+
+          {/* 2. HERO */}
           <View style={styles.hero}>
-            <Text variant="displayL" color="onNavy">
-              {t('home.greeting')}
+            <Text variant="displayL" color="onNavy" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} accessibilityRole="header">
+              {t('home.title')}
             </Text>
             <Text variant="body" color="onNavySecondary">
-              {t('home.greetingSub', { area })}
+              {t('home.subtitle')}
             </Text>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipScroll}>
-            <Chip label={t('sports.all')} selected={!sport} onPress={() => setSport(null)} tone="onNavy" />
-            {CORE_SPORTS.map((s) => (
-              <Chip key={s} label={t(`sports.${s}`)} sport={s} selected={sport === s} onPress={() => setSport(sport === s ? null : s)} tone="onNavy" />
-            ))}
-            <PressableScale onPress={() => router.navigate('/(tabs)/explore')} accessibilityRole="link" style={styles.more} hitSlop={4}>
-              <Text variant="bodySStrong" color="lime">
-                {t('sports.more')}
-              </Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.lime} />
-            </PressableScale>
-          </ScrollView>
-        </Header>
 
-        {feed.status === 'error' && feed.offline && (
-          <View style={styles.offlineBanner} accessibilityRole="alert">
-            <Ionicons name="cloud-offline-outline" size={16} color={colors.warning} />
-            <Text variant="bodySStrong" color="warning" style={styles.flexShrink}>
-              {t('home.offlineBanner')}
-            </Text>
-          </View>
-        )}
+          {/* 3. SPORT CHIPS */}
+          <FlatList
+            data={CHIPS}
+            keyExtractor={(c) => c.key}
+            renderItem={renderChip}
+            extraData={sport}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+            style={styles.chipList}
+          />
 
-        {feed.status === 'error' ? (
-          <View style={styles.pad}>
-            <EmptyState
-              kind={feed.offline ? 'offline' : 'error'}
-              title={feed.offline ? t('home.offlineTitle') : t('home.errorTitle')}
-              body={feed.offline ? t('home.offlineBody') : t('home.errorBody')}
-              actionLabel={t('common.retry')}
-              onAction={feed.reload}
-            />
-          </View>
-        ) : (
-          <>
-            {/* LIVE NOW */}
-            <Section
-              title={t('home.liveNow')}
-              accessory={f && f.live.length > 0 ? <CountPill n={f.live.length} /> : null}
-              onSeeAll={() => go('/live')}
-            >
-              {loading ? (
-                <Rail>{[0, 1].map((i) => <ScoreSkeleton key={i} />)}</Rail>
-              ) : f && f.live.length > 0 ? (
-                <Rail>
-                  {f.live.map((m) => (
-                    <ScoreCard key={m.id} match={m} style={styles.scoreCard} onPress={() => go({ pathname: '/match/[id]', params: { id: m.id } })} />
-                  ))}
-                </Rail>
-              ) : (
-                <InlineEmpty icon="radio-outline" title={t('home.emptyLive')} body={t('home.emptyLiveBody')} />
-              )}
-            </Section>
-
-            {/* UPCOMING TOURNAMENTS */}
-            <Section title={t('home.upcoming')} onSeeAll={() => router.navigate('/(tabs)/tournaments')}>
-              {loading ? (
-                <Rail>{[0, 1].map((i) => <TournamentSkeleton key={i} />)}</Rail>
-              ) : f && f.upcomingTournaments.length > 0 ? (
-                <Rail>
-                  {f.upcomingTournaments.map((tr) => (
-                    <TournamentCard key={tr.id} tournament={tr} onPress={() => go({ pathname: '/tournament/[id]', params: { id: tr.id } })} />
-                  ))}
-                </Rail>
-              ) : (
-                <InlineEmpty icon="trophy-outline" title={t('home.emptyTournaments')} body={t('home.emptyTournamentsBody')} />
-              )}
-            </Section>
-
-            {/* NEAR YOU */}
-            <Section title={t('home.nearYou')}>
-              <View style={styles.list}>
-                {loading ? (
-                  [0, 1, 2].map((i) => <RowSkeleton key={i} />)
-                ) : f && f.nearYou.length > 0 ? (
-                  f.nearYou.map((tr) => (
-                    <TournamentCard
-                      key={tr.id}
-                      tournament={tr}
-                      variant="compact"
-                      distanceKm={groundById(tr.groundId)?.distanceKm}
-                      onPress={() => go({ pathname: '/tournament/[id]', params: { id: tr.id } })}
-                    />
-                  ))
-                ) : (
-                  <EmptyState
-                    icon="navigate-outline"
-                    title={t('home.emptyNear', { area })}
-                    body={t('home.emptyNearBody')}
-                    actionLabel={t('home.browseAll')}
-                    onAction={() => router.navigate('/(tabs)/tournaments')}
-                  />
-                )}
+          {/* 4. LIVE NOW (or Starting soon) */}
+          {feed.status === 'loading' ? (
+            <View style={styles.liveBlock}>
+              <SectionTitle title={t('home.liveNow')} onNavy />
+              <View style={styles.pad}>
+                <SkeletonGroup style={[styles.skelLive, { width: cardW }]}>
+                  <Skeleton tone="navy" width="55%" height={12} />
+                  <Skeleton tone="navy" width="80%" height={18} />
+                  <Skeleton tone="navy" width="70%" height={18} />
+                  <Skeleton tone="navy" width="45%" height={12} />
+                </SkeletonGroup>
               </View>
-            </Section>
-
-            {/* TOP HIGHLIGHTS */}
-            <Section title={t('home.highlights')} onSeeAll={() => go('/highlights')}>
-              {loading ? (
-                <Rail>{[0, 1, 2].map((i) => <ClipSkeleton key={i} />)}</Rail>
-              ) : f && f.highlights.length > 0 ? (
-                <Rail>
-                  {f.highlights.map((h) => (
-                    <HighlightThumb key={h.id} clip={h} onPress={() => go({ pathname: '/highlights', params: { start: h.id } })} />
-                  ))}
-                </Rail>
-              ) : (
-                <InlineEmpty icon="play-circle-outline" title={t('home.emptyHighlights')} body={t('home.emptyHighlightsBody')} />
-              )}
-            </Section>
-
-            {/* GROUNDS NEAR YOU */}
-            <Section title={t('home.grounds')} onSeeAll={() => router.navigate('/(tabs)/explore')}>
-              {loading ? (
-                <Rail>{[0, 1].map((i) => <TournamentSkeleton key={i} small />)}</Rail>
-              ) : f && f.grounds.length > 0 ? (
-                <Rail>
-                  {f.grounds.map((g) => (
-                    <GroundCard key={g.id} ground={g} onBook={() => requireAuth('bookGround')} onSave={() => requireAuth('save')} />
-                  ))}
-                </Rail>
-              ) : (
-                <InlineEmpty icon="map-outline" title={t('home.emptyGrounds')} body={t('home.emptyGroundsBody')} />
-              )}
-            </Section>
-          </>
-        )}
-
-        {/* CREATE ACCOUNT BANNER (guests only) */}
-        {isGuest && (
-          <View style={styles.pad}>
-            <Card tone="navy" style={styles.cta}>
-              <PitchBackdrop />
-              <View style={styles.ctaIcon}>
-                <Ionicons name="id-card" size={26} color={colors.navy} />
-              </View>
-              <Text variant="displayM" color="onNavy">
-                {t('home.ctaTitle')}
-              </Text>
-              <Text variant="body" color="onNavySecondary" style={styles.ctaBody}>
-                {t('home.ctaBody')}
-              </Text>
-              <Button
-                label={t('home.ctaButton')}
-                iconRight="arrow-forward"
-                onPress={() => router.push({ pathname: '/auth/create', params: { returnTo: '/(tabs)' } })}
+            </View>
+          ) : feed.status === 'error' ? (
+            <View style={styles.liveBlock}>
+              <SectionTitle title={t('home.liveNow')} onNavy />
+              <RetryRow label={feed.offline ? t('home.offlineBanner') : t('home.liveError')} onRetry={feed.reload} onNavy />
+            </View>
+          ) : live.length > 0 ? (
+            <View style={styles.liveBlock}>
+              <SectionTitle
+                title={t('home.liveNow')}
+                onNavy
+                leading={<LiveDot />}
+                accessory={
+                  <Text variant="bodyStrong" color="lime" accessibilityLabel={t('home.liveCountA11y', { n: live.length })}>
+                    {live.length === 1 ? t('home.liveCountOne') : t('home.liveCount', { n: live.length })}
+                  </Text>
+                }
               />
-            </Card>
+              <Carousel
+                items={live}
+                cardW={cardW}
+                keyOf={(m) => m.id}
+                render={(m) => <LiveMatchCard match={m} width={cardW} onPress={openMatch} />}
+              />
+            </View>
+          ) : upcoming.length > 0 ? (
+            <View style={styles.liveBlock}>
+              <SectionTitle title={t('home.startingSoon')} onNavy />
+              <Carousel
+                items={upcoming}
+                cardW={cardW}
+                keyOf={(x) => x.id}
+                render={(x) => <StartingSoonCard tournament={x} width={cardW} onPress={openTournament} />}
+              />
+            </View>
+          ) : null}
+        </View>
+
+        {/* ================= GREY SHEET ================= */}
+        <View style={[styles.sheet, { paddingBottom: tabSpace }]}>
+          {/* 5. ACTION CARDS (2 × 2) */}
+          <View style={styles.grid}>
+            <View style={styles.gridRow}>
+              <ActionCard
+                title={t('home.actionJoinTitle')}
+                description={t('home.actionJoinBody')}
+                icon="trophy"
+                badgeIcon="account-plus"
+                meta={minFee ? t('home.actionJoinMeta', { price: formatINR(minFee) }) : undefined}
+                onPress={() => router.navigate('/(tabs)/tournaments')}
+              />
+              <ActionCard
+                title={t('home.actionChallengeTitle')}
+                description={t('home.actionChallengeBody')}
+                icon="sword-cross"
+                badgeIcon="flash"
+                locked={isGuest}
+                lockedLabel={t('home.signInRequired')}
+                onPress={() => requireAuth('sendChallenge', () => router.push('/challenges'))}
+              />
+            </View>
+            <View style={styles.gridRow}>
+              <ActionCard
+                title={t('home.actionPlayersTitle')}
+                description={t('home.actionPlayersBody')}
+                icon="account-search"
+                badgeIcon="account-group"
+                onPress={() => router.push('/players')}
+              />
+              <ActionCard
+                title={t('home.actionOrganiseTitle')}
+                description={t('home.actionOrganiseBody')}
+                icon="clipboard-list-outline"
+                badgeIcon="tournament"
+                locked={isGuest}
+                lockedLabel={t('home.signInRequired')}
+                onPress={organise}
+              />
+            </View>
           </View>
-        )}
+
+          {/* 6. UPCOMING TOURNAMENTS */}
+          <View style={styles.section}>
+            <SectionTitle title={t('home.upcoming')} onSeeAll={() => router.navigate('/(tabs)/tournaments')} />
+            <View style={styles.list}>
+              {feed.status === 'loading' ? (
+                [0, 1, 2].map((i) => <RowSkeleton key={i} />)
+              ) : feed.status === 'error' ? (
+                <RetryRow label={t('home.sectionError')} onRetry={feed.reload} />
+              ) : upcoming.length > 0 ? (
+                upcoming.slice(0, MAX_ROWS).map((x) => <TournamentRow key={x.id} tournament={x} onPress={openTournament} />)
+              ) : (
+                <View style={styles.empty}>
+                  <Ionicons name="trophy-outline" size={24} color={colors.navy} />
+                  <Text variant="bodyStrong" align="center">
+                    {t('home.emptyTournaments', { area })}
+                  </Text>
+                  <Button label={t('home.organiseOne')} variant="secondary" size="sm" onPress={organise} style={styles.center} />
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* 7. CLUBS AND COMMUNITIES */}
+          <View style={styles.section}>
+            <SectionTitle title={t('home.clubs')} onSeeAll={() => router.push('/groups')} />
+            <View style={styles.list}>
+              {groups.status === 'loading' ? (
+                [0, 1, 2].map((i) => <RowSkeleton key={i} />)
+              ) : groups.status === 'error' ? (
+                <RetryRow label={t('home.sectionError')} onRetry={groups.reload} />
+              ) : groups.data.length > 0 ? (
+                groups.data.slice(0, MAX_ROWS).map((g) => <GroupRow key={g.id} group={g} onOpen={openGroup} onJoin={joinGroup} />)
+              ) : (
+                <PressableScale onPress={() => router.push('/groups')} accessibilityRole="button" style={styles.clubsBanner}>
+                  <View style={styles.flex}>
+                    <Text variant="h3" color="onLime">
+                      {t('home.exploreClubs')}
+                    </Text>
+                    <Text variant="bodyS" color="onLime">
+                      {t('home.exploreClubsBody')}
+                    </Text>
+                  </View>
+                  <Ionicons name="arrow-forward" size={22} color={colors.navy} />
+                </PressableScale>
+              )}
+            </View>
+          </View>
+        </View>
       </ScrollView>
 
       <BottomSheet visible={areaOpen} onClose={() => setAreaOpen(false)} title={t('home.chooseArea')}>
@@ -275,148 +356,190 @@ export function HomeScreen() {
   );
 }
 
-/* ---------- layout helpers ---------- */
+/* ---------------- pieces ---------------- */
 
-function Section({ title, onSeeAll, accessory, children }: { title: string; onSeeAll?: () => void; accessory?: ReactNode; children: ReactNode }) {
+function IconButton({ icon, label, onPress }: { icon: 'search' | 'notifications-outline'; label: string; onPress: () => void }) {
   return (
-    <View style={styles.section}>
-      <SectionHeader title={title} onSeeAll={onSeeAll} accessory={accessory} />
-      {children}
-    </View>
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.iconBtn}>
+      <Ionicons name={icon} size={22} color={colors.onNavy} />
+    </PressableScale>
   );
 }
 
-function Rail({ children }: { children: ReactNode }) {
+function SectionTitle({
+  title,
+  onNavy,
+  leading,
+  accessory,
+  onSeeAll,
+}: {
+  title: string;
+  onNavy?: boolean;
+  leading?: ReactNode;
+  accessory?: ReactNode;
+  onSeeAll?: () => void;
+}) {
+  const { t } = useT();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} decelerationRate="fast">
-      {children}
-    </ScrollView>
-  );
-}
-
-function InlineEmpty(props: { icon: 'radio-outline' | 'trophy-outline' | 'play-circle-outline' | 'map-outline'; title: string; body: string }) {
-  return (
-    <View style={styles.pad}>
-      <EmptyState icon={props.icon} title={props.title} body={props.body} />
-    </View>
-  );
-}
-
-function CountPill({ n }: { n: number }) {
-  return (
-    <View style={styles.count}>
-      <View style={styles.countDot} />
-      <Text variant="caption" color="onLime">
-        {n}
+    <View style={styles.sectionHead}>
+      {leading}
+      <Text variant="sectionTitle" color={onNavy ? 'onNavy' : 'text'} accessibilityRole="header" style={styles.shrink}>
+        {title}
       </Text>
+      {accessory}
+      <View style={styles.flex} />
+      {onSeeAll && (
+        <PressableScale onPress={onSeeAll} accessibilityRole="link" accessibilityLabel={`${t('common.seeAll')}: ${title}`} style={styles.seeAll} hitSlop={4}>
+          <Text variant="bodySStrong" color={onNavy ? 'lime' : 'navy'}>
+            {t('common.seeAll')}
+          </Text>
+        </PressableScale>
+      )}
     </View>
   );
 }
 
-/* ---------- skeletons ---------- */
-
-function ScoreSkeleton() {
+/** Peeking carousel: ~85% wide cards, snap per card, lime-pill page dots. */
+function Carousel<T>({ items, cardW, keyOf, render }: { items: T[]; cardW: number; keyOf: (x: T) => string; render: (x: T) => ReactNode }) {
+  const [page, setPage] = useState(0);
+  const step = cardW + CARD_GAP;
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const p = Math.min(items.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / step)));
+    if (p !== page) setPage(p);
+  };
   return (
-    <SkeletonGroup style={[styles.scoreCard, styles.skelNavy]}>
-      <Skeleton tone="navy" width="60%" height={12} />
-      <View style={styles.skelRow}>
-        <Skeleton tone="navy" width={30} height={30} r={15} />
-        <Skeleton tone="navy" width="50%" />
-        <Skeleton tone="navy" width={48} height={22} style={styles.mlAuto} />
-      </View>
-      <View style={styles.skelRow}>
-        <Skeleton tone="navy" width={30} height={30} r={15} />
-        <Skeleton tone="navy" width="44%" />
-        <Skeleton tone="navy" width={48} height={22} style={styles.mlAuto} />
-      </View>
-      <Skeleton tone="navy" width="70%" height={12} />
-    </SkeletonGroup>
+    <View>
+      <FlatList
+        data={items}
+        keyExtractor={keyOf}
+        renderItem={({ item }) => <>{render(item)}</>}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        contentContainerStyle={styles.carousel}
+        ItemSeparatorComponent={Gap}
+        style={{ height: LIVE_CARD_HEIGHT }}
+      />
+      {items.length > 1 && (
+        <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {items.map((x, i) => (
+            <View key={keyOf(x)} style={[styles.dot, i === page && styles.dotOn]} />
+          ))}
+        </View>
+      )}
+    </View>
   );
 }
 
-function TournamentSkeleton({ small }: { small?: boolean }) {
+const Gap = () => <View style={{ width: CARD_GAP }} />;
+
+function RetryRow({ label, onRetry, onNavy }: { label: string; onRetry: () => void; onNavy?: boolean }) {
+  const { t } = useT();
   return (
-    <SkeletonGroup style={[styles.skelCard, { width: small ? 236 : 272 }]}>
-      <Skeleton height={small ? 96 : 112} r={0} />
-      <View style={styles.skelBody}>
-        <Skeleton width="30%" height={10} />
-        <Skeleton width="85%" height={18} />
-        <Skeleton width="60%" height={12} />
-        <Skeleton width="70%" height={12} />
-      </View>
-    </SkeletonGroup>
+    <View style={[styles.retry, onNavy ? styles.retryNavy : styles.retryLight]} accessibilityRole="alert">
+      <Ionicons name="alert-circle-outline" size={18} color={onNavy ? colors.onNavySecondary : colors.danger} />
+      <Text variant="bodyS" color={onNavy ? 'onNavySecondary' : 'text'} style={styles.flex}>
+        {label}
+      </Text>
+      <PressableScale onPress={onRetry} accessibilityRole="button" style={styles.retryBtn} hitSlop={4}>
+        <Text variant="bodySStrong" color={onNavy ? 'lime' : 'navy'}>
+          {t('common.retry')}
+        </Text>
+      </PressableScale>
+    </View>
   );
 }
 
 function RowSkeleton() {
   return (
-    <SkeletonGroup style={[styles.skelCard, styles.skelRowCard]}>
-      <Skeleton width={64} height={64} r={radius.md} />
-      <View style={[styles.flex, styles.skelBody]}>
+    <SkeletonGroup style={styles.skelRow}>
+      <Skeleton width={52} height={52} r={radius.md} />
+      <View style={styles.skelBody}>
         <Skeleton width="75%" height={16} />
-        <Skeleton width="55%" height={12} />
-        <Skeleton width="40%" height={12} />
+        <Skeleton width="50%" height={12} />
       </View>
     </SkeletonGroup>
   );
 }
 
-function ClipSkeleton() {
-  return (
-    <SkeletonGroup style={styles.skelClip}>
-      <Skeleton width="100%" height="100%" r={radius.lg} />
-    </SkeletonGroup>
-  );
-}
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.navy },
   flex: { flex: 1 },
-  flexShrink: { flexShrink: 1 },
-  content: { paddingBottom: spacing.xxxl },
-  location: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touch.min, alignSelf: 'flex-start', maxWidth: '100%' },
-  pin: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  areaRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  hero: { marginTop: spacing.xl, gap: spacing.xs },
-  chipScroll: { marginTop: spacing.lg, marginHorizontal: -gutter },
-  chips: { paddingHorizontal: gutter, gap: spacing.sm, alignItems: 'center' },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: touch.min, paddingHorizontal: spacing.sm },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: gutter,
-    marginTop: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.warningTint,
-  },
-  pad: { paddingHorizontal: gutter, marginTop: spacing.xxl },
-  section: { marginTop: spacing.xxxl },
-  rail: { paddingHorizontal: gutter, gap: spacing.md, paddingBottom: spacing.sm, paddingTop: 2 },
-  list: { paddingHorizontal: gutter, gap: spacing.md },
-  scoreCard: { width: 300 },
-  count: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.lime,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    height: 22,
-  },
-  countDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.navy },
-  cta: { padding: spacing.xxl, gap: spacing.sm },
-  ctaIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.lime,
+  grow: { flexGrow: 1 },
+  shrink: { flexShrink: 1 },
+  center: { alignSelf: 'center' },
+  pad: { paddingHorizontal: gutter },
+  top: { backgroundColor: colors.navy, paddingBottom: spacing.xxl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: gutter },
+  avatar: {
+    width: touch.min,
+    height: touch.min,
+    borderRadius: touch.min / 2,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
   },
-  ctaBody: { marginBottom: spacing.md, maxWidth: 320 },
+  avatarUser: { backgroundColor: colors.lime },
+  hello: { flex: 1, minWidth: 0 },
+  location: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', maxWidth: '100%' },
+  iconBtn: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, alignItems: 'center', justifyContent: 'center' },
+  hero: { paddingHorizontal: gutter, marginTop: spacing.xl, gap: spacing.xs },
+  chipList: { marginTop: spacing.xl },
+  chips: { paddingHorizontal: gutter, gap: spacing.sm },
+  liveBlock: { marginTop: spacing.xxl },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: gutter, marginBottom: spacing.md, minHeight: touch.min },
+  seeAll: { minHeight: touch.min, justifyContent: 'center' },
+  carousel: { paddingHorizontal: gutter },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: spacing.md },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)' },
+  dotOn: { width: 18, backgroundColor: colors.lime },
+  skelLive: { height: LIVE_CARD_HEIGHT, borderRadius: radius.lg, backgroundColor: colors.navyRaised, padding: spacing.lg, justifyContent: 'space-between' },
+  sheet: {
+    flexGrow: 1,
+    backgroundColor: colors.sheet,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: spacing.xxl,
+  },
+  grid: { paddingHorizontal: gutter, gap: spacing.md },
+  gridRow: { flexDirection: 'row', gap: spacing.md },
+  section: { marginTop: spacing.xxxl },
+  list: { paddingHorizontal: gutter, gap: spacing.md },
+  empty: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.xl,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  clubsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.lime,
+  },
+  retry: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: gutter, paddingLeft: spacing.md, borderRadius: radius.md },
+  retryNavy: { backgroundColor: 'rgba(255,255,255,0.08)' },
+  retryLight: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, marginHorizontal: 0 },
+  retryBtn: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: spacing.md },
+  skelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+  },
+  skelBody: { flex: 1, gap: spacing.sm },
   areaList: { maxHeight: 420 },
   areaItem: {
     flexDirection: 'row',
@@ -426,11 +549,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.divider,
   },
-  skelNavy: { backgroundColor: colors.navy, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.md },
-  skelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  mlAuto: { marginLeft: 'auto' },
-  skelCard: { borderRadius: radius.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface },
-  skelBody: { padding: spacing.md, gap: spacing.sm },
-  skelRowCard: { flexDirection: 'row', alignItems: 'center', padding: spacing.md },
-  skelClip: { width: 148, height: 225 },
 });

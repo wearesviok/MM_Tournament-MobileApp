@@ -6,11 +6,12 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Header } from '@/components/ui/Header';
+import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
-import { colors, gutter, spacing } from '@/theme';
+import { colors, gutter, spacing, touch } from '@/theme';
 
 /** Profile tab. Guest: guest info + Sign In / Create Account. (Registered profile = screen 8.) */
 export function ProfileScreen() {
@@ -22,7 +23,23 @@ export function ProfileScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <Header title={t('tabs.profile')} />
+      <Header
+        leading={
+          <View style={styles.headRow}>
+            <PressableScale
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/passport'))}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              style={styles.back}
+            >
+              <Ionicons name="chevron-back" size={24} color={colors.onNavy} />
+            </PressableScale>
+            <Text variant="h2" color="onNavy" accessibilityRole="header">
+              {t('tabs.profile')}
+            </Text>
+          </View>
+        }
+      />
       <ScrollView contentContainerStyle={styles.content}>
         {isGuest ? (
           <>
@@ -94,6 +111,8 @@ function Row({ icon, color, text }: { icon: 'checkmark-circle' | 'lock-closed'; 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  back: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center', marginLeft: -12 },
   content: { padding: gutter, gap: spacing.md, paddingBottom: spacing.huge },
   guestHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginBottom: spacing.sm },
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },

@@ -17,10 +17,10 @@ export type ChipProps = {
   tone?: 'light' | 'onNavy';
 };
 
-/** Filter / selection chip. Selected = navy fill (lime is reserved for CTAs). */
+/** Filter / selection chip. Selected = lime fill + navy text; others = white with a light grey outline. */
 export function Chip({ label, selected, onPress, sport, icon, tone = 'light' }: ChipProps) {
   const onNavy = tone === 'onNavy';
-  const fg = selected ? (onNavy ? 'onLime' : 'onNavy') : onNavy ? 'onNavy' : 'text';
+  const fg = selected ? 'onLime' : onNavy ? 'onNavy' : 'text';
   return (
     <PressableScale
       onPress={onPress}
@@ -48,14 +48,14 @@ export function Chip({ label, selected, onPress, sport, icon, tone = 'light' }: 
 const styles = StyleSheet.create({
   base: {
     minHeight: 40,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: 1,
     justifyContent: 'center',
   },
   light: { backgroundColor: colors.surface, borderColor: colors.border },
   onNavy: { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.16)' },
-  selected: { backgroundColor: colors.navy, borderColor: colors.navy },
+  selected: { backgroundColor: colors.lime, borderColor: colors.lime },
   selectedOnNavy: { backgroundColor: colors.lime, borderColor: colors.lime },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 },
 });

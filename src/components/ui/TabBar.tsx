@@ -1,70 +1,101 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useT, type TKey } from '@/i18n';
-import { colors, radius, spacing, touch } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 import { Text } from './Text';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-/** Route name → label key + icons. Same five tabs for guests and registered users. */
+/** Route name → label + icons. Same five tabs for guests and signed-in users. */
 export const TABS: Record<string, { label: TKey; icon: IconName; iconActive: IconName }> = {
   index: { label: 'tabs.home', icon: 'home-outline', iconActive: 'home' },
   tournaments: { label: 'tabs.tournaments', icon: 'trophy-outline', iconActive: 'trophy' },
-  explore: { label: 'tabs.explore', icon: 'compass-outline', iconActive: 'compass' },
+  highlights: { label: 'tabs.highlights', icon: 'play-circle-outline', iconActive: 'play-circle' },
+  teams: { label: 'tabs.teams', icon: 'people-outline', iconActive: 'people' },
   passport: { label: 'tabs.passport', icon: 'id-card-outline', iconActive: 'id-card' },
-  profile: { label: 'tabs.profile', icon: 'person-circle-outline', iconActive: 'person-circle' },
 };
 
-/** Navy bottom navigation. Active tab = lime icon, label and indicator. */
+export const TAB_BAR_HEIGHT = 64;
+const SIDE_MARGIN = 16;
+const BOTTOM_GAP = 8;
+
+/**
+ * Space a tab screen must leave at the bottom of its scroll content so the
+ * floating bar never hides anything: bar + gap + safe-area inset + breathing room.
+ */
+export function useTabBarSpace(): number {
+  const { bottom } = useSafeAreaInsets();
+  return TAB_BAR_HEIGHT + BOTTOM_GAP + Math.max(bottom, BOTTOM_GAP) + spacing.lg;
+}
+
+/**
+ * Floating navy pill navigation (16 pt side margins, above the bottom safe
+ * area). Equal-width tabs, icon + label always. Active = lime, inactive = white.
+ * Tab screens stay mounted, so each keeps its own scroll position.
+ */
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { t } = useT();
+  // Narrow phones (< 380 pt): slightly smaller labels so "Tournaments" fits on
+  // every platform (web ignores adjustsFontSizeToFit).
+  const compact = width < 380;
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]} accessibilityRole="tablist">
-      {state.routes.map((route, index) => {
-        const cfg = TABS[route.name];
-        if (!cfg) return null;
-        const focused = state.index === index;
-        const label = t(cfg.label);
-        const onPress = () => {
-          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-        };
-        return (
-          <Pressable
-            key={route.key}
-            onPress={onPress}
-            onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: focused }}
-            accessibilityLabel={label}
-            style={styles.item}
-          >
-            <View style={[styles.indicator, focused && styles.indicatorOn]} />
-            <Ionicons name={focused ? cfg.iconActive : cfg.icon} size={24} color={focused ? colors.lime : colors.onNavyMuted} />
-            <Text variant="tab" color={focused ? 'lime' : 'onNavyMuted'} numberOfLines={1}>
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(bottom, BOTTOM_GAP) + BOTTOM_GAP }]}>
+      <View style={styles.pill} accessibilityRole="tablist">
+        {state.routes.map((route, index) => {
+          const cfg = TABS[route.name];
+          if (!cfg) return null;
+          const focused = state.index === index;
+          const label = t(cfg.label);
+          const onPress = () => {
+            if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+            const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+          };
+          return (
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={label}
+              style={styles.item}
+            >
+              <Ionicons name={focused ? cfg.iconActive : cfg.icon} size={22} color={focused ? colors.lime : colors.onNavy} />
+              <Text
+                variant="tab"
+                color={focused ? 'lime' : 'onNavy'}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={compact && styles.compactLabel}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  wrap: { position: 'absolute', left: SIDE_MARGIN, right: SIDE_MARGIN },
+  pill: {
     flexDirection: 'row',
+    height: TAB_BAR_HEIGHT,
+    borderRadius: radius.pill,
     backgroundColor: colors.navy,
-    paddingTop: 2,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    boxShadow: '0px -4px 20px rgba(7,27,73,0.18)',
+    paddingHorizontal: spacing.xs,
+    boxShadow: '0px 8px 24px rgba(7,27,73,0.28)',
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: touch.min + 12, gap: 2, paddingTop: 6 },
-  indicator: { position: 'absolute', top: 0, width: 28, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
-  indicatorOn: { backgroundColor: colors.lime },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  compactLabel: { fontSize: 10, letterSpacing: 0 },
 });

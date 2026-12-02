@@ -59,31 +59,52 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 | Sign In | ✅ | → `/auth/sign-in?returnTo=/(tabs)` |
 | Continue as Guest | ✅ | sets `hasOnboarded`, guest mode → `/(tabs)` |
 
-## 2 · Home Dashboard ✅
+## 2 · Home ✅ (tournament-first)
 - **Route**: `/(tabs)` (index) → `src/screens/HomeScreen.tsx`
-- **Data**: `data.getHomeFeed(area)` → `{ live, upcomingTournaments, nearYou, highlights, grounds }`
-- **Header**: area picker (bottom sheet, 10 Ernakulam areas) and the **Guest** chip.
-- **Sport chips**: All, Cricket, Football, Badminton, Pickleball, plus "More sports" → Explore. Chips filter the feed client-side.
-- **Sections**: Live now (horizontal ScoreCards) · Upcoming tournaments · Near you (compact list with distance) · Top highlights (9:16 thumbs) · Grounds near you · "Create your free account" banner (guests only).
+- **Data**:
+  - `data.getHomeFeed(area)` → `live`, `upcomingTournaments`
+  - `data.listGroups(area)` → clubs. **No endpoint yet:** in `__DEV__` it returns flagged `isSample` records, shown with a "Sample" tag. Production returns `[]`.
+- **Layout**
+  - **Navy top:**
+    - Header: avatar, "Hello Guest" or the user's first name, and an area picker. Search and Notifications buttons on the right.
+    - Hero: "Find your game" plus a subtitle.
+    - Sport chips: All, Cricket, Football, Badminton, Pickleball, Basketball, Cycling, then "All sports" → `/sports`.
+    - **Live now**: a peeking carousel of 150 pt cards (85% width) with dots.
+  - **Grey sheet:**
+    - Four action cards
+    - Upcoming tournaments (max 3)
+    - Clubs and communities (max 3)
+- **Sport chips** filter Live now and Upcoming tournaments.
+- **Live now**
+  - Hidden when nothing is live. It falls back to a "Starting soon" carousel of upcoming tournaments, and hides entirely if that is empty too.
+  - Loading shows 1 skeleton card; an error shows a compact retry row.
 - **States**
-  - *Loading*: section skeletons (navy for score cards).
-  - *Empty*: an inline empty state for each section. "Near you" offers "Browse tournaments".
-  - *Error*: full-width error card with "Try again".
-  - *Offline*: amber banner plus an offline card with "Try again".
-  - Pull to refresh.
+  - Upcoming tournaments: skeletons, empty ("No upcoming tournaments near {area} yet" + gated "Organise one"), and retry.
+  - Clubs: skeletons, empty (lime "Explore clubs and communities" banner), and retry.
+  - Preview with `?state=nolive` (Starting soon), `loading`, `empty`, `error` or `offline`.
 
-| Action | Guest | Login-required |
-|---|---|---|
-| Change area | ✅ | |
-| Open match / tournament / highlight | ✅ | |
-| Book ground | | 🔒 `bookGround` |
-| Save ground | | 🔒 `save` |
-| Create free account (banner) | ✅ | → `/auth/create` |
+| Action | Guest | Login-required | Goes to |
+|---|---|---|---|
+| Change area | ✅ | | area sheet |
+| Search / Notifications | ✅ | | `/search`, `/notifications` 🟡 |
+| Sport chip / All sports | ✅ | | filter / `/sports` 🟡 |
+| Live card | ✅ | | `/match/[id]` |
+| Join tournament card | ✅ | | Tournaments tab |
+| Challenge card | | 🔒 `sendChallenge` | `/challenges` 🟡 |
+| Find players card | ✅ | | `/players` 🟡 |
+| Organise tournament card / "Organise one" | | 🔒 `createTournament` | `/organise` 🟡 |
+| Tournament row / See all | ✅ | | `/tournament/[id]` / Tournaments tab |
+| Club row / See all | ✅ | | `/groups/[id]` / `/groups` 🟡 |
+| Join club | | 🔒 `joinGroup` | `/groups/[id]` |
 
-## Tabs: Tournaments 🟡 · Explore 🟡 · Passport ✅ (guest) · Profile ✅ (guest)
-- **Routes**: `/(tabs)/tournaments`, `/(tabs)/explore`, `/(tabs)/passport`, `/(tabs)/profile`
-- **Passport (guest)**: "Build your Sports Passport" prompt → Create Account / Sign In (returns to Passport).
-- **Profile (guest)**: guest info, Sign In / Create Account, a "you can / sign in to" list, and Preview states (design only).
+**Resume after login**: `requireAuth(action, onAllowed)` keeps `onAllowed` as the pending intent. After sign-in, the user returns to the original screen and the intent runs. For example, Organise → sign in → lands on `/organise`.
+
+## Tabs (floating pill): Home ✅ · Tournaments 🟡 · Highlights 🟡 · Teams 🟡 · Passport ✅ (guest)
+- **Routes**: `/(tabs)/index`, `/(tabs)/tournaments`, `/(tabs)/highlights`, `/(tabs)/teams`, `/(tabs)/passport`
+- **Bar**: 64 pt navy pill with 16 pt side margins, sitting above the bottom safe area. Tab screens pad their content with `useTabBarSpace()`.
+- **Passport**
+  - Guest: the "Build your Sports Passport" prompt.
+  - Signed in: links to **Profile and settings** (`/profile`). There is no Profile tab.
 
 ## 3 · Live Scores 🟡 · Match Centre 🟡
 - **Routes**: `/live`, `/match/[id]`

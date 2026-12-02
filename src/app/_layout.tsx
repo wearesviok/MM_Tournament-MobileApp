@@ -1,7 +1,6 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as NativeSplash from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FontsReadyContext, FontsSettledContext } from '@/state/fontsReady';
 import { LoginGateProvider } from '@/state/loginGate';
@@ -15,10 +14,7 @@ NativeSplash.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
   const [loaded, error] = useFonts(fontAssets);
   // Font loading must never block the app: treat failure as "ready" with system fonts.
-  const [fontsSettled, setFontsSettled] = useState(false);
-  useEffect(() => {
-    if (loaded || error) setFontsSettled(true);
-  }, [loaded, error]);
+  const fontsSettled = loaded || !!error;
 
   return (
     <SafeAreaProvider>

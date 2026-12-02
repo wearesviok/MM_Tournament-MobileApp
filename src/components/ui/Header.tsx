@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
 import { colors, gutter, radius, spacing, touch } from '@/theme';
-import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
 export type HeaderProps = {

@@ -11,7 +11,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import Svg, { G, Path } from 'react-native-svg';
 import { LOGO_ASPECT, LOGO_PATH, LOGO_VIEWBOX, LOGO_W } from '@/components/brand/logoPaths';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';

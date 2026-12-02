@@ -24,6 +24,7 @@ export const palette = {
   slate300: '#A9B1C5',
   slate200: '#DCE1EC',
   slate100: '#EDF0F6',
+  grey50: '#F3F5F7', // brand Light Grey
 
   red600: '#C8283A', // 5.6:1 on white
   red50: '#FDEDEF',
@@ -39,6 +40,8 @@ export const colors = {
   surface: palette.white,
   surfaceSunken: palette.navy50,
   surfaceMuted: palette.slate100,
+  /** Light grey sheet behind Home's lower sections. */
+  sheet: palette.grey50,
 
   // brand (30%)
   navy: palette.navy900,
@@ -68,6 +71,8 @@ export const colors = {
   divider: palette.slate100,
 
   danger: palette.red600,
+  /** Red LIVE badge / pulsing dot on Home's live cards (white text: 5.6:1). */
+  live: palette.red600,
   dangerTint: palette.red50,
   success: palette.green600,
   successTint: palette.green50,

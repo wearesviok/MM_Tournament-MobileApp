@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Header } from '@/components/ui/Header';
+import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
@@ -16,13 +17,14 @@ export function PassportScreen() {
   const { t, dict } = useT();
   const { isGuest } = useSession();
   const pathname = usePathname();
+  const tabSpace = useTabBarSpace();
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
       <Header title={t('tabs.passport')} />
       {isGuest ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: tabSpace }]}>
           <View style={styles.art}>
             <PitchBackdrop />
             <PassportArt />
@@ -45,7 +47,11 @@ export function PassportScreen() {
           <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/auth/sign-in', params: { returnTo: pathname } })} />
         </ScrollView>
       ) : (
-        <EmptyState size="screen" icon="id-card-outline" title={t('placeholder.comingSoon')} body={t('placeholder.body')} />
+        <View style={[styles.flex, { paddingBottom: tabSpace }]}>
+          <EmptyState size="screen" icon="id-card-outline" title={t('placeholder.comingSoon')} body={t('placeholder.body')} />
+          {/* Profile and settings live inside Passport (no Profile tab). */}
+          <Button label={t('passportGuest.profileSettings')} variant="secondary" icon="settings-outline" onPress={() => router.push('/profile')} style={styles.center} />
+        </View>
       )}
     </View>
   );
@@ -58,4 +64,5 @@ const styles = StyleSheet.create({
   points: { gap: spacing.sm, marginVertical: spacing.sm },
   point: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   flex: { flex: 1 },
+  center: { alignSelf: 'center' },
 });

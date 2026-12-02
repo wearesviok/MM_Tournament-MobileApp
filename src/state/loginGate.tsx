@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -15,8 +15,9 @@ export type GateAction = keyof typeof en.gate;
 
 type Gate = {
   /**
-   * Run `action` if signed in; otherwise show the contextual Login Required
-   * sheet. After fake sign-in the user returns to the current screen.
+   * Run `onAllowed` if signed in. Otherwise show the contextual Login Required
+   * sheet, remember `onAllowed` as the pending intent, and RESUME it once the
+   * user has signed in (after returning to the screen they started from).
    */
   requireAuth: (action: GateAction, onAllowed?: () => void) => void;
 };
@@ -35,6 +36,9 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
   talentId: 'sparkles',
   liveScoring: 'stopwatch',
   dashboard: 'grid',
+  createTournament: 'clipboard',
+  sendChallenge: 'flash',
+  joinGroup: 'people-circle',
 };
 
 export function LoginGateProvider({ children }: { children: ReactNode }) {
@@ -44,6 +48,18 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
   const [action, setAction] = useState<GateAction | null>(null);
   const [visible, setVisible] = useState(false);
   const returnTo = useRef('/');
+  /** Intended action to resume after a successful sign-in. */
+  const pending = useRef<(() => void) | null>(null);
+
+  // Resume the intended action once the guest becomes signed in. The short
+  // delay lets the auth modal dismiss back to `returnTo` first.
+  useEffect(() => {
+    if (isGuest || !pending.current) return;
+    const run = pending.current;
+    pending.current = null;
+    const id = setTimeout(run, 400);
+    return () => clearTimeout(id);
+  }, [isGuest]);
 
   const requireAuth = useCallback(
     (a: GateAction, onAllowed?: () => void) => {
@@ -52,6 +68,7 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
         return;
       }
       returnTo.current = pathname;
+      pending.current = onAllowed ?? null;
       setAction(a);
       setVisible(true);
     },
@@ -68,7 +85,11 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <BottomSheet visible={visible} onClose={() => setVisible(false)} hideClose accessibilityLabel={action ? t(`gate.${action}.title`) : undefined}>
+      <BottomSheet visible={visible} onClose={() => {
+          pending.current = null;
+          setVisible(false);
+        }}
+        hideClose accessibilityLabel={action ? t(`gate.${action}.title`) : undefined}>
         {action && (
           <View style={styles.body}>
             <View style={styles.icon}>
@@ -83,7 +104,15 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
             <View style={styles.actions}>
               <Button label={t('auth.createAccount')} onPress={() => go('/auth/create')} fullWidth />
               <Button label={t('auth.signIn')} onPress={() => go('/auth/sign-in')} variant="secondary" fullWidth />
-              <Button label={t('auth.continueGuest')} onPress={() => setVisible(false)} variant="ghost" style={styles.ghost} />
+              <Button
+                label={t('auth.continueGuest')}
+                onPress={() => {
+                  pending.current = null;
+                  setVisible(false);
+                }}
+                variant="ghost"
+                style={styles.ghost}
+              />
             </View>
           </View>
         )}

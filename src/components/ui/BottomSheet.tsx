@@ -32,10 +32,11 @@ export function BottomSheet({ visible, onClose, children, title, hideClose, acce
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
   const p = useSharedValue(0);
+  // Mount as soon as it becomes visible (during render, not in an effect).
+  if (visible && !mounted) setMounted(true);
 
   useEffect(() => {
     if (visible) {
-      setMounted(true);
       p.value = withTiming(1, { duration: motion.slow, easing: Easing.out(Easing.cubic) });
     } else if (mounted) {
       p.value = withTiming(0, { duration: motion.base, easing: Easing.in(Easing.cubic) }, (done) => {

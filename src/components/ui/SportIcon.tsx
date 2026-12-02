@@ -14,6 +14,7 @@ export const SPORT_ICON: Record<Sport, MCIName> = {
   volleyball: 'volleyball',
   swimming: 'swim',
   athletics: 'run',
+  cycling: 'bike',
 };
 
 export function SportIcon({ sport, size = 18, color = 'text' }: { sport: Sport; size?: number; color?: ColorToken }) {

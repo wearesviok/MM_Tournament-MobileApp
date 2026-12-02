@@ -13,7 +13,8 @@ export type Sport =
   | 'basketball'
   | 'volleyball'
   | 'swimming'
-  | 'athletics';
+  | 'athletics'
+  | 'cycling';
 
 /** The four sports with tournaments in phase 1. */
 export const CORE_SPORTS = ['cricket', 'football', 'badminton', 'pickleball'] as const satisfies readonly Sport[];
@@ -62,6 +63,8 @@ export type Team = {
 export type Tournament = {
   id: string;
   name: string;
+  /** Shorter display name for one-line places (score cards). */
+  shortName?: string;
   sport: Sport;
   format: TournamentFormat;
   startDate: string; // ISO date
@@ -169,6 +172,21 @@ export type PublicPlayer = {
   sports: { sport: Sport; position?: string }[];
   verified: boolean;
   stats: { matches: number; tournaments: number; awards: number };
+};
+
+/** A club or community group. */
+export type Group = {
+  id: string;
+  name: string;
+  sport: Sport;
+  area: Area;
+  members: number;
+  /** `restricted` groups need approval (and login) to join. */
+  membership: 'open' | 'restricted';
+  /** True when the signed-in user already belongs (always false for guests). */
+  isMember: boolean;
+  /** DEV-only sample record: shows a "Sample" tag and is never served in production. */
+  isSample?: boolean;
 };
 
 export type HomeFeed = {
