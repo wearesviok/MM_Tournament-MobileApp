@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
 import { G, Path } from 'react-native-svg';
-import { clamp01, easeInOutCubic, SPLASH_COLORS, STREAK_FRACTION, T } from './timeline';
+import { clamp01, easeInOutSine, SPLASH_COLORS, STREAK_FRACTION, T } from './timeline';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -20,7 +20,7 @@ type Props = {
 /**
  * A glowing lime comet travelling along `d`:
  * soft wide glow + medium glow + bright narrow core at the head, leaving a
- * faint lime trail that fades out over 0.6 s after the phase ends.
+ * faint lime trail that fades out over T.trailFade after the phase ends.
  * The head runs past the end by one streak length so it "drains" into the
  * meeting point instead of popping out.
  */
@@ -33,7 +33,7 @@ export const Streak = memo(function Streak({ d, length, t, start, end, ease = 'i
   const head = (time: number) => {
     'worklet';
     const raw = clamp01((time - start) / (end - start));
-    const p = ease === 'inOut' ? easeInOutCubic(raw) : raw;
+    const p = ease === 'inOut' ? easeInOutSine(raw) : raw;
     return p * (length + s);
   };
   const visible = (time: number) => {

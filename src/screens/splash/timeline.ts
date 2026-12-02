@@ -4,24 +4,25 @@
  */
 export const T = {
   // 1. boundary streaks: halfway-line ends → top/bottom centre
-  boundary: { start: 0, end: 1200 },
-  // 2. penalty boxes flash
-  flash: { start: 1200, peak: 1320, low: 1650, end: 2100 },
+  boundary: { start: 0, end: 1800 },
+  // 2. penalty boxes flash: up to 90%, down to 15%, then off
+  flash: { start: 1800, peak: 1980, low: 2480, end: 3000 },
   // 3. halfway-line streaks: touchlines → centre circle
-  halfway: { start: 1275, end: 1950 },
+  halfway: { start: 1900, end: 2900 },
   // 4. centre-circle streak (ease-in-out), lands on the loader ring
-  circle: { start: 1950, end: 2850 },
-  status: { start: 1950, end: 2250 },
+  circle: { start: 2900, end: 4200 },
+  status: { start: 2900, end: 3350 },
   // 5. logo pulse
-  pulse: { start: 2250, mid: 2475, end: 2700 },
+  pulse: { start: 3300, mid: 3650, end: 4000 },
   // logo glides from the native-splash position; tagline/loader fade in
   intro: { logoEnd: 500, taglineStart: 200, taglineEnd: 700, loaderStart: 300, loaderEnd: 800 },
-  ringLand: { start: 2700, end: 2850 },
+  ringLand: { start: 4000, end: 4200 },
   /** 6. trails fade out over this long after each phase. */
-  trailFade: 600,
-  TOTAL: 2850,
+  trailFade: 800,
+  /** Circle streak touches the ring → white fade starts. */
+  TOTAL: 4200,
   /** Hold the final frame (athlete looping) up to this long in total, then continue anyway. */
-  MAX_HOLD: 5000,
+  MAX_HOLD: 6000,
   REDUCED_MOTION_HOLD: 3500,
   EXIT_FADE: 300,
 } as const;
@@ -46,6 +47,12 @@ export function clamp01(x: number) {
 export function progress(t: number, start: number, end: number) {
   'worklet';
   return clamp01((t - start) / (end - start));
+}
+
+/** Smooth ease-in-out used by the streaks (gentler shoulders than cubic). */
+export function easeInOutSine(x: number) {
+  'worklet';
+  return -(Math.cos(Math.PI * x) - 1) / 2;
 }
 
 export function easeInOutCubic(x: number) {

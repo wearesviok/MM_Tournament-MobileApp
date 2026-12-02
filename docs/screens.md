@@ -29,12 +29,23 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 ## 0 · Splash ✅
 - **Route**: `/` (`src/app/index.tsx`) → `src/screens/SplashScreen.tsx`
 - **Native splash**: `#071B49` with `assets/splash-logo.png` at 140 px (`app.json` → `expo-splash-screen`). It is hidden in the animated splash's `onLayout`, so there's no white flash.
-- **Timeline**: `src/screens/splash/timeline.ts`. One UI-thread clock drives everything: boundary streaks 0–1.2 s, box flash 1.2–2.1 s, halfway streaks 1.275–1.95 s, circle streak 1.95–2.85 s, logo pulse 2.25–2.7 s, and trails that fade over 0.6 s.
+- **Timeline**: `src/screens/splash/timeline.ts`. One UI-thread clock drives everything, and the streaks use sine ease-in-out:
+  - boundary streaks 0–1.8 s
+  - penalty-box flash 1.8–3.0 s
+  - halfway streaks 1.9–2.9 s
+  - circle streak 2.9–4.2 s
+  - logo pulse 3.3–4.0 s
+  - trails fade over 0.8 s
+- **Athlete loader**: `src/screens/splash/athletePoses.ts` + `AthleteLoader.tsx`.
+  - A joint skeleton (head, shoulders, elbows, hands, hips, knees, feet) loops cricket bowling → football kick → badminton jump smash → cycling.
+  - Each action takes 1.1–1.2 s and uses keyframes with per-segment easing (anticipation, then follow-through).
+  - Between sports, the joints morph over 350 ms (ease-in-out), and the props (ball, football, racket + shuttle, bike) fade and scale.
 - **States**
-  - *Normal*: plays the animation, then fades to white in 300 ms. Goes to `/welcome` on first launch, otherwise to `/(tabs)`.
-  - *Still loading at 2.85 s* (fonts or saved session): holds the final frame with the athlete loop running.
-  - *Hard cap*: continues at **5 s** regardless (offline-safe, never hangs).
-  - *Reduce Motion*: shows the still final frame for 3.5 s, then the same white fade.
+  - *Normal*: plays the animation. The 300 ms white fade starts when the circle streak lands on the ring (4.2 s), then goes to `/welcome` on first launch, otherwise to `/(tabs)`.
+  - *Still loading at 4.2 s* (fonts or saved session): holds the final frame with the athlete looping.
+  - *Hard cap*: continues at **6 s** regardless (offline-safe).
+  - *Reduce Motion*: shows a still frame (cricket delivery pose) for 3.5 s, then the same white fade.
+  - *Design preview*: `/?splashHold` on web simulates a slow load to see the whole loop.
 - **Actions**: none.
 
 ## 1 · Welcome / Onboarding ✅

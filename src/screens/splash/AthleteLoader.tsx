@@ -3,176 +3,259 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedProps,
+  useDerivedValue,
   useSharedValue,
   withRepeat,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, G, Path } from 'react-native-svg';
-import { clamp01, progress, SPLASH_COLORS, T } from './timeline';
+import Svg, { Circle, ClipPath, Defs, G, Path } from 'react-native-svg';
+import { A, BIKE, FLAT, J, LOOP_MS, POSE_LEN, STILL_POSE, STILL_SPORT, TRACKS, TRANSITION_MS } from './athletePoses';
+import { progress, SPLASH_COLORS, T } from './timeline';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-/* ------------------------------------------------------------------ */
-/* Stick-figure poses. Each sport has frame A and B; the figure swings */
-/* A → B → A once per sport, then crossfades to the next sport.        */
-/* Coordinates are in a 100×100 box.                                   */
-/* ------------------------------------------------------------------ */
+const N_SPORTS = TRACKS.length;
+const BODY_STROKE = 5;
+const HEAD_R = 5.5;
+const NECK_GAP = 9 - HEAD_R; // neck line stops at the head circle
 
-// Joint order: head, neck, hip, lElbow, lHand, rElbow, rHand, lKnee, lFoot, rKnee, rFoot, propTip, ball
-type Frame = readonly number[]; // flat [x,y] × 13
-const J = 13;
+/* ------------------------- UI-thread sampling ------------------------- */
 
-// prop kinds: 0 none, 1 bat (line from rHand to tip), 2 racket (line + head ring), 3 water
-const SPORTS: readonly { a: Frame; b: Frame; prop: 0 | 1 | 2 | 3; ball: boolean }[] = [
-  // cricket: backlift → drive
-  {
-    a: [46, 20, 47, 29, 50, 53, 53, 37, 58, 25, 60, 35, 59, 26, 44, 68, 40, 85, 57, 68, 62, 85, 70, 9, 88, 60],
-    b: [44, 21, 46, 30, 50, 54, 44, 41, 40, 51, 47, 43, 41, 50, 44, 68, 38, 85, 58, 68, 64, 85, 26, 66, 52, 60],
-    prop: 1,
-    ball: true,
-  },
-  // football: wind-up → strike
-  {
-    a: [48, 18, 48, 27, 50, 51, 40, 37, 33, 45, 58, 35, 66, 29, 46, 67, 44, 85, 58, 64, 67, 75, 0, 0, 69, 83],
-    b: [50, 18, 50, 27, 50, 51, 40, 33, 31, 29, 58, 39, 63, 49, 47, 67, 45, 85, 60, 62, 76, 60, 0, 0, 86, 68],
-    prop: 0,
-    ball: true,
-  },
-  // basketball: dribble up → down
-  {
-    a: [50, 19, 50, 28, 50, 53, 42, 39, 38, 49, 58, 39, 65, 50, 44, 69, 41, 86, 56, 69, 60, 86, 0, 0, 67, 58],
-    b: [50, 21, 50, 30, 50, 56, 42, 41, 38, 51, 58, 42, 65, 56, 44, 71, 41, 86, 56, 71, 60, 86, 0, 0, 67, 83],
-    prop: 0,
-    ball: true,
-  },
-  // badminton: reach → smash
-  {
-    a: [50, 21, 50, 30, 50, 54, 43, 23, 39, 14, 58, 25, 62, 31, 45, 70, 42, 86, 56, 69, 61, 86, 66, 13, 74, 6],
-    b: [50, 22, 50, 31, 50, 55, 42, 38, 39, 46, 57, 31, 62, 40, 45, 70, 42, 86, 56, 69, 61, 86, 74, 32, 84, 34],
-    prop: 2,
-    ball: true,
-  },
-  // swimming (freestyle, facing left): stroke ↔ stroke
-  {
-    a: [22, 52, 29, 54, 58, 56, 34, 45, 20, 47, 43, 62, 55, 64, 70, 55, 83, 52, 70, 58, 83, 62, 0, 0, 0, 0],
-    b: [22, 53, 29, 55, 58, 56, 43, 62, 55, 64, 34, 45, 20, 47, 70, 57, 83, 61, 70, 56, 83, 52, 0, 0, 0, 0],
-    prop: 3,
-    ball: false,
-  },
-];
-
-const FLAT_A = SPORTS.flatMap((s) => s.a);
-const FLAT_B = SPORTS.flatMap((s) => s.b);
-const PROPS = SPORTS.map((s) => s.prop);
-const BALLS = SPORTS.map((s) => (s.ball ? 1 : 0));
-const N = SPORTS.length;
-const SEGMENT_MS = 900;
-const FADE_MS = 140;
-const WATER = 'M8 70 Q16 66 24 70 T40 70 T56 70 T72 70 T88 70';
-
-function joint(i: number, k: number, f: number, sport: number) {
+function ease(kind: number, x: number) {
   'worklet';
-  const base = sport * J * 2 + k * 2;
-  const ax = FLAT_A[base]!;
-  const ay = FLAT_A[base + 1]!;
-  const bx = FLAT_B[base]!;
-  const by = FLAT_B[base + 1]!;
-  return i === 0 ? ax + (bx - ax) * f : ay + (by - ay) * f;
+  if (kind === 1) return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; // in-out
+  if (kind === 2) return x * x * x; // in: slow wind-up, snaps into the action
+  if (kind === 3) return 1 - Math.pow(1 - x, 3); // out: follow-through
+  return x;
 }
 
-/** Shared phase info for the current loop time. */
-function phase(loop: number, still: boolean) {
+/** Pose of sport `s` at normalised action time `p` (0..1). */
+function sampleTrack(s: number, p: number): number[] {
   'worklet';
-  if (still) return { sport: 0, f: 0, alpha: 1 };
-  const total = N * SEGMENT_MS;
-  const local = loop % total;
-  const sport = Math.floor(local / SEGMENT_MS) % N;
-  const p = (local - sport * SEGMENT_MS) / SEGMENT_MS;
-  const f = 0.5 - 0.5 * Math.cos(p * Math.PI * 2); // A → B → A
-  const edge = Math.min(local - sport * SEGMENT_MS, (sport + 1) * SEGMENT_MS - local);
-  return { sport, f, alpha: clamp01(edge / FADE_MS) };
+  const start = FLAT.frameStart[s]!;
+  const count = FLAT.frameCount[s]!;
+  let k = 0;
+  while (k < count - 2 && p >= FLAT.times[start + k + 1]!) k++;
+  const t0 = FLAT.times[start + k]!;
+  const t1 = FLAT.times[start + k + 1]!;
+  const u = ease(FLAT.eases[start + k + 1]!, Math.min(1, Math.max(0, (p - t0) / (t1 - t0))));
+  const a = (start + k) * POSE_LEN;
+  const b = a + POSE_LEN;
+  const out: number[] = [];
+  for (let i = 0; i < POSE_LEN; i++) out.push(FLAT.values[a + i]! + (FLAT.values[b + i]! - FLAT.values[a + i]!) * u);
+  return out;
 }
+
+function edgeFrame(s: number, last: boolean): number[] {
+  'worklet';
+  const idx = FLAT.frameStart[s]! + (last ? FLAT.frameCount[s]! - 1 : 0);
+  return FLAT.values.slice(idx * POSE_LEN, idx * POSE_LEN + POSE_LEN);
+}
+
+type Frame = {
+  /** Body pose (joints + props of the active sport). */
+  pose: number[];
+  /** Current sport, next sport, transition progress (eased, -1 while in action). */
+  s: number;
+  n: number;
+  q: number;
+};
+
+/** Where in the loop are we: an action, or the 350 ms morph to the next sport? */
+function frameAt(ms: number, still: boolean): Frame {
+  'worklet';
+  if (still) return { pose: STILL_POSE, s: STILL_SPORT, n: STILL_SPORT, q: -1 };
+  let m = ms % LOOP_MS;
+  for (let s = 0; s < N_SPORTS; s++) {
+    const n = (s + 1) % N_SPORTS;
+    const d = FLAT.durs[s]!;
+    if (m < d) return { pose: sampleTrack(s, m / d), s, n, q: -1 };
+    m -= d;
+    if (m < TRANSITION_MS) {
+      const q = ease(1, m / TRANSITION_MS);
+      const from = edgeFrame(s, true);
+      const to = edgeFrame(n, false);
+      const pose: number[] = [];
+      for (let i = 0; i < POSE_LEN; i++) pose.push(from[i]! + (to[i]! - from[i]!) * q);
+      return { pose, s, n, q };
+    }
+    m -= TRANSITION_MS;
+  }
+  return { pose: sampleTrack(0, 0), s: 0, n: 1, q: -1 };
+}
+
+/** Prop state for sport `k`: alpha, scale, and the pose its prop is drawn from. */
+function propState(f: Frame, k: number) {
+  'worklet';
+  if (f.q < 0) return f.s === k ? { alpha: 1, scale: 1, v: f.pose } : { alpha: 0, scale: 1, v: f.pose };
+  if (f.s === k) return { alpha: 1 - f.q, scale: 1 - 0.4 * f.q, v: edgeFrame(k, true) };
+  if (f.n === k) return { alpha: f.q, scale: 0.6 + 0.4 * f.q, v: edgeFrame(k, false) };
+  return { alpha: 0, scale: 1, v: f.pose };
+}
+
+const X = (v: number[], j: number) => {
+  'worklet';
+  return v[j * 2]!;
+};
+const Y = (v: number[], j: number) => {
+  'worklet';
+  return v[j * 2 + 1]!;
+};
+
+/* ------------------------------ component ----------------------------- */
 
 type Props = {
   size: number;
-  /** Splash clock, for fade-in and the "streak lands on ring" flash. */
+  /** Splash clock, for the "streak lands on ring" flash. */
   t: SharedValue<number>;
-  /** Reduce Motion: static first pose, no spinner. */
+  /** Reduce Motion: static pose, no spinner. */
   still: boolean;
 };
 
 /**
- * Lime ring loader with an all-lime stick-figure athlete inside, looping
- * cricket → football → basketball → badminton → swimming.
+ * Lime ring loader with an all-lime stick-figure athlete inside:
+ * cricket (bowling) → football (kick) → badminton (jump smash) → cycling → loop.
+ * One derived frame per tick; every prop crossfades + scales between sports.
  */
 export const AthleteLoader = memo(function AthleteLoader({ size, t, still }: Props) {
   const loop = useSharedValue(0);
 
   useEffect(() => {
     if (still) return;
-    // Long linear clock; `phase()` wraps it. 10 min before it would restart.
     loop.value = withRepeat(withTiming(600_000, { duration: 600_000, easing: Easing.linear }), -1, false);
     return () => cancelAnimation(loop);
   }, [still, loop]);
 
-  const R = 46; // ring radius in the 100-box
+  const frame = useDerivedValue(() => frameAt(loop.value, still));
+
+  const R = 46;
   const circ = 2 * Math.PI * R;
   const arc = circ * 0.22;
 
   const ringTrack = useAnimatedProps(() => {
     const land = progress(t.value, T.ringLand.start, T.ringLand.end);
-    const flash = still ? 0 : Math.sin(land * Math.PI); // 0 → 1 → 0
+    const flash = still ? 0 : Math.sin(land * Math.PI);
     return { strokeOpacity: 0.28 + 0.72 * flash, strokeWidth: 3 + 1.5 * flash };
   });
   const spinner = useAnimatedProps(() => ({
     strokeDashoffset: still ? circ * 0.25 : -((loop.value / 1400) % 1) * circ + circ * 0.25,
   }));
 
+  /* body */
   const body = useAnimatedProps(() => {
-    const { sport, f, alpha } = phase(loop.value, still);
-    const x = (k: number) => joint(0, k, f, sport);
-    const y = (k: number) => joint(1, k, f, sport);
+    const v = frame.value.pose;
+    const hx = X(v, J.head);
+    const hy = Y(v, J.head);
+    const sx = X(v, J.shoulders);
+    const sy = Y(v, J.shoulders);
+    const len = Math.hypot(hx - sx, hy - sy) || 1;
+    const nx = sx + ((hx - sx) / len) * NECK_GAP;
+    const ny = sy + ((hy - sy) / len) * NECK_GAP;
+    const seg = (a: number, b: number, c: number) => `M${X(v, a)} ${Y(v, a)}L${X(v, b)} ${Y(v, b)}L${X(v, c)} ${Y(v, c)}`;
     const d =
-      `M${x(1)} ${y(1)}L${x(2)} ${y(2)}` +
-      `M${x(1)} ${y(1)}L${x(3)} ${y(3)}L${x(4)} ${y(4)}` +
-      `M${x(1)} ${y(1)}L${x(5)} ${y(5)}L${x(6)} ${y(6)}` +
-      `M${x(2)} ${y(2)}L${x(7)} ${y(7)}L${x(8)} ${y(8)}` +
-      `M${x(2)} ${y(2)}L${x(9)} ${y(9)}L${x(10)} ${y(10)}`;
-    return { d, strokeOpacity: alpha };
+      `M${nx} ${ny}L${sx} ${sy}L${X(v, J.hips)} ${Y(v, J.hips)}` +
+      seg(J.shoulders, J.lElbow, J.lHand) +
+      seg(J.shoulders, J.rElbow, J.rHand) +
+      seg(J.hips, J.lKnee, J.lFoot) +
+      seg(J.hips, J.rKnee, J.rFoot);
+    return { d };
   });
-  const head = useAnimatedProps(() => {
-    const { sport, f, alpha } = phase(loop.value, still);
-    return { cx: joint(0, 0, f, sport), cy: joint(1, 0, f, sport), fillOpacity: alpha };
+  const head = useAnimatedProps(() => ({ cx: X(frame.value.pose, J.head), cy: Y(frame.value.pose, J.head) }));
+
+  /* 0 · cricket ball */
+  const cricketBall = useAnimatedProps(() => {
+    const { alpha, scale, v } = propState(frame.value, 0);
+    return { cx: X(v, J.p1), cy: Y(v, J.p1), r: 3.2 * scale, fillOpacity: alpha };
   });
-  const prop = useAnimatedProps(() => {
-    const { sport, f, alpha } = phase(loop.value, still);
-    const kind = PROPS[sport]!;
-    if (kind === 0) return { d: 'M0 0', strokeOpacity: 0, strokeWidth: 0 };
-    if (kind === 3) return { d: WATER, strokeOpacity: alpha * 0.8, strokeWidth: 3 };
-    // bat (thick) / racket shaft (thin) from right hand to tip
-    const d = `M${joint(0, 6, f, sport)} ${joint(1, 6, f, sport)}L${joint(0, 11, f, sport)} ${joint(1, 11, f, sport)}`;
-    return { d, strokeOpacity: alpha, strokeWidth: kind === 1 ? 6 : 2.5 };
+
+  /* 1 · football + rolling seam */
+  const football = useAnimatedProps(() => {
+    const { alpha, scale, v } = propState(frame.value, 1);
+    return { cx: X(v, J.p1), cy: Y(v, J.p1), r: 5 * scale, fillOpacity: alpha };
+  });
+  const footballSeam = useAnimatedProps(() => {
+    const { alpha, scale, v } = propState(frame.value, 1);
+    const cx = X(v, J.p1);
+    const cy = Y(v, J.p1);
+    const a = (v[A]! * Math.PI) / 180;
+    const r = 3.2 * scale;
+    const c = Math.cos(a) * r;
+    const s = Math.sin(a) * r;
+    return { d: `M${cx - c} ${cy - s}L${cx + c} ${cy + s}M${cx - s * 0.6} ${cy + c * 0.6}L${cx + s * 0.6} ${cy - c * 0.6}`, strokeOpacity: alpha };
+  });
+
+  /* 2 · badminton racket + shuttle */
+  const racket = useAnimatedProps(() => {
+    const { alpha, scale, v } = propState(frame.value, 2);
+    const hx = X(v, J.rHand);
+    const hy = Y(v, J.rHand);
+    const tx = hx + (X(v, J.p1) - hx) * scale;
+    const ty = hy + (Y(v, J.p1) - hy) * scale;
+    return { d: `M${hx} ${hy}L${tx} ${ty}`, strokeOpacity: alpha };
   });
   const racketHead = useAnimatedProps(() => {
-    const { sport, f, alpha } = phase(loop.value, still);
-    const on = PROPS[sport] === 2;
-    return { cx: joint(0, 11, f, sport), cy: joint(1, 11, f, sport), strokeOpacity: on ? alpha : 0 };
+    const { alpha, scale, v } = propState(frame.value, 2);
+    const hx = X(v, J.rHand);
+    const hy = Y(v, J.rHand);
+    return { cx: hx + (X(v, J.p1) - hx) * scale, cy: hy + (Y(v, J.p1) - hy) * scale, r: 6 * scale, strokeOpacity: alpha };
   });
-  const ball = useAnimatedProps(() => {
-    const { sport, f, alpha } = phase(loop.value, still);
-    const on = BALLS[sport] === 1;
-    return {
-      cx: joint(0, 12, f, sport),
-      cy: joint(1, 12, f, sport),
-      r: PROPS[sport] === 2 ? 2.5 : 4,
-      fillOpacity: on ? alpha : 0,
+  const shuttle = useAnimatedProps(() => {
+    const { alpha, scale, v } = propState(frame.value, 2);
+    const px = X(v, J.p2);
+    const py = Y(v, J.p2);
+    const a = (v[A]! * Math.PI) / 180;
+    const dx = Math.sin(a) * scale; // heading (cork leads)
+    const dy = Math.cos(a) * scale;
+    const cork = `M${px + dx * 2.5} ${py + dy * 2.5}`;
+    const b1 = `L${px - dx * 5 - dy * 3.5} ${py - dy * 5 + dx * 3.5}`;
+    const b2 = `L${px - dx * 5 + dy * 3.5} ${py - dy * 5 - dx * 3.5}Z`;
+    return { d: cork + b1 + b2, fillOpacity: alpha };
+  });
+
+  /* 3 · bike (wheels spinning, cranks follow the feet) */
+  const bike = useAnimatedProps(() => {
+    const { alpha, scale, v } = propState(frame.value, 3);
+    const cx = 53;
+    const cy = 70;
+    const P = (x: number, y: number) => `${cx + (x - cx) * scale} ${cy + (y - cy) * scale}`;
+    const r = BIKE.wheelR * scale;
+    const wheel = (h: [number, number]) => {
+      const x = cx + (h[0] - cx) * scale;
+      const y = cy + (h[1] - cy) * scale;
+      const a = (v[A]! * Math.PI) / 180;
+      const c = Math.cos(a) * r;
+      const s = Math.sin(a) * r;
+      return (
+        `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0` +
+        `M${x - c} ${y - s}L${x + c} ${y + s}M${x + s} ${y - c}L${x - s} ${y + c}`
+      );
     };
+    const [rx, ry] = BIKE.rear;
+    const [fx, fy] = BIKE.front;
+    const [kx, ky] = BIKE.crank;
+    const [sx, sy] = BIKE.seat;
+    const [tx, ty] = BIKE.head;
+    const [bx, by] = BIKE.bars;
+    const d =
+      wheel(BIKE.rear) +
+      wheel(BIKE.front) +
+      `M${P(rx, ry)}L${P(kx, ky)}L${P(sx, sy)}Z` +
+      `M${P(sx, sy)}L${P(tx, ty)}L${P(kx, ky)}` +
+      `M${P(tx, ty)}L${P(fx, fy)}M${P(tx, ty)}L${P(bx, by)}` +
+      `M${P(sx - 4, sy - 1.5)}L${P(sx + 3, sy - 1.5)}` +
+      `M${P(X(v, J.lFoot), Y(v, J.lFoot))}L${P(X(v, J.rFoot), Y(v, J.rFoot))}`;
+    return { d, strokeOpacity: alpha };
   });
 
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Defs>
+        <ClipPath id="ringClip">
+          <Circle cx={50} cy={50} r={43} />
+        </ClipPath>
+      </Defs>
       <AnimatedCircle cx={50} cy={50} r={R} fill="none" stroke={SPLASH_COLORS.lime} animatedProps={ringTrack} />
       <AnimatedCircle
         cx={50}
@@ -185,13 +268,19 @@ export const AthleteLoader = memo(function AthleteLoader({ size, t, still }: Pro
         strokeDasharray={`${arc} ${circ}`}
         animatedProps={spinner}
       />
-      {/* athlete, scaled into the ring */}
-      <G transform="translate(22 20) scale(0.56)">
-        <AnimatedPath fill="none" stroke={SPLASH_COLORS.lime} strokeWidth={5.5} strokeLinecap="round" strokeLinejoin="round" animatedProps={body} />
-        <AnimatedPath fill="none" stroke={SPLASH_COLORS.lime} strokeLinecap="round" animatedProps={prop} />
-        <AnimatedCircle r={6} fill={SPLASH_COLORS.lime} animatedProps={head} />
-        <AnimatedCircle r={6} fill="none" stroke={SPLASH_COLORS.lime} strokeWidth={2.5} animatedProps={racketHead} />
-        <AnimatedCircle fill={SPLASH_COLORS.lime} animatedProps={ball} />
+      <G clipPath="url(#ringClip)">
+        {/* 100-unit athlete space, centred in the ring */}
+        <G transform="translate(19 18) scale(0.62)">
+          <AnimatedPath fill="none" stroke={SPLASH_COLORS.lime} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" animatedProps={bike} />
+          <AnimatedPath fill="none" stroke={SPLASH_COLORS.lime} strokeWidth={BODY_STROKE} strokeLinecap="round" strokeLinejoin="round" animatedProps={body} />
+          <AnimatedCircle r={HEAD_R} fill={SPLASH_COLORS.lime} animatedProps={head} />
+          <AnimatedCircle fill={SPLASH_COLORS.lime} animatedProps={cricketBall} />
+          <AnimatedCircle fill={SPLASH_COLORS.lime} animatedProps={football} />
+          <AnimatedPath fill="none" stroke={SPLASH_COLORS.navy} strokeWidth={1.4} strokeLinecap="round" animatedProps={footballSeam} />
+          <AnimatedPath fill="none" stroke={SPLASH_COLORS.lime} strokeWidth={2.2} strokeLinecap="round" animatedProps={racket} />
+          <AnimatedCircle fill="none" stroke={SPLASH_COLORS.lime} strokeWidth={2} animatedProps={racketHead} />
+          <AnimatedPath fill={SPLASH_COLORS.lime} animatedProps={shuttle} />
+        </G>
       </G>
     </Svg>
   );
