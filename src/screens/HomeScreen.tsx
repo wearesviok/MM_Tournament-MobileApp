@@ -13,17 +13,18 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CorporateBanner } from '@/components/home/CorporateBanner';
 import { HeroBanner } from '@/components/home/HeroBanner';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
-import { ClubRow } from '@/components/ui/ClubRow';
+import { ClubCard, ClubCardSkeleton } from '@/components/ui/ClubCard';
+import { SportIcon } from '@/components/ui/SportIcon';
 import { LiveCardSkeleton, LiveMatchCard } from '@/components/ui/LiveMatchCard';
 import { PageDots } from '@/components/ui/PageDots';
 import { PressableScale } from '@/components/ui/Pressable';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { SPORT_TILE, SportTile, sportTileWidth } from '@/components/ui/SportTile';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
@@ -40,9 +41,9 @@ const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${M
 
 const PAD = 14;
 const SHEET_OVERLAP = 24;
-const MAX_ROWS = 3;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 const TILE_SPORTS: Sport[] = ['cricket', 'football', 'badminton', 'pickleball', 'basketball', 'cycling'];
+const CLUB_SPORTS: Sport[] = ['football', 'cricket', 'badminton', 'pickleball', 'cycling'];
 
 /**
  * Home v2 (390 pt base): Maidaan Blue hero (profile header, lime slash,
@@ -62,6 +63,8 @@ export function HomeScreen() {
   const [areaOpen, setAreaOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [tourPage, setTourPage] = useState(0);
+  const [clubSport, setClubSport] = useState<Sport | null>(null);
+  const [clubPage, setClubPage] = useState(0);
 
   const feed = useAsync(() => data.getHomeFeed(area), [area]);
   const stats = useAsync(() => data.getHomeStats(area), [area]);
@@ -82,6 +85,8 @@ export function HomeScreen() {
   const liveW = width - PAD * 2;
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
+  // Community cards: ~68% of the screen so the next card clearly peeks.
+  const clubW = Math.round(width * 0.68);
   const st = stats.status === 'success' ? stats.data : undefined;
   const unread = !isGuest ? (st?.unreadNotifications ?? 0) : 0;
   const firstName = isGuest ? t('home.guestName') : (user?.name.split(' ')[0] ?? '');
@@ -96,6 +101,13 @@ export function HomeScreen() {
     setPage(0);
     setTourPage(0);
   }, []);
+
+  // Community chips filter on top of the Explore sports selection.
+  const communities = clubs.filter((g) => !clubSport || g.sport === clubSport);
+  const onClubScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const p = Math.max(0, Math.min(communities.length - 1, Math.round(e.nativeEvent.contentOffset.x / (clubW + TOUR_GAP))));
+    if (p !== clubPage) setClubPage(p);
+  };
 
   const onTourScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const p = Math.max(0, Math.min(upcoming.length - 1, Math.round(e.nativeEvent.contentOffset.x / (tourW + TOUR_GAP))));
@@ -308,15 +320,74 @@ export function HomeScreen() {
             )}
           </View>
 
-          {/* 7 · Clubs & communities */}
+          {/* 7 · Clubs & communities (reference: "Find your sports community") */}
           <View style={styles.section}>
-            <SectionHeader title={t('home.clubs')} link={t('home.seeAll')} onLink={() => router.push('/groups')} />
+            <View style={styles.communityHead}>
+              <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
+                {t('home.clubs')}
+              </Text>
+              <PressableScale onPress={() => router.push('/groups')} accessibilityRole="link" accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`} style={styles.viewAll} hitSlop={6}>
+                <Text variant="v2Section" color="ink" numberOfLines={1}>
+                  {t('home.viewAll')}
+                </Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.ink} />
+              </PressableScale>
+            </View>
+            <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
+              {t('home.clubsSub')}
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.chips]}>
+              {([null, ...CLUB_SPORTS] as (Sport | null)[]).map((sp) => {
+                const on = clubSport === sp;
+                return (
+                  <PressableScale
+                    key={sp ?? 'all'}
+                    onPress={() => {
+                      setClubSport(sp);
+                      setClubPage(0);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={sp ? t(`sports.${sp}`) : t('home.allChip')}
+                    style={[styles.chip, on ? styles.chipOn : styles.chipOff]}
+                  >
+                    {sp ? <SportIcon sport={sp} size={17} color={on ? 'onBlue' : 'ink'} /> : <Ionicons name="grid-outline" size={16} color={on ? colors.onBlue : colors.ink} />}
+                    <Text variant="v2BodyBold" color={on ? 'onBlue' : 'ink'} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                      {sp ? t(`sports.${sp}`) : t('home.allChip')}
+                    </Text>
+                  </PressableScale>
+                );
+              })}
+            </ScrollView>
             {groups.status === 'loading' ? (
-              [0, 1, 2].map((i) => <RowSkeleton key={i} round />)
+              <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
+                <ClubCardSkeleton width={clubW} />
+                <ClubCardSkeleton width={clubW} />
+              </ScrollView>
             ) : groups.status === 'error' ? (
               <RetryRow label={t('home.sectionError')} onRetry={groups.reload} />
-            ) : clubs.length > 0 ? (
-              clubs.slice(0, MAX_ROWS).map((g) => <ClubRow key={g.id} group={g} onOpen={openClub} onJoin={joinClub} />)
+            ) : communities.length > 0 ? (
+              <>
+                <FlatList
+                  data={communities}
+                  keyExtractor={(g) => g.id}
+                  renderItem={({ item }) => <ClubCard group={item} width={clubW} onOpen={openClub} onJoin={joinClub} />}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToInterval={clubW + TOUR_GAP}
+                  snapToAlignment="start"
+                  decelerationRate="fast"
+                  disableIntervalMomentum
+                  onScroll={onClubScroll}
+                  scrollEventThrottle={32}
+                  ItemSeparatorComponent={TourGap}
+                  style={styles.bleed}
+                  contentContainerStyle={styles.bleedContent}
+                />
+                <View style={styles.dots}>
+                  <PageDots count={communities.length} active={clubPage} />
+                </View>
+              </>
             ) : (
               <View style={styles.blueCard}>
                 <Text variant="v2Section" color="onBlue" numberOfLines={2} style={styles.flex}>
@@ -327,6 +398,11 @@ export function HomeScreen() {
             )}
           </View>
 
+
+          {/* 8 · Corporate sports events (last) */}
+          <View style={styles.section}>
+            <CorporateBanner onBook={() => router.push('/corporate')} />
+          </View>
         </View>
       </ScrollView>
 
@@ -381,18 +457,6 @@ function RetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
   );
 }
 
-function RowSkeleton({ round }: { round?: boolean }) {
-  return (
-    <SkeletonGroup style={styles.skelRow}>
-      <Skeleton width={round ? 36 : 50} height={round ? 36 : 56} r={round ? 18 : 12} />
-      <View style={styles.skelBody}>
-        <Skeleton width="70%" height={12} />
-        <Skeleton width="45%" height={9} />
-      </View>
-    </SkeletonGroup>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.coolWhite },
   flex: { flex: 1, minWidth: 0 },
@@ -413,6 +477,13 @@ const styles = StyleSheet.create({
   bleedContent: { paddingHorizontal: PAD },
   dots: { marginTop: 10 },
   subhead: { marginTop: -10, marginBottom: 10 },
+  communityHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: touch.min },
+  communitySub: { marginTop: 2 },
+  chips: { gap: 10, paddingVertical: 14 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, paddingHorizontal: 18, borderWidth: 1 },
+  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipOff: { backgroundColor: colors.surface, borderColor: colors.line },
   rowGap: { gap: TOUR_GAP },
   tiles: { gap: SPORT_TILE.gap },
   blueCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 16, backgroundColor: colors.blue },

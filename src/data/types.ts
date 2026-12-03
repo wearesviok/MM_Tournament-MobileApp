@@ -209,6 +209,10 @@ export type Group = {
   membership: 'open' | 'restricted';
   /** True when the signed-in user already belongs (always false for guests). */
   isMember: boolean;
+  /** Up to 3 member initials for the avatar stack (public display names only). */
+  memberInitials?: string[];
+  /** Next group session, e.g. { when: 'Mon 7 AM', spotsLeft: 7 }. */
+  nextSession?: { when: string; spotsLeft: number };
   /** DEV-only sample record: shows a "Sample" tag and is never served in production. */
   isSample?: boolean;
 };

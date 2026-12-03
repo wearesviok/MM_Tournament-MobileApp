@@ -163,8 +163,8 @@ function DockTab({
           )}
         </Animated.View>
         <Animated.View style={[styles.face, styles.faceRow, activeFace]}>
-          <Ionicons name={icon} size={ICON} color={colors.blueDeep} />
-          <Text variant="v2DockActive" color="blueDeep" numberOfLines={1} maxFontSizeMultiplier={1}>
+          <Ionicons name={icon} size={ICON} color={colors.ink} />
+          <Text variant="v2DockActive" color="ink" numberOfLines={1} maxFontSizeMultiplier={1}>
             {label}
           </Text>
         </Animated.View>
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   dock: {
     height: DOCK_HEIGHT,
     borderRadius: DOCK_HEIGHT / 2,
-    backgroundColor: colors.blueDeep,
+    backgroundColor: colors.dock,
     borderWidth: 1,
     borderColor: colors.limeBorder,
     padding: PAD,

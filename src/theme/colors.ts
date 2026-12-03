@@ -44,6 +44,7 @@ export const palette = {
   slateBlue500: '#5A6688', // Muted (5.8:1 on white)
   line200: '#E3E8F5', // Line
   sample300: '#C6CEE6', // Sample tag border
+  blue500: '#0066E8', // Dock blue (owner-specified)
 
   red600: '#C8283A', // 5.6:1 on white
   red50: '#FDEDEF',
@@ -119,6 +120,8 @@ export const colors = {
   muted: palette.slateBlue500,
   line: palette.line200,
   blueTint: palette.blue50,
+  /** Floating dock background. */
+  dock: palette.blue500,
   onBlue: palette.white,
   onBlueSoft: 'rgba(255,255,255,0.88)',
   onBlueFaint: 'rgba(255,255,255,0.14)',

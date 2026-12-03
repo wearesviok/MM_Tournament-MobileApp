@@ -7,7 +7,7 @@ export { FloatingDockTabBar } from './TabBar';
 export { LiveBadge } from './LiveBadge';
 export { ScoreCard } from './ScoreCard';
 export { TournamentCard } from './TournamentCard';
-export { ClubRow } from './ClubRow';
+export { ClubCard } from './ClubCard';
 export { SportTile } from './SportTile';
 export { ActionCard } from './ActionCard';
 export { PageDots } from './PageDots';
