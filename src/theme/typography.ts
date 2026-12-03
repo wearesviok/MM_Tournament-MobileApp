@@ -35,6 +35,8 @@ export const typography = {
   v2Headline: { fontFamily: fontFamily.bodyBlack, fontSize: 39, lineHeight: 40, textTransform: 'uppercase' },
   v2Section: { fontFamily: fontFamily.bodyHeavy, fontSize: 19, lineHeight: 24 },
   v2CardTitle: { fontFamily: fontFamily.bodyHeavy, fontSize: 16, lineHeight: 20 },
+  actionTitle: { fontFamily: fontFamily.bodyBlack, fontSize: 23, lineHeight: 25 },
+  liveTitle: { fontFamily: fontFamily.bodyHeavy, fontSize: 25, lineHeight: 30 },
   v2Digit: { fontFamily: fontFamily.displayBlack, fontSize: 28, lineHeight: 32 },
   v2Wicket: { fontFamily: fontFamily.displayBlack, fontSize: 22, lineHeight: 26 },
   v2Day: { fontFamily: fontFamily.displayBlack, fontSize: 26, lineHeight: 28 },

@@ -4,7 +4,6 @@ import type { Group } from '@/data/types';
 import { useT } from '@/i18n';
 import { colors } from '@/theme';
 import { PressableScale } from './Pressable';
-import { SampleTag } from './SampleTag';
 import { Text } from './Text';
 
 const MAXF = 1.3;
@@ -27,7 +26,7 @@ export const ClubRow = memo(function ClubRow({ group: g, onOpen, onJoin }: { gro
   const canJoin = !g.isMember && g.membership === 'open';
   return (
     <View style={styles.row}>
-      <PressableScale onPress={() => onOpen(g.id)} pressedScale={0.98} accessibilityRole="button" accessibilityLabel={`${g.name}. ${meta}.${g.isSample ? ' Sample data.' : ''}`} style={styles.main}>
+      <PressableScale onPress={() => onOpen(g.id)} pressedScale={0.98} accessibilityRole="button" accessibilityLabel={`${g.name}. ${meta}.`} style={styles.main}>
         <View style={styles.avatar}>
           <Text variant="v2BodyBold" color="lime" maxFontSizeMultiplier={1}>
             {initials(g.name)}
@@ -38,7 +37,6 @@ export const ClubRow = memo(function ClubRow({ group: g, onOpen, onJoin }: { gro
             <Text variant="v2Name" color="ink" numberOfLines={2} style={styles.name} maxFontSizeMultiplier={MAXF}>
               {g.name}
             </Text>
-            {g.isSample && <SampleTag />}
           </View>
           <Text variant="v2Meta" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
             {meta}

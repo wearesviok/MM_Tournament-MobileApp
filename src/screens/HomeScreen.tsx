@@ -27,12 +27,16 @@ import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { SPORT_TILE, SportTile, sportTileWidth } from '@/components/ui/SportTile';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
-import { TournamentCard } from '@/components/ui/TournamentCard';
+import { TournamentCard, TournamentCardSkeleton } from '@/components/ui/TournamentCard';
 import { data, useAsync, type Area, type Group, type Match, type Sport, type Tournament } from '@/data';
 import { useT } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { colors, radius, spacing, touch } from '@/theme';
+import { formatINR } from '@/utils/format';
+
+/** "25+" for big counts, exact below 25. */
+const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${Math.floor(n / 5) * 5}+` : String(n));
 
 const PAD = 14;
 const SHEET_OVERLAP = 24;
@@ -57,6 +61,7 @@ export function HomeScreen() {
   const [sport, setSport] = useState<Sport | null>(null);
   const [areaOpen, setAreaOpen] = useState(false);
   const [page, setPage] = useState(0);
+  const [tourPage, setTourPage] = useState(0);
 
   const feed = useAsync(() => data.getHomeFeed(area), [area]);
   const stats = useAsync(() => data.getHomeStats(area), [area]);
@@ -75,7 +80,10 @@ export function HomeScreen() {
   const cardW = (width - PAD * 2 - 12) / 2;
   const tileW = sportTileWidth(width);
   const liveW = width - PAD * 2;
-  const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
+  // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
+  const tourW = width - PAD * 2 - 40;
+  const st = stats.status === 'success' ? stats.data : undefined;
+  const unread = !isGuest ? (st?.unreadNotifications ?? 0) : 0;
   const firstName = isGuest ? t('home.guestName') : (user?.name.split(' ')[0] ?? '');
 
   const openMatch = useCallback((id: string) => router.push({ pathname: '/match/[id]', params: { id } }), []);
@@ -86,7 +94,13 @@ export function HomeScreen() {
   const toggleSport = useCallback((sp: Sport) => {
     setSport((cur) => (cur === sp ? null : sp));
     setPage(0);
+    setTourPage(0);
   }, []);
+
+  const onTourScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const p = Math.max(0, Math.min(upcoming.length - 1, Math.round(e.nativeEvent.contentOffset.x / (tourW + TOUR_GAP))));
+    if (p !== tourPage) setTourPage(p);
+  };
 
   const onLiveScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const p = Math.max(0, Math.min(live.length - 1, Math.round(e.nativeEvent.contentOffset.x / (liveW + PAD))));
@@ -134,21 +148,48 @@ export function HomeScreen() {
         <View style={styles.sheet}>
           {/* 3 · action cards */}
           <View style={styles.grid}>
-            <ActionCard width={cardW} icon="trophy-outline" title={t('home.joinTitle')} description={t('home.joinBody')} onPress={() => router.navigate('/(tabs)/tournaments')} />
             <ActionCard
               width={cardW}
-              icon="sword-cross"
+              art="join"
+              title={t('home.joinTitle')}
+              description={t('home.joinBody')}
+              metaPrefix={t('home.metaFrom')}
+              metaValue={st?.minEntryFee ? formatINR(st.minEntryFee) : undefined}
+              metaLoading={stats.status === 'loading'}
+              onPress={() => router.navigate('/(tabs)/tournaments')}
+            />
+            <ActionCard
+              width={cardW}
+              art="challenge"
               title={t('home.challengeTitle')}
               description={t('home.challengeBody')}
+              metaValue={countLabel(st?.activeTeams)}
+              metaLabel={t('home.metaTeams')}
+              metaLoading={stats.status === 'loading'}
+              isSample={st?.isSample}
               hint={isGuest ? t('home.signInHint') : undefined}
               onPress={() => requireAuth('sendChallenge', () => router.push('/challenges'))}
             />
-            <ActionCard width={cardW} icon="account-search-outline" title={t('home.playersTitle')} description={t('home.playersBody')} onPress={() => router.push('/players')} />
             <ActionCard
               width={cardW}
-              icon="calendar-plus"
+              art="players"
+              title={t('home.playersTitle')}
+              description={t('home.playersBody')}
+              metaValue={countLabel(st?.playersNearby)}
+              metaLabel={t('home.metaPlayers')}
+              metaLoading={stats.status === 'loading'}
+              isSample={st?.isSample}
+              onPress={() => router.push('/players')}
+            />
+            <ActionCard
+              width={cardW}
+              art="organise"
               title={t('home.organiseTitle')}
               description={t('home.organiseBody')}
+              metaValue={countLabel(st?.tournamentsThisMonth)}
+              metaLabel={t('home.metaThisMonth')}
+              metaLoading={stats.status === 'loading'}
+              isSample={st?.isSample}
               hint={isGuest ? t('home.signInHint') : undefined}
               onPress={organise}
             />
@@ -224,12 +265,39 @@ export function HomeScreen() {
           {/* 6 · Upcoming tournaments */}
           <View style={styles.section}>
             <SectionHeader title={t('home.upcoming')} link={t('home.viewAll')} onLink={() => router.navigate('/(tabs)/tournaments')} />
+            <Text variant="v2Meta" color="muted" style={styles.subhead} numberOfLines={1}>
+              {t('home.swipeToExplore')}
+            </Text>
             {feed.status === 'loading' ? (
-              [0, 1, 2].map((i) => <RowSkeleton key={i} />)
+              <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
+                <TournamentCardSkeleton width={tourW} />
+                <TournamentCardSkeleton width={tourW} />
+              </ScrollView>
             ) : feed.status === 'error' ? (
               <RetryRow label={t('home.sectionError')} onRetry={feed.reload} />
             ) : upcoming.length > 0 ? (
-              upcoming.slice(0, MAX_ROWS).map((x) => <TournamentCard key={x.id} tournament={x} onPress={openTournament} />)
+              <>
+                {/* Horizontal swipe row: next card peeks on the right. */}
+                <FlatList
+                  data={upcoming}
+                  keyExtractor={(x) => x.id}
+                  renderItem={({ item }) => <TournamentCard tournament={item} width={tourW} onPress={openTournament} />}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  snapToInterval={tourW + TOUR_GAP}
+                  snapToAlignment="start"
+                  decelerationRate="fast"
+                  disableIntervalMomentum
+                  onScroll={onTourScroll}
+                  scrollEventThrottle={32}
+                  ItemSeparatorComponent={TourGap}
+                  style={styles.bleed}
+                  contentContainerStyle={styles.bleedContent}
+                />
+                <View style={styles.dots}>
+                  <PageDots count={upcoming.length} active={tourPage} />
+                </View>
+              </>
             ) : (
               <View style={styles.empty}>
                 <Text variant="v2Name" color="ink" align="center" numberOfLines={2}>
@@ -293,6 +361,8 @@ export function HomeScreen() {
 /* ---------------- pieces ---------------- */
 
 const Gap = () => <View style={{ width: PAD }} />;
+const TOUR_GAP = 12;
+const TourGap = () => <View style={{ width: TOUR_GAP }} />;
 
 function RetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
   const { t } = useT();
@@ -342,6 +412,8 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -PAD },
   bleedContent: { paddingHorizontal: PAD },
   dots: { marginTop: 10 },
+  subhead: { marginTop: -10, marginBottom: 10 },
+  rowGap: { gap: TOUR_GAP },
   tiles: { gap: SPORT_TILE.gap },
   blueCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 16, backgroundColor: colors.blue },
   empty: { alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },

@@ -69,11 +69,27 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
   - A Deep Blue arch with a dashed outline: a **placeholder** for the athlete photo (pass `athlete` to `HeroBanner` once the asset exists).
   - "THE / GAME / STARTS / HERE."
 - **Cool White sheet** (overlaps the hero by 24 pt)
-  - 4 `ActionCard`s (132 pt), all visible on the first screen at 390×844.
-  - **Explore sports**: lime `SportTile`s that filter Live, Upcoming and Clubs.
-  - **Live now**: white cards with `ScoreDigitTiles`, page dots. Hidden entirely when nothing is live.
-  - **Upcoming tournaments** (`TournamentCard`).
+  - 4 `ActionCard`s (184 pt), each with:
+    - a heavy title and short description
+    - a lime count pill ("From ₹500", "25+ teams", "160+ players", "8 this month"), hidden without data
+    - a lime arrow pill
+    - its own line illustration (`components/home/ActionArt.tsx`)
+  - **Explore sports** (`SportTile`): light rounded-square boxes with navy icons, then a lime "More sports" (•••). They filter Live, Upcoming and Clubs.
+  - **Live now**: photo banners (`LiveMatchCard`), each with:
+    - a "● LIVE · stage" tag
+    - the tournament title
+    - a score line (overs once)
+    - a lime "Match centre" label and the key status
+    - page dots below
+    - hidden entirely when nothing is live
+  - **Upcoming tournaments**: a horizontal swipe row of photo cards (`TournamentCard`), each with:
+    - a sport chip and status pill
+    - an eyebrow line, title, dates and venue
+    - an Entry | Prize | spots-filled panel
+    - page dots below
   - **Clubs & communities** (`ClubRow`).
+  - Photos: `assets/photos/` (Unsplash, credits in `CREDITS.md`). Phase 2 should use API photo URLs.
+  - DEV sample data stays flagged `isSample` internally but is **not labelled in the UI** (owner request).
 - **Data**:
   - `getHomeFeed`
   - `getHomeStats`: unread count, DEV sample.
