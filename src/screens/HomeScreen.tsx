@@ -20,7 +20,6 @@ import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { ClubCard, ClubCardSkeleton } from '@/components/ui/ClubCard';
-import { SportIcon } from '@/components/ui/SportIcon';
 import { LiveCardSkeleton, LiveMatchCard } from '@/components/ui/LiveMatchCard';
 import { PageDots } from '@/components/ui/PageDots';
 import { PressableScale } from '@/components/ui/Pressable';
@@ -43,7 +42,6 @@ const PAD = 14;
 const SHEET_OVERLAP = 24;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 const TILE_SPORTS: Sport[] = ['cricket', 'football', 'badminton', 'pickleball', 'basketball', 'cycling'];
-const CLUB_SPORTS: Sport[] = ['football', 'cricket', 'badminton', 'pickleball', 'cycling'];
 
 /**
  * Home v2 (390 pt base): Maidaan Blue hero (profile header, lime slash,
@@ -63,7 +61,6 @@ export function HomeScreen() {
   const [areaOpen, setAreaOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [tourPage, setTourPage] = useState(0);
-  const [clubSport, setClubSport] = useState<Sport | null>(null);
   const [clubPage, setClubPage] = useState(0);
 
   const feed = useAsync(() => data.getHomeFeed(area), [area]);
@@ -102,8 +99,7 @@ export function HomeScreen() {
     setTourPage(0);
   }, []);
 
-  // Community chips filter on top of the Explore sports selection.
-  const communities = clubs.filter((g) => !clubSport || g.sport === clubSport);
+  const communities = clubs;
   const onClubScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const p = Math.max(0, Math.min(communities.length - 1, Math.round(e.nativeEvent.contentOffset.x / (clubW + TOUR_GAP))));
     if (p !== clubPage) setClubPage(p);
@@ -326,39 +322,15 @@ export function HomeScreen() {
               <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
                 {t('home.clubs')}
               </Text>
-              <PressableScale onPress={() => router.push('/groups')} accessibilityRole="link" accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`} style={styles.viewAll} hitSlop={6}>
-                <Text variant="v2Section" color="ink" numberOfLines={1}>
-                  {t('home.viewAll')}
+              <PressableScale onPress={() => router.push('/groups')} accessibilityRole="link" accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`} style={styles.viewAll} hitSlop={4}>
+                <Text variant="v2BodyBold" color="blue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                  {t('home.viewAll')} ›
                 </Text>
-                <Ionicons name="chevron-forward" size={18} color={colors.ink} />
               </PressableScale>
             </View>
             <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
               {t('home.clubsSub')}
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.chips]}>
-              {([null, ...CLUB_SPORTS] as (Sport | null)[]).map((sp) => {
-                const on = clubSport === sp;
-                return (
-                  <PressableScale
-                    key={sp ?? 'all'}
-                    onPress={() => {
-                      setClubSport(sp);
-                      setClubPage(0);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={sp ? t(`sports.${sp}`) : t('home.allChip')}
-                    style={[styles.chip, on ? styles.chipOn : styles.chipOff]}
-                  >
-                    {sp ? <SportIcon sport={sp} size={17} color={on ? 'onBlue' : 'ink'} /> : <Ionicons name="grid-outline" size={16} color={on ? colors.onBlue : colors.ink} />}
-                    <Text variant="v2BodyBold" color={on ? 'onBlue' : 'ink'} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                      {sp ? t(`sports.${sp}`) : t('home.allChip')}
-                    </Text>
-                  </PressableScale>
-                );
-              })}
-            </ScrollView>
             {groups.status === 'loading' ? (
               <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
                 <ClubCardSkeleton width={clubW} />
@@ -478,12 +450,8 @@ const styles = StyleSheet.create({
   dots: { marginTop: 10 },
   subhead: { marginTop: -10, marginBottom: 10 },
   communityHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: touch.min },
-  communitySub: { marginTop: 2 },
-  chips: { gap: 10, paddingVertical: 14 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, borderRadius: 22, paddingHorizontal: 18, borderWidth: 1 },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  chipOff: { backgroundColor: colors.surface, borderColor: colors.line },
+  viewAll: { minHeight: touch.min, justifyContent: 'center', paddingLeft: 8 },
+  communitySub: { marginTop: 2, marginBottom: 16 },
   rowGap: { gap: TOUR_GAP },
   tiles: { gap: SPORT_TILE.gap },
   blueCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 16, backgroundColor: colors.blue },
