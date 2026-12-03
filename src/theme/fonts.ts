@@ -10,6 +10,8 @@ import {
   Barlow_500Medium,
   Barlow_600SemiBold,
   Barlow_700Bold,
+  Barlow_800ExtraBold,
+  Barlow_900Black,
 } from '@expo-google-fonts/barlow';
 
 /** Passed to expo-font's useFonts(). Keys must match `fontFamily` in typography.ts. */
@@ -23,4 +25,6 @@ export const fontAssets = {
   Barlow_500Medium,
   Barlow_600SemiBold,
   Barlow_700Bold,
+  Barlow_800ExtraBold,
+  Barlow_900Black,
 };

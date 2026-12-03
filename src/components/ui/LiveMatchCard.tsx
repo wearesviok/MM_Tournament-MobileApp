@@ -14,11 +14,13 @@ import { data, groundById, tournamentById, type Match, type Team } from '@/data'
 import { useT } from '@/i18n';
 import { colors } from '@/theme';
 import { PressableScale } from './Pressable';
-import { ScoreDigitTiles } from './ScoreDigitTiles';
+import { DIGIT_GAP, ScoreDigitTiles } from './ScoreDigitTiles';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
 
 const MAXF = 1.2;
+const CARD_PAD = 16;
+const CENTER_GAP = 10;
 
 /** Small pulsing dot (static under Reduce Motion). */
 export function LiveDot({ size = 6, color = colors.lime }: { size?: number; color?: string }) {
@@ -49,7 +51,7 @@ function Logo({ team, deep, active }: { team: Team; deep: boolean; active: boole
 
 type Side = 'home' | 'away';
 
-function SideScore({ match, side, team }: { match: Match; side: Side; team: Team }) {
+function SideScore({ match, side, team, tileW }: { match: Match; side: Side; team: Team; tileW: number }) {
   const { t } = useT();
   const s = match.score;
   const active = match.live?.activeSide === side;
@@ -58,24 +60,24 @@ function SideScore({ match, side, team }: { match: Match; side: Side; team: Team
   if (s.kind === 'cricket') {
     const inn = s[side];
     if (inn) {
-      tiles = <ScoreDigitTiles value={String(inn.runs)} wickets={inn.wickets} label={`${team.name} ${inn.runs} for ${inn.wickets}`} />;
+      tiles = <ScoreDigitTiles tileW={tileW} value={String(inn.runs)} wickets={inn.wickets} label={`${team.name} ${inn.runs} for ${inn.wickets}`} />;
       const overs = inn.overs.endsWith('.0') ? inn.overs.slice(0, -2) : inn.overs;
       sub = `${t('home.overs', { n: overs })}${active ? ` · ${t('home.batting')}` : ''}`;
     } else {
       sub = '–';
     }
   } else if (s.kind === 'goals') {
-    tiles = <ScoreDigitTiles value={String(s[side])} single label={`${team.name} ${s[side]}`} />;
+    tiles = <ScoreDigitTiles tileW={tileW} value={String(s[side])} single label={`${team.name} ${s[side]}`} />;
     sub = side === 'home' ? (match.live?.clock ?? ' ') : ' ';
   } else {
     const pts = s[side].at(-1) ?? 0;
-    tiles = <ScoreDigitTiles value={String(pts)} single label={`${team.name} ${pts}`} />;
+    tiles = <ScoreDigitTiles tileW={tileW} value={String(pts)} single label={`${team.name} ${pts}`} />;
     sub = s[side].length > 1 ? s[side].slice(0, -1).join(' · ') : ' ';
   }
   return (
     <View style={[styles.sideScore, side === 'away' && styles.right]}>
       {tiles}
-      <Text variant="v2Small" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+      <Text variant="v2Meta" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
         {sub}
       </Text>
     </View>
@@ -94,7 +96,17 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
   const tr = match.tournamentId ? tournamentById(match.tournamentId) : undefined;
   const ground = groundById(match.groundId);
   const sub = [match.stage, ground?.area].filter(Boolean).join(' · ');
-  const status = match.sport === 'cricket' ? (match.live?.keyStatus ?? match.statusText) : (match.live?.keyStatus ?? match.statusText);
+  const status = match.live?.keyStatus ?? match.statusText;
+  // Size the digit tiles so both sides fill the scores row (max 40 pt).
+  const count = (side: Side) => {
+    const sc = match.score;
+    if (sc.kind === 'cricket') return sc[side] ? String(sc[side]!.runs).length + 1 : 1;
+    return 1;
+  }
+  const nH = count('home');
+  const nA = count('away');
+  const inner = width - CARD_PAD * 2 - 2;
+  const tileW = Math.min(40, Math.floor((inner - CENTER_GAP - (nH - 1 + nA - 1) * DIGIT_GAP) / (nH + nA)));
   return (
     <PressableScale
       onPress={() => onPress(match.id)}
@@ -106,10 +118,10 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
     >
       <View style={styles.head}>
         <View style={styles.flex}>
-          <Text variant="v2Name" color="ink" numberOfLines={1} style={styles.tName} maxFontSizeMultiplier={MAXF}>
+          <Text variant="v2Name" color="ink" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
             {tr?.shortName ?? tr?.name ?? match.stage}
           </Text>
-          <Text variant="v2Small" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+          <Text variant="v2Meta" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
             {sub}
           </Text>
         </View>
@@ -124,7 +136,7 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
       <View style={styles.teams}>
         <View style={styles.team}>
           <Logo team={home} deep={false} active={match.live?.activeSide === 'home'} />
-          <Text variant="v2SmallBold" color="ink" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={MAXF}>
+          <Text variant="v2BodyBold" color="ink" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={MAXF}>
             {home.name}
           </Text>
         </View>
@@ -134,7 +146,7 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
           </Text>
         </View>
         <View style={[styles.team, styles.teamRight]}>
-          <Text variant="v2SmallBold" color="ink" numberOfLines={2} align="right" style={styles.flex} maxFontSizeMultiplier={MAXF}>
+          <Text variant="v2BodyBold" color="ink" numberOfLines={2} align="right" style={styles.flex} maxFontSizeMultiplier={MAXF}>
             {away.name}
           </Text>
           <Logo team={away} deep active={match.live?.activeSide === 'away'} />
@@ -142,8 +154,8 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
       </View>
 
       <View style={styles.scores}>
-        <SideScore match={match} side="home" team={home} />
-        <SideScore match={match} side="away" team={away} />
+        <SideScore match={match} side="home" team={home} tileW={tileW} />
+        <SideScore match={match} side="away" team={away} tileW={tileW} />
       </View>
 
       <View style={styles.footer}>
@@ -185,23 +197,22 @@ export function LiveCardSkeleton({ width }: { width: number }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  card: { borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 12 },
+  card: { borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: CARD_PAD },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  tName: { fontSize: 12, lineHeight: 15 },
-  livePill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 10, height: 24 },
-  teams: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 12, height: 28 },
+  teams: { marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   team: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 },
   teamRight: { justifyContent: 'flex-end' },
-  ringLime: { borderRadius: 21, borderWidth: 2, borderColor: colors.transparent },
+  ringLime: { borderRadius: 25, borderWidth: 2, borderColor: colors.transparent },
   ringLimeOn: { borderColor: colors.lime },
-  ringWhite: { borderRadius: 19, borderWidth: 2, borderColor: colors.transparent },
+  ringWhite: { borderRadius: 23, borderWidth: 2, borderColor: colors.transparent },
   ringWhiteOn: { borderColor: colors.surface },
-  logo: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
   logoDeep: { backgroundColor: colors.blueDeep },
-  logoText: { fontSize: 9 },
-  vs: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  scores: { marginTop: 10, flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  sideScore: { gap: 4 },
+  logoText: { fontSize: 11 },
+  vs: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
+  scores: { marginTop: 14, flexDirection: 'row', justifyContent: 'space-between', gap: CENTER_GAP },
+  sideScore: { gap: 6 },
   right: { alignItems: 'flex-end' },
-  footer: { marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  footer: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
 });

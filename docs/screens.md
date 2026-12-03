@@ -62,12 +62,14 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 ## 2 · Home ✅ (v2: Maidaan Blue)
 - **Route**: `/(tabs)` (index) → `src/screens/HomeScreen.tsx`. 390 pt base.
 - **Colours**: v2 tokens in `src/theme/colors.ts`: `blue`, `blueDeep`, `lime`, `coolWhite`, `ink`, `muted`, `line`, `blueTint` and their opacities. No hex or rgba literals in the Home or dock components (grep-audited).
-- **Fonts**: Montserrat 800/900 maps to Barlow Condensed 800/900, and Inter maps to Barlow (the project's existing families).
+- **Fonts**: headings use Barlow 800/900 (wide, matching the mockup), score digits use Barlow Condensed 900, and body text uses Barlow. These stand in for Montserrat and Inter.
 - **Hero** (`HeroBanner`, `ProfileHeader`)
   - Header: ringed avatar (guest → sign-in sheet; signed in → Passport), "Hello Guest", location, Search, Notifications (lime unread dot).
-  - Two lime bands at −28°, the athlete cut-out (**placeholder**: `assets/hero/athlete-placeholder.png`), and "THE GAME STARTS HERE."
+  - Two lime bands at −35° that pass below the headline (so the lime "HERE." never sits on lime).
+  - A Deep Blue arch with a dashed outline: a **placeholder** for the athlete photo (pass `athlete` to `HeroBanner` once the asset exists).
+  - "THE / GAME / STARTS / HERE."
 - **Cool White sheet** (overlaps the hero by 24 pt)
-  - 4 `ActionCard`s (108 pt), all visible on the first screen at 390×844.
+  - 4 `ActionCard`s (132 pt), all visible on the first screen at 390×844.
   - **Live now**: white cards with `ScoreDigitTiles`, page dots. Hidden entirely when nothing is live.
   - **Explore sports**: lime `SportTile`s that filter Live, Clubs and Upcoming.
   - **Clubs & communities** (`ClubRow`).
@@ -99,7 +101,7 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 
 ## Tabs: Floating Dock ✅ · Home ✅ · Tournaments 🟡 · Highlights 🟡 · Teams 🟡 · Passport ✅ (guest)
 - **Component**: `FloatingDockTabBar` (`src/components/ui/TabBar.tsx`), the custom `tabBar` of the existing Tabs navigator.
-- **Shape**: Deep Blue 56 pt capsule, 12 pt side margins, 10 pt above the safe area, lime border at 35%.
+- **Shape**: Deep Blue 66 pt capsule, 16 pt side margins, 10 pt above the safe area, lime border at 35%. The active tab is a 52 pt lime pill.
 - **Active tab**: a lime pill (icon + label in a row) that slides and resizes with a Reanimated spring (≈250 ms) while the icons cross-fade.
 - **Inactive tabs**: icon + 8.5 pt label, or icon-only at ≤ 360 pt (the accessibility label keeps the full name).
 - Haptic selection feedback on native.

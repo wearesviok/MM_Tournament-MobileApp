@@ -7,7 +7,7 @@ import { PressableScale } from './Pressable';
 import { Text } from './Text';
 
 type MCI = ComponentProps<typeof MaterialCommunityIcons>['name'];
-export const ACTION_CARD_H = 108;
+export const ACTION_CARD_H = 132;
 const MAXF = 1.15; // fixed-height card: cap scaling so large system fonts never clip
 
 /**
@@ -33,10 +33,10 @@ export const ActionCard = memo(function ActionCard({
     <PressableScale onPress={onPress} pressedScale={0.97} accessibilityRole="button" accessibilityLabel={`${title}. ${description}`} accessibilityHint={hint} style={[styles.card, { width }]}>
       <View style={styles.top}>
         <View style={styles.iconTile}>
-          <MaterialCommunityIcons name={icon} size={19} color={colors.lime} />
+          <MaterialCommunityIcons name={icon} size={22} color={colors.lime} />
         </View>
         <View style={styles.arrow}>
-          <MaterialCommunityIcons name="arrow-top-right" size={15} color={colors.blueDeep} />
+          <MaterialCommunityIcons name="arrow-top-right" size={17} color={colors.blueDeep} />
         </View>
       </View>
       <Text variant="v2CardTitle" color="ink" numberOfLines={1} style={styles.title} maxFontSizeMultiplier={MAXF}>
@@ -50,10 +50,10 @@ export const ActionCard = memo(function ActionCard({
 });
 
 const styles = StyleSheet.create({
-  card: { height: ACTION_CARD_H, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 10 },
+  card: { height: ACTION_CARD_H, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 14 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  iconTile: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
-  arrow: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  title: { marginTop: 7 },
-  desc: { width: '80%', marginTop: 2 },
+  iconTile: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
+  title: { marginTop: 10 },
+  desc: { width: '88%', marginTop: 3 },
 });

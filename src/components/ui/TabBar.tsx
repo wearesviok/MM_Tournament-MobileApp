@@ -20,14 +20,14 @@ export const TABS: Record<string, { label: TKey; icon: IconName }> = {
   passport: { label: 'tabs.passport', icon: 'id-card-outline' },
 };
 
-export const DOCK_HEIGHT = 56;
-const SIDE = 12;
+export const DOCK_HEIGHT = 66;
+const SIDE = 16;
 const BOTTOM_GAP = 10;
 const PAD = 6;
-const PILL_H = 44;
-const PILL_PAD = 14;
-const ICON = 19;
-const ICON_GAP = 6;
+const PILL_H = 52;
+const PILL_PAD = 18;
+const ICON = 22;
+const ICON_GAP = 8;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.7 }; // ≈250 ms settle
 
 /** Bottom padding every tab screen needs so the dock never covers content: dock + inset + gap + 24. */
@@ -94,7 +94,7 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottom + BOTTOM_GAP }]}>
       <View style={styles.dock} onLayout={onLayout} accessibilityRole="tablist">
-        {innerW > 0 && <Animated.View style={[styles.pill, pillStyle]} pointerEvents="none" />}
+        {innerW > 0 && <Animated.View style={[styles.pill, pillStyle]} />}
         <View style={styles.row}>
           {routes.map((route, i) => {
             const cfg = TABS[route.name]!;
@@ -170,7 +170,7 @@ function DockTab({
         </Animated.View>
       </Pressable>
       {/* Hidden measurer: natural width of the active label, so it is never truncated. */}
-      <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={styles.measure} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Text variant="v2DockActive" color="blueDeep" onLayout={(e) => onMeasureLabel(Math.ceil(e.nativeEvent.layout.width))} maxFontSizeMultiplier={1}>
           {label}
         </Text>
@@ -191,11 +191,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     boxShadow: `0px 6px 16px ${colors.shadowBlue}`,
   },
-  pill: { position: 'absolute', top: PAD - 1, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: colors.lime },
+  pill: { position: 'absolute', pointerEvents: 'none', top: PAD - 1, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: colors.lime },
   row: { flexDirection: 'row', alignItems: 'center', height: PILL_H },
-  tab: { height: PILL_H, overflow: 'visible' },
+  tab: { height: PILL_H, overflow: 'hidden' },
   press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  face: { position: 'absolute', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  // Decorative layers never take touches (style form works on web and native).
+  face: { position: 'absolute', alignItems: 'center', justifyContent: 'center', gap: 2, pointerEvents: 'none' },
   faceRow: { flexDirection: 'row', gap: ICON_GAP },
-  measure: { position: 'absolute', opacity: 0, left: 0, top: 0, flexDirection: 'row' },
+  measure: { position: 'absolute', opacity: 0, left: 0, top: 0, flexDirection: 'row', pointerEvents: 'none' },
 });

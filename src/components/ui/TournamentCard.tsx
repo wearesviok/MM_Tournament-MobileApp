@@ -39,7 +39,7 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, onP
         </Text>
       </View>
       <View style={styles.body}>
-        <Text variant="v2Name" color="ink" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+        <Text variant="v2Name" color="ink" numberOfLines={2} maxFontSizeMultiplier={MAXF}>
           {tr.name}
         </Text>
         <Text variant="v2Meta" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
@@ -50,7 +50,7 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, onP
         </Text>
       </View>
       <View style={styles.arrow}>
-        <MaterialCommunityIcons name="arrow-top-right" size={18} color={colors.blueDeep} />
+        <MaterialCommunityIcons name="arrow-top-right" size={20} color={colors.blueDeep} />
       </View>
     </PressableScale>
   );
@@ -60,16 +60,16 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 8,
-    marginBottom: 8,
-    borderRadius: 16,
+    gap: 14,
+    padding: 12,
+    marginBottom: 10,
+    borderRadius: 18,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
   },
-  date: { width: 50, height: 56, borderRadius: 12, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
-  month: { fontSize: 9, lineHeight: 11 },
+  date: { width: 62, height: 70, borderRadius: 14, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  month: { fontSize: 11, lineHeight: 13 },
   body: { flex: 1, minWidth: 0, gap: 2 },
-  arrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
+  arrow: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center', marginRight: 4 },
 });

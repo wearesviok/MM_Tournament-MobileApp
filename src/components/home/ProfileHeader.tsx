@@ -37,7 +37,7 @@ export function ProfileHeader({
           <View style={styles.ringBlue}>
             <View style={styles.avatar}>
               {isGuest ? (
-                <Ionicons name="person" size={22} color={colors.blue} />
+                <Ionicons name="person" size={26} color={colors.blue} />
               ) : (
                 <Text variant="v2BodyBold" color="blue" maxFontSizeMultiplier={1}>
                   {name.slice(0, 1)}
@@ -55,11 +55,11 @@ export function ProfileHeader({
           {name}
         </Text>
         <PressableScale onPress={onLocation} accessibilityRole="button" accessibilityLabel={t('home.changeArea', { area })} hitSlop={10} style={styles.loc}>
-          <Ionicons name="location-sharp" size={12} color={colors.onBlueSoft} />
+          <Ionicons name="location-sharp" size={14} color={colors.onBlueSoft} />
           <Text variant="v2Body" color="onBlueSoft" numberOfLines={1} style={styles.locText} maxFontSizeMultiplier={1.3}>
             {area}, {t('home.city')}
           </Text>
-          <Ionicons name="chevron-down" size={12} color={colors.lime} />
+          <Ionicons name="chevron-down" size={14} color={colors.lime} />
         </PressableScale>
       </View>
       <RoundButton icon="search" label={t('home.search')} onPress={onSearch} />
@@ -73,7 +73,7 @@ function RoundButton({ icon, label, dot, onPress }: { icon: 'search' | 'notifica
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.hit}>
       <View style={styles.round}>
-        <Ionicons name={icon} size={18} color={colors.onBlue} />
+        <Ionicons name={icon} size={20} color={colors.onBlue} />
         {dot && <View style={styles.dot} />}
       </View>
     </PressableScale>
@@ -81,14 +81,14 @@ function RoundButton({ icon, label, dot, onPress }: { icon: 'search' | 'notifica
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
-  ringLime: { borderRadius: 26, borderWidth: 2, borderColor: colors.lime },
-  ringBlue: { borderRadius: 24, borderWidth: 2, borderColor: colors.blue },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 6 },
+  ringLime: { borderRadius: 32, borderWidth: 3, borderColor: colors.lime },
+  ringBlue: { borderRadius: 29, borderWidth: 2, borderColor: colors.blue },
+  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   col: { flex: 1, minWidth: 0, marginLeft: 10 },
   loc: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2, alignSelf: 'flex-start', maxWidth: '100%' },
-  locText: { fontSize: 11.5, flexShrink: 1 },
+  locText: { fontSize: 13, flexShrink: 1 },
   hit: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
-  round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.onBlueFaint, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', top: 8, right: 9, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.lime },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.onBlueFaint, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime },
 });

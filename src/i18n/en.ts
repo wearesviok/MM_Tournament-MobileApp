@@ -75,6 +75,7 @@ export const en = {
     headlineB: 'here.',
     tagline: 'Play · Compete · Train',
     athleteA11y: 'Athlete in the Mera Maidaan kit (placeholder image)',
+    athletePlaceholder: 'Athlete photo\nin Maidaan kit',
     joinTitle: 'Join Tournament',
     joinBody: 'Register solo or as a team',
     challengeTitle: 'Challenge',

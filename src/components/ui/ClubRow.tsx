@@ -35,7 +35,7 @@ export const ClubRow = memo(function ClubRow({ group: g, onOpen, onJoin }: { gro
         </View>
         <View style={styles.body}>
           <View style={styles.titleRow}>
-            <Text variant="v2Name" color="ink" numberOfLines={1} style={styles.name} maxFontSizeMultiplier={MAXF}>
+            <Text variant="v2Name" color="ink" numberOfLines={2} style={styles.name} maxFontSizeMultiplier={MAXF}>
               {g.name}
             </Text>
             {g.isSample && <SampleTag />}
@@ -65,20 +65,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    marginBottom: 8,
-    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    marginBottom: 10,
+    borderRadius: 18,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
   },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0, gap: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6 },
   name: { flexShrink: 1 },
-  btn: { minWidth: 58, height: 30, borderRadius: 99, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  btn: { minWidth: 64, height: 34, borderRadius: 99, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   join: { backgroundColor: colors.lime },
   view: { borderWidth: 1.5, borderColor: colors.blue },
 });

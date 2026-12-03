@@ -24,7 +24,7 @@ import { PageDots } from '@/components/ui/PageDots';
 import { PressableScale } from '@/components/ui/Pressable';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
-import { SPORT_TILE, SportTile } from '@/components/ui/SportTile';
+import { SPORT_TILE, SportTile, sportTileWidth } from '@/components/ui/SportTile';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { TournamentCard } from '@/components/ui/TournamentCard';
@@ -70,9 +70,10 @@ export function HomeScreen() {
   );
   const clubs = useMemo<Group[]>(() => (groups.status === 'success' ? groups.data.filter((g) => !sport || g.sport === sport) : []), [groups, sport]);
 
-  // ~290 pt hero incl. status bar; grows with very tall insets so the header never collides.
-  const heroH = Math.max(290, insets.top + 243);
-  const cardW = (width - PAD * 2 - 8) / 2;
+  // Mockup: ~360 pt hero (header, 4-line headline, tagline) incl. the 24 pt sheet overlap.
+  const heroH = insets.top + 360;
+  const cardW = (width - PAD * 2 - 12) / 2;
+  const tileW = sportTileWidth(width);
   const liveW = width - PAD * 2;
   const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
   const firstName = isGuest ? t('home.guestName') : (user?.name.split(' ')[0] ?? '');
@@ -208,6 +209,7 @@ export function HomeScreen() {
                 <SportTile
                   key={sp}
                   kind="sport"
+                  width={tileW}
                   sport={sp}
                   label={t(`sports.${sp}`)}
                   selected={sport === sp}
@@ -215,7 +217,7 @@ export function HomeScreen() {
                   onPress={toggleSport}
                 />
               ))}
-              <SportTile kind="more" label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
+              <SportTile kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
             </ScrollView>
           </View>
 
@@ -327,12 +329,13 @@ const styles = StyleSheet.create({
   sheet: {
     marginTop: -SHEET_OVERLAP,
     backgroundColor: colors.coolWhite,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     padding: PAD,
+    paddingTop: 18,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  section: { marginTop: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  section: { marginTop: 22 },
   countPill: { backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2 },
   // Carousels bleed to the screen edges but keep the 14 pt gutter as content padding.
   bleed: { marginHorizontal: -PAD },
