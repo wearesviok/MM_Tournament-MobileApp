@@ -55,7 +55,7 @@ export const ActionCard = memo(function ActionCard({
       accessibilityHint={hint}
       style={[styles.card, { width }]}
     >
-      <Text variant="actionTitle" color="blue" numberOfLines={2} maxFontSizeMultiplier={MAXF}>
+      <Text variant="actionTitle" color="blueDeep" numberOfLines={2} maxFontSizeMultiplier={MAXF}>
         {title}
       </Text>
       {/* Narrower than the card so it never runs under the illustration. */}
