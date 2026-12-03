@@ -46,8 +46,8 @@ export const typography = {
   v2BodyBold: { fontFamily: fontFamily.bodyBold, fontSize: 14, lineHeight: 18 },
   v2Name: { fontFamily: fontFamily.bodyHeavy, fontSize: 15, lineHeight: 19 },
   v2Meta: { fontFamily: fontFamily.body, fontSize: 12.5, lineHeight: 17 },
-  v2DockLabel: { fontFamily: fontFamily.bodySemiBold, fontSize: 9.5, lineHeight: 12 },
-  v2DockActive: { fontFamily: fontFamily.bodyHeavy, fontSize: 15, lineHeight: 18 },
+  v2DockActive: { fontFamily: fontFamily.bodySemiBold, fontSize: 12, lineHeight: 16 },
+  v2DockInitials: { fontFamily: fontFamily.bodyBold, fontSize: 14, lineHeight: 18 },
   /* ---- Home layout spec (390 pt base) ---- */
   heroDisplay: { fontFamily: fontFamily.displayHeavyItalic, fontSize: 40, lineHeight: 44, letterSpacing: -0.5, textTransform: 'uppercase' },
   sectionDisplay: { fontFamily: fontFamily.displayHeavyItalic, fontSize: 22, lineHeight: 26, letterSpacing: 0, textTransform: 'uppercase' },

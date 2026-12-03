@@ -132,6 +132,11 @@ export const colors = {
   shadowBlue: 'rgba(10,42,143,0.25)',
   outlineOnDark: 'rgba(255,255,255,0.40)',
   shadowSoft: 'rgba(10,26,74,0.08)',
+  /** Split dock glass (white only — no new hues). */
+  glassOverlay: 'rgba(255,255,255,0.72)',
+  glassSolid: 'rgba(255,255,255,0.94)',
+  glassBorder: 'rgba(255,255,255,0.6)',
+  shadowDock: 'rgba(10,26,74,0.12)',
   overlayBlue: 'rgba(10,26,74,0.55)',
   limeShadow: 'rgba(215,255,0,0.45)',
   panelBlue: 'rgba(10,42,143,0.82)',

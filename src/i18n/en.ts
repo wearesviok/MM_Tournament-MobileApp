@@ -39,6 +39,7 @@ export const en = {
     highlights: 'Highlights',
     teams: 'Teams',
     passport: 'Passport',
+    passportA11y: 'Passport, your profile',
     profile: 'Profile',
   },
   splash: {

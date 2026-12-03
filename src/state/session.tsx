@@ -12,6 +12,8 @@ export type MockUser = {
   role: Role;
   verified: boolean;
   sports: { sport: Sport; position?: string }[];
+  /** Profile photo URL, when the user has one (shown in the dock). */
+  photo?: string;
 };
 
 type Persisted = {
