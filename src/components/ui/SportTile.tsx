@@ -7,9 +7,9 @@ import { PressableScale } from './Pressable';
 import { SportIcon } from './SportIcon';
 import { Text } from './Text';
 
-export const SPORT_TILE = { h: 88, radius: 18, gap: 10 } as const;
-/** ~4.3 tiles visible so the row reads as scrollable (mockup shows 4 across). */
-export const sportTileWidth = (screenW: number) => Math.floor((screenW - 14 - 4 * SPORT_TILE.gap) / 4.3);
+export const SPORT_TILE = { h: 72, radius: 14, gap: 8 } as const;
+/** Compact tiles: ~5.3 visible so the row reads as scrollable. */
+export const sportTileWidth = (screenW: number) => Math.max(62, Math.floor((screenW - 14 - 5 * SPORT_TILE.gap) / 5.3));
 
 type Props =
   | { kind: 'sport'; width: number; sport: Sport; label: string; selected: boolean; hint: string; onPress: (s: Sport) => void }
@@ -29,11 +29,11 @@ export const SportTile = memo(function SportTile(p: Props) {
       style={[styles.tile, { width: p.width }, selected && styles.selected]}
     >
       {p.kind === 'sport' ? (
-        <SportIcon sport={p.sport} size={30} color={selected ? 'lime' : 'blueDeep'} />
+        <SportIcon sport={p.sport} size={24} color={selected ? 'lime' : 'blueDeep'} />
       ) : (
-        <Ionicons name="grid-outline" size={28} color={colors.blueDeep} />
+        <Ionicons name="grid-outline" size={22} color={colors.blueDeep} />
       )}
-      <Text variant="v2BodyBold" color={selected ? 'lime' : 'blueDeep'} align="center" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+      <Text variant="v2SmallBold" color={selected ? 'lime' : 'blueDeep'} align="center" numberOfLines={1} maxFontSizeMultiplier={1.2}>
         {p.label}
       </Text>
     </PressableScale>
@@ -47,8 +47,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 3,
+    gap: 5,
+    paddingHorizontal: 2,
   },
   selected: { backgroundColor: colors.blue },
 });
