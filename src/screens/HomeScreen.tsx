@@ -203,27 +203,7 @@ export function HomeScreen() {
             />
           </View>
 
-          {/* 4 · Explore sports */}
-          <View style={styles.section}>
-            <SectionHeader title={t('home.exploreSports')} link={t('home.view40')} onLink={() => router.push('/sports')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.tiles]}>
-              {TILE_SPORTS.map((sp) => (
-                <SportTile
-                  key={sp}
-                  kind="sport"
-                  width={tileW}
-                  sport={sp}
-                  label={t(`sports.${sp}`)}
-                  selected={sport === sp}
-                  hint={sport === sp ? t('home.sportHintClear') : t('home.sportHintSelect')}
-                  onPress={toggleSport}
-                />
-              ))}
-              <SportTile kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
-            </ScrollView>
-          </View>
-
-          {/* 5 · Live now: hidden entirely when nothing is live */}
+          {/* 4 · MM Live: hidden entirely when nothing is live */}
           {feed.status === 'loading' ? (
             <View style={styles.section}>
               <SectionHeader title={t('home.liveNow')} />
@@ -269,6 +249,26 @@ export function HomeScreen() {
               </View>
             </View>
           ) : null}
+
+          {/* 5 · Explore sports */}
+          <View style={styles.section}>
+            <SectionHeader title={t('home.exploreSports')} link={t('home.view40')} onLink={() => router.push('/sports')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.tiles]}>
+              {TILE_SPORTS.map((sp) => (
+                <SportTile
+                  key={sp}
+                  kind="sport"
+                  width={tileW}
+                  sport={sp}
+                  label={t(`sports.${sp}`)}
+                  selected={sport === sp}
+                  hint={sport === sp ? t('home.sportHintClear') : t('home.sportHintSelect')}
+                  onPress={toggleSport}
+                />
+              ))}
+              <SportTile kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
+            </ScrollView>
+          </View>
 
           {/* 6 · Upcoming tournaments */}
           <View style={styles.section}>
