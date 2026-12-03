@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { colors } from '@/theme';
 
-/** Carousel indicator: active 28×4 lime, inactive 10×4 white at 50%, max 5. */
+/** v2 dots: active 20×6 lime pill, inactive 6×6 blue at 25%. Max 5. */
 export function PageDots({ count, active, max = 5 }: { count: number; active: number; max?: number }) {
   const n = Math.min(count, max);
   if (n <= 1) return null;
@@ -16,7 +16,7 @@ export function PageDots({ count, active, max = 5 }: { count: number; active: nu
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'center', gap: 4 },
-  dot: { width: 10, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.5)' },
-  on: { width: 28, backgroundColor: colors.lime },
+  row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.blueFaint },
+  on: { width: 20, backgroundColor: colors.lime },
 });

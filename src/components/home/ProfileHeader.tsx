@@ -1,0 +1,94 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, View } from 'react-native';
+import { PressableScale } from '@/components/ui/Pressable';
+import { Text } from '@/components/ui/Text';
+import { useT } from '@/i18n';
+import { colors, touch } from '@/theme';
+
+/**
+ * Hero profile header: ringed avatar · "Hello Guest" + location · Search and
+ * Notifications (lime unread dot). No logo text.
+ */
+export function ProfileHeader({
+  name,
+  isGuest,
+  area,
+  unread,
+  onAvatar,
+  onLocation,
+  onSearch,
+  onNotifications,
+}: {
+  name: string;
+  isGuest: boolean;
+  area: string;
+  unread: number;
+  onAvatar: () => void;
+  onLocation: () => void;
+  onSearch: () => void;
+  onNotifications: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <View style={styles.row}>
+      <PressableScale onPress={onAvatar} accessibilityRole="button" accessibilityLabel={isGuest ? t('home.signInA11y') : t('home.accountA11y')} hitSlop={4}>
+        {/* 2 pt lime ring outside a 2 pt blue ring */}
+        <View style={styles.ringLime}>
+          <View style={styles.ringBlue}>
+            <View style={styles.avatar}>
+              {isGuest ? (
+                <Ionicons name="person" size={22} color={colors.blue} />
+              ) : (
+                <Text variant="v2BodyBold" color="blue" maxFontSizeMultiplier={1}>
+                  {name.slice(0, 1)}
+                </Text>
+              )}
+            </View>
+          </View>
+        </View>
+      </PressableScale>
+      <View style={styles.col}>
+        <Text variant="v2Hello" color="onBlue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          <Text variant="v2Hello" color="lime">
+            {t('home.hello')}
+          </Text>{' '}
+          {name}
+        </Text>
+        <PressableScale onPress={onLocation} accessibilityRole="button" accessibilityLabel={t('home.changeArea', { area })} hitSlop={10} style={styles.loc}>
+          <Ionicons name="location-sharp" size={12} color={colors.onBlueSoft} />
+          <Text variant="v2Body" color="onBlueSoft" numberOfLines={1} style={styles.locText} maxFontSizeMultiplier={1.3}>
+            {area}, {t('home.city')}
+          </Text>
+          <Ionicons name="chevron-down" size={12} color={colors.lime} />
+        </PressableScale>
+      </View>
+      <RoundButton icon="search" label={t('home.search')} onPress={onSearch} />
+      <RoundButton icon="notifications-outline" label={unread ? t('home.notificationsUnread', { n: unread }) : t('home.notifications')} dot={unread > 0} onPress={onNotifications} />
+    </View>
+  );
+}
+
+function RoundButton({ icon, label, dot, onPress }: { icon: 'search' | 'notifications-outline'; label: string; dot?: boolean; onPress: () => void }) {
+  // 36 pt visual circle inside a 44 pt touch target.
+  return (
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.hit}>
+      <View style={styles.round}>
+        <Ionicons name={icon} size={18} color={colors.onBlue} />
+        {dot && <View style={styles.dot} />}
+      </View>
+    </PressableScale>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
+  ringLime: { borderRadius: 26, borderWidth: 2, borderColor: colors.lime },
+  ringBlue: { borderRadius: 24, borderWidth: 2, borderColor: colors.blue },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  col: { flex: 1, minWidth: 0, marginLeft: 10 },
+  loc: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2, alignSelf: 'flex-start', maxWidth: '100%' },
+  locText: { fontSize: 11.5, flexShrink: 1 },
+  hit: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.onBlueFaint, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', top: 8, right: 9, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.lime },
+});

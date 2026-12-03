@@ -1,96 +1,59 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import type { ComponentProps } from 'react';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ActionArt, type ActionArtKind } from '@/components/brand/HomeArt';
 import { colors } from '@/theme';
 import { PressableScale } from './Pressable';
-import { SampleTag } from './SampleTag';
-import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
 
-export const ACTION_CARD = { height: 170, radius: 20 } as const;
-/** Fixed-height card: cap font scaling so large system fonts never clip. */
-const MAXF = 1.15;
-
-export type ActionCardProps = {
-  title: string;
-  subtitle: string;
-  description: string;
-  metaLabel: string;
-  /** Hidden (with its label) when undefined. */
-  metaValue?: string;
-  metaLoading?: boolean;
-  isSample?: boolean;
-  art: ActionArtKind;
-  width: number;
-  accessibilityHint?: string;
-  onPress: () => void;
-};
+type MCI = ComponentProps<typeof MaterialCommunityIcons>['name'];
+export const ACTION_CARD_H = 108;
+const MAXF = 1.15; // fixed-height card: cap scaling so large system fonts never clip
 
 /**
- * Home action card. Same structure on every card so the rows align:
- * 26 pt heading · 17 pt sub-heading · 2-line description · meta bottom-left ·
- * lime disc illustration clipped by the bottom-right corner.
+ * v2 action card (108 pt): blue icon tile with lime glyph, lime arrow circle,
+ * heavy Ink title (1 line), Muted 2-line description.
  */
-export const ActionCard = memo(function ActionCard(p: ActionCardProps) {
+export const ActionCard = memo(function ActionCard({
+  title,
+  description,
+  icon,
+  width,
+  hint,
+  onPress,
+}: {
+  title: string;
+  description: string;
+  icon: MCI;
+  width: number;
+  hint?: string;
+  onPress: () => void;
+}) {
   return (
-    <PressableScale
-      onPress={p.onPress}
-      pressedScale={0.97}
-      accessibilityRole="button"
-      accessibilityLabel={`${p.title} ${p.subtitle}. ${p.description}${p.metaValue ? ` ${p.metaLabel}: ${p.metaValue}.` : ''}${p.isSample ? ' Sample data.' : ''}`}
-      accessibilityHint={p.accessibilityHint}
-      style={[styles.card, { width: p.width }]}
-    >
-      <View style={styles.art}>
-        <ActionArt kind={p.art} />
-      </View>
-      <Text variant="cardHeading" color="cardText" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
-        {p.title}
-      </Text>
-      <Text variant="cardSubheading" color="cardText" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
-        {p.subtitle}
-      </Text>
-      {/* 2 lines at 390 pt; narrow phones (< 170 pt cards) get a 3rd line instead of an ellipsis. */}
-      <Text variant="cardBody" color="cardTextSecondary" numberOfLines={p.width < 170 ? 3 : 2} style={styles.desc} maxFontSizeMultiplier={MAXF}>
-        {p.description}
-      </Text>
-      {p.metaLoading ? (
-        <SkeletonGroup style={styles.meta}>
-          <Skeleton width={60} height={9} />
-          <Skeleton width={40} height={15} style={styles.gap} />
-        </SkeletonGroup>
-      ) : p.metaValue ? (
-        <View style={styles.meta}>
-          <Text variant="caption" color="cardTextMuted" numberOfLines={1} style={styles.metaLabel} maxFontSizeMultiplier={MAXF}>
-            {p.metaLabel}
-          </Text>
-          <View style={styles.valueRow}>
-            <Text variant="metaLarge" color="cardText" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
-              {p.metaValue}
-            </Text>
-            {p.isSample && <SampleTag />}
-          </View>
+    <PressableScale onPress={onPress} pressedScale={0.97} accessibilityRole="button" accessibilityLabel={`${title}. ${description}`} accessibilityHint={hint} style={[styles.card, { width }]}>
+      <View style={styles.top}>
+        <View style={styles.iconTile}>
+          <MaterialCommunityIcons name={icon} size={19} color={colors.lime} />
         </View>
-      ) : null}
+        <View style={styles.arrow}>
+          <MaterialCommunityIcons name="arrow-top-right" size={15} color={colors.blueDeep} />
+        </View>
+      </View>
+      <Text variant="v2CardTitle" color="ink" numberOfLines={1} style={styles.title} maxFontSizeMultiplier={MAXF}>
+        {title}
+      </Text>
+      <Text variant="v2Small" color="muted" numberOfLines={2} style={styles.desc} maxFontSizeMultiplier={MAXF}>
+        {description}
+      </Text>
     </PressableScale>
   );
 });
 
 const styles = StyleSheet.create({
-  card: {
-    height: ACTION_CARD.height,
-    borderRadius: ACTION_CARD.radius,
-    backgroundColor: colors.cardSurface,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    padding: 12,
-    overflow: 'hidden',
-    boxShadow: '0px 4px 10px rgba(8,27,69,0.06)',
-  },
-  art: { position: 'absolute', right: -16, bottom: -16 },
-  desc: { width: '92%', marginTop: 2 },
-  meta: { position: 'absolute', left: 12, bottom: 12, maxWidth: '55%' },
-  metaLabel: { fontSize: 11, lineHeight: 14 },
-  valueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  gap: { marginTop: 4 },
+  card: { height: ACTION_CARD_H, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, padding: 10 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  iconTile: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  arrow: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
+  title: { marginTop: 7 },
+  desc: { width: '80%', marginTop: 2 },
 });

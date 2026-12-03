@@ -34,7 +34,16 @@ export const palette = {
   openFg: '#27500A',
   fillingBg: '#FAEEDA',
   fillingFg: '#633806',
-  red500: '#E24B4A', // Home LIVE pill
+  red500: '#E24B4A',
+  // Home v2 brand system
+  blue600: '#1240D6', // Maidaan Blue
+  blue800: '#0A2A8F', // Deep Blue
+  blue50: '#E8EDFB', // Blue Tint
+  cool50: '#F5F7FC', // Cool White
+  ink900: '#0A1A4A', // Ink
+  slateBlue500: '#5A6688', // Muted (5.8:1 on white)
+  line200: '#E3E8F5', // Line
+  sample300: '#C6CEE6', // Sample tag border
 
   red600: '#C8283A', // 5.6:1 on white
   red50: '#FDEDEF',
@@ -84,7 +93,8 @@ export const colors = {
   onNavy: palette.white,
   onNavySecondary: 'rgba(255,255,255,0.72)',
   onNavyMuted: 'rgba(255,255,255,0.56)',
-  onLime: palette.navy900,
+  /** Text/icons on lime are always Deep Blue (Home v2 rule). */
+  onLime: palette.blue800,
 
   border: palette.slate200,
   borderStrong: palette.slate300,
@@ -100,7 +110,25 @@ export const colors = {
   warningTint: palette.amber50,
 
   scrim: 'rgba(7,27,73,0.48)',
-  skeleton: palette.slate100,
+
+  /* ---- Home v2 (approved): Maidaan Blue + Neon Lime + White, shades/opacities only ---- */
+  blue: palette.blue600,
+  blueDeep: palette.blue800,
+  coolWhite: palette.cool50,
+  ink: palette.ink900,
+  muted: palette.slateBlue500,
+  line: palette.line200,
+  blueTint: palette.blue50,
+  onBlue: palette.white,
+  onBlueSoft: 'rgba(255,255,255,0.88)',
+  onBlueFaint: 'rgba(255,255,255,0.14)',
+  blueFaint: 'rgba(18,64,214,0.25)',
+  limeBorder: 'rgba(215,255,0,0.35)',
+  limeSoft: 'rgba(215,255,0,0.60)',
+  sampleBorder: palette.sample300,
+  shadowBlue: 'rgba(10,42,143,0.25)',
+  outlineOnDark: 'rgba(255,255,255,0.40)',
+  skeleton: palette.blue50,
   skeletonHighlight: palette.navy50,
   transparent: 'transparent',
 } as const;

@@ -1,7 +1,9 @@
 import {
   BarlowCondensed_700Bold,
   BarlowCondensed_700Bold_Italic,
+  BarlowCondensed_800ExtraBold,
   BarlowCondensed_800ExtraBold_Italic,
+  BarlowCondensed_900Black,
 } from '@expo-google-fonts/barlow-condensed';
 import {
   Barlow_400Regular,
@@ -14,7 +16,9 @@ import {
 export const fontAssets = {
   BarlowCondensed_700Bold,
   BarlowCondensed_700Bold_Italic,
+  BarlowCondensed_800ExtraBold,
   BarlowCondensed_800ExtraBold_Italic,
+  BarlowCondensed_900Black,
   Barlow_400Regular,
   Barlow_500Medium,
   Barlow_600SemiBold,

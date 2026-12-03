@@ -59,56 +59,52 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 | Sign In | ✅ | → `/auth/sign-in?returnTo=/(tabs)` |
 | Continue as Guest | ✅ | sets `hasOnboarded`, guest mode → `/(tabs)` |
 
-## 2 · Home ✅ (final layout spec, 390 pt base)
-- **Route**: `/(tabs)` (index) → `src/screens/HomeScreen.tsx`
+## 2 · Home ✅ (v2: Maidaan Blue)
+- **Route**: `/(tabs)` (index) → `src/screens/HomeScreen.tsx`. 390 pt base.
+- **Colours**: v2 tokens in `src/theme/colors.ts`: `blue`, `blueDeep`, `lime`, `coolWhite`, `ink`, `muted`, `line`, `blueTint` and their opacities. No hex or rgba literals in the Home or dock components (grep-audited).
+- **Fonts**: Montserrat 800/900 maps to Barlow Condensed 800/900, and Inter maps to Barlow (the project's existing families).
+- **Hero** (`HeroBanner`, `ProfileHeader`)
+  - Header: ringed avatar (guest → sign-in sheet; signed in → Passport), "Hello Guest", location, Search, Notifications (lime unread dot).
+  - Two lime bands at −28°, the athlete cut-out (**placeholder**: `assets/hero/athlete-placeholder.png`), and "THE GAME STARTS HERE."
+- **Cool White sheet** (overlaps the hero by 24 pt)
+  - 4 `ActionCard`s (108 pt), all visible on the first screen at 390×844.
+  - **Live now**: white cards with `ScoreDigitTiles`, page dots. Hidden entirely when nothing is live.
+  - **Explore sports**: lime `SportTile`s that filter Live, Clubs and Upcoming.
+  - **Clubs & communities** (`ClubRow`).
+  - **Upcoming tournaments** (`TournamentCard`).
 - **Data**:
-  - `getHomeFeed(area)`: live matches and upcoming tournaments
-  - `getHomeStats(area)`: **stub**. The min fee is derived from tournaments. Team, player and tournament counts and unread notifications are DEV-only `isSample` values, shown with a "Sample" tag.
-  - `listGroups(area)`: **stub**, DEV-only sample clubs with a "Sample" tag.
-  - Live detail lives in `Match.live` (all optional): active side, clock, key and secondary status, win probability or possession %, this over.
-- **A · Navy**
-  - Header: avatar, "Hello Guest" or first name, area picker, Search, Notifications (lime dot when unread, signed-in only).
-  - Hero: "FIND YOUR GAME" + subtitle.
-  - **LIVE NOW.** + "N matches": fixed 350 pt cards, width = screen − 70, snapping at 10 pt gaps. Variants: cricket (win probability, this over), football (minute pill, possession, key events) and generic.
-  - Page dots.
-  - Sport chips (filter Live and Upcoming; tap the selected chip again to reset), then "Explore all sports".
-- **No live matches**: the LIVE NOW header and carousel are hidden. **STARTING SOON.** shows 220 pt tournament cards instead, and if those are empty too, nothing renders.
-- **B · White sheet**
-  - 2 × 2 action cards: Join, Challenge (gated), Find Players, Organise (gated).
-  - Upcoming tournaments: max 3 date-block rows with status pills.
-  - Clubs and communities: lime container, max 3 rows with Join or View, and a 3D pitch.
+  - `getHomeFeed`
+  - `getHomeStats`: unread count, DEV sample.
+  - `listGroups`: **stub**, DEV-only `isSample` clubs with a "Sample" tag.
 - **States**
-  - Live: a 350 pt skeleton, or a compact retry row on error.
-  - Tournaments and clubs: skeletons, empty state ("No upcoming tournaments near {area} yet" + "Organise one"; clubs fall back to the lime "Explore clubs and communities ›" banner), and a retry row.
-  - Card meta: skeleton while loading; hidden when absent; a retry row on error.
-  - Sports are a fixed list in the app, so they need no loading state.
+  - Live: skeleton, retry row, or hidden.
+  - Clubs and tournaments: skeletons, empty states ("Explore clubs near you" card; "No upcoming tournaments near {area} yet" + "Organise one"), and retry.
+  - Preview with `?state=loading|nolive|error|empty|offline`.
 
 | Action | Guest | Login-required | Goes to |
 |---|---|---|---|
-| Area | ✅ | | area sheet |
-| Search / Notifications | ✅ | | `/search`, `/notifications` 🟡 |
-| Live / Starting soon card | ✅ | | `/match/[id]` / `/tournament/[id]` |
-| Sport chip / Explore all sports | ✅ | | filter / `/sports` 🟡 |
+| Avatar | | 🔒 `account` sheet | Passport |
+| Location / Search / Notifications | ✅ | | area sheet, `/search`, `/notifications` 🟡 |
 | Join Tournament | ✅ | | Tournaments tab |
-| Challenge A team | | 🔒 `sendChallenge` | `/challenges` 🟡 |
+| Challenge | | 🔒 `sendChallenge` | `/challenges` 🟡 |
 | Find Players | ✅ | | `/players` 🟡 |
-| Organise Tournament / "Organise one" | | 🔒 `createTournament` | `/organise` 🟡 |
-| Tournament row / See all | ✅ | | `/tournament/[id]` / Tournaments tab |
-| Club row / See all | ✅ | | `/groups/[id]` / `/groups` 🟡 |
+| Organise / "Organise one" | | 🔒 `createTournament` | `/organise` 🟡 |
+| Live card / See all | ✅ | | `/match/[id]` / `/live` 🟡 |
+| Sport tile / View 40+ | ✅ | | filter / `/sports` 🟡 |
+| Club row / View / See all | ✅ | | `/groups/[id]` / `/groups` 🟡 |
 | Join club | | 🔒 `joinGroup` | `/groups/[id]` |
+| Tournament card / View all | ✅ | | `/tournament/[id]` / Tournaments tab |
 
-**Resume after login**: the gated action runs after sign-in. Verified: Challenge → `/challenges`, Join club → `/groups/[id]`.
+**Resume after login**: verified that Organise → `/organise` and Challenge → `/challenges`.
 
-## Tabs (floating pill): Home ✅ · Tournaments 🟡 · Highlights 🟡 · Teams 🟡 · Passport ✅ (guest)
-- **Routes**: `/(tabs)/index`, `/(tabs)/tournaments`, `/(tabs)/highlights`, `/(tabs)/teams`, `/(tabs)/passport`
-- **Bar** (`FloatingTabBar`):
-  - 70 pt navy pill, radius 35, 1 pt lime border at 40%.
-  - 12 pt side margins, 8 pt above the safe area.
-  - 22 pt outline icons + 10 pt bold labels. Active is lime (Home 28 pt).
-  - Tab screens pad their content with `useTabBarSpace()` (bar + inset + 24).
-- **Passport**
-  - Guest: the "Build your Sports Passport" prompt.
-  - Signed in: links to **Profile and settings** (`/profile`). There is no Profile tab.
+## Tabs: Floating Dock ✅ · Home ✅ · Tournaments 🟡 · Highlights 🟡 · Teams 🟡 · Passport ✅ (guest)
+- **Component**: `FloatingDockTabBar` (`src/components/ui/TabBar.tsx`), the custom `tabBar` of the existing Tabs navigator.
+- **Shape**: Deep Blue 56 pt capsule, 12 pt side margins, 10 pt above the safe area, lime border at 35%.
+- **Active tab**: a lime pill (icon + label in a row) that slides and resizes with a Reanimated spring (≈250 ms) while the icons cross-fade.
+- **Inactive tabs**: icon + 8.5 pt label, or icon-only at ≤ 360 pt (the accessibility label keeps the full name).
+- Haptic selection feedback on native.
+- Tab screens pad their content with `useTabBarSpace()` (dock + inset + gap + 24).
+- **Passport**: guest prompt; signed in → Profile and settings (`/profile`).
 
 ## 3 · Live Scores 🟡 · Match Centre 🟡
 - **Routes**: `/live`, `/match/[id]`

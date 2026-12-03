@@ -53,7 +53,7 @@ export function Skeleton({
   return (
     <Animated.View
       style={[
-        { width, height, borderRadius: r, backgroundColor: tone === 'navy' ? 'rgba(255,255,255,0.12)' : colors.skeleton },
+        { width, height, borderRadius: r, backgroundColor: tone === 'navy' ? colors.onBlueFaint : colors.skeleton },
         anim,
         style,
       ]}

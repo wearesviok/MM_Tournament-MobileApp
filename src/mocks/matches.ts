@@ -17,7 +17,7 @@ const live: Match[] = [
       target: 169,
       maxOvers: 20,
     },
-    live: { activeSide: 'away', keyStatus: 'Need 27 off 15', secondaryStatus: 'RRR 10.8', statPercentHome: 58, thisOver: ['1', '4', 'W', '0', '6', '1'] },
+    live: { activeSide: 'away', keyStatus: 'Need 27 runs from 15 balls', secondaryStatus: 'RRR 10.8', statPercentHome: 58, thisOver: ['1', '4', 'W', '0', '6', '1'] },
     statusText: '17.3 ov · needs 27 off 15',
     groundId: 'g-vyttila-cricket',
     startTime: daysFromNow(0, 15, 30),

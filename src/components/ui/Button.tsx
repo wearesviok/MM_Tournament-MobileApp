@@ -34,7 +34,7 @@ const V: Record<Variant, { bg: string; border: string; text: ColorToken }> = {
   secondary: { bg: colors.surface, border: colors.navy, text: 'navy' },
   navy: { bg: colors.navy, border: colors.navy, text: 'onNavy' },
   ghost: { bg: 'transparent', border: 'transparent', text: 'navy' },
-  onNavy: { bg: 'transparent', border: 'rgba(255,255,255,0.4)', text: 'onNavy' },
+  onNavy: { bg: 'transparent', border: colors.outlineOnDark, text: 'onNavy' },
 };
 
 export function Button({

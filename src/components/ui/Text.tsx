@@ -19,7 +19,7 @@ export function Text({ variant = 'body', color = 'text', align, style, ...rest }
       style={[
         v,
         // Until custom fonts load, fall back to the system font instead of an unknown family.
-        !fontsReady && { fontFamily: undefined, fontWeight: v.fontFamily.includes('Bold') ? '700' : '400' },
+        !fontsReady && { fontFamily: undefined, fontWeight: /Bold|Black/.test(v.fontFamily) ? '700' : '400' },
         { color: colors[color] },
         align && { textAlign: align },
         style,

@@ -50,6 +50,11 @@ export type Ground = {
   floodlit: boolean;
   /** Static map image key (phase 2: real tile URL). */
   mapKey: string;
+  /**
+   * Venue photo: a URL from the API (phase 2) or a bundled asset (mocks).
+   * Shown behind live cards under a navy overlay.
+   */
+  photo?: string | number;
 };
 
 export type Team = {

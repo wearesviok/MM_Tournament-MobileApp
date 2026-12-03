@@ -1,105 +1,201 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import type { ComponentProps } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useT, type TKey } from '@/i18n';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 import { Text } from './Text';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-/** Route name → label + icons. Same five tabs for guests and signed-in users. */
-export const TABS: Record<string, { label: TKey; icon: IconName; iconActive: IconName }> = {
-  index: { label: 'tabs.home', icon: 'home-outline', iconActive: 'home' },
-  tournaments: { label: 'tabs.tournaments', icon: 'trophy-outline', iconActive: 'trophy' },
-  highlights: { label: 'tabs.highlights', icon: 'play-circle-outline', iconActive: 'play-circle' },
-  teams: { label: 'tabs.teams', icon: 'people-outline', iconActive: 'people' },
-  passport: { label: 'tabs.passport', icon: 'id-card-outline', iconActive: 'id-card' },
+/** Same five tabs for guests and signed-in users. */
+export const TABS: Record<string, { label: TKey; icon: IconName }> = {
+  index: { label: 'tabs.home', icon: 'home-outline' },
+  tournaments: { label: 'tabs.tournaments', icon: 'trophy-outline' },
+  highlights: { label: 'tabs.highlights', icon: 'play-circle-outline' },
+  teams: { label: 'tabs.teams', icon: 'people-outline' },
+  passport: { label: 'tabs.passport', icon: 'id-card-outline' },
 };
 
-export const TAB_BAR_HEIGHT = 70;
-const SIDE_MARGIN = 12;
-const BOTTOM_GAP = 8;
+export const DOCK_HEIGHT = 56;
+const SIDE = 12;
+const BOTTOM_GAP = 10;
+const PAD = 6;
+const PILL_H = 44;
+const PILL_PAD = 14;
+const ICON = 19;
+const ICON_GAP = 6;
+const SPRING = { damping: 18, stiffness: 220, mass: 0.7 }; // ≈250 ms settle
 
-/**
- * Space a tab screen must leave at the bottom of its scroll content so the
- * floating bar never hides anything: bar + its 8 pt offset + safe-area inset + 24.
- */
+/** Bottom padding every tab screen needs so the dock never covers content: dock + inset + gap + 24. */
 export function useTabBarSpace(): number {
   const { bottom } = useSafeAreaInsets();
-  return TAB_BAR_HEIGHT + BOTTOM_GAP + bottom + spacing.xxl;
+  return DOCK_HEIGHT + BOTTOM_GAP + bottom + 24;
 }
 
+type DockLayout = { widths: number[]; weights: number[]; pillLeft: number; pillW: number };
+
 /**
- * Floating navy pill navigation: 70 pt, radius 35, 12 pt side margins, sits
- * 8 pt above the bottom safe area, 1 pt lime border at 40%. Equal-width tabs,
- * 22 pt outline icon + 10 pt bold label. Active = lime; inactive = white.
- * Tab screens stay mounted, so each keeps its own scroll position.
+ * "Floating dock" tab bar for the existing Tabs navigator: Deep Blue capsule;
+ * the active tab expands into a lime pill (icon + label in a row) that slides
+ * and resizes with a spring. Inactive tabs: white icon + small label below
+ * (icon-only on screens ≤ 360 pt; the accessibility label keeps the full name).
  */
-export function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { bottom } = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
   const { t } = useT();
-  // Very narrow phones (< 360 pt): slightly smaller labels so "Tournaments"
-  // fits on every platform (web ignores adjustsFontSizeToFit).
-  const compact = width < 360;
+  const reduced = useReducedMotion();
+  const iconOnly = screenW <= 360;
+
+  const routes = state.routes.filter((r) => TABS[r.name]);
+  const n = routes.length;
+  const activeIndex = Math.max(0, routes.findIndex((r) => r.key === state.routes[state.index]?.key));
+
+  const [innerW, setInnerW] = useState(0);
+  const [labelW, setLabelW] = useState<number[]>(() => routes.map(() => 0));
+  const pos = useSharedValue(activeIndex);
+  const inner = useSharedValue(0);
+  const pillWidths = useSharedValue<number[]>(routes.map(() => 0));
+
+  useEffect(() => {
+    pos.value = reduced ? withTiming(activeIndex, { duration: 0 }) : withSpring(activeIndex, SPRING);
+  }, [activeIndex, pos, reduced]);
+  useEffect(() => {
+    inner.value = innerW;
+  }, [innerW, inner]);
+  useEffect(() => {
+    pillWidths.value = labelW.map((w) => PILL_PAD * 2 + ICON + ICON_GAP + (w || 60));
+  }, [labelW, pillWidths]);
+
+  // Every tab's width for the current (possibly fractional) position; the pill blends between tabs.
+  const layout = useDerivedValue<DockLayout>(() => {
+    const pw = pillWidths.value;
+    const weights = pw.map((_, i) => Math.max(0, 1 - Math.abs(pos.value - i)));
+    let aw = 0;
+    for (let i = 0; i < pw.length; i++) aw += pw[i]! * weights[i]!;
+    const inactive = Math.max(0, (inner.value - aw) / Math.max(1, n - 1));
+    const widths = weights.map((wt, i) => inactive + wt * (pw[i]! - inactive));
+    let x = 0;
+    let pillLeft = 0;
+    for (let i = 0; i < widths.length; i++) {
+      pillLeft += x * weights[i]!;
+      x += widths[i]!;
+    }
+    return { widths, weights, pillLeft, pillW: aw };
+  });
+
+  const pillStyle = useAnimatedStyle(() => ({ left: PAD + layout.value.pillLeft, width: layout.value.pillW }));
+  const onLayout = (e: LayoutChangeEvent) => setInnerW(e.nativeEvent.layout.width - PAD * 2 - 2);
+
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: bottom + BOTTOM_GAP }]}>
-      <View style={styles.pill} accessibilityRole="tablist">
-        {state.routes.map((route, index) => {
-          const cfg = TABS[route.name];
-          if (!cfg) return null;
-          const focused = state.index === index;
-          const label = t(cfg.label);
-          const onPress = () => {
-            if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-            const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-          };
-          return (
-            <Pressable
-              key={route.key}
-              onPress={onPress}
-              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: focused }}
-              accessibilityLabel={label}
-              style={styles.item}
-            >
-              {/* Outline icons throughout; the active Home icon is 28 pt. */}
-              <Ionicons name={cfg.icon} size={focused && route.name === 'index' ? 28 : 22} color={focused ? colors.lime : colors.onNavy} />
-              <Text
-                variant="tab"
-                color={focused ? 'lime' : 'onNavy'}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-                style={compact && styles.compactLabel}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View style={styles.dock} onLayout={onLayout} accessibilityRole="tablist">
+        {innerW > 0 && <Animated.View style={[styles.pill, pillStyle]} pointerEvents="none" />}
+        <View style={styles.row}>
+          {routes.map((route, i) => {
+            const cfg = TABS[route.name]!;
+            const label = t(cfg.label);
+            const focused = i === activeIndex;
+            const onPress = () => {
+              if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+              const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+              if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+            };
+            return (
+              <DockTab
+                key={route.key}
+                index={i}
+                layout={layout}
+                label={label}
+                icon={cfg.icon}
+                focused={focused}
+                iconOnly={iconOnly}
+                onPress={onPress}
+                onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+                onMeasureLabel={(w) => setLabelW((prev) => (prev[i] === w ? prev : prev.map((v, j) => (j === i ? w : v))))}
+              />
+            );
+          })}
+        </View>
       </View>
     </View>
   );
 }
 
+function DockTab({
+  index,
+  layout,
+  label,
+  icon,
+  focused,
+  iconOnly,
+  onPress,
+  onLongPress,
+  onMeasureLabel,
+}: {
+  index: number;
+  layout: SharedValue<DockLayout>;
+  label: string;
+  icon: IconName;
+  focused: boolean;
+  iconOnly: boolean;
+  onPress: () => void;
+  onLongPress: () => void;
+  onMeasureLabel: (w: number) => void;
+}) {
+  const box = useAnimatedStyle(() => ({ width: layout.value.widths[index] ?? 0 }));
+  // Cross-fade between the inactive (white, stacked) and active (deep blue, row) faces.
+  const activeFace = useAnimatedStyle(() => ({ opacity: layout.value.weights[index] ?? 0 }));
+  const inactiveFace = useAnimatedStyle(() => ({ opacity: 1 - (layout.value.weights[index] ?? 0) }));
+  return (
+    <Animated.View style={[styles.tab, box]}>
+      <Pressable onPress={onPress} onLongPress={onLongPress} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={label} style={styles.press}>
+        <Animated.View style={[styles.face, inactiveFace]}>
+          <Ionicons name={icon} size={ICON} color={colors.onBlue} />
+          {!iconOnly && (
+            <Text variant="v2DockLabel" color="onBlue" numberOfLines={1} maxFontSizeMultiplier={1}>
+              {label}
+            </Text>
+          )}
+        </Animated.View>
+        <Animated.View style={[styles.face, styles.faceRow, activeFace]}>
+          <Ionicons name={icon} size={ICON} color={colors.blueDeep} />
+          <Text variant="v2DockActive" color="blueDeep" numberOfLines={1} maxFontSizeMultiplier={1}>
+            {label}
+          </Text>
+        </Animated.View>
+      </Pressable>
+      {/* Hidden measurer: natural width of the active label, so it is never truncated. */}
+      <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text variant="v2DockActive" color="blueDeep" onLayout={(e) => onMeasureLabel(Math.ceil(e.nativeEvent.layout.width))} maxFontSizeMultiplier={1}>
+          {label}
+        </Text>
+      </View>
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: SIDE_MARGIN, right: SIDE_MARGIN },
-  pill: {
-    flexDirection: 'row',
-    height: TAB_BAR_HEIGHT,
-    borderRadius: 35,
-    backgroundColor: colors.navy,
+  wrap: { position: 'absolute', left: SIDE, right: SIDE },
+  dock: {
+    height: DOCK_HEIGHT,
+    borderRadius: DOCK_HEIGHT / 2,
+    backgroundColor: colors.blueDeep,
     borderWidth: 1,
-    borderColor: 'rgba(215,255,0,0.4)',
-    paddingHorizontal: spacing.xs,
-    boxShadow: '0px 6px 16px rgba(8,27,69,0.2)',
+    borderColor: colors.limeBorder,
+    padding: PAD,
+    justifyContent: 'center',
+    boxShadow: `0px 6px 16px ${colors.shadowBlue}`,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  compactLabel: { fontSize: 9 },
+  pill: { position: 'absolute', top: PAD - 1, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: colors.lime },
+  row: { flexDirection: 'row', alignItems: 'center', height: PILL_H },
+  tab: { height: PILL_H, overflow: 'visible' },
+  press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  face: { position: 'absolute', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  faceRow: { flexDirection: 'row', gap: ICON_GAP },
+  measure: { position: 'absolute', opacity: 0, left: 0, top: 0, flexDirection: 'row' },
 });
