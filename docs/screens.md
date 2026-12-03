@@ -70,10 +70,10 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
   - "THE / GAME / STARTS / HERE."
 - **Cool White sheet** (overlaps the hero by 24 pt)
   - 4 `ActionCard`s (132 pt), all visible on the first screen at 390×844.
+  - **Explore sports**: lime `SportTile`s that filter Live, Upcoming and Clubs.
   - **Live now**: white cards with `ScoreDigitTiles`, page dots. Hidden entirely when nothing is live.
-  - **Explore sports**: lime `SportTile`s that filter Live, Clubs and Upcoming.
-  - **Clubs & communities** (`ClubRow`).
   - **Upcoming tournaments** (`TournamentCard`).
+  - **Clubs & communities** (`ClubRow`).
 - **Data**:
   - `getHomeFeed`
   - `getHomeStats`: unread count, DEV sample.
