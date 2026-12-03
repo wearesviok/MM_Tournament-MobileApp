@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Area, Role, Sport } from '@/data/types';
+import type { Dob, Gender, ProfileSport } from '@/services/auth';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
 export type Lang = 'en';
@@ -14,6 +15,11 @@ export type MockUser = {
   sports: { sport: Sport; position?: string }[];
   /** Profile photo URL, when the user has one (shown in the dock). */
   photo?: string;
+  /** From onboarding (About you + Pick your sports). */
+  phone?: string;
+  dob?: Dob;
+  gender?: Gender;
+  skills?: ProfileSport[];
 };
 
 type Persisted = {
@@ -29,6 +35,8 @@ type Session = Persisted & {
   isGuest: boolean;
   finishOnboarding: (mode: 'guest' | 'registered') => void;
   signInMock: (user?: Partial<MockUser>) => void;
+  /** Onboarding finished as a registered player: store the profile and open Home on next launch. */
+  completeProfile: (user: MockUser) => void;
   signOut: () => void;
   setArea: (area: Area) => void;
 };
@@ -94,6 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isGuest: state.mode !== 'registered',
       finishOnboarding: (mode) => update({ hasOnboarded: true, mode }),
       signInMock: (user) => update({ hasOnboarded: true, mode: 'registered', user: { ...DEMO_USER, ...user } }),
+      completeProfile: (user) => update({ hasOnboarded: true, mode: 'registered', user }),
       signOut: () => update({ mode: 'guest', user: null }),
       setArea: (area) => update({ area }),
     }),

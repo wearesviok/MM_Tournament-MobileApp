@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#071B49",
+    "backgroundColor": "#1240D6",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "in.meramaidaan.app"
@@ -15,7 +15,7 @@
     "android": {
       "package": "in.meramaidaan.app",
       "adaptiveIcon": {
-        "backgroundColor": "#071B49",
+        "backgroundColor": "#1240D6",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,24 +25,24 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "backgroundColor": "#071B49"
+      "backgroundColor": "#1240D6"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#071B49",
+          "backgroundColor": "#1240D6",
           "image": "./assets/splash-logo.png",
           "imageWidth": 140,
           "resizeMode": "contain",
           "android": {
-            "backgroundColor": "#071B49",
+            "backgroundColor": "#1240D6",
             "image": "./assets/splash-logo.png",
             "imageWidth": 140
           },
           "ios": {
-            "backgroundColor": "#071B49",
+            "backgroundColor": "#1240D6",
             "image": "./assets/splash-logo.png",
             "imageWidth": 140
           }

@@ -1,21 +1,35 @@
-import { router } from 'expo-router';
-import { useCallback } from 'react';
-import { Platform } from 'react-native';
-import { SplashScreen } from '@/screens/SplashScreen';
+import { Redirect, router } from 'expo-router';
+import * as NativeSplash from 'expo-splash-screen';
+import { useCallback, useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { PillSplash } from '@/screens/onboarding/PillSplash';
 import { useFontsSettled } from '@/state/fontsReady';
 import { useSession } from '@/state/session';
+import { ob } from '@/theme';
 
-/** DESIGN PREVIEW ONLY: `/?splashHold` on web simulates a slow load (holds until the 6 s cap). */
-const forceHold = Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('splashHold');
+const hideNative = () => NativeSplash.hideAsync().catch(() => {});
 
-/** Route "/": the animated splash, then Welcome (first launch) or Home. */
+/**
+ * Route "/": players who finished onboarding go straight to Home. Everyone
+ * else gets the swipe-up splash, which opens into the onboarding flow.
+ */
 export default function SplashRoute() {
   const fontsSettled = useFontsSettled();
   const { hydrated, hasOnboarded } = useSession();
+  const ready = fontsSettled && hydrated;
 
-  const onFinish = useCallback(() => {
-    router.replace(hasOnboarded ? '/(tabs)' : '/welcome');
-  }, [hasOnboarded]);
+  useEffect(() => {
+    if (ready && hasOnboarded) hideNative();
+  }, [ready, hasOnboarded]);
 
-  return <SplashScreen appReady={!forceHold && fontsSettled && hydrated} onFinish={onFinish} />;
+  const onOpen = useCallback(() => router.replace('/onboarding'), []);
+
+  // Same blue as the native splash while fonts / storage load.
+  if (!ready) return <View style={styles.hold} />;
+  if (hasOnboarded) return <Redirect href="/(tabs)" />;
+  return <PillSplash onOpen={onOpen} onLayout={hideNative} />;
 }
+
+const styles = StyleSheet.create({
+  hold: { flex: 1, backgroundColor: ob.blue },
+});

@@ -45,6 +45,14 @@ export const palette = {
   line200: '#E3E8F5', // Line
   sample300: '#C6CEE6', // Sample tag border
   blue500: '#0066E8', // Dock blue (owner-specified)
+  paleLime: '#EEFFB0', // onboarding: Beginner level, icon circles
+  kickerGrey: '#7A84A3', // onboarding sheet kicker (spec)
+  disabledGrey: '#ADB3C2', // onboarding disabled Confirm (spec)
+  black: '#000000',
+  googleBlue: '#4285F4', // third-party brand mark only
+  googleRed: '#EA4335',
+  googleYellow: '#FBBC05',
+  googleGreen: '#34A853',
 
   red600: '#C8283A', // 5.6:1 on white
   red50: '#FDEDEF',
@@ -146,3 +154,43 @@ export const colors = {
 } as const;
 
 export type ColorToken = keyof typeof colors;
+
+/**
+ * Onboarding flow tokens (Splash → Done). Only the locked brand hues plus
+ * white / ink / lime alphas. Every onboarding screen sits on `blue`.
+ */
+export const ob = {
+  blue: palette.blue600,
+  deep: palette.blue800,
+  lime: palette.lime500,
+  paleLime: palette.paleLime,
+  white: palette.white,
+  cool: palette.cool50,
+  ink: palette.ink900,
+  kicker: palette.kickerGrey,
+  disabled: palette.disabledGrey,
+  black: palette.black,
+  white8: 'rgba(255,255,255,0.08)',
+  white10: 'rgba(255,255,255,0.10)',
+  white14: 'rgba(255,255,255,0.14)',
+  white15: 'rgba(255,255,255,0.15)',
+  white18: 'rgba(255,255,255,0.18)',
+  white20: 'rgba(255,255,255,0.20)',
+  white22: 'rgba(255,255,255,0.22)',
+  white25: 'rgba(255,255,255,0.25)',
+  white30: 'rgba(255,255,255,0.30)',
+  white50: 'rgba(255,255,255,0.50)',
+  white55: 'rgba(255,255,255,0.55)',
+  white60: 'rgba(255,255,255,0.60)',
+  white65: 'rgba(255,255,255,0.65)',
+  white70: 'rgba(255,255,255,0.70)',
+  white72: 'rgba(255,255,255,0.72)',
+  white80: 'rgba(255,255,255,0.80)',
+  lime14: 'rgba(215,255,0,0.14)',
+  lime40: 'rgba(215,255,0,0.40)',
+  lime60: 'rgba(215,255,0,0.60)',
+  deep55: 'rgba(10,42,143,0.55)',
+  scrim: 'rgba(10,26,74,0.50)',
+  chipShadow: 'rgba(0,0,0,0.18)',
+  google: { blue: palette.googleBlue, red: palette.googleRed, yellow: palette.googleYellow, green: palette.googleGreen },
+} as const;

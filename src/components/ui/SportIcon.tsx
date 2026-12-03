@@ -20,7 +20,7 @@ export const SPORT_ICON: Record<Exclude<Sport, 'pickleball'>, MCIName> = {
 };
 
 /** Pickleball: solid paddle (no table-tennis rubber) + perforated ball. */
-function PickleballGlyph({ size, color }: { size: number; color: string }) {
+export function PickleballGlyph({ size, color }: { size: number; color: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <G transform="rotate(-35 10 10)">

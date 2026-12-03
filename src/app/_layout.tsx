@@ -1,13 +1,15 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as NativeSplash from 'expo-splash-screen';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FontsReadyContext, FontsSettledContext } from '@/state/fontsReady';
 import { LoginGateProvider } from '@/state/loginGate';
 import { SessionProvider } from '@/state/session';
-import { colors, fontAssets } from '@/theme';
+import { colors, fontAssets, ob } from '@/theme';
 
-// Keep the native navy splash up until the animated splash has laid out
+// Keep the native blue splash up until the animated splash has laid out
 // (it calls hideAsync), so there is never a white flash between them.
 NativeSplash.preventAutoHideAsync().catch(() => {});
 
@@ -17,6 +19,7 @@ export default function RootLayout() {
   const fontsSettled = loaded || !!error;
 
   return (
+    <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider>
       <FontsReadyContext.Provider value={loaded}>
         <FontsSettledContext.Provider value={fontsSettled}>
@@ -29,8 +32,9 @@ export default function RootLayout() {
                   animation: 'slide_from_right',
                 }}
               >
-                <Stack.Screen name="index" options={{ animation: 'none', contentStyle: { backgroundColor: colors.navy } }} />
-                <Stack.Screen name="welcome" options={{ animation: 'none', gestureEnabled: false }} />
+                <Stack.Screen name="index" options={{ animation: 'none', contentStyle: { backgroundColor: ob.blue } }} />
+                {/* Splash hands over to Welcome with no slide (same blue). */}
+                <Stack.Screen name="onboarding" options={{ animation: 'none', gestureEnabled: false, contentStyle: { backgroundColor: ob.blue } }} />
                 <Stack.Screen name="(tabs)" options={{ animation: 'none', gestureEnabled: false }} />
                 <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
               </Stack>
@@ -39,5 +43,8 @@ export default function RootLayout() {
         </FontsSettledContext.Provider>
       </FontsReadyContext.Provider>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });
