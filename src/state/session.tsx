@@ -38,6 +38,8 @@ type Session = Persisted & {
   /** Onboarding finished as a registered player: store the profile and open Home on next launch. */
   completeProfile: (user: MockUser) => void;
   signOut: () => void;
+  /** Forget everything (as on a fresh install): next launch shows the splash + onboarding again. */
+  resetOnboarding: () => void;
   setArea: (area: Area) => void;
 };
 
@@ -104,6 +106,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       signInMock: (user) => update({ hasOnboarded: true, mode: 'registered', user: { ...DEMO_USER, ...user } }),
       completeProfile: (user) => update({ hasOnboarded: true, mode: 'registered', user }),
       signOut: () => update({ mode: 'guest', user: null }),
+      resetOnboarding: () => update({ hasOnboarded: false, mode: 'guest', user: null }),
       setArea: (area) => update({ area }),
     }),
     [state, hydrated, update],

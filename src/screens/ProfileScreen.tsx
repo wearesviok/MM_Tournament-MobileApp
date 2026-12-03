@@ -16,7 +16,13 @@ import { colors, gutter, spacing, touch } from '@/theme';
 /** Profile tab. Guest: guest info + Sign In / Create Account. (Registered profile = screen 8.) */
 export function ProfileScreen() {
   const { t, dict } = useT();
-  const { isGuest, user, signOut } = useSession();
+  const { isGuest, user, resetOnboarding } = useSession();
+  // Signing out returns to the splash + onboarding, as on a fresh install.
+  const signOut = () => {
+    resetOnboarding();
+    router.dismissAll();
+    router.replace('/');
+  };
   const scenario = usePreviewScenario();
   const pathname = usePathname();
 
