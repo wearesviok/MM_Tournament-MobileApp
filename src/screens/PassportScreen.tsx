@@ -50,7 +50,10 @@ export function PassportScreen() {
         <View style={[styles.flex, { paddingBottom: tabSpace }]}>
           <EmptyState size="screen" icon="id-card-outline" title={t('placeholder.comingSoon')} body={t('placeholder.body')} />
           {/* Profile and settings live inside Passport (no Profile tab). */}
-          <Button label={t('passportGuest.profileSettings')} variant="secondary" icon="settings-outline" onPress={() => router.push('/profile')} style={styles.center} />
+          <View style={styles.actions}>
+            <Button label={t('profile.myTournaments')} variant="secondary" icon="trophy-outline" onPress={() => router.push('/my-tournaments')} />
+            <Button label={t('passportGuest.profileSettings')} variant="secondary" icon="settings-outline" onPress={() => router.push('/profile')} />
+          </View>
         </View>
       )}
     </View>
@@ -64,5 +67,5 @@ const styles = StyleSheet.create({
   points: { gap: spacing.sm, marginVertical: spacing.sm },
   point: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   flex: { flex: 1 },
-  center: { alignSelf: 'center' },
+  actions: { alignSelf: 'center', gap: spacing.sm, alignItems: 'stretch' },
 });

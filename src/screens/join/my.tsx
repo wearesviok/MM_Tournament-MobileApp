@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import type { CompletedEntry, UpcomingEntry } from '@/services/tournaments';
@@ -16,49 +16,6 @@ export function relDays(d: string) {
 
 /** "₹30k" short form. */
 const shortInr = (n: number) => (n >= 1000 ? `₹${Math.round(n / 1000)}k` : inr(n));
-
-/**
- * Join | My tournaments as two tiles (same look as the old Range / Date tiles):
- * icon square, small label, bold value. Selected = lime border.
- */
-export function SegTabs({ tab, count, onChange }: { tab: 'join' | 'my'; count: number; onChange: (t: 'join' | 'my') => void }) {
-  const narrow = useWindowDimensions().width < 400;
-  const tiles = [
-    { id: 'join' as const, label: 'Find & enter', value: 'Join', icon: 'trophy-outline' as const, square: styles.sqDeep, iconColor: jt.lime, grow: 0.82 },
-    { id: 'my' as const, label: count ? `${count} upcoming` : '', value: 'My Tournaments', icon: 'ticket-confirmation-outline' as const, square: styles.sqLime, iconColor: jt.ink, grow: 1.18 },
-  ];
-  return (
-    <View style={styles.seg} accessibilityRole="tablist">
-      {tiles.map((t) => {
-        const on = tab === t.id;
-        return (
-          <Pressable
-            key={t.id}
-            onPress={() => onChange(t.id)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={t.id === 'join' ? 'Join' : `My tournaments${count ? `, ${count} upcoming` : ''}`}
-            style={({ pressed }) => [styles.segTile, { flex: t.grow }, narrow && styles.segTileNarrow, on && styles.segOn, pressed && styles.segPressed]}
-          >
-            <View style={[styles.segSq, narrow && styles.sqNarrow, t.square]}>
-              <MaterialCommunityIcons name={t.icon} size={narrow ? 19 : 21} color={t.iconColor} />
-            </View>
-            <View style={styles.flex}>
-              {!!t.label && (
-                <T size={12.5} w={600} color={jt.white65} numberOfLines={1}>
-                  {t.label}
-                </T>
-              )}
-              <T size={narrow ? 15 : 17} w={900} color={jt.white} numberOfLines={1}>
-                {t.value}
-              </T>
-            </View>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 /** Pale-lime "You're in n upcoming" strip on the Join tab. */
 export function UpNext({ list, onPress }: { list: UpcomingEntry[]; onPress: () => void }) {
@@ -349,27 +306,6 @@ const styles = StyleSheet.create({
   mt2: { marginTop: 2 },
   mt4: { marginTop: 4 },
   dim60: { opacity: 0.6 },
-  seg: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  segTile: {
-    flex: 1,
-    height: 72,
-    borderRadius: 20,
-    backgroundColor: jt.white10,
-    borderWidth: 1,
-    borderColor: jt.white16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingLeft: 10,
-    paddingRight: 12,
-  },
-  segTileNarrow: { gap: 7, paddingLeft: 8, paddingRight: 8 },
-  segOn: { backgroundColor: jt.white18, borderWidth: 2, borderColor: jt.lime },
-  segPressed: { backgroundColor: jt.white18 },
-  segSq: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  sqNarrow: { width: 36, height: 36 },
-  sqDeep: { backgroundColor: jt.deep, borderWidth: 1.5, borderColor: jt.lime35 },
-  sqLime: { backgroundColor: jt.lime },
   upWrap: { marginHorizontal: 20, marginTop: 22 },
   up: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: jt.paleLime, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14 },
   upIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: jt.deep, alignItems: 'center', justifyContent: 'center' },

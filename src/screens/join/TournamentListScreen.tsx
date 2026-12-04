@@ -1,19 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { catalogById } from '@/data/sportsCatalog';
 import { data, useAsync, type Area } from '@/data';
 import { CatalogGlyph, T } from '@/screens/onboarding/kit';
-import { BottomSheet } from '@/components/ui/BottomSheet';
-import { listTournaments, myCompleted, type CompletedEntry, type JoinTournamentItem, type ListParams, type ListResult, type UpcomingEntry } from '@/services/tournaments';
-import { useToast } from '@/state/toast';
-import { EmptyMy, ResultCard, SegTabs, StatsBar, SubTabs, UpcomingCard, UpNext } from './my';
+import { listTournaments, type JoinTournamentItem, type ListParams, type ListResult } from '@/services/tournaments';
+import { UpNext } from './my';
 import { useJoin } from '@/state/join';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
@@ -36,7 +33,7 @@ const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi
 const CHIP_SPORTS = ['cricket', 'football', 'badminton', 'kabaddi', 'pickleball', 'volleyball', 'basketball', 'table-tennis', 'futsal'];
 const PAGE = 20;
 
-type Row = { k: 't'; t: JoinTournamentItem } | { k: 'u'; e: UpcomingEntry } | { k: 'c'; c: CompletedEntry };
+type Row = JoinTournamentItem;
 type Sheet = null | 'filters' | 'sort' | 'area';
 
 function useDebounced<V>(v: V, ms: number) {
@@ -66,7 +63,7 @@ function Avatar({ initials }: { initials?: string }) {
 }
 
 /**
- * Tournaments tab: Hello header, Join | My tournaments switch, Range / Date tiles on blue, then (on a
+ * Tournaments tab: Hello header + title on blue, then (on a
  * cool sheet) the live map, search, sport chips, quick filters, Featured and
  * the list. Range, date, sport, search and filters all drive map + list.
  */
@@ -78,22 +75,7 @@ export function TournamentListScreen() {
   const j = useJoin();
   const { ensureLocation } = j;
   const [sheet, setSheet] = useState<Sheet>(null);
-  const toast = useToast();
-  const { tab, sub, setTab, setSub, upcoming } = j;
-  const params = useLocalSearchParams<{ tab?: string; sub?: string }>();
-  // Deep link: /tournaments?tab=my&sub=upcoming|completed
-  useEffect(() => {
-    if (params.tab === 'my' || params.tab === 'join') setTab(params.tab);
-    if (params.sub === 'upcoming' || params.sub === 'completed') setSub(params.sub);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.tab, params.sub]);
-  const [done, setDone] = useState<{
-    items: CompletedEntry[];
-    hasMore: boolean;
-    page: number;
-    stats: { played: number; titles: number; podiums: number; won: number };
-  } | null>(null);
-  const [invite, setInvite] = useState<UpcomingEntry | null>(null);
+  const { upcoming } = j;
   const [qText, setQText] = useState(j.q);
   const q = useDebounced(qText, 250);
   const { setQ } = j;
@@ -161,22 +143,6 @@ export function TournamentListScreen() {
     }
   };
 
-  useEffect(() => {
-    if (isGuest || tab !== 'my') return;
-    let alive = true;
-    myCompleted(0)
-      .then((r) => alive && setDone({ ...r, page: 0 }))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [isGuest, tab, j.version]);
-  const loadOlder = async () => {
-    if (!done?.hasMore) return;
-    const r = await myCompleted(done.page + 1);
-    setDone({ ...r, items: [...done.items, ...r.items], page: done.page + 1 });
-  };
-
   const loadMore = async () => {
     if (!hasMore || moreLoading) return;
     setMoreLoading(true);
@@ -221,64 +187,7 @@ export function TournamentListScreen() {
   };
   const next = nextRange(j.rangeKm);
 
-  const userName = user?.name ?? 'You';
-  const openUpcoming = useCallback(
-    (e: UpcomingEntry) =>
-      router.push({
-        pathname: '/tournament/[id]',
-        params: { id: e.tournamentId },
-      }),
-    [],
-  );
-  const ticket = useCallback(
-    (e: UpcomingEntry) =>
-      router.push({
-        pathname: '/registered/[id]',
-        params: { id: e.registrationId, ticket: '1' },
-      }),
-    [],
-  );
-  const result = useCallback(() => toast.show('Full results and scorecards are coming soon'), [toast]); // TODO(results): tournament result screen
-
-  const myHeader = (
-    <View>
-      <SubTabs
-        sub={sub}
-        upcoming={upcoming?.length ?? 0}
-        completed={done?.stats.played ?? 0}
-        onChange={(x) => {
-          select();
-          setSub(x);
-        }}
-      />
-      {isGuest ? (
-        <EmptyMy text="Sign in to see your tournaments, tickets and results." cta="Sign in" onCta={() => requireAuth('account')} />
-      ) : sub === 'upcoming' ? (
-        upcoming === null ? (
-          <ListSkeleton />
-        ) : upcoming.length === 0 ? (
-          <EmptyMy text="No upcoming tournaments yet." cta="Find a tournament" onCta={() => setTab('join')} />
-        ) : null
-      ) : done === null ? (
-        <ListSkeleton />
-      ) : done.items.length === 0 ? (
-        <EmptyMy text="Your results will show here after your first tournament." />
-      ) : (
-        <StatsBar stats={done.stats} />
-      )}
-    </View>
-  );
-
-  const rows: Row[] =
-    tab === 'join'
-      ? status === 'ready'
-        ? listItems.map((t) => ({ k: 't' as const, t }))
-        : []
-      : isGuest
-        ? []
-        : sub === 'upcoming'
-          ? (upcoming ?? []).map((e) => ({ k: 'u' as const, e }))
-          : (done?.items ?? []).map((c) => ({ k: 'c' as const, c }));
+  const rows: Row[] = status === 'ready' ? listItems : [];
 
   const header = (
     <View>
@@ -335,32 +244,13 @@ export function TournamentListScreen() {
         <T size={32} w={900} color={jt.white} lh={33} style={styles.title} accessibilityRole="header">
           Tournaments
         </T>
-        <SegTabs
-          tab={tab}
-          count={upcoming?.length ?? 0}
-          onChange={(t) => {
-            select();
-            setTab(t);
-          }}
-        />
 
       </View>
 
       {/* ── cool sheet ── */}
       <View style={styles.sheet}>
-        {tab === 'my' ? (
-          myHeader
-        ) : (
-          <>
-            {!!upcoming?.length && (
-              <UpNext
-                list={upcoming}
-                onPress={() => {
-                  setSub('upcoming');
-                  setTab('my');
-                }}
-              />
-            )}
+        <>
+            {!!upcoming?.length && <UpNext list={upcoming} onPress={() => router.push({ pathname: '/my-tournaments', params: { sub: 'upcoming' } })} />}
             <View
               style={styles.searchRow}
               onLayout={(e) => {
@@ -499,8 +389,7 @@ export function TournamentListScreen() {
                 )}
               </View>
             )}
-          </>
-        )}
+        </>
       </View>
     </View>
   );
@@ -511,19 +400,11 @@ export function TournamentListScreen() {
       <FlatList
         ref={listRef}
         data={rows}
-        keyExtractor={(r) => (r.k === 't' ? r.t.id : r.k === 'u' ? r.e.registrationId : r.c.registrationId)}
-        renderItem={({ item: r }) =>
-          r.k === 't' ? (
-            <TournamentRow t={r.t} onPress={open} style={styles.rowWrap} registered={j.registeredIds.has(r.t.id)} />
-          ) : r.k === 'u' ? (
-            <UpcomingCard e={r.e} userName={userName} onOpen={openUpcoming} onTicket={ticket} onInvite={setInvite} />
-          ) : (
-            <ResultCard c={r.c} userName={userName} onPress={result} />
-          )
-        }
+        keyExtractor={(t) => t.id}
+        renderItem={({ item }) => <TournamentRow t={item} onPress={open} style={styles.rowWrap} registered={j.registeredIds.has(item.id)} />}
         ListHeaderComponent={header}
         ListFooterComponent={moreLoading ? <ActivityIndicator color={jt.blue} style={styles.more} /> : undefined}
-        onEndReached={tab === 'join' ? loadMore : sub === 'completed' ? loadOlder : undefined}
+        onEndReached={loadMore}
         onEndReachedThreshold={0.4}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load('refresh')} tintColor={jt.white} colors={[jt.blue]} />}
         contentContainerStyle={{ paddingBottom: tabSpace }}
@@ -532,43 +413,6 @@ export function TournamentListScreen() {
         style={styles.list}
       />
 
-      <BottomSheet visible={!!invite} onClose={() => setInvite(null)} title="Invite players">
-        {invite && (
-          <View style={styles.inviteBody}>
-            <T size={14} color={jt.ink} lh={20}>
-              {invite.teamName} has {invite.playersCount} of {invite.squadMin} players. Share the invite link so your squad can join before {invite.tournament.name}.
-            </T>
-            <View style={styles.inviteRow}>
-              <Pressable
-                onPress={() => {
-                  const msg = encodeURIComponent(`Join ${invite.teamName} for ${invite.tournament.name} on Mera Maidaan: https://meramaidaan.app/r/${invite.registrationId}`);
-                  Linking.openURL(`whatsapp://send?text=${msg}`).catch(() => Linking.openURL(`https://wa.me/?text=${msg}`));
-                }}
-                accessibilityRole="button"
-                style={styles.inviteBtn}
-              >
-                <MaterialCommunityIcons name="whatsapp" size={18} color={jt.blue} />
-                <T size={14} w={800} color={jt.blue}>
-                  WhatsApp
-                </T>
-              </Pressable>
-              <Pressable
-                onPress={async () => {
-                  await Clipboard.setStringAsync(`https://meramaidaan.app/r/${invite.registrationId}`);
-                  toast.show('Invite link copied');
-                }}
-                accessibilityRole="button"
-                style={styles.inviteBtn}
-              >
-                <MaterialCommunityIcons name="link-variant" size={18} color={jt.blue} />
-                <T size={14} w={800} color={jt.blue}>
-                  Copy link
-                </T>
-              </Pressable>
-            </View>
-          </View>
-        )}
-      </BottomSheet>
 
       <SortSheet
         visible={sheet === 'sort'}
@@ -753,16 +597,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   more: { marginVertical: 16 },
-  inviteBody: { gap: 16, paddingBottom: 8 },
-  inviteRow: { flexDirection: 'row', gap: 10 },
-  inviteBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: jt.cool,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
 });

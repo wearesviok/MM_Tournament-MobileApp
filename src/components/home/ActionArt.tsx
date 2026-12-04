@@ -27,7 +27,7 @@ export const ActionArt = memo(function ActionArt({ kind, size = 66 }: { kind: Ac
   );
 });
 
-/** Join Tournament: trophy + "join" plus badge. */
+/** Explore Tournaments: trophy + plus badge. */
 function TrophyJoin() {
   return (
     <>

@@ -85,6 +85,8 @@ export function ProfileScreen() {
             <Text variant="bodyS" color="textSecondary">
               {user?.id} · {t('placeholder.comingSoon')}
             </Text>
+            {/* Signed-in only (this branch never renders for guests). */}
+            <Button label={t('profile.myTournaments')} variant="secondary" icon="trophy-outline" onPress={() => router.push('/my-tournaments')} />
             <Button label="Sign out" variant="secondary" onPress={signOut} />
           </Card>
         )}

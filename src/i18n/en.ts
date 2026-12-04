@@ -33,6 +33,9 @@ export const en = {
     all: 'All sports',
     more: 'More sports',
   },
+  profile: {
+    myTournaments: 'My Tournaments',
+  },
   tabs: {
     home: 'Home',
     tournaments: 'Tournaments',
@@ -77,8 +80,8 @@ export const en = {
     tagline: 'Play · Compete · Train',
     athleteA11y: 'Athlete in the Mera Maidaan kit (placeholder image)',
     athletePlaceholder: 'Athlete photo\nin Maidaan kit',
-    joinTitle: 'Join Tournament',
-    joinBody: 'Register solo or as a team',
+    joinTitle: 'Explore Tournaments',
+    joinBody: 'Find events near you',
     challengeTitle: 'Challenge',
     challengeBody: 'Play a friendly vs a team',
     playersTitle: 'Find Players',

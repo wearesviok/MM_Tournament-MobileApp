@@ -95,13 +95,11 @@ export function RegisteredScreen() {
       message: `I'm in! ${t.name}\n${dateSpan(t)} · report by ${reportBy(t)}\n${t.venue.name}, ${t.venue.area}\nRegistration ${reg.registrationId}\nJoin on Mera Maidaan: https://meramaidaan.app/t/${t.id}`,
     }).catch(() => {});
 
-  // Tournaments › My tournaments › Upcoming (stack reset so Back can't return to payment).
+  // Tournaments → My Tournaments › Upcoming (stack reset so Back can't return to payment).
   const done = () => {
     router.dismissAll();
-    router.replace({
-      pathname: '/(tabs)/tournaments',
-      params: { tab: 'my', sub: 'upcoming' },
-    });
+    router.replace('/(tabs)/tournaments');
+    router.push({ pathname: '/my-tournaments', params: { sub: 'upcoming' } });
   };
   const n = Math.round((new Date(t.startDate + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
   const heading = isTicket ? (n <= 0 ? 'Today!' : n === 1 ? 'Tomorrow!' : `In ${n} days!`) : 'See you on the field!';

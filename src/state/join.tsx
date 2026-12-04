@@ -9,7 +9,6 @@ import { useSession } from './session';
 const KEY = 'mm.join.v1';
 
 export type LocationStatus = 'pending' | 'granted' | 'denied';
-export type JoinTab = 'join' | 'my';
 export type MySub = 'upcoming' | 'completed';
 
 type JoinState = {
@@ -40,9 +39,7 @@ type JoinState = {
   /** Ask for location again and centre on it. */
   useMyLocation: () => Promise<void>;
   bump: () => void;
-  tab: JoinTab;
   sub: MySub;
-  setTab: (t: JoinTab) => void;
   setSub: (s: MySub) => void;
   /** Signed-in player's upcoming registrations (null while loading; [] for guests). */
   upcoming: UpcomingEntry[] | null;
@@ -68,7 +65,6 @@ export function JoinProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<QuickFilters>({});
   const [sort, setSort] = useState<SortKey>('soonest');
   const [version, setVersion] = useState(0);
-  const [tab, setTabState] = useState<JoinTab>('join');
   const [sub, setSub] = useState<MySub>('upcoming');
   const [mine, setMine] = useState<UpcomingEntry[] | null>(null);
   const asked = useRef(false);
@@ -78,15 +74,14 @@ export function JoinProvider({ children }: { children: ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         if (!raw) return;
-        const v = JSON.parse(raw) as { rangeKm?: number; datePreset?: DatePreset; tab?: JoinTab };
-        if (v.tab === 'join' || v.tab === 'my') setTabState(v.tab);
+        const v = JSON.parse(raw) as { rangeKm?: number; datePreset?: DatePreset };
         if (typeof v.rangeKm === 'number') setRangeKm(v.rangeKm);
         if (v.datePreset && DATE_PRESETS.some((d) => d.id === v.datePreset)) setDatePreset(v.datePreset);
       })
       .catch(() => {});
   }, []);
-  const persist = (patch: { rangeKm?: number; datePreset?: DatePreset; tab?: JoinTab }) =>
-    AsyncStorage.setItem(KEY, JSON.stringify({ rangeKm, datePreset, tab, ...patch })).catch(() => {});
+  const persist = (patch: { rangeKm?: number; datePreset?: DatePreset }) =>
+    AsyncStorage.setItem(KEY, JSON.stringify({ rangeKm, datePreset, ...patch })).catch(() => {});
 
   // Upcoming registrations: refetched after every registration (version bump).
   useEffect(() => {
@@ -126,12 +121,7 @@ export function JoinProvider({ children }: { children: ReactNode }) {
     const centre = gps ?? AREA_CENTRES[area];
     const upcoming = isGuest ? [] : mine;
     return {
-      tab,
       sub,
-      setTab: (t) => {
-        setTabState(t);
-        persist({ tab: t });
-      },
       setSub,
       upcoming,
       registeredIds: new Set((upcoming ?? []).map((u) => u.tournamentId)),
@@ -171,7 +161,7 @@ export function JoinProvider({ children }: { children: ReactNode }) {
     };
     // persist reads the latest range/date via closure on each render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gps, area, locationStatus, rangeKm, datePreset, sport, q, filters, sort, version, locate, ensureLocation, setArea, tab, sub, mine, isGuest]);
+  }, [gps, area, locationStatus, rangeKm, datePreset, sport, q, filters, sort, version, locate, ensureLocation, setArea, sub, mine, isGuest]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
