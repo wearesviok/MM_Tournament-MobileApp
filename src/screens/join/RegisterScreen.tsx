@@ -125,7 +125,12 @@ export function RegisterScreen() {
 
   const sport = t ? catalogById(t.sport) : undefined;
   const myLevel = useMemo(() => user?.skills?.find((s) => s.sport === t?.sport)?.level, [user, t]);
-  const initials = (user?.name ?? 'You').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+  const initials = (user?.name ?? 'You')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('');
   const phone = user?.phone ? `+91 ${user.phone.slice(0, 5)} ${user.phone.slice(5)}` : '+91 •••••';
 
   if (!t || !quote)
@@ -176,7 +181,9 @@ export function RegisterScreen() {
         toast.show("Payment failed. You weren't charged.");
         return;
       }
-      await confirmPayment(registrationId);
+      const reg = await confirmPayment(registrationId);
+      // Optimistic: badge, list card, detail bar and slots update straight away; the refetch confirms.
+      j.addUpcoming({ ...reg, tournament: { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) } });
       j.bump();
       scheduleReminders(t).catch(() => {});
       router.replace({ pathname: '/registered/[id]', params: { id: registrationId } });
@@ -200,14 +207,24 @@ export function RegisterScreen() {
         ]
       : [
           { id: 'solo' as Mode, icon: 'account-outline' as MCI, title: 'Solo', sub: t.entryMode === 'team' ? 'Not for this event' : 'Just you', disabled: t.entryMode === 'team' },
-          { id: 'team' as Mode, icon: 'account-group-outline' as MCI, title: 'Team', sub: t.entryMode === 'solo' ? 'Not for this event' : `${t.squadMin}–${t.squadMax} players`, disabled: t.entryMode === 'solo' },
+          {
+            id: 'team' as Mode,
+            icon: 'account-group-outline' as MCI,
+            title: 'Team',
+            sub: t.entryMode === 'solo' ? 'Not for this event' : `${t.squadMin}–${t.squadMax} players`,
+            disabled: t.entryMode === 'solo',
+          },
         ];
 
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 10, paddingBottom: 140 + insets.bottom }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 10, paddingBottom: 140 + insets.bottom }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.head}>
             <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
               <Ionicons name="chevron-back" size={22} color={jt.ink} />
@@ -462,7 +479,14 @@ export function RegisterScreen() {
           </View>
 
           <View style={styles.agree}>
-            <Pressable onPress={() => setAgree((a) => !a)} accessibilityRole="checkbox" accessibilityState={{ checked: agree }} accessibilityLabel="I agree to the tournament rules and the refund policy" hitSlop={11} style={[styles.box, agree && styles.boxOn]}>
+            <Pressable
+              onPress={() => setAgree((a) => !a)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: agree }}
+              accessibilityLabel="I agree to the tournament rules and the refund policy"
+              hitSlop={11}
+              style={[styles.box, agree && styles.boxOn]}
+            >
               {agree && <Ionicons name="checkmark" size={15} color={jt.lime} />}
             </Pressable>
             <T size={13} color={jt.ink} lh={19} style={styles.flex}>
@@ -597,7 +621,18 @@ const styles = StyleSheet.create({
   agree: { flexDirection: 'row', gap: 12, marginTop: 20, alignItems: 'flex-start' },
   box: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: jt.dash, backgroundColor: jt.white, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   boxOn: { backgroundColor: jt.blue, borderColor: jt.blue },
-  sticky: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 12, backgroundColor: jt.cool },
+  sticky: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: jt.cool,
+  },
   fade: { position: 'absolute', left: 0, right: 0, top: -36 },
   cta: { height: 60, borderRadius: 30, backgroundColor: jt.deep, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   sheetBody: { gap: 10, paddingBottom: 8 },

@@ -11,16 +11,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { catalogById } from '@/data/sportsCatalog';
 import { PressScale, T } from '@/screens/onboarding/kit';
 import { getRegistration, getTournament, type JoinTournamentItem, type Registration } from '@/services/tournaments';
+import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
 import { dateSpan, feeUnitLabel, inr, reportBy, startAt } from './format';
 
 /** "You're registered": pop-in check, ticket card, calendar + share, View my tournaments. */
 export function RegisteredScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ticket } = useLocalSearchParams<{
+    id: string;
+    ticket?: string;
+  }>();
+  const isTicket = ticket === '1';
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const toast = useToast();
+  const { user } = useSession();
   const [reg, setReg] = useState<Registration | null>(null);
   const [t, setT] = useState<JoinTournamentItem | null>(null);
   const pop = useSharedValue(0);
@@ -35,13 +41,25 @@ export function RegisteredScreen() {
   }, [id]);
   useEffect(() => {
     if (!t) return;
-    if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (!isTicket && Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     pop.value = reduced ? withTiming(1, { duration: 200 }) : withSpring(1, { duration: 500, dampingRatio: 0.55 });
-    rise.value = withDelay(reduced ? 0 : 150, withTiming(1, { duration: reduced ? 200 : 600, easing: Easing.out(Easing.cubic) }));
-  }, [t, pop, rise, reduced]);
+    rise.value = withDelay(
+      reduced ? 0 : 150,
+      withTiming(1, {
+        duration: reduced ? 200 : 600,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+  }, [t, pop, rise, reduced, isTicket]);
 
-  const popStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, pop.value * 2), transform: [{ scale: 0.4 + 0.6 * pop.value }] }));
-  const riseStyle = useAnimatedStyle(() => ({ opacity: rise.value, transform: [{ translateY: (1 - rise.value) * 60 }] }));
+  const popStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, pop.value * 2),
+    transform: [{ scale: 0.4 + 0.6 * pop.value }],
+  }));
+  const riseStyle = useAnimatedStyle(() => ({
+    opacity: rise.value,
+    transform: [{ translateY: (1 - rise.value) * 60 }],
+  }));
 
   if (!reg || !t)
     return (
@@ -77,27 +95,38 @@ export function RegisteredScreen() {
       message: `I'm in! ${t.name}\n${dateSpan(t)} · report by ${reportBy(t)}\n${t.venue.name}, ${t.venue.area}\nRegistration ${reg.registrationId}\nJoin on Mera Maidaan: https://meramaidaan.app/t/${t.id}`,
     }).catch(() => {});
 
-  // TODO(my-tournaments): reset to the My Tournaments screen once it exists; Home for now.
+  // Tournaments › My tournaments › Upcoming (stack reset so Back can't return to payment).
   const done = () => {
     router.dismissAll();
-    router.replace('/(tabs)');
+    router.replace({
+      pathname: '/(tabs)/tournaments',
+      params: { tab: 'my', sub: 'upcoming' },
+    });
   };
+  const n = Math.round((new Date(t.startDate + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
+  const heading = isTicket ? (n <= 0 ? 'Today!' : n === 1 ? 'Tomorrow!' : `In ${n} days!`) : 'See you on the field!';
+  const who = reg.teamName ?? (reg.playerName === 'You' || !reg.playerName ? (user?.name ?? 'You') : reg.playerName);
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 20 }]} showsVerticalScrollIndicator={false}>
+        {isTicket && (
+          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={[styles.back, { top: insets.top + 10 }]}>
+            <Ionicons name="chevron-back" size={22} color={jt.white} />
+          </Pressable>
+        )}
         <Animated.View style={[styles.check, popStyle]}>
-          <Ionicons name="checkmark" size={50} color={jt.ink} />
+          <Ionicons name={isTicket ? 'ticket-outline' : 'checkmark'} size={isTicket ? 44 : 50} color={jt.ink} />
         </Animated.View>
         <T size={12} w={800} em={0.3} color={jt.lime} style={styles.mt22}>
-          {"YOU'RE REGISTERED"}
+          {isTicket ? 'YOUR TICKET' : "YOU'RE REGISTERED"}
         </T>
         <T size={32} w={900} color={jt.white} align="center" style={styles.mt8} accessibilityRole="header">
-          See you on the field!
+          {heading}
         </T>
         <T size={15} color={jt.white75} align="center" style={styles.mt8}>
-          {team ? "Invite your squad and you're set." : 'Fixtures arrive 24 hrs before the start.'}
+          {isTicket ? 'Show this at the venue desk.' : team ? "Invite your squad and you're set." : 'Fixtures arrive 24 hrs before the start.'}
         </T>
 
         <Animated.View style={[styles.ticket, riseStyle]}>
@@ -113,7 +142,7 @@ export function RegisteredScreen() {
                 ['DATE', dateSpan(t)],
                 ['REPORT BY', reportBy(t)],
                 ['VENUE', `${t.venue.name}, ${t.venue.area}`],
-                [team ? 'ENTRY/TEAM' : 'ENTRY/PLAYER', `${inr(t.fee)}/${feeUnitLabel(t.feeUnit)}`],
+                isTicket ? [team ? 'TEAM' : 'PLAYER', who] : [team ? 'ENTRY/TEAM' : 'ENTRY/PLAYER', `${inr(t.fee)}/${feeUnitLabel(t.feeUnit)}`],
               ].map(([k, v]) => (
                 <View key={k} style={styles.infoCell}>
                   <T size={10} w={800} em={0.14} color={jt.mute}>
@@ -177,27 +206,101 @@ export function RegisteredScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: jt.blue },
-  loading: { flex: 1, backgroundColor: jt.blue, alignItems: 'center', justifyContent: 'center' },
+  loading: {
+    flex: 1,
+    backgroundColor: jt.blue,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   scroll: { flexGrow: 1, paddingHorizontal: 22, alignItems: 'center' },
   flex: { flex: 1, minWidth: 0 },
   flexGrow: { flexGrow: 1, minHeight: 24 },
   mt4: { marginTop: 4 },
   mt8: { marginTop: 8 },
   mt22: { marginTop: 22 },
-  check: { width: 96, height: 96, borderRadius: 48, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center' },
-  ticket: { alignSelf: 'stretch', backgroundColor: jt.white, borderRadius: 24, marginTop: 26 },
+  back: {
+    position: 'absolute',
+    left: 0,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: jt.white14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  check: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: jt.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ticket: {
+    alignSelf: 'stretch',
+    backgroundColor: jt.white,
+    borderRadius: 24,
+    marginTop: 26,
+  },
   ticketTop: { padding: 18 },
-  infoGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginTop: 16 },
+  infoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 14,
+    marginTop: 16,
+  },
   infoCell: { width: '50%', paddingRight: 10, gap: 3 },
   tear: { height: 22, flexDirection: 'row', alignItems: 'center' },
   notch: { width: 22, height: 22, borderRadius: 11, backgroundColor: jt.blue },
   notchL: { marginLeft: -11 },
   notchR: { marginRight: -11 },
-  dash: { flex: 1, borderTopWidth: 2, borderStyle: 'dashed', borderColor: jt.line, marginHorizontal: 8 },
-  ticketFoot: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, paddingTop: 12 },
-  paid: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, borderRadius: 15, backgroundColor: jt.lime, paddingHorizontal: 10 },
-  actions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 16 },
-  action: { flex: 1, height: 52, borderRadius: 26, backgroundColor: jt.white12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 10 },
+  dash: {
+    flex: 1,
+    borderTopWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: jt.line,
+    marginHorizontal: 8,
+  },
+  ticketFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 18,
+    paddingTop: 12,
+  },
+  paid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: jt.lime,
+    paddingHorizontal: 10,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+    alignSelf: 'stretch',
+    marginTop: 16,
+  },
+  action: {
+    flex: 1,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: jt.white12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+  },
   ctaWrap: { alignSelf: 'stretch' },
-  cta: { height: 60, borderRadius: 30, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center' },
+  cta: {
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: jt.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

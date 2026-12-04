@@ -162,12 +162,7 @@ export function TournamentMapScreen() {
       </View>
 
       <View style={[styles.bottom, { bottom: 26 + insets.bottom }]} pointerEvents="box-none">
-        <Pressable
-          onPress={() => animateTo({ centre: j.centre, zoom: fitZoom })}
-          accessibilityRole="button"
-          accessibilityLabel="Recentre on your location"
-          style={styles.recentre}
-        >
+        <Pressable onPress={() => animateTo({ centre: j.centre, zoom: fitZoom })} accessibilityRole="button" accessibilityLabel="Recentre on your location" style={styles.recentre}>
           <MaterialCommunityIcons name="crosshairs-gps" size={22} color={jt.blue} />
         </Pressable>
         {items && items.length === 0 ? (
@@ -195,12 +190,7 @@ export function TournamentMapScreen() {
             onMomentumScrollEnd={onSnap}
             onScrollEndDrag={onSnap}
             renderItem={({ item }) => (
-              <TournamentRow
-                t={item}
-                selected={item.id === selected}
-                onPress={(t) => router.push({ pathname: '/tournament/[id]', params: { id: t.id } })}
-                style={styles.card}
-              />
+              <TournamentRow t={item} selected={item.id === selected} onPress={(t) => router.push({ pathname: '/tournament/[id]', params: { id: t.id } })} style={styles.card} />
             )}
           />
         )}
@@ -235,9 +225,28 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   back: { width: 42, height: 42, borderRadius: 21, backgroundColor: jt.white, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${jt.shadow16}` },
   chip: { height: 42, borderRadius: 21, backgroundColor: jt.ink, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, flexShrink: 1 },
-  count: { alignSelf: 'flex-start', marginTop: 10, height: 30, borderRadius: 15, backgroundColor: jt.white, paddingHorizontal: 12, justifyContent: 'center', boxShadow: `0px 4px 12px ${jt.shadow16}` },
+  count: {
+    alignSelf: 'flex-start',
+    marginTop: 10,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: jt.white,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    boxShadow: `0px 4px 12px ${jt.shadow16}`,
+  },
   bottom: { position: 'absolute', left: 0, right: 0 },
-  recentre: { alignSelf: 'flex-end', marginRight: 16, width: 46, height: 46, borderRadius: 23, backgroundColor: jt.white, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 6px 16px ${jt.shadow16}` },
+  recentre: {
+    alignSelf: 'flex-end',
+    marginRight: 16,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: jt.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: `0px 6px 16px ${jt.shadow16}`,
+  },
   card: { width: CARD_W, boxShadow: `0px 10px 26px ${jt.shadow16}`, borderRadius: 24 },
   emptyWrap: { marginHorizontal: 20, marginTop: 14 },
   empty: { backgroundColor: jt.white, borderRadius: 24, padding: 18, gap: 6, boxShadow: `0px 10px 26px ${jt.shadow16}` },

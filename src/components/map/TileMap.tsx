@@ -14,7 +14,7 @@ import { jt } from '@/theme';
  */
 
 const TILE = 256;
-const MIN_Z = 9;
+const MIN_Z = 7;
 const MAX_Z = 16; // Light Gray Canvas detail ends at 16
 const world = (z: number) => TILE * 2 ** z;
 
@@ -54,6 +54,7 @@ export function TileMap({
   onMove,
   children,
   attribution = true,
+  attributionAt = 'bottom',
 }: {
   center: LatLng;
   zoom: number;
@@ -66,6 +67,8 @@ export function TileMap({
   children?: (project: Projector) => ReactNode;
   /** Hide only on tiny thumbnails (the full map and preview card always show it). */
   attribution?: boolean;
+  /** Move the credit line to the top-right when something covers the bottom. */
+  attributionAt?: 'top' | 'bottom';
 }) {
   const zi = Math.max(MIN_Z, Math.min(MAX_Z, Math.floor(zoom)));
   const scale = 2 ** (zoom - zi);
@@ -133,7 +136,7 @@ export function TileMap({
       ))}
       {children?.(project)}
       {attribution && (
-        <View style={styles.attr} pointerEvents="none">
+        <View style={[styles.attr, attributionAt === 'top' ? styles.attrTop : styles.attrBottom]} pointerEvents="none">
           <Text style={styles.attrText}>Esri, HERE, Garmin, © OpenStreetMap</Text>
         </View>
       )}
@@ -146,6 +149,8 @@ export function TileMap({
 
 const styles = StyleSheet.create({
   root: { overflow: 'hidden', backgroundColor: jt.mapBg },
-  attr: { position: 'absolute', right: 6, bottom: 4, backgroundColor: jt.white70, borderRadius: 4, paddingHorizontal: 4 },
+  attr: { position: 'absolute', right: 6, backgroundColor: jt.white70, borderRadius: 4, paddingHorizontal: 4 },
+  attrTop: { top: 4 },
+  attrBottom: { bottom: 4 },
   attrText: { fontSize: 9, color: jt.mute },
 });

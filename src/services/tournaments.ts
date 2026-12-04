@@ -73,7 +73,31 @@ export type Partner = { id: string; name: string; initials: string; phoneMasked:
 export type Quote = { lines: { label: string; amount: number }[]; total: number };
 export type PaymentOrder = { orderId: string; amount: number };
 export type RegisterInput = { tournamentId: string; mode: 'team' | 'solo' | 'singles' | 'doubles'; teamId?: string; partnerId?: string };
-export type Registration = { registrationId: string; tournamentId: string; mode: RegisterInput['mode']; teamName?: string; amount: number; paid: boolean };
+export type RegStatus = 'confirmed' | 'squad-short' | 'partner-pending' | 'waitlisted' | 'cancelled';
+export type Registration = {
+  registrationId: string;
+  tournamentId: string;
+  mode: RegisterInput['mode'];
+  teamName?: string;
+  playerName?: string;
+  partnerName?: string;
+  playersCount: number;
+  squadMin: number;
+  amount: number;
+  paid: boolean;
+  status: RegStatus;
+  refund?: number;
+};
+/** Final placing: 1–3 = podium; otherwise the round reached. */
+export type RegResult = { place: 1 | 2 | 3 | null; label: string; short: string; summary: string; prizeWon: number };
+export type CompletedEntry = {
+  registrationId: string;
+  tournament: { id: string; name: string; sport: string; endDate: string };
+  teamName?: string;
+  playerName?: string;
+  result: RegResult;
+};
+export type UpcomingEntry = Registration & { tournament: JoinTournamentItem };
 
 export class SlotTakenError extends Error {
   constructor() {
@@ -246,7 +270,20 @@ const PARTNERS: Partner[] = [
   { id: 'p-vivek', name: 'Vivek Menon', initials: 'VM', phoneMasked: '+91 99•• ••12 88' },
   { id: 'p-farhan', name: 'Farhan Ali', initials: 'FA', phoneMasked: '+91 70•• ••65 02' },
 ];
-const REGISTRATIONS: Registration[] = [];
+/** Signed-in demo player's registrations (seeded so "My tournaments" has content). */
+const REGISTRATIONS: Registration[] = [
+  { registrationId: 'MM-SHO-0098', tournamentId: 'shuttle-hub-open', mode: 'singles', playerName: 'You', playersCount: 1, squadMin: 1, amount: 550, paid: true, status: 'confirmed' },
+  { registrationId: 'MM-VHT-0112', tournamentId: 'vyttila-hub-t20', mode: 'team', teamName: 'InfoPark XI', playersCount: 6, squadMin: 11, amount: 5050, paid: true, status: 'squad-short' },
+];
+const ago = (days: number) => iso(-days);
+const COMPLETED: CompletedEntry[] = [
+  { registrationId: 'MM-KMC-0044', tournament: { id: 'past-kakkanad-monsoon', name: 'Kakkanad Monsoon Cup', sport: 'cricket', endDate: ago(12) }, teamName: 'Kakkanad Strikers', result: { place: 1, label: 'WINNER', short: '1', summary: 'Won the final by 4 wickets', prizeWon: 15000 } },
+  { registrationId: 'MM-ISL-0031', tournament: { id: 'past-infopark-league', name: 'InfoPark Super League', sport: 'football', endDate: ago(40) }, teamName: 'Vyttila FC', result: { place: 2, label: 'RUNNER-UP', short: '2', summary: 'Lost the final 1–2', prizeWon: 8000 } },
+  { registrationId: 'MM-ESS-0027', tournament: { id: 'past-edappally-smash', name: 'Edappally Smash Series', sport: 'badminton', endDate: ago(64) }, playerName: 'You', result: { place: 3, label: '3RD PLACE', short: '3', summary: 'Won the bronze play-off 21–17, 21–19', prizeWon: 3000 } },
+  { registrationId: 'MM-KPL-0009', tournament: { id: 'past-kpl-2025', name: 'Kakkanad Premier League 2025', sport: 'cricket', endDate: ago(90) }, teamName: 'Kakkanad Strikers', result: { place: null, label: 'SEMI-FINAL', short: 'SF', summary: 'Lost the semi-final by 12 runs', prizeWon: 0 } },
+  { registrationId: 'MM-PPB-0003', tournament: { id: 'past-panampilly-pickle', name: 'Panampilly Pickleball Bash', sport: 'pickleball', endDate: ago(120) }, playerName: 'You', result: { place: null, label: 'QUARTER-FINAL', short: 'QF', summary: 'Out in the quarter-final, 9–11', prizeWon: 0 } },
+  { registrationId: 'MM-KKN-0002', tournament: { id: 'past-kabaddi-nights', name: 'Kochi Kabaddi Nights', sport: 'kabaddi', endDate: ago(160) }, teamName: 'Kakkanad Strikers', result: { place: null, label: 'GROUP STAGE', short: 'Group', summary: 'Finished 3rd in Group B', prizeWon: 0 } },
+];
 
 const wait = (ms = 380) => new Promise<void>((r) => setTimeout(r, ms + Math.random() * 200));
 const todayIso = () => iso(0);
@@ -363,7 +400,21 @@ export async function registerTournament(input: RegisterInput): Promise<{ regist
   const quote = await getQuote(t, input.mode);
   const registrationId = `MM-${code(t.name)}-${String(150 + REGISTRATIONS.length + 1).padStart(4, '0')}`;
   const team = input.teamId ? MY_TEAMS.find((m) => m.id === input.teamId) : undefined;
-  REGISTRATIONS.push({ registrationId, tournamentId: t.id, mode: input.mode, teamName: team?.name, amount: quote.total, paid: false });
+  const partner = input.partnerId ? PARTNERS.find((x) => x.id === input.partnerId) : undefined;
+  const players = team?.players ?? (input.mode === 'doubles' ? 2 : 1);
+  REGISTRATIONS.push({
+    registrationId,
+    tournamentId: t.id,
+    mode: input.mode,
+    teamName: team?.name,
+    playerName: team ? undefined : 'You',
+    partnerName: partner?.name,
+    playersCount: players,
+    squadMin: input.mode === 'team' ? t.squadMin : 1,
+    amount: quote.total,
+    paid: false,
+    status: 'confirmed',
+  });
   return { registrationId, paymentOrder: { orderId: `order_${Date.now()}`, amount: quote.total } };
 }
 
@@ -387,6 +438,7 @@ export async function confirmPayment(registrationId: string): Promise<Registrati
   const r = REGISTRATIONS.find((x) => x.registrationId === registrationId);
   if (!r) throw new Error('Registration not found');
   r.paid = true;
+  r.status = r.mode === 'doubles' ? 'partner-pending' : r.mode === 'team' && r.playersCount < r.squadMin ? 'squad-short' : 'confirmed';
   DB = DB.map((t) => (t.id === r.tournamentId ? { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) } : t));
   return r;
 }
@@ -399,4 +451,33 @@ export async function getRegistration(registrationId: string): Promise<Registrat
 /** TODO(notifications): schedule local reminders 24 h and 2 h before the report time (expo-notifications). */
 export async function scheduleReminders(t: JoinTournament): Promise<void> {
   void t;
+}
+
+/** TODO(api): GET /me/registrations?status=upcoming — soonest first. */
+export async function myUpcoming(from?: LatLng): Promise<UpcomingEntry[]> {
+  await wait(250);
+  const today = todayIso();
+  return REGISTRATIONS.filter((r) => r.paid)
+    .map((r) => {
+      const t = DB.find((x) => x.id === r.tournamentId);
+      return t && (t.endDate ?? t.startDate) >= today ? { ...r, tournament: { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 } } : null;
+    })
+    .filter((x): x is UpcomingEntry => !!x)
+    .sort((a, b) => `${a.tournament.startDate}${a.tournament.startTime}`.localeCompare(`${b.tournament.startDate}${b.tournament.startTime}`));
+}
+
+/** TODO(api): GET /me/registrations?status=completed&page — newest first. Also feeds the Sports Passport. */
+export async function myCompleted(page = 0, pageSize = 10): Promise<{ items: CompletedEntry[]; hasMore: boolean; stats: { played: number; titles: number; podiums: number; won: number } }> {
+  await wait(250);
+  const all = [...COMPLETED].sort((a, b) => b.tournament.endDate.localeCompare(a.tournament.endDate));
+  return {
+    items: all.slice(page * pageSize, (page + 1) * pageSize),
+    hasMore: (page + 1) * pageSize < all.length,
+    stats: {
+      played: all.length,
+      titles: all.filter((c) => c.result.place === 1).length,
+      podiums: all.filter((c) => c.result.place !== null).length,
+      won: all.reduce((s, c) => s + c.result.prizeWon, 0),
+    },
+  };
 }

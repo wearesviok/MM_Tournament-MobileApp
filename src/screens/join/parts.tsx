@@ -31,6 +31,18 @@ export function FeePill({ fee, unit, height = 32, size = 13.5, prefix }: { fee: 
   );
 }
 
+/** Deep pill, lime text: "✓ Registered" (list) / "✓ You're registered" (featured). */
+export function RegisteredPill({ big }: { big?: boolean }) {
+  const h = big ? 44 : 32;
+  return (
+    <View style={[styles.fee, { height: h, borderRadius: h / 2, paddingHorizontal: big ? 16 : 12, backgroundColor: jt.deep }]}>
+      <T size={big ? 15 : 13} w={900} color={jt.lime} numberOfLines={1}>
+        {big ? "✓ You're registered" : '✓ Registered'}
+      </T>
+    </View>
+  );
+}
+
 /** Slots mini bar + "{n} spots left" ("Filling fast · {n} left" in red at ≤2). */
 export function SlotsMini({ t, unitWord = 'spots' }: { t: JoinTournamentItem; unitWord?: string }) {
   const left = spotsLeft(t);
@@ -53,11 +65,14 @@ export const TournamentRow = memo(function TournamentRow({
   onPress,
   style,
   selected,
+  registered,
 }: {
   t: JoinTournamentItem;
   onPress: (t: JoinTournamentItem) => void;
   style?: StyleProp<ViewStyle>;
   selected?: boolean;
+  /** The signed-in player is already in: blue outline + "✓ Registered". */
+  registered?: boolean;
 }) {
   const sport = catalogById(t.sport);
   return (
@@ -65,9 +80,9 @@ export const TournamentRow = memo(function TournamentRow({
       scale={0.98}
       onPress={() => onPress(t)}
       accessibilityRole="button"
-      accessibilityLabel={`${t.name}. ${dayLabel(t.startDate)}, ${time12(t.startTime)}. ${t.venue.name}, ${km(t.distanceKm)}. ${inr(t.fee)} per ${feeUnitLabel(t.feeUnit)}. ${spotsLeft(t)} spots left`}
+      accessibilityLabel={`${registered ? 'Registered. ' : ''}${t.name}. ${dayLabel(t.startDate)}, ${time12(t.startTime)}. ${t.venue.name}, ${km(t.distanceKm)}. ${inr(t.fee)} per ${feeUnitLabel(t.feeUnit)}. ${spotsLeft(t)} spots left`}
       wrapStyle={style}
-      style={[styles.row, selected && styles.rowSelected]}
+      style={[styles.row, (selected || registered) && styles.rowSelected]}
     >
       <View style={styles.rowIcon}>{sport && <CatalogGlyph icon={sport.icon} size={28} color={jt.ink} />}</View>
       <View style={styles.flex}>
@@ -81,7 +96,7 @@ export const TournamentRow = memo(function TournamentRow({
           {t.venue.name} · {km(t.distanceKm)}
         </T>
         <View style={styles.rowBottom}>
-          <FeePill fee={t.fee} unit={feeUnitLabel(t.feeUnit)} />
+          {registered ? <RegisteredPill /> : <FeePill fee={t.fee} unit={feeUnitLabel(t.feeUnit)} />}
           <SlotsMini t={t} />
         </View>
       </View>
@@ -90,11 +105,18 @@ export const TournamentRow = memo(function TournamentRow({
 });
 
 /** Blue featured card. */
-export function FeaturedCard({ t, onPress }: { t: JoinTournamentItem; onPress: (t: JoinTournamentItem) => void }) {
+export function FeaturedCard({ t, onPress, registered }: { t: JoinTournamentItem; onPress: (t: JoinTournamentItem) => void; registered?: boolean }) {
   const sport = catalogById(t.sport);
   const left = spotsLeft(t);
   return (
-    <PressScale scale={0.98} onPress={() => onPress(t)} accessibilityRole="button" accessibilityLabel={`Featured: ${t.name}. ${dateSpan(t)}. Prize pool ${inr(t.prizePool)}. ${left} spots left`} wrapStyle={styles.featWrap} style={styles.feat}>
+    <PressScale
+      scale={0.98}
+      onPress={() => onPress(t)}
+      accessibilityRole="button"
+      accessibilityLabel={`Featured: ${t.name}. ${dateSpan(t)}. Prize pool ${inr(t.prizePool)}. ${left} spots left`}
+      wrapStyle={styles.featWrap}
+      style={styles.feat}
+    >
       <View style={styles.featRing} pointerEvents="none" />
       <View style={styles.featBadge}>{sport && <CatalogGlyph icon={sport.icon} size={30} color={jt.deep} />}</View>
       <View style={styles.tags}>
@@ -155,7 +177,7 @@ export function FeaturedCard({ t, onPress }: { t: JoinTournamentItem; onPress: (
         </T>
       </View>
       <View style={styles.featBottom}>
-        <FeePill fee={t.fee} unit={feeUnitLabel(t.feeUnit)} height={44} size={15} prefix="From" />
+        {registered ? <RegisteredPill big /> : <FeePill fee={t.fee} unit={feeUnitLabel(t.feeUnit)} height={44} size={15} prefix="From" />}
         <View style={styles.featArrow}>
           <Ionicons name="arrow-forward" size={22} color={jt.ink} />
         </View>
@@ -432,7 +454,12 @@ export function HeaderTile({ kind, label, value, onPress }: { kind: 'range' | 'd
   // Narrow phones: smaller icon square + value so "This weekend" / "Next 7 days" fit.
   const narrow = useWindowDimensions().width < 400;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}. Change`} style={({ pressed }) => [styles.tile, narrow && styles.tileNarrow, pressed && styles.tilePressed]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}. Change`}
+      style={({ pressed }) => [styles.tile, narrow && styles.tileNarrow, pressed && styles.tilePressed]}
+    >
       <View style={[styles.tileIcon, narrow && styles.tileIconNarrow, kind === 'range' ? styles.tileIconRange : styles.tileIconDate]}>
         {kind === 'range' ? <Ionicons name="navigate" size={20} color={jt.lime} /> : <MaterialCommunityIcons name="calendar-month-outline" size={21} color={jt.ink} />}
       </View>
@@ -504,7 +531,19 @@ const styles = StyleSheet.create({
   filterFoot: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22 },
   resetBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   showBtn: { height: 52, borderRadius: 26, backgroundColor: jt.deep, alignItems: 'center', justifyContent: 'center' },
-  tile: { flex: 1, height: 72, borderRadius: 20, backgroundColor: jt.white10, borderWidth: 1, borderColor: jt.white16, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 10, paddingRight: 12 },
+  tile: {
+    flex: 1,
+    height: 72,
+    borderRadius: 20,
+    backgroundColor: jt.white10,
+    borderWidth: 1,
+    borderColor: jt.white16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingLeft: 10,
+    paddingRight: 12,
+  },
   tilePressed: { backgroundColor: jt.white18 },
   tileNarrow: { gap: 7, paddingLeft: 8, paddingRight: 8 },
   tileIconNarrow: { width: 36, height: 36 },

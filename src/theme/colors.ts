@@ -50,6 +50,7 @@ export const palette = {
   fastRedBar: '#FF5A3C', // 'Filling fast' bar
   dash300: '#C9D0E4', // dashed quick-filter border
   dash400: '#B9C3E2', // dashed create-team border
+  fastRedTint: '#FFE9E4', // squad-short status pill
   kickerGrey: '#7A84A3', // onboarding sheet kicker (spec)
   disabledGrey: '#ADB3C2', // onboarding disabled Confirm (spec)
   black: '#000000',
@@ -174,6 +175,7 @@ export const jt = {
   kicker: palette.kickerGrey,
   danger: palette.fastRed,
   dangerBar: palette.fastRedBar,
+  dangerTint: palette.fastRedTint,
   dash: palette.dash300,
   dashBlue: palette.dash400,
   white10: 'rgba(255,255,255,0.10)',
@@ -187,7 +189,9 @@ export const jt = {
   white70: 'rgba(255,255,255,0.70)',
   white75: 'rgba(255,255,255,0.75)',
   white80: 'rgba(255,255,255,0.80)',
+  white85: 'rgba(255,255,255,0.85)',
   white90: 'rgba(255,255,255,0.90)',
+  ink75: 'rgba(10,26,74,0.75)',
   white0: 'rgba(255,255,255,0)',
   cool0: 'rgba(245,247,252,0)',
   lime12: 'rgba(215,255,0,0.12)',

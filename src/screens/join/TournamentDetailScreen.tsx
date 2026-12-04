@@ -11,6 +11,7 @@ import { catalogById } from '@/data/sportsCatalog';
 import { PressScale, T } from '@/screens/onboarding/kit';
 import { getTournament, isClosed, spotsLeft, type JoinTournamentItem } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
+import { useSession } from '@/state/session';
 import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
@@ -51,6 +52,8 @@ export function TournamentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const j = useJoin();
+  const { user } = useSession();
+  const mine = j.upcoming?.find((u) => u.tournamentId === id);
   const toast = useToast();
   const { requireAuth } = useLoginGate();
   const now = useNow();
@@ -103,7 +106,12 @@ export function TournamentDetailScreen() {
   };
   const register = () => {
     select();
-    requireAuth('joinTournament', () => router.push({ pathname: '/tournament/[id]/register', params: { id: t.id } }));
+    requireAuth('joinTournament', () =>
+      router.push({
+        pathname: '/tournament/[id]/register',
+        params: { id: t.id },
+      }),
+    );
   };
 
   return (
@@ -161,6 +169,13 @@ export function TournamentDetailScreen() {
                 {entryLabel(t)}
               </T>
             </View>
+            {mine && (
+              <View style={[styles.tag, { backgroundColor: jt.lime }]}>
+                <T size={11} w={900} color={jt.ink} upper>
+                  ✓ Registered
+                </T>
+              </View>
+            )}
           </View>
           <View style={styles.countdown} accessibilityLabel={closed ? 'Registration closed' : `Registration closes in ${dd} days ${hh} hours ${mm} minutes`}>
             {closed ? (
@@ -195,7 +210,11 @@ export function TournamentDetailScreen() {
         <View style={styles.grid}>
           <InfoTile icon="calendar-blank-outline" label="DATE" value={`${dateSpan(t)} · ${time12(t.startTime)}`} />
           <InfoTile icon="tournament" label="FORMAT" value={t.format} />
-          <InfoTile icon="account-group-outline" label="SQUAD SIZE" value={t.squadMin === t.squadMax ? `${t.squadMin} player${t.squadMin > 1 ? 's' : ''}` : `${t.squadMin}–${t.squadMax} players`} />
+          <InfoTile
+            icon="account-group-outline"
+            label="SQUAD SIZE"
+            value={t.squadMin === t.squadMax ? `${t.squadMin} player${t.squadMin > 1 ? 's' : ''}` : `${t.squadMin}–${t.squadMax} players`}
+          />
           <InfoTile icon="trophy-outline" label="PRIZE POOL" value={inr(t.prizePool)} lime />
         </View>
 
@@ -214,7 +233,15 @@ export function TournamentDetailScreen() {
               </T>
             </View>
             <View style={styles.bar}>
-              <View style={[styles.barFill, { width: `${(t.slotsFilled / t.slotsTotal) * 100}%`, backgroundColor: left <= 2 ? jt.dangerBar : jt.blue }]} />
+              <View
+                style={[
+                  styles.barFill,
+                  {
+                    width: `${(t.slotsFilled / t.slotsTotal) * 100}%`,
+                    backgroundColor: left <= 2 ? jt.dangerBar : jt.blue,
+                  },
+                ]}
+              />
             </View>
             <View style={styles.avRow}>
               {t.registeredPreview.map((p, i) => (
@@ -308,30 +335,62 @@ export function TournamentDetailScreen() {
           </Defs>
           <Rect width="100%" height={40} fill="url(#fade)" />
         </Svg>
-        <View>
-          <T size={10.5} w={800} em={0.14} color={jt.mute}>
-            ENTRY FEE
-          </T>
-          <T size={24} w={900} color={jt.ink} numberOfLines={1}>
-            {inr(t.fee)}
-            <T size={13} w={700} color={jt.mute}>
-              /{feeUnitLabel(t.feeUnit)}
-            </T>
-          </T>
-        </View>
-        <PressScale
-          scale={0.97}
-          onPress={register}
-          disabled={full || closed}
-          accessibilityRole="button"
-          accessibilityLabel={full ? 'Full' : closed ? 'Registration closed' : 'Register'}
-          wrapStyle={styles.flex}
-          style={styles.cta}
-        >
-          <T size={16} w={900} color={jt.ink} em={0.06}>
-            {full ? 'FULL' : closed ? 'CLOSED' : 'REGISTER →'}
-          </T>
-        </PressScale>
+        {mine ? (
+          <>
+            <View style={styles.shrink}>
+              <T size={10.5} w={800} em={0.14} color={jt.mute}>
+                {"YOU'RE IN"}
+              </T>
+              <T size={18} w={900} color={jt.ink} numberOfLines={1}>
+                {mine.teamName ?? user?.name ?? 'You'}
+              </T>
+            </View>
+            <PressScale
+              scale={0.97}
+              onPress={() =>
+                router.push({
+                  pathname: '/registered/[id]',
+                  params: { id: mine.registrationId, ticket: '1' },
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel="View ticket"
+              wrapStyle={styles.flex}
+              style={[styles.cta, styles.ctaDeep]}
+            >
+              <T size={16} w={900} color={jt.lime} em={0.06}>
+                VIEW TICKET
+              </T>
+            </PressScale>
+          </>
+        ) : (
+          <>
+            <View>
+              <T size={10.5} w={800} em={0.14} color={jt.mute}>
+                ENTRY FEE
+              </T>
+              <T size={24} w={900} color={jt.ink} numberOfLines={1}>
+                {inr(t.fee)}
+                <T size={13} w={700} color={jt.mute}>
+                  /{feeUnitLabel(t.feeUnit)}
+                </T>
+              </T>
+            </View>
+            <PressScale
+              scale={0.97}
+              onPress={register}
+              disabled={full || closed}
+              accessibilityRole="button"
+              accessibilityLabel={full ? 'Full' : closed ? 'Registration closed' : 'Register'}
+              wrapStyle={styles.flex}
+              style={styles.cta}
+            >
+              <T size={16} w={900} color={jt.ink} em={0.06}>
+                {full ? 'FULL' : closed ? 'CLOSED' : 'REGISTER →'}
+              </T>
+            </PressScale>
+          </>
+        )}
       </View>
     </View>
   );
@@ -339,45 +398,195 @@ export function TournamentDetailScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: jt.white },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: jt.white },
-  ghostBtn: { height: 44, borderRadius: 22, backgroundColor: jt.deep, paddingHorizontal: 18, justifyContent: 'center' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: jt.white,
+  },
+  ghostBtn: {
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: jt.deep,
+    paddingHorizontal: 18,
+    justifyContent: 'center',
+  },
   flex: { flex: 1, minWidth: 0 },
   mt2: { marginTop: 2 },
   mt8: { marginTop: 8 },
   mt10: { marginTop: 10 },
   mt18: { marginTop: 18 },
   ml8: { marginLeft: 8 },
-  between: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  hero: { backgroundColor: jt.blue, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, paddingHorizontal: 20, paddingBottom: 26, overflow: 'hidden' },
-  heroRing: { position: 'absolute', right: -90, top: -40, width: 260, height: 260, borderRadius: 130, borderWidth: 30, borderColor: jt.lime10 },
+  between: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  hero: {
+    backgroundColor: jt.blue,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+    paddingHorizontal: 20,
+    paddingBottom: 26,
+    overflow: 'hidden',
+  },
+  heroRing: {
+    position: 'absolute',
+    right: -90,
+    top: -40,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    borderWidth: 30,
+    borderColor: jt.lime10,
+  },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between' },
-  heroBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: jt.white14, alignItems: 'center', justifyContent: 'center' },
+  heroBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: jt.white14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 },
-  tag: { height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center' },
-  countdown: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20 },
-  cBox: { width: 44, height: 44, borderRadius: 12, backgroundColor: jt.white12, alignItems: 'center', justifyContent: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, paddingTop: 20 },
-  info: { width: '48%', flexGrow: 1, backgroundColor: jt.cool, borderRadius: 18, padding: 14 },
+  tag: {
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+  },
+  countdown: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 20,
+  },
+  cBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: jt.white12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+  info: {
+    width: '48%',
+    flexGrow: 1,
+    backgroundColor: jt.cool,
+    borderRadius: 18,
+    padding: 14,
+  },
   infoLime: { backgroundColor: jt.lime },
-  infoIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: jt.white, alignItems: 'center', justifyContent: 'center' },
+  infoIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: jt.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   infoIconLime: { backgroundColor: jt.deep },
   section: { paddingHorizontal: 20, paddingTop: 22, gap: 10 },
-  spots: { borderWidth: 1.5, borderColor: jt.line, borderRadius: 18, padding: 16, gap: 12 },
-  bar: { height: 8, borderRadius: 4, backgroundColor: jt.line, overflow: 'hidden' },
+  spots: {
+    borderWidth: 1.5,
+    borderColor: jt.line,
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  bar: {
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: jt.line,
+    overflow: 'hidden',
+  },
   barFill: { height: 8, borderRadius: 4 },
   avRow: { flexDirection: 'row', alignItems: 'center' },
-  av: { width: 32, height: 32, borderRadius: 16, borderWidth: 2.5, borderColor: jt.white, alignItems: 'center', justifyContent: 'center' },
+  av: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2.5,
+    borderColor: jt.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   prizes: { flexDirection: 'row', gap: 8 },
-  prize: { flex: 1, borderRadius: 16, backgroundColor: jt.cool, padding: 12, gap: 4 },
+  prize: {
+    flex: 1,
+    borderRadius: 16,
+    backgroundColor: jt.cool,
+    padding: 12,
+    gap: 4,
+  },
   prizeWin: { backgroundColor: jt.deep },
-  venue: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: jt.cool, borderRadius: 18, padding: 12 },
+  venue: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: jt.cool,
+    borderRadius: 18,
+    padding: 12,
+  },
   thumb: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden' },
-  thumbPin: { position: 'absolute', left: 26, top: 26, width: 12, height: 12, borderRadius: 6, backgroundColor: jt.ink, borderWidth: 2.5, borderColor: jt.white },
-  dirBtn: { height: 40, borderRadius: 20, backgroundColor: jt.white, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12 },
+  thumbPin: {
+    position: 'absolute',
+    left: 26,
+    top: 26,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: jt.ink,
+    borderWidth: 2.5,
+    borderColor: jt.white,
+  },
+  dirBtn: {
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: jt.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
   rules: { gap: 10 },
   rule: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  bullet: { width: 7, height: 7, borderRadius: 4, backgroundColor: jt.blue, marginTop: 7 },
-  sticky: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 14, backgroundColor: jt.white },
+  bullet: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: jt.blue,
+    marginTop: 7,
+  },
+  sticky: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    backgroundColor: jt.white,
+  },
   fade: { position: 'absolute', left: 0, right: 0, top: -40 },
-  cta: { height: 60, borderRadius: 30, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center' },
+  cta: {
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: jt.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaDeep: { backgroundColor: jt.deep },
+  shrink: { flexShrink: 1, maxWidth: '45%' },
 });
