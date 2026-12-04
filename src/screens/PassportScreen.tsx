@@ -9,6 +9,7 @@ import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
+import { profileLinks } from './profileLinks';
 import { colors, gutter, radius, spacing } from '@/theme';
 import { PassportArt, PitchBackdrop } from './welcome/Illustrations';
 
@@ -51,7 +52,9 @@ export function PassportScreen() {
           <EmptyState size="screen" icon="id-card-outline" title={t('placeholder.comingSoon')} body={t('placeholder.body')} />
           {/* Profile and settings live inside Passport (no Profile tab). */}
           <View style={styles.actions}>
-            <Button label={t('profile.myTournaments')} variant="secondary" icon="trophy-outline" onPress={() => router.push('/my-tournaments')} />
+            {profileLinks(isGuest, t).map((l) => (
+              <Button key={l.key} label={l.label} variant="secondary" icon={l.icon} onPress={() => router.push(l.href)} />
+            ))}
             <Button label={t('passportGuest.profileSettings')} variant="secondary" icon="settings-outline" onPress={() => router.push('/profile')} />
           </View>
         </View>

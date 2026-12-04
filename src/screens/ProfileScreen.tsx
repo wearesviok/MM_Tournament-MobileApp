@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/Text';
 import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
+import { profileLinks } from './profileLinks';
 import { colors, gutter, spacing, touch } from '@/theme';
 
 /** Profile tab. Guest: guest info + Sign In / Create Account. (Registered profile = screen 8.) */
@@ -85,8 +86,10 @@ export function ProfileScreen() {
             <Text variant="bodyS" color="textSecondary">
               {user?.id} · {t('placeholder.comingSoon')}
             </Text>
-            {/* Signed-in only (this branch never renders for guests). */}
-            <Button label={t('profile.myTournaments')} variant="secondary" icon="trophy-outline" onPress={() => router.push('/my-tournaments')} />
+            {/* Signed-in only: profileLinks() returns nothing for guests. */}
+            {profileLinks(isGuest, t).map((l) => (
+              <Button key={l.key} label={l.label} variant="secondary" icon={l.icon} onPress={() => router.push(l.href)} />
+            ))}
             <Button label="Sign out" variant="secondary" onPress={signOut} />
           </Card>
         )}

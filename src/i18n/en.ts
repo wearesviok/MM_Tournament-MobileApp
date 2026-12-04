@@ -35,6 +35,7 @@ export const en = {
   },
   profile: {
     myTournaments: 'My Tournaments',
+    myChallenges: 'My Challenges',
   },
   tabs: {
     home: 'Home',

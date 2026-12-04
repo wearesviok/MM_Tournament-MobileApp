@@ -327,7 +327,7 @@ export function SortSheet({ visible, value, onPick, onClose }: { visible: boolea
 const FEES: { label: string; v?: number }[] = [{ label: 'Any' }, { label: 'Up to ₹500', v: 500 }, { label: 'Up to ₹1,000', v: 1000 }, { label: 'Up to ₹2,500', v: 2500 }];
 const LEVELS: (Level | undefined)[] = [undefined, 'Beginner friendly', 'Intermediate+', 'Open', 'All levels'];
 
-function ChoiceChips<V>({ options, value, onPick }: { options: { label: string; v: V }[]; value: V; onPick: (v: V) => void }) {
+export function ChoiceChips<V>({ options, value, onPick }: { options: { label: string; v: V }[]; value: V; onPick: (v: V) => void }) {
   return (
     <View style={styles.chipWrap}>
       {options.map((o) => {
