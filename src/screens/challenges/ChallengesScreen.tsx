@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { useTabBarSpace } from '@/components/ui/TabBar';
 import { skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
 import { catalogById, SPORTS_CATALOG, type CatalogSport } from '@/data/sportsCatalog';
 import { HelloHeader } from '@/screens/join/HelloHeader';
@@ -52,6 +53,7 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void
  */
 export function ChallengesScreen() {
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabBarSpace();
   const toast = useToast();
   const { user, completeProfile } = useSession();
   const { centre, version } = useJoin();
@@ -201,9 +203,6 @@ export function ChallengesScreen() {
       <View style={[styles.blue, { paddingTop: insets.top + 14 }]}>
         <HelloHeader searchLabel="Search challenges" onSearch={() => searchRef.current?.focus()} />
         <View style={styles.topRow}>
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
-            <Ionicons name="chevron-back" size={22} color={jt.white} />
-          </Pressable>
           <T size={32} w={900} color={jt.white} accessibilityRole="header">
             Challenges
           </T>
@@ -286,7 +285,7 @@ export function ChallengesScreen() {
         keyExtractor={(c) => c.id}
         renderItem={({ item }) => <ChallengeCard c={item} onPress={onOpen} style={styles.rowWrap} />}
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingBottom: tabSpace }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         style={styles.list}
@@ -338,7 +337,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   blue: { backgroundColor: jt.blue, paddingHorizontal: 16, paddingBottom: 26 + 28 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
-  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: jt.white14, alignItems: 'center', justifyContent: 'center' },
   searchRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
   search: { flex: 1, height: 50, borderRadius: 25, backgroundColor: jt.white, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
   searchInput: { flex: 1, minWidth: 0, fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: jt.ink, outlineWidth: 0, paddingVertical: 8 },

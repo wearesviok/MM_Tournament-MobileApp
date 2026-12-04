@@ -14,6 +14,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="highlights" />
       <Tabs.Screen name="teams" />
       <Tabs.Screen name="passport" />
+      {/* In the tab group so the dock shows; the dock only draws its own five tabs. */}
+      <Tabs.Screen name="challenges" />
     </Tabs>
   );
 }
