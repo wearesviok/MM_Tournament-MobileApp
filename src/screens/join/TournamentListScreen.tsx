@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { catalogById } from '@/data/sportsCatalog';
@@ -18,18 +18,13 @@ import { useJoin } from '@/state/join';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { fontFamily, jt } from '@/theme';
-import { DATE_PRESETS, nextRange, presetPhrase, presetRange } from './format';
-import { JoinMap, type MapCluster } from './JoinMap';
-import { latToY, yToLat, zoomForRadius } from '@/components/map/TileMap';
+import { nextRange, presetRange } from './format';
 import {
   AreaSheet,
-  DateSheet,
   FeaturedCard,
   featuredClosesIn,
   FiltersSheet,
-  HeaderTile,
   ListSkeleton,
-  RangeSheet,
   SectionRow,
   select,
   SortSheet,
@@ -39,15 +34,10 @@ import {
 
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 const CHIP_SPORTS = ['cricket', 'football', 'badminton', 'kabaddi', 'pickleball', 'volleyball', 'basketball', 'table-tennis', 'futsal'];
-const MAP_H = 180;
-const PILL_TOP = 10;
-const PILL_H = 28;
-const BANNER_H = 44;
-const BANNER_INSET = 8;
 const PAGE = 20;
 
 type Row = { k: 't'; t: JoinTournamentItem } | { k: 'u'; e: UpcomingEntry } | { k: 'c'; c: CompletedEntry };
-type Sheet = null | 'range' | 'date' | 'filters' | 'sort' | 'area';
+type Sheet = null | 'filters' | 'sort' | 'area';
 
 function useDebounced<V>(v: V, ms: number) {
   const [d, setD] = useState(v);
@@ -82,7 +72,6 @@ function Avatar({ initials }: { initials?: string }) {
  */
 export function TournamentListScreen() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const tabSpace = useTabBarSpace();
   const { user, isGuest } = useSession();
   const { requireAuth } = useLoginGate();
@@ -226,27 +215,6 @@ export function TournamentListScreen() {
     select();
     router.push({ pathname: '/tournament/[id]', params: { id: t.id } });
   }, []);
-  const openMap = (params?: Record<string, string>) => router.push({ pathname: '/tournament/map', params });
-
-  const mapW = width - 40;
-  // Live map ring: diameter ≈ 65% of the card height, centred at 58% height. With the
-  // location strip showing, it shrinks to fit between the top pill and the strip.
-  const mapInnerW = mapW - 3;
-  const mapInnerH = MAP_H - 3;
-  const banner = j.locationStatus === 'denied';
-  const pillBottom = PILL_TOP + PILL_H;
-  const bannerTop = mapInnerH - BANNER_INSET - BANNER_H;
-  const ringR = banner ? Math.min(mapInnerH * 0.325, (bannerTop - pillBottom - 14) / 2) : mapInnerH * 0.325;
-  const ringCy = banner ? (pillBottom + bannerTop) / 2 + 2 : mapInnerH * 0.58;
-  const zoom = zoomForRadius(j.centre.lat, j.rangeKm, ringR);
-  // Shift the view so "you" (the ring centre) sits at ringCy instead of mid-height.
-  const viewCentre = { lat: yToLat(latToY(j.centre.lat, zoom) - (ringCy - mapInnerH / 2), zoom), lng: j.centre.lng };
-  const [pillW, setPillW] = useState(0);
-  const hideRects = [
-    // Pill: also hide pins whose 37 pt body would sit under it (anchor just below).
-    { x: PILL_TOP - 15, y: PILL_TOP, w: pillW + 30, h: PILL_H + 37 },
-    ...(banner ? [{ x: BANNER_INSET, y: bannerTop, w: mapInnerW - BANNER_INSET * 2, h: BANNER_H }] : []),
-  ];
   const setFilter = (k: 'solo' | 'beginner' | 'prize20k') => {
     select();
     j.setFilters({ ...j.filters, [k]: !j.filters[k] });
@@ -376,12 +344,6 @@ export function TournamentListScreen() {
           }}
         />
 
-        {tab === 'join' && (
-          <View style={styles.tiles}>
-            <HeaderTile kind="range" label="Range" value={`${j.rangeKm} km`} onPress={() => setSheet('range')} />
-            <HeaderTile kind="date" label="Date" value={DATE_PRESETS.find((d) => d.id === j.datePreset)!.label} onPress={() => setSheet('date')} />
-          </View>
-        )}
       </View>
 
       {/* ── cool sheet ── */}
@@ -399,60 +361,6 @@ export function TournamentListScreen() {
                 }}
               />
             )}
-            <View style={styles.mapHead}>
-              <T size={21} w={900} color={jt.deep} accessibilityRole="header" style={styles.flex}>
-                Live map
-              </T>
-              <Pressable onPress={() => openMap()} accessibilityRole="link" accessibilityLabel="View map" hitSlop={10}>
-                <T size={14} w={800} color={jt.deep}>
-                  View map ›
-                </T>
-              </Pressable>
-            </View>
-
-            <View style={styles.mapCard}>
-              <JoinMap
-                compact
-                centre={viewCentre}
-                you={j.centre}
-                zoom={zoom}
-                width={mapInnerW}
-                height={mapInnerH}
-                hideRects={hideRects}
-                attributionAt={banner ? 'top' : 'bottom'}
-                rangeKm={j.rangeKm}
-                items={mapRes?.items ?? []}
-                onPinPress={(t) => openMap({ focus: t.id })}
-                onClusterPress={(c: MapCluster) => openMap({ cluster: c.items.map((i) => i.id).join(',') })}
-                onBackgroundPress={() => openMap()}
-                backgroundLabel="Open the full map"
-              />
-              {mapRes && (
-                <View style={styles.mapPill} pointerEvents="none" onLayout={(e) => setPillW(e.nativeEvent.layout.width)}>
-                  <View style={styles.pillDot} />
-                  <T size={12} w={800} color={jt.white} numberOfLines={1}>
-                    {mapRes.todayCount} today · {mapRes.total} tournaments · {mapRes.venueCount} venues
-                  </T>
-                </View>
-              )}
-              {banner && (
-                <View style={styles.locPrompt}>
-                  <Ionicons name="navigate" size={18} color={jt.lime} />
-                  <T size={12.5} w={700} color={jt.white} style={styles.flex} numberOfLines={1}>
-                    Turn on location for distances from you
-                  </T>
-                  <Pressable onPress={() => j.useMyLocation()} accessibilityRole="button" accessibilityLabel="Turn on location" style={styles.locBtn}>
-                    <T size={13} w={900} color={jt.ink}>
-                      Turn on
-                    </T>
-                  </Pressable>
-                </View>
-              )}
-            </View>
-            <T size={13.5} color={jt.mute} style={styles.mapSub} numberOfLines={2}>
-              {mapRes ? `${mapRes.total} open for registration · within ${j.rangeKm} km · ${presetPhrase(j.datePreset)}` : ' '}
-            </T>
-
             <View
               style={styles.searchRow}
               onLayout={(e) => {
@@ -662,25 +570,6 @@ export function TournamentListScreen() {
         )}
       </BottomSheet>
 
-      <RangeSheet
-        visible={sheet === 'range'}
-        value={j.rangeKm}
-        place={j.area}
-        onPick={(r) => {
-          j.setRange(r);
-          setSheet(null);
-        }}
-        onClose={() => setSheet(null)}
-      />
-      <DateSheet
-        visible={sheet === 'date'}
-        value={j.datePreset}
-        onPick={(p) => {
-          j.setDate(p);
-          setSheet(null);
-        }}
-        onClose={() => setSheet(null)}
-      />
       <SortSheet
         visible={sheet === 'sort'}
         value={j.sort}
@@ -718,7 +607,7 @@ const styles = StyleSheet.create({
   blue: {
     backgroundColor: jt.blue,
     paddingHorizontal: 16,
-    paddingBottom: 46 + 28,
+    paddingBottom: 26 + 28,
   },
   hello: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatarRing: {
@@ -764,7 +653,6 @@ const styles = StyleSheet.create({
     backgroundColor: jt.lime,
   },
   title: { marginTop: 20 },
-  tiles: { flexDirection: 'row', gap: 10, marginTop: 18 },
   sheet: {
     backgroundColor: jt.cool,
     borderTopLeftRadius: 30,
@@ -772,69 +660,11 @@ const styles = StyleSheet.create({
     marginTop: -28,
     paddingBottom: 4,
   },
-  mapHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 22,
-    paddingHorizontal: 20,
-    paddingBottom: 10,
-  },
-  mapCard: {
-    marginHorizontal: 20,
-    height: MAP_H,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderColor: jt.line,
-    overflow: 'hidden',
-    backgroundColor: jt.mapBg,
-  },
-  mapPill: {
-    position: 'absolute',
-    left: PILL_TOP,
-    top: PILL_TOP,
-    height: PILL_H,
-    borderRadius: PILL_H / 2,
-    backgroundColor: jt.ink,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
-    maxWidth: '70%',
-  },
-  pillDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: jt.lime,
-    boxShadow: `0px 0px 0px 4px ${jt.lime35}`,
-  },
-  locPrompt: {
-    position: 'absolute',
-    left: BANNER_INSET,
-    right: BANNER_INSET,
-    bottom: BANNER_INSET,
-    height: BANNER_H,
-    borderRadius: 14,
-    backgroundColor: jt.blue,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingLeft: 12,
-    paddingRight: 6,
-  },
-  locBtn: {
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: jt.lime,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  mapSub: { paddingTop: 12, paddingHorizontal: 20 },
   searchRow: {
     flexDirection: 'row',
     gap: 10,
     paddingHorizontal: 20,
-    marginTop: 16,
+    marginTop: 22,
   },
   search: {
     flex: 1,
