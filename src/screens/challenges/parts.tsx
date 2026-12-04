@@ -237,7 +237,26 @@ const DATES: { label: string; v?: DateRange }[] = [
   { label: 'Past 30 days', v: 'past30' },
 ];
 
-export function ChallengeFilters({ visible, value, sports, onChange, onClose }: { visible: boolean; value: ChallengeQuery; sports: string[]; onChange: (q: ChallengeQuery) => void; onClose: () => void }) {
+/**
+ * Filters beside the search bar. Sport is multi-select and starts with the
+ * player's interest sports ticked (`selectedSports`); Reset restores them.
+ */
+export function ChallengeFilters({
+  visible,
+  value,
+  sports,
+  selectedSports,
+  onChange,
+  onClose,
+}: {
+  visible: boolean;
+  value: ChallengeQuery;
+  sports: string[];
+  selectedSports: string[];
+  onChange: (q: ChallengeQuery) => void;
+  onClose: () => void;
+}) {
+  const toggle = (id: string) => onChange({ ...value, sports: selectedSports.includes(id) ? selectedSports.filter((x) => x !== id) : [...selectedSports, id] });
   return (
     <BottomSheet visible={visible} onClose={onClose} hideClose accessibilityLabel="Filters">
       <T size={13} w={800} em={0.24} color={jt.kicker} style={styles.kicker}>
@@ -246,7 +265,20 @@ export function ChallengeFilters({ visible, value, sports, onChange, onClose }: 
       <T size={13} w={800} color={jt.ink}>
         Sport
       </T>
-      <ChoiceChips options={[{ label: 'Any', v: undefined as string | undefined }, ...sports.map((s) => ({ label: sportName(s), v: s as string | undefined }))]} value={value.sport} onPick={(v) => onChange({ ...value, sport: v })} />
+      <View style={styles.sportWrap}>
+        {sports.map((id) => {
+          const on = selectedSports.includes(id);
+          const sp = catalogById(id);
+          return (
+            <Pressable key={id} onPress={() => toggle(id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={sp?.name ?? id} style={[styles.sportChip, on && styles.sportOn]}>
+              {on ? <Ionicons name="checkmark" size={15} color={jt.ink} /> : sp && <CatalogGlyph icon={sp.icon} size={15} color={jt.ink} />}
+              <T size={13.5} w={on ? 900 : 700} color={jt.ink}>
+                {sp?.name ?? id}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
       <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
         Skill level
       </T>
@@ -269,7 +301,7 @@ export function ChallengeFilters({ visible, value, sports, onChange, onClose }: 
         onPick={(v) => onChange({ ...value, status: v })}
       />
       <View style={styles.foot}>
-        <Pressable onPress={() => onChange({ q: value.q })} hitSlop={8} accessibilityRole="button" style={styles.reset}>
+        <Pressable onPress={() => onChange({ q: value.q })} hitSlop={8} accessibilityRole="button" accessibilityLabel="Reset filters to my sports" style={styles.reset}>
           <T size={14} w={800} color={jt.blue}>
             Reset
           </T>
@@ -319,6 +351,9 @@ const styles = StyleSheet.create({
   noticeBtn: { height: 42, borderRadius: 21, backgroundColor: jt.lime, paddingHorizontal: 16, justifyContent: 'center' },
   noticeBtnErr: { backgroundColor: jt.deep },
   kicker: { marginTop: 4, marginBottom: 12 },
+  sportWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  sportChip: { minHeight: 40, borderRadius: 20, backgroundColor: jt.cool, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
+  sportOn: { backgroundColor: jt.lime },
   fLabel: { marginTop: 14 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22 },
   reset: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },

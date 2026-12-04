@@ -8,9 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
-import { catalogById, SPORTS_CATALOG, type CatalogSport } from '@/data/sportsCatalog';
+import { SPORTS_CATALOG, type CatalogSport } from '@/data/sportsCatalog';
 import { HelloHeader } from '@/screens/join/HelloHeader';
-import { select } from '@/screens/join/parts';
 import { CatalogGlyph, T } from '@/screens/onboarding/kit';
 import { SkillSheet } from '@/screens/onboarding/SkillSheet';
 import { listChallenges, myHistory, myTeams, opponentStates, teamDirectory, type Challenge, type OpponentState, type RankedTeam } from '@/services/challenges';
@@ -65,19 +64,11 @@ export function ChallengesScreen() {
   const [setup, setSetup] = useState<CatalogSport | null | 'pick'>(null);
   const skills = useMemo(() => user?.skills ?? [], [user]);
   const mySports = [...new Set(skills.map((s) => s.sport))];
-  // Explore Teams sport filter: multi-select, starts with the player's sports selected.
-  const [picked, setPicked] = useState<string[] | null>(null);
-  const selectedSports = picked ?? mySports;
-  const toggleSport = (id: string) => {
-    select();
-    setPicked((cur) => {
-      const base = cur ?? mySports;
-      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
-    });
-  };
+  // Sports (from the filter beside search): the player's interests unless they changed it.
+  const selectedSports = query.sports ?? mySports;
 
   const setQuery = useCallback((q: ChallengeQuery) => {
-    router.setParams({ q: q.q || undefined, sport: q.sport, level: q.level, date: q.date === 'any' ? undefined : q.date, status: q.status });
+    router.setParams({ q: q.q || undefined, sports: q.sports ? q.sports.join(',') : undefined, level: q.level, date: q.date === 'any' ? undefined : q.date, status: q.status });
   }, []);
   // Debounced (300 ms) search text → URL.
   useEffect(() => {
@@ -93,13 +84,13 @@ export function ChallengesScreen() {
   const searching = isSearching(query);
   const allList = all.status === 'ready' ? all.data : [];
   const results = filterChallenges(allList, query, sportName);
-  const openList = allList.filter((c) => c.status === 'open' && !c.mine);
+  const openList = allList.filter((c) => c.status === 'open' && !c.mine && (selectedSports.length === 0 && !query.sports ? true : selectedSports.includes(c.sport)));
   // Recommended: your sports only, never your own teams, closest skill level first.
   const ranked = teams.status === 'ready' ? rankTeams(teams.data[0], skills, new Set(teams.data[1].map((m) => m.id)), selectedSports) : [];
-  // Filter chips: your sports first, then every other sport that has teams nearby.
-  const filterSports = [...new Set([...mySports, ...(teams.status === 'ready' ? teams.data[0].map((t) => t.sport) : [])])];
+  // Filter sports: your sports first, then every other sport with teams or challenges nearby.
+  const filterSports = [...new Set([...mySports, ...(teams.status === 'ready' ? teams.data[0].map((t) => t.sport) : []), ...allList.map((c) => c.sport)])];
 
-  const filterCount = [query.sport, query.level, query.date && query.date !== 'any' ? query.date : undefined, query.status].filter(Boolean).length;
+  const filterCount = [query.sports ? 'sports' : undefined, query.level, query.date && query.date !== 'any' ? query.date : undefined, query.status].filter(Boolean).length;
   const onRematch = useCallback((c: Challenge) => router.push({ pathname: '/challenge/new', params: { rematchOf: c.id } }), []);
   const onChallengeTeam = useCallback((t: RankedTeam) => router.push({ pathname: '/challenge/new', params: { teamId: t.id } }), []);
   const onViewTeam = useCallback((t: RankedTeam) => toast.show(`${t.name}: team pages are coming soon`), [toast]); // TODO(teams): team profile route
@@ -152,36 +143,12 @@ export function ChallengesScreen() {
         <Notice text="Add your sports and skill levels to see teams that match you." action="Complete your profile" onAction={() => setSetup('pick')} />
       ) : (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Filter teams by sport">
-            {filterSports.map((id) => {
-              const on = selectedSports.includes(id);
-              const sp = catalogById(id);
-              const lvl = skills.find((s) => s.sport === id)?.level;
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => toggleSport(id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={`${sp?.name ?? id}${lvl ? `, your level ${skillLevel(lvl).label}` : ''}`}
-                  style={[styles.chip, on && styles.chipOn]}
-                >
-                  <View style={[styles.chipIcon, on && styles.chipIconOn]}>
-                    {on ? <Ionicons name="checkmark" size={15} color={jt.ink} /> : sp && <CatalogGlyph icon={sp.icon} size={15} color={jt.ink} />}
-                  </View>
-                  <T size={13.5} w={700} color={on ? jt.white : jt.ink} numberOfLines={1}>
-                    {sp?.name ?? id}
-                  </T>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
           {teams.status === 'loading' ? (
             <RowSkeleton horizontal w={250} h={190} />
           ) : teams.status === 'error' ? (
             <Notice tone="error" text="Couldn't load teams." action="Try again" onAction={reloadTeams} />
           ) : selectedSports.length === 0 ? (
-            <Notice text="Pick at least one sport to see teams." action="Use my sports" onAction={() => setPicked(null)} />
+            <Notice text="Pick at least one sport in Filters to see teams." action="Use my sports" onAction={() => setQuery({ ...query, sports: undefined })} />
           ) : ranked.length === 0 ? (
             <Notice text="No teams in these sports near you yet." />
           ) : (
@@ -294,7 +261,8 @@ export function ChallengesScreen() {
       <ChallengeFilters
         visible={filtersOpen}
         value={query}
-        sports={[...new Set(allList.map((c) => c.sport))]}
+        sports={filterSports}
+        selectedSports={selectedSports}
         onChange={(q) => setQuery({ ...q, q: text })}
         onClose={() => setFiltersOpen(false)}
       />
@@ -346,11 +314,6 @@ const styles = StyleSheet.create({
   block: { marginTop: 20 },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 12, minHeight: 28 },
   hRow: { paddingHorizontal: 20, gap: 12, paddingBottom: 6 },
-  chips: { paddingHorizontal: 20, gap: 8, paddingBottom: 12 },
-  chip: { height: 40, borderRadius: 20, backgroundColor: jt.white, borderWidth: 1.5, borderColor: jt.line, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 14 },
-  chipOn: { backgroundColor: jt.ink, borderColor: jt.ink },
-  chipIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: jt.cool, alignItems: 'center', justifyContent: 'center' },
-  chipIconOn: { backgroundColor: jt.lime },
   rowWrap: { marginHorizontal: 20, marginBottom: 12 },
   pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
   pick: { height: 44, borderRadius: 22, backgroundColor: jt.cool, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },

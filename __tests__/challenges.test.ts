@@ -39,8 +39,12 @@ describe('search', () => {
   it('uses the display sport name too', () => {
     expect(filterChallenges(LIST, { q: 'soccer' }, (id) => (id === 'football' ? 'Soccer' : id), NOW).map((c) => c.id)).toEqual(['b']);
   });
+  it('filters by several sports at once', () => {
+    expect(filterChallenges(LIST, { sports: ['cricket', 'football'] }, undefined, NOW)).toHaveLength(4);
+    expect(filterChallenges(LIST, { sports: ['football'] }, undefined, NOW).map((c) => c.id)).toEqual(['b']);
+  });
   it('combines filters with AND', () => {
-    expect(filterChallenges(LIST, { sport: 'cricket', status: 'open' }, undefined, NOW).map((c) => c.id)).toEqual(['a']);
+    expect(filterChallenges(LIST, { sports: ['cricket'], status: 'open' }, undefined, NOW).map((c) => c.id)).toEqual(['a']);
     expect(filterChallenges(LIST, { level: 'beginner' }, undefined, NOW).map((c) => c.id)).toEqual(['b']);
     expect(filterChallenges(LIST, { status: 'completed' }, undefined, NOW).map((c) => c.id)).toEqual(['d']);
     expect(filterChallenges(LIST, { date: 'next7' }, undefined, NOW).map((c) => c.id)).toEqual(['a', 'b', 'c']);
@@ -50,10 +54,18 @@ describe('search', () => {
     expect(filterChallenges(LIST, { q: 'zzz' }, undefined, NOW)).toEqual([]);
   });
   it('reads the search from the URL and ignores bad values', () => {
-    expect(queryFromParams({ q: 'eagles', sport: 'cricket', level: 'pro', status: 'open', date: 'next7' })).toEqual({ q: 'eagles', sport: 'cricket', level: undefined, status: 'open', date: 'next7' });
+    expect(queryFromParams({ q: 'eagles', sports: 'cricket,football', level: 'pro', status: 'open', date: 'next7' })).toEqual({
+      q: 'eagles',
+      sports: ['cricket', 'football'],
+      level: undefined,
+      status: 'open',
+      date: 'next7',
+    });
+    expect(queryFromParams({}).sports).toBeUndefined();
     expect(isSearching({})).toBe(false);
     expect(isSearching({ q: '  ' })).toBe(false);
     expect(isSearching({ status: 'open' })).toBe(true);
+    expect(isSearching({ sports: ['cricket'] })).toBe(false);
   });
 });
 

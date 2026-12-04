@@ -4,7 +4,8 @@ import type { Challenge, ChallengeStatus, OpponentState, RankedTeam } from '@/se
 /** Pure helpers for the Challenges page (unit-tested in __tests__/challenges.test.ts). */
 
 export type DateRange = 'any' | 'next7' | 'month' | 'past30';
-export type ChallengeQuery = { q?: string; sport?: string; level?: SkillLevel; date?: DateRange; status?: Exclude<ChallengeStatus, 'pending'> };
+/** `sports` undefined = the player's own sports (default); set only when they change it. */
+export type ChallengeQuery = { q?: string; sports?: string[]; level?: SkillLevel; date?: DateRange; status?: Exclude<ChallengeStatus, 'pending'> };
 
 const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -35,7 +36,7 @@ export function filterChallenges(list: Challenge[], query: ChallengeQuery, sport
       const hay = [c.title, c.sport, sportName(c.sport), c.challenger.name, c.opponent?.name ?? '', c.venue.name, c.venue.area].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
-    if (query.sport && c.sport !== query.sport) return false;
+    if (query.sports && !query.sports.includes(c.sport)) return false;
     if (query.level && c.level !== query.level) return false;
     if (from && c.date < from) return false;
     if (to && c.date > to) return false;
@@ -43,7 +44,8 @@ export function filterChallenges(list: Challenge[], query: ChallengeQuery, sport
   });
 }
 
-export const isSearching = (q: ChallengeQuery) => !!(q.q?.trim() || q.sport || q.level || (q.date && q.date !== 'any') || q.status);
+/** Text, level, date or status switch the page to results. The sport choice only narrows what's shown. */
+export const isSearching = (q: ChallengeQuery) => !!(q.q?.trim() || q.level || (q.date && q.date !== 'any') || q.status);
 
 export type RematchState = 'available' | 'pending' | 'hidden';
 
@@ -91,9 +93,10 @@ export function queryFromParams(p: Record<string, string | string[] | undefined>
   const level = one('level');
   const date = one('date');
   const status = one('status');
+  const sports = one('sports');
   return {
     q: one('q'),
-    sport: one('sport'),
+    sports: sports !== undefined ? sports.split(',').filter(Boolean) : undefined,
     level: SKILL_LEVELS.some((l) => l.id === level) ? (level as SkillLevel) : undefined,
     date: ['any', 'next7', 'month', 'past30'].includes(date ?? '') ? (date as DateRange) : undefined,
     status: ['open', 'upcoming', 'completed'].includes(status ?? '') ? (status as ChallengeQuery['status']) : undefined,
