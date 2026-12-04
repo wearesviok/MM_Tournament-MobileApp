@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import type { CompletedEntry, UpcomingEntry } from '@/services/tournaments';
@@ -17,30 +17,49 @@ export function relDays(d: string) {
 /** "₹30k" short form. */
 const shortInr = (n: number) => (n >= 1000 ? `₹${Math.round(n / 1000)}k` : inr(n));
 
-/** Join | My tournaments [n] switch on blue. */
+/**
+ * Join | My tournaments as two tiles (same look as the old Range / Date tiles):
+ * icon square, small label, bold value. Selected = lime border + lime tick.
+ */
 export function SegTabs({ tab, count, onChange }: { tab: 'join' | 'my'; count: number; onChange: (t: 'join' | 'my') => void }) {
+  const narrow = useWindowDimensions().width < 400;
+  const tiles = [
+    { id: 'join' as const, label: 'Find & enter', value: 'Join', icon: 'trophy-outline' as const, square: styles.sqDeep, iconColor: jt.lime },
+    { id: 'my' as const, label: 'Registered', value: count ? `${count} upcoming` : 'My tickets', icon: 'ticket-confirmation-outline' as const, square: styles.sqLime, iconColor: jt.ink },
+  ];
   return (
     <View style={styles.seg} accessibilityRole="tablist">
-      {(['join', 'my'] as const).map((id) => {
-        const on = tab === id;
+      {tiles.map((t) => {
+        const on = tab === t.id;
         return (
           <Pressable
-            key={id}
-            onPress={() => onChange(id)}
+            key={t.id}
+            onPress={() => onChange(t.id)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={id === 'join' ? 'Join' : `My tournaments${count ? `, ${count} upcoming` : ''}`}
-            style={[styles.segBtn, on && styles.segOn]}
+            accessibilityLabel={t.id === 'join' ? 'Join' : `My tournaments${count ? `, ${count} upcoming` : ''}`}
+            style={({ pressed }) => [styles.segTile, narrow && styles.segTileNarrow, on && styles.segOn, pressed && styles.segPressed]}
           >
-            <T size={14.5} w={800} color={on ? jt.ink : jt.white85} numberOfLines={1}>
-              {id === 'join' ? 'Join' : 'My tournaments'}
-            </T>
-            {id === 'my' && count > 0 && (
-              <View style={[styles.badge, on ? styles.badgeOn : styles.badgeOff]}>
-                <T size={11.5} w={900} color={on ? jt.lime : jt.ink} maxFontSizeMultiplier={1}>
-                  {count}
-                </T>
-              </View>
+            <View style={[styles.segSq, narrow && styles.sqNarrow, t.square]}>
+              <MaterialCommunityIcons name={t.icon} size={narrow ? 19 : 21} color={t.iconColor} />
+            </View>
+            <View style={styles.flex}>
+              <T size={12.5} w={600} color={jt.white65} numberOfLines={1}>
+                {t.label}
+              </T>
+              <T size={narrow ? 15 : 17} w={900} color={jt.white} numberOfLines={1}>
+                {t.value}
+              </T>
+            </View>
+            {on ? (
+              // Narrow phones: the lime border alone marks the selected tile (room for "2 upcoming").
+              !narrow && (
+                <View style={styles.segTick}>
+                  <Ionicons name="checkmark" size={13} color={jt.ink} />
+                </View>
+              )
+            ) : (
+              <Ionicons name="chevron-forward" size={narrow ? 18 : 20} color={jt.lime} />
             )}
           </Pressable>
         );
@@ -338,12 +357,28 @@ const styles = StyleSheet.create({
   mt2: { marginTop: 2 },
   mt4: { marginTop: 4 },
   dim60: { opacity: 0.6 },
-  seg: { flexDirection: 'row', backgroundColor: jt.white12, borderRadius: 26, padding: 4, marginTop: 16 },
-  segBtn: { flex: 1, height: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8 },
-  segOn: { backgroundColor: jt.lime },
-  badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  badgeOn: { backgroundColor: jt.ink },
-  badgeOff: { backgroundColor: jt.lime },
+  seg: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  segTile: {
+    flex: 1,
+    height: 72,
+    borderRadius: 20,
+    backgroundColor: jt.white10,
+    borderWidth: 1,
+    borderColor: jt.white16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingLeft: 10,
+    paddingRight: 12,
+  },
+  segTileNarrow: { gap: 7, paddingLeft: 8, paddingRight: 8 },
+  segOn: { backgroundColor: jt.white18, borderWidth: 2, borderColor: jt.lime },
+  segPressed: { backgroundColor: jt.white18 },
+  segSq: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  sqNarrow: { width: 36, height: 36 },
+  sqDeep: { backgroundColor: jt.deep, borderWidth: 1.5, borderColor: jt.lime35 },
+  sqLime: { backgroundColor: jt.lime },
+  segTick: { width: 20, height: 20, borderRadius: 10, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center' },
   upWrap: { marginHorizontal: 20, marginTop: 22 },
   up: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: jt.paleLime, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14 },
   upIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: jt.deep, alignItems: 'center', justifyContent: 'center' },
