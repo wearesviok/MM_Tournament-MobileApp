@@ -8,6 +8,8 @@ export type OnboardingState = {
   gender: Gender | null;
   sports: ProfileSport[];
   isGuest: boolean;
+  /** Set when a guest was sent here to sign in: Done returns to this path. */
+  returnTo?: string;
 };
 
 type Ctx = OnboardingState & {

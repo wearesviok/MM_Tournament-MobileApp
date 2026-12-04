@@ -1,4 +1,4 @@
-export { colors, ob, palette } from './colors';
+export { colors, jt, ob, palette } from './colors';
 export type { ColorToken } from './colors';
 export { typography, fontFamily } from './typography';
 export type { TypographyVariant } from './typography';

@@ -52,15 +52,16 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
   /** Intended action to resume after a successful sign-in. */
   const pending = useRef<(() => void) | null>(null);
 
-  // Resume the intended action once the guest becomes signed in. The short
-  // delay lets the auth modal dismiss back to `returnTo` first.
+  // Resume the intended action once the guest becomes signed in.
+  // Wait until the user is back on the page they started from (sign-in runs in
+  // the onboarding flow, which ends with a "You're in" screen).
   useEffect(() => {
-    if (isGuest || !pending.current) return;
+    if (isGuest || !pending.current || pathname !== returnTo.current) return;
     const run = pending.current;
     pending.current = null;
     const id = setTimeout(run, 400);
     return () => clearTimeout(id);
-  }, [isGuest]);
+  }, [isGuest, pathname]);
 
   const requireAuth = useCallback(
     (a: GateAction, onAllowed?: () => void) => {
@@ -76,9 +77,10 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     [isGuest, pathname],
   );
 
-  const go = (path: '/auth/create' | '/auth/sign-in') => {
+  // Sign-in / create account = the onboarding phone → OTP → profile flow; Done returns here.
+  const go = () => {
     setVisible(false);
-    router.push({ pathname: path, params: { returnTo: returnTo.current, reason: action ?? '' } });
+    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current } });
   };
 
   const value = useMemo(() => ({ requireAuth }), [requireAuth]);
@@ -103,8 +105,8 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
               {t(`gate.${action}.body`)}
             </Text>
             <View style={styles.actions}>
-              <Button label={t('auth.createAccount')} onPress={() => go('/auth/create')} fullWidth />
-              <Button label={t('auth.signIn')} onPress={() => go('/auth/sign-in')} variant="secondary" fullWidth />
+              <Button label={t('auth.createAccount')} onPress={go} fullWidth />
+              <Button label={t('auth.signIn')} onPress={go} variant="secondary" fullWidth />
               <Button
                 label={t('auth.continueGuest')}
                 onPress={() => {

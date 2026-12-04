@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { signInWithApple, signInWithGoogle, sendOtp } from '@/services/auth';
@@ -23,6 +23,10 @@ function GoogleG() {
 /** Step 1 of 2: Indian mobile number → OTP. Google / Apple skip straight to About you. */
 export function PhoneStep() {
   const { phone, set } = useOnboarding();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  useEffect(() => {
+    if (returnTo) set({ returnTo });
+  }, [returnTo, set]);
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
   const valid = isValidIndianMobile(phone);

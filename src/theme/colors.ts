@@ -46,6 +46,10 @@ export const palette = {
   sample300: '#C6CEE6', // Sample tag border
   blue500: '#0066E8', // Dock blue (owner-specified)
   paleLime: '#EEFFB0', // onboarding: Beginner level, icon circles
+  fastRed: '#D23A1E', // 'Filling fast' text (join tournament spec)
+  fastRedBar: '#FF5A3C', // 'Filling fast' bar
+  dash300: '#C9D0E4', // dashed quick-filter border
+  dash400: '#B9C3E2', // dashed create-team border
   kickerGrey: '#7A84A3', // onboarding sheet kicker (spec)
   disabledGrey: '#ADB3C2', // onboarding disabled Confirm (spec)
   black: '#000000',
@@ -109,7 +113,8 @@ export const colors = {
   borderStrong: palette.slate300,
   divider: palette.slate100,
 
-  danger: palette.red600,
+  danger: palette.fastRed,
+  dangerBar: palette.fastRedBar,
   /** Red LIVE pill / pulsing dot on Home's live cards (per Home layout spec). */
   live: palette.red500,
   dangerTint: palette.red50,
@@ -154,6 +159,48 @@ export const colors = {
 } as const;
 
 export type ColorToken = keyof typeof colors;
+
+/** Join-a-tournament flow tokens (locked brand hues + alphas). */
+export const jt = {
+  blue: palette.blue600,
+  deep: palette.blue800,
+  lime: palette.lime500,
+  paleLime: palette.paleLime,
+  white: palette.white,
+  cool: palette.cool50,
+  ink: palette.ink900,
+  mute: palette.slateBlue500,
+  line: palette.line200,
+  kicker: palette.kickerGrey,
+  danger: palette.fastRed,
+  dangerBar: palette.fastRedBar,
+  dash: palette.dash300,
+  dashBlue: palette.dash400,
+  white10: 'rgba(255,255,255,0.10)',
+  white12: 'rgba(255,255,255,0.12)',
+  white14: 'rgba(255,255,255,0.14)',
+  white16: 'rgba(255,255,255,0.16)',
+  white18: 'rgba(255,255,255,0.18)',
+  white24: 'rgba(255,255,255,0.24)',
+  white60: 'rgba(255,255,255,0.60)',
+  white65: 'rgba(255,255,255,0.65)',
+  white70: 'rgba(255,255,255,0.70)',
+  white75: 'rgba(255,255,255,0.75)',
+  white80: 'rgba(255,255,255,0.80)',
+  white90: 'rgba(255,255,255,0.90)',
+  white0: 'rgba(255,255,255,0)',
+  cool0: 'rgba(245,247,252,0)',
+  lime12: 'rgba(215,255,0,0.12)',
+  lime10: 'rgba(215,255,0,0.10)',
+  lime35: 'rgba(215,255,0,0.35)',
+  lime40: 'rgba(215,255,0,0.40)',
+  blue7: 'rgba(18,64,214,0.07)',
+  blue25: 'rgba(18,64,214,0.25)',
+  shadow6: 'rgba(10,26,74,0.06)',
+  shadow16: 'rgba(10,26,74,0.16)',
+  scrim: 'rgba(10,26,74,0.50)',
+  mapBg: palette.grey50,
+} as const;
 
 /**
  * Onboarding flow tokens (Splash → Done). Only the locked brand hues plus

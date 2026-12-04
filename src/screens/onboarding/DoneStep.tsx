@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,7 +14,7 @@ const AUTO_MS = 2000;
 /** "You're in": lime check pops in, a thin bar fills, then Home opens by itself (stack reset). */
 export function DoneStep() {
   const reduced = useReducedMotion();
-  const { name, isGuest } = useOnboarding();
+  const { name, isGuest, returnTo } = useOnboarding();
   const { finishOnboarding } = useSession();
   const pop = useSharedValue(0);
   const bar = useSharedValue(0);
@@ -25,6 +25,11 @@ export function DoneStep() {
     pop.value = reduced ? withTiming(1, { duration: 200 }) : withSpring(1, { duration: 500, dampingRatio: 0.55 });
     bar.value = withTiming(1, { duration: 1900, easing: Easing.linear });
     const t = setTimeout(() => {
+      // Signed in from a gated action: go back to where the guest was (the gate resumes the action).
+      if (returnTo) {
+        router.dismissTo(returnTo as Href);
+        return;
+      }
       // Leave onboarding for good: Back can't return here.
       router.dismissAll();
       router.replace('/(tabs)');

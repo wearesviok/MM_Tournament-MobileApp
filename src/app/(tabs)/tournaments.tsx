@@ -1,5 +1,3 @@
-import { PlaceholderScreen } from '@/screens/PlaceholderScreen';
+import { TournamentListScreen } from '@/screens/join/TournamentListScreen';
 
-export default function Route() {
-  return <PlaceholderScreen titleKey="tabs.tournaments" tab />;
-}
+export default TournamentListScreen;

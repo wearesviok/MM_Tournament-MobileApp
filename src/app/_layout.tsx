@@ -5,8 +5,10 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FontsReadyContext, FontsSettledContext } from '@/state/fontsReady';
+import { JoinProvider } from '@/state/join';
 import { LoginGateProvider } from '@/state/loginGate';
 import { SessionProvider } from '@/state/session';
+import { ToastProvider } from '@/state/toast';
 import { colors, fontAssets, ob } from '@/theme';
 
 // Keep the native blue splash up until the animated splash has laid out
@@ -24,12 +26,15 @@ export default function RootLayout() {
       <FontsReadyContext.Provider value={loaded}>
         <FontsSettledContext.Provider value={fontsSettled}>
           <SessionProvider>
+            <ToastProvider>
+            <JoinProvider>
             <LoginGateProvider>
               <Stack
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: colors.background },
                   animation: 'slide_from_right',
+                  animationDuration: 450,
                 }}
               >
                 <Stack.Screen name="index" options={{ animation: 'none', contentStyle: { backgroundColor: ob.blue } }} />
@@ -37,8 +42,12 @@ export default function RootLayout() {
                 <Stack.Screen name="onboarding" options={{ animation: 'none', gestureEnabled: false, contentStyle: { backgroundColor: ob.blue } }} />
                 <Stack.Screen name="(tabs)" options={{ animation: 'none', gestureEnabled: false }} />
                 <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="tournament/map" options={{ animation: 'fade' }} />
+                <Stack.Screen name="registered/[id]" options={{ gestureEnabled: false, contentStyle: { backgroundColor: ob.blue } }} />
               </Stack>
             </LoginGateProvider>
+            </JoinProvider>
+            </ToastProvider>
           </SessionProvider>
         </FontsSettledContext.Provider>
       </FontsReadyContext.Provider>
