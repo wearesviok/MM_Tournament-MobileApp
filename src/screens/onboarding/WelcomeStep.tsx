@@ -62,7 +62,7 @@ function FeatureChip({ chip, index, contentW, scale }: { chip: (typeof CHIPS)[nu
   );
 }
 
-/** Welcome: logo, "Your game. Be a star.", the tilted feature-chip pile, tags, Get started + guest card. */
+/** Welcome: logo, "YOUR GAME STARTS HERE.", the tilted feature-chip pile, tags, Get started + guest card. */
 export function WelcomeStep() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -90,9 +90,9 @@ export function WelcomeStep() {
 
         <View>
           <T size={42} w={900} lh={43} accessibilityRole="header">
-            Your game.{'\n'}
+            YOUR GAME{'\n'}
             <T size={42} w={900} lh={43} color={ob.lime}>
-              Be a star.
+              STARTS HERE.
             </T>
           </T>
           <View style={[styles.pile, { height: compact ? PILE_H - 18 : PILE_H, transform: compact ? [{ scale: 0.94 }] : undefined }]}>
