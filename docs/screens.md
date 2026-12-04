@@ -103,7 +103,7 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 |---|---|---|---|
 | Avatar | | 🔒 `account` sheet | Passport |
 | Location / Search / Notifications | ✅ | | area sheet, `/search`, `/notifications` 🟡 |
-| Join Tournament | ✅ | | Tournaments tab |
+| Explore Tournaments | ✅ | | Tournaments tab |
 | Challenge | | 🔒 `sendChallenge` | `/challenges` 🟡 |
 | Find Players | ✅ | | `/players` 🟡 |
 | Organise / "Organise one" | | 🔒 `createTournament` | `/organise` 🟡 |
