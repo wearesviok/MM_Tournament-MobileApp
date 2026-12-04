@@ -7,18 +7,16 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { catalogById } from '@/data/sportsCatalog';
-import { data, useAsync, type Area } from '@/data';
 import { CatalogGlyph, T } from '@/screens/onboarding/kit';
 import { listTournaments, type JoinTournamentItem, type ListParams, type ListResult } from '@/services/tournaments';
+import { HelloHeader } from './HelloHeader';
 import { UpNext } from './my';
 import { PageDots } from '@/components/ui/PageDots';
 import { useJoin } from '@/state/join';
-import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { fontFamily, jt } from '@/theme';
 import { nextRange, presetRange } from './format';
 import {
-  AreaSheet,
   FeaturedCard,
   featuredClosesIn,
   FiltersSheet,
@@ -30,7 +28,6 @@ import {
   TournamentRow,
 } from './parts';
 
-const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 const CHIP_SPORTS = ['cricket', 'football', 'badminton', 'kabaddi', 'pickleball', 'volleyball', 'basketball', 'table-tennis', 'futsal'];
 const PAGE = 20;
 const FEAT_GAP = 12;
@@ -47,23 +44,6 @@ function useDebounced<V>(v: V, ms: number) {
   return d;
 }
 
-/** Hello header avatar: double ring (3 pt blue gap + 3 pt lime). */
-function Avatar({ initials }: { initials?: string }) {
-  return (
-    <View style={styles.avatarRing}>
-      <View style={[styles.avatar, initials ? styles.avatarUser : null]}>
-        {initials ? (
-          <T size={20} w={900} color={jt.deep} maxFontSizeMultiplier={1}>
-            {initials}
-          </T>
-        ) : (
-          <Ionicons name="person" size={28} color={jt.blue} />
-        )}
-      </View>
-    </View>
-  );
-}
-
 /**
  * Tournaments tab: Hello header + title on blue, then (on a
  * cool sheet) the live map, search, sport chips, quick filters, Featured and
@@ -74,8 +54,7 @@ export function TournamentListScreen() {
   // Featured cards: the next card peeks in by ~24 pt.
   const featW = useWindowDimensions().width - 40 - 24;
   const tabSpace = useTabBarSpace();
-  const { user, isGuest } = useSession();
-  const { requireAuth } = useLoginGate();
+  const { user } = useSession();
   const j = useJoin();
   const { ensureLocation } = j;
   const [sheet, setSheet] = useState<Sheet>(null);
@@ -91,8 +70,6 @@ export function TournamentListScreen() {
   const blueH = useRef(0);
 
   useEffect(() => ensureLocation(), [ensureLocation]);
-  const stats = useAsync(() => data.getHomeStats(j.area), [j.area]);
-  const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
 
   const { from, to } = presetRange(j.datePreset);
   const base = useMemo<ListParams>(
@@ -171,16 +148,6 @@ export function TournamentListScreen() {
   const [featIdx, setFeatIdx] = useState(0);
   const featured = featuredList[Math.min(featIdx, featuredList.length - 1)];
 
-  const firstName = isGuest || !user ? 'Guest' : (user.name.trim().split(/\s+/)[0] ?? 'Guest');
-  const initials =
-    !isGuest && user
-      ? user.name
-          .split(/\s+/)
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((w) => w[0]!.toUpperCase())
-          .join('')
-      : undefined;
   const userSports = (user?.skills?.map((s) => s.sport) ?? []).filter((s) => catalogById(s));
   const chipSports = [...new Set([...userSports, ...CHIP_SPORTS])];
 
@@ -200,53 +167,13 @@ export function TournamentListScreen() {
     <View>
       {/* ── blue top ── */}
       <View style={[styles.blue, { paddingTop: insets.top + 14 }]} onLayout={(e) => (blueH.current = e.nativeEvent.layout.height)}>
-        <View style={styles.hello}>
-          <Pressable
-            onPress={() => (isGuest ? requireAuth('account', () => router.push('/profile')) : router.push('/profile'))}
-            accessibilityRole="button"
-            accessibilityLabel={isGuest ? 'Sign in' : 'Your profile'}
-          >
-            <Avatar initials={initials} />
-          </Pressable>
-          <View style={styles.flex}>
-            <T size={22} w={900} color={jt.white} numberOfLines={1}>
-              <T size={22} w={900} color={jt.lime}>
-                Hello
-              </T>{' '}
-              {firstName}
-            </T>
-            <Pressable onPress={() => setSheet('area')} accessibilityRole="button" accessibilityLabel={`Location: ${j.placeLabel}. Change`} hitSlop={8} style={styles.place}>
-              <Ionicons name="location" size={16} color={jt.white} />
-              <T size={14} w={600} color={jt.white90} numberOfLines={1} style={styles.shrink}>
-                {j.placeLabel}
-              </T>
-              <Ionicons name="chevron-down" size={18} color={jt.lime} />
-            </Pressable>
-          </View>
-          <Pressable
-            onPress={() => {
-              listRef.current?.scrollToOffset({
-                offset: Math.max(0, searchY.current - 80),
-                animated: true,
-              });
-              setTimeout(() => searchRef.current?.focus(), 250);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Search tournaments"
-            style={({ pressed }) => [styles.round, pressed && styles.roundPressed]}
-          >
-            <Ionicons name="search" size={22} color={jt.white} />
-          </Pressable>
-          <Pressable
-            onPress={() => router.push('/notifications')}
-            accessibilityRole="button"
-            accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-            style={({ pressed }) => [styles.round, pressed && styles.roundPressed]}
-          >
-            <Ionicons name="notifications-outline" size={22} color={jt.white} />
-            {unread > 0 && <View style={styles.dot} />}
-          </Pressable>
-        </View>
+        <HelloHeader
+          searchLabel="Search tournaments"
+          onSearch={() => {
+            listRef.current?.scrollToOffset({ offset: Math.max(0, searchY.current - 80), animated: true });
+            setTimeout(() => searchRef.current?.focus(), 250);
+          }}
+        />
 
         <T size={32} w={900} color={jt.white} lh={33} style={styles.title} accessibilityRole="header">
           Tournaments
@@ -456,21 +383,6 @@ export function TournamentListScreen() {
         onClose={() => setSheet(null)}
       />
       <FiltersSheet visible={sheet === 'filters'} value={j.filters} onChange={j.setFilters} onClose={() => setSheet(null)} />
-      <AreaSheet
-        visible={sheet === 'area'}
-        areas={AREAS}
-        value={j.area}
-        usingGps={!!j.gps}
-        onPick={(a) => {
-          j.pickArea(a);
-          setSheet(null);
-        }}
-        onGps={() => {
-          j.useMyLocation();
-          setSheet(null);
-        }}
-        onClose={() => setSheet(null)}
-      />
     </View>
   );
 }
@@ -484,49 +396,6 @@ const styles = StyleSheet.create({
     backgroundColor: jt.blue,
     paddingHorizontal: 16,
     paddingBottom: 26 + 28,
-  },
-  hello: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatarRing: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
-    borderWidth: 3,
-    borderColor: jt.lime,
-    padding: 3,
-    backgroundColor: jt.blue,
-  },
-  avatar: {
-    flex: 1,
-    borderRadius: 31,
-    backgroundColor: jt.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarUser: { backgroundColor: jt.lime },
-  place: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-    minHeight: 24,
-  },
-  round: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: jt.white14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  roundPressed: { backgroundColor: jt.white24 },
-  dot: {
-    position: 'absolute',
-    top: 13,
-    right: 14,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: jt.lime,
   },
   title: { marginTop: 20 },
   sheet: {

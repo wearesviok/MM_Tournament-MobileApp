@@ -2,12 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
 import { catalogById, SPORTS_CATALOG, type CatalogSport } from '@/data/sportsCatalog';
+import { HelloHeader } from '@/screens/join/HelloHeader';
 import { select } from '@/screens/join/parts';
 import { CatalogGlyph, T } from '@/screens/onboarding/kit';
 import { SkillSheet } from '@/screens/onboarding/SkillSheet';
@@ -57,12 +58,21 @@ export function ChallengesScreen() {
   const params = useLocalSearchParams();
   const query = useMemo(() => queryFromParams(params), [params]);
   const [text, setText] = useState(query.q ?? '');
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [setup, setSetup] = useState<CatalogSport | null | 'pick'>(null);
   const skills = useMemo(() => user?.skills ?? [], [user]);
   const mySports = [...new Set(skills.map((s) => s.sport))];
-  const [teamSport, setTeamSport] = useState<string | undefined>(undefined);
-  const activeSport = teamSport && mySports.includes(teamSport) ? teamSport : mySports[0];
+  // Explore Teams sport filter: multi-select, starts with the player's sports selected.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const selectedSports = picked ?? mySports;
+  const toggleSport = (id: string) => {
+    select();
+    setPicked((cur) => {
+      const base = cur ?? mySports;
+      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+    });
+  };
 
   const setQuery = useCallback((q: ChallengeQuery) => {
     router.setParams({ q: q.q || undefined, sport: q.sport, level: q.level, date: q.date === 'any' ? undefined : q.date, status: q.status });
@@ -83,7 +93,9 @@ export function ChallengesScreen() {
   const results = filterChallenges(allList, query, sportName);
   const openList = allList.filter((c) => c.status === 'open' && !c.mine);
   // Recommended: your sports only, never your own teams, closest skill level first.
-  const ranked = teams.status === 'ready' ? rankTeams(teams.data[0], skills, new Set(teams.data[1].map((m) => m.id)), activeSport) : [];
+  const ranked = teams.status === 'ready' ? rankTeams(teams.data[0], skills, new Set(teams.data[1].map((m) => m.id)), selectedSports) : [];
+  // Filter chips: your sports first, then every other sport that has teams nearby.
+  const filterSports = [...new Set([...mySports, ...(teams.status === 'ready' ? teams.data[0].map((t) => t.sport) : [])])];
 
   const filterCount = [query.sport, query.level, query.date && query.date !== 'any' ? query.date : undefined, query.status].filter(Boolean).length;
   const onRematch = useCallback((c: Challenge) => router.push({ pathname: '/challenge/new', params: { rematchOf: c.id } }), []);
@@ -138,24 +150,23 @@ export function ChallengesScreen() {
         <Notice text="Add your sports and skill levels to see teams that match you." action="Complete your profile" onAction={() => setSetup('pick')} />
       ) : (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="tablist">
-            {mySports.map((id) => {
-              const on = id === activeSport;
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Filter teams by sport">
+            {filterSports.map((id) => {
+              const on = selectedSports.includes(id);
               const sp = catalogById(id);
               const lvl = skills.find((s) => s.sport === id)?.level;
               return (
                 <Pressable
                   key={id}
-                  onPress={() => {
-                    select();
-                    setTeamSport(id);
-                  }}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
+                  onPress={() => toggleSport(id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
                   accessibilityLabel={`${sp?.name ?? id}${lvl ? `, your level ${skillLevel(lvl).label}` : ''}`}
                   style={[styles.chip, on && styles.chipOn]}
                 >
-                  <View style={[styles.chipIcon, on && styles.chipIconOn]}>{sp && <CatalogGlyph icon={sp.icon} size={15} color={jt.ink} />}</View>
+                  <View style={[styles.chipIcon, on && styles.chipIconOn]}>
+                    {on ? <Ionicons name="checkmark" size={15} color={jt.ink} /> : sp && <CatalogGlyph icon={sp.icon} size={15} color={jt.ink} />}
+                  </View>
                   <T size={13.5} w={700} color={on ? jt.white : jt.ink} numberOfLines={1}>
                     {sp?.name ?? id}
                   </T>
@@ -167,8 +178,10 @@ export function ChallengesScreen() {
             <RowSkeleton horizontal w={250} h={190} />
           ) : teams.status === 'error' ? (
             <Notice tone="error" text="Couldn't load teams." action="Try again" onAction={reloadTeams} />
+          ) : selectedSports.length === 0 ? (
+            <Notice text="Pick at least one sport to see teams." action="Use my sports" onAction={() => setPicked(null)} />
           ) : ranked.length === 0 ? (
-            <Notice text={`No ${sportName(activeSport ?? '')} teams near you yet.`} />
+            <Notice text="No teams in these sports near you yet." />
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hRow}>
               {ranked.map((t) => (
@@ -185,12 +198,13 @@ export function ChallengesScreen() {
 
   const header = (
     <View>
-      <View style={[styles.blue, { paddingTop: insets.top + 10 }]}>
+      <View style={[styles.blue, { paddingTop: insets.top + 14 }]}>
+        <HelloHeader searchLabel="Search challenges" onSearch={() => searchRef.current?.focus()} />
         <View style={styles.topRow}>
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
             <Ionicons name="chevron-back" size={22} color={jt.white} />
           </Pressable>
-          <T size={28} w={900} color={jt.white} accessibilityRole="header">
+          <T size={32} w={900} color={jt.white} accessibilityRole="header">
             Challenges
           </T>
         </View>
@@ -198,6 +212,7 @@ export function ChallengesScreen() {
           <View style={styles.search}>
             <Ionicons name="search" size={19} color={jt.mute} />
             <TextInput
+              ref={searchRef}
               value={text}
               onChangeText={setText}
               placeholder="Search teams, sports, places"
@@ -322,7 +337,7 @@ const styles = StyleSheet.create({
   list: { flex: 1, backgroundColor: jt.cool },
   flex: { flex: 1, minWidth: 0 },
   blue: { backgroundColor: jt.blue, paddingHorizontal: 16, paddingBottom: 26 + 28 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
   back: { width: 42, height: 42, borderRadius: 21, backgroundColor: jt.white14, alignItems: 'center', justifyContent: 'center' },
   searchRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
   search: { flex: 1, height: 50, borderRadius: 25, backgroundColor: jt.white, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },

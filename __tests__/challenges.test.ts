@@ -101,7 +101,12 @@ describe('team recommendations', () => {
     expect(ids).not.toContain('chess-club');
   });
   it('ranks the same skill level first, then distance', () => {
-    expect(rankTeams(TEAMS, skills, new Set(['mine']), 'cricket').map((t) => t.id)).toEqual(['near-same', 'far-same', 'near-beginner']);
+    expect(rankTeams(TEAMS, skills, new Set(['mine']), ['cricket']).map((t) => t.id)).toEqual(['near-same', 'far-same', 'near-beginner']);
+  });
+  it('defaults to my sports; an extra selected sport comes after them', () => {
+    expect(rankTeams(TEAMS, skills, new Set(['mine'])).map((t) => t.sport)).not.toContain('chess');
+    const ids = rankTeams(TEAMS, skills, new Set(['mine']), ['cricket', 'chess']).map((t) => t.id);
+    expect(ids[ids.length - 1]).toBe('chess-club');
   });
   it('returns nothing when the profile has no sports (prompt instead)', () => {
     expect(rankTeams(TEAMS, [], new Set())).toEqual([]);

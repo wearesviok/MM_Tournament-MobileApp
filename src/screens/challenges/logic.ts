@@ -69,15 +69,18 @@ export function opponentOf(c: Challenge) {
 }
 
 /**
- * Recommended teams: only the player's sports, never their own teams; ranked by
- * skill closeness (same level first), then distance, then name.
+ * Recommended teams in the selected sports (default: the player's sports), never
+ * their own teams; ranked by skill closeness (same level first; sports without a
+ * level of theirs come after), then distance, then name.
  */
-export function rankTeams(teams: RankedTeam[], skills: { sport: string; level: SkillLevel }[], myTeamIds: Set<string>, sport?: string): RankedTeam[] {
+export function rankTeams(teams: RankedTeam[], skills: { sport: string; level: SkillLevel }[], myTeamIds: Set<string>, sports?: string[]): RankedTeam[] {
   const lvl = (l: SkillLevel) => SKILL_LEVELS.findIndex((x) => x.id === l);
   const mine = new Map(skills.map((s) => [s.sport, s.level]));
+  const wanted = new Set(sports ?? [...mine.keys()]);
+  const gap = (t: RankedTeam) => (mine.has(t.sport) ? Math.abs(lvl(t.level) - lvl(mine.get(t.sport)!)) : 9);
   return teams
-    .filter((t) => mine.has(t.sport) && !myTeamIds.has(t.id) && (!sport || t.sport === sport))
-    .map((t) => ({ t, gap: Math.abs(lvl(t.level) - lvl(mine.get(t.sport)!)) }))
+    .filter((t) => wanted.has(t.sport) && !myTeamIds.has(t.id))
+    .map((t) => ({ t, gap: gap(t) }))
     .sort((a, b) => a.gap - b.gap || (a.t.distanceKm ?? 0) - (b.t.distanceKm ?? 0) || a.t.name.localeCompare(b.t.name))
     .map((x) => x.t);
 }
