@@ -3,7 +3,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { catalogById } from '@/data/sportsCatalog';
@@ -11,6 +11,7 @@ import { data, useAsync, type Area } from '@/data';
 import { CatalogGlyph, T } from '@/screens/onboarding/kit';
 import { listTournaments, type JoinTournamentItem, type ListParams, type ListResult } from '@/services/tournaments';
 import { UpNext } from './my';
+import { PageDots } from '@/components/ui/PageDots';
 import { useJoin } from '@/state/join';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
@@ -32,6 +33,7 @@ import {
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 const CHIP_SPORTS = ['cricket', 'football', 'badminton', 'kabaddi', 'pickleball', 'volleyball', 'basketball', 'table-tennis', 'futsal'];
 const PAGE = 20;
+const FEAT_GAP = 12;
 
 type Row = JoinTournamentItem;
 type Sheet = null | 'filters' | 'sort' | 'area';
@@ -69,6 +71,8 @@ function Avatar({ initials }: { initials?: string }) {
  */
 export function TournamentListScreen() {
   const insets = useSafeAreaInsets();
+  // Featured cards: the next card peeks in by ~24 pt.
+  const featW = useWindowDimensions().width - 40 - 24;
   const tabSpace = useTabBarSpace();
   const { user, isGuest } = useSession();
   const { requireAuth } = useLoginGate();
@@ -161,8 +165,11 @@ export function TournamentListScreen() {
   };
 
   const quickActive = !!(q || j.filters.solo || j.filters.beginner || j.filters.prize20k);
-  const featured = !quickActive ? mapRes?.items.find((t) => t.featured) : undefined;
-  const listItems = featured ? items.filter((t) => t.id !== featured.id) : items;
+  const featuredList = !quickActive ? (mapRes?.items ?? []).filter((t) => t.featured) : [];
+  const featuredIds = new Set(featuredList.map((t) => t.id));
+  const listItems = items.filter((t) => !featuredIds.has(t.id));
+  const [featIdx, setFeatIdx] = useState(0);
+  const featured = featuredList[Math.min(featIdx, featuredList.length - 1)];
 
   const firstName = isGuest || !user ? 'Guest' : (user.name.trim().split(/\s+/)[0] ?? 'Guest');
   const initials =
@@ -343,7 +350,32 @@ export function TournamentListScreen() {
                     </T>
                   }
                 />
-                <FeaturedCard t={featured} onPress={open} registered={j.registeredIds.has(featured.id)} />
+                {featuredList.length === 1 ? (
+                  <FeaturedCard t={featured} onPress={open} registered={j.registeredIds.has(featured.id)} />
+                ) : (
+                  <>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      snapToInterval={featW + FEAT_GAP}
+                      decelerationRate="fast"
+                      disableIntervalMomentum
+                      contentContainerStyle={styles.featRow}
+                      onScroll={(e) => {
+                        const i = Math.round(e.nativeEvent.contentOffset.x / (featW + FEAT_GAP));
+                        if (i !== featIdx) setFeatIdx(Math.max(0, Math.min(featuredList.length - 1, i)));
+                      }}
+                      scrollEventThrottle={32}
+                    >
+                      {featuredList.map((t) => (
+                        <FeaturedCard key={t.id} t={t} width={featW} onPress={open} registered={j.registeredIds.has(t.id)} />
+                      ))}
+                    </ScrollView>
+                    <View style={styles.dots}>
+                      <PageDots count={featuredList.length} active={featIdx} />
+                    </View>
+                  </>
+                )}
               </View>
             )}
 
@@ -580,6 +612,8 @@ const styles = StyleSheet.create({
   },
   quickOn: { backgroundColor: jt.paleLime, borderColor: jt.paleLime },
   block: { marginTop: 22 },
+  featRow: { paddingHorizontal: 20, gap: FEAT_GAP },
+  dots: { marginTop: 12 },
   rowWrap: { marginHorizontal: 20, marginBottom: 12 },
   msgCard: {
     marginHorizontal: 20,

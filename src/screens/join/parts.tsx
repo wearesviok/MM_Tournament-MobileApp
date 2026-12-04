@@ -105,7 +105,7 @@ export const TournamentRow = memo(function TournamentRow({
 });
 
 /** Blue featured card. */
-export function FeaturedCard({ t, onPress, registered }: { t: JoinTournamentItem; onPress: (t: JoinTournamentItem) => void; registered?: boolean }) {
+export function FeaturedCard({ t, onPress, registered, width }: { t: JoinTournamentItem; onPress: (t: JoinTournamentItem) => void; registered?: boolean; width?: number }) {
   const sport = catalogById(t.sport);
   const left = spotsLeft(t);
   return (
@@ -114,13 +114,13 @@ export function FeaturedCard({ t, onPress, registered }: { t: JoinTournamentItem
       onPress={() => onPress(t)}
       accessibilityRole="button"
       accessibilityLabel={`Featured: ${t.name}. ${dateSpan(t)}. Prize pool ${inr(t.prizePool)}. ${left} spots left`}
-      wrapStyle={styles.featWrap}
+      wrapStyle={width ? { width } : styles.featWrap}
       style={styles.feat}
     >
       <View style={styles.featRing} pointerEvents="none" />
       <View style={styles.featBadge}>{sport && <CatalogGlyph icon={sport.icon} size={30} color={jt.deep} />}</View>
       <View style={styles.tags}>
-        <View style={[styles.tag, { backgroundColor: jt.lime }]}>
+        <View style={[styles.tag, styles.tagFixed, { backgroundColor: jt.lime }]}>
           <T size={11} w={800} color={jt.ink} upper>
             {sport?.name ?? t.sport}
           </T>
@@ -506,8 +506,10 @@ const styles = StyleSheet.create({
   featRing: { position: 'absolute', right: -70, top: -70, width: 220, height: 220, borderRadius: 110, borderWidth: 28, borderColor: jt.lime12 },
   featBadge: { position: 'absolute', right: 18, top: 18, width: 64, height: 64, borderRadius: 32, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center' },
   tags: { flexDirection: 'row', gap: 6, marginRight: 76 },
+  tagFixed: { flexShrink: 0 },
   tag: { height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center', flexShrink: 1 },
-  featName: { marginTop: 14, marginRight: 60 },
+  // Always two lines tall so cards in the carousel line up.
+  featName: { marginTop: 14, marginRight: 60, minHeight: 54 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   prizeBox: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: jt.white10, borderRadius: 16, padding: 14, marginTop: 16 },
   vline: { width: 1, alignSelf: 'stretch', backgroundColor: jt.white16 },

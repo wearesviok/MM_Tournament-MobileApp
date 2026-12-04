@@ -162,7 +162,7 @@ let DB: JoinTournament[] = [
     id: 'tr-infopark-5s', name: 'InfoPark Corporate 5s', sport: 'football', organiser: { name: 'InfoPark Sports Council', verified: true },
     startDate: iso(6), startTime: '18:30', reportMinutesBefore: 30, venue: { name: 'InfoPark Arena Turf', area: 'Kakkanad', lat: 10.0105, lng: 76.364 },
     format: '5-a-side · League + KO', entryMode: 'team', squadMin: 5, squadMax: 8, fee: 3000, feeUnit: 'team', slotsTotal: 12, slotsFilled: 10,
-    prizePool: 30000, prizeSplit: [15000, 10000, 5000], level: 'Intermediate+', registrationClosesAt: closes(4), featured: false, rules: RULES.football,
+    prizePool: 30000, prizeSplit: [15000, 10000, 5000], level: 'Intermediate+', registrationClosesAt: closes(4), featured: true, rules: RULES.football,
     registeredPreview: P(['UST', '#1240D6'], ['TCS', '#0A2A8F'], ['IBS', '#0A1A4A']),
   },
   {
@@ -190,7 +190,7 @@ let DB: JoinTournament[] = [
     id: 'tr-edappally-badminton-open', name: 'Edappally Badminton Open', sport: 'badminton', organiser: { name: 'Edappally Smash Courts', verified: true },
     startDate: iso(3), endDate: iso(4), startTime: '07:30', reportMinutesBefore: 30, venue: { name: 'Edappally Smash Courts', area: 'Edappally', lat: 10.0273, lng: 76.3087 },
     format: 'Singles · Knockout', entryMode: 'solo', squadMin: 1, squadMax: 1, fee: 600, feeUnit: 'player', slotsTotal: 64, slotsFilled: 62,
-    prizePool: 25000, prizeSplit: [12000, 8000, 5000], level: 'Intermediate+', registrationClosesAt: closes(1, 8), featured: false, rules: RULES.racket,
+    prizePool: 25000, prizeSplit: [12000, 8000, 5000], level: 'Intermediate+', registrationClosesAt: closes(1, 8), featured: true, rules: RULES.racket,
     registeredPreview: P(['VS', '#1240D6'], ['NJ', '#0A2A8F'], ['AR', '#5A6688']),
   },
   {
