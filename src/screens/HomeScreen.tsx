@@ -161,9 +161,10 @@ export function HomeScreen() {
               art="join"
               title={t('home.joinTitle')}
               description={t('home.joinBody')}
-              metaPrefix={t('home.metaFrom')}
-              metaValue={st?.minEntryFee ? formatINR(st.minEntryFee) : undefined}
-              metaLoading={stats.status === 'loading'}
+              value={st?.minEntryFee ? formatINR(st.minEntryFee) : undefined}
+              kicker={t('home.kickerJoin')}
+              live={st?.live?.join ? { ...st.live.join, label: t('home.liveJoin') } : undefined}
+              loading={stats.status === 'loading'}
               onPress={() => router.navigate('/(tabs)/tournaments')}
             />
             <ActionCard
@@ -171,10 +172,10 @@ export function HomeScreen() {
               art="challenge"
               title={t('home.challengeTitle')}
               description={t('home.challengeBody')}
-              metaValue={countLabel(st?.activeTeams)}
-              metaLabel={t('home.metaTeams')}
-              metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
+              value={countLabel(st?.activeTeams)}
+              kicker={t('home.kickerChallenge')}
+              live={st?.live?.challenge ? { ...st.live.challenge, label: t('home.liveChallenge') } : undefined}
+              loading={stats.status === 'loading'}
               hint={isGuest ? t('home.signInHint') : undefined}
               onPress={() => requireAuth('sendChallenge', () => router.push('/challenges'))}
             />
@@ -183,10 +184,10 @@ export function HomeScreen() {
               art="players"
               title={t('home.playersTitle')}
               description={t('home.playersBody')}
-              metaValue={countLabel(st?.playersNearby)}
-              metaLabel={t('home.metaPlayers')}
-              metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
+              value={countLabel(st?.playersNearby)}
+              kicker={t('home.kickerPlayers')}
+              live={st?.live?.players ? { ...st.live.players, label: t('home.livePlayers') } : undefined}
+              loading={stats.status === 'loading'}
               onPress={() => router.push('/players')}
             />
             <ActionCard
@@ -194,10 +195,10 @@ export function HomeScreen() {
               art="organise"
               title={t('home.organiseTitle')}
               description={t('home.organiseBody')}
-              metaValue={countLabel(st?.tournamentsThisMonth)}
-              metaLabel={t('home.metaThisMonth')}
-              metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
+              value={countLabel(st?.tournamentsThisMonth)}
+              kicker={t('home.kickerOrganise')}
+              live={st?.live?.organise ? { ...st.live.organise, label: t('home.liveOrganise') } : undefined}
+              loading={stats.status === 'loading'}
               hint={isGuest ? t('home.signInHint') : undefined}
               onPress={organise}
             />

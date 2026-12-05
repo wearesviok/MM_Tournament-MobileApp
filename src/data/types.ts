@@ -231,6 +231,8 @@ export type HomeStats = {
   unreadNotifications?: number;
   /** DEV-only sample counts: the UI shows a "Sample" tag. */
   isSample?: boolean;
+  /** Live activity per Home card ("248 playing now") with a few public avatars. */
+  live?: Partial<Record<'join' | 'challenge' | 'players' | 'organise', { count: number; avatars: { initials: string; color: string }[] }>>;
 };
 
 export type HomeFeed = {
