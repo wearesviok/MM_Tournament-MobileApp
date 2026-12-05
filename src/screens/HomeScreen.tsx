@@ -9,6 +9,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -127,16 +128,14 @@ export function HomeScreen() {
   ].slice(0, 5);
   const openPromo = (p: HomePromo) =>
     p.tournamentId ? router.push({ pathname: '/tournament/[id]', params: { id: p.tournamentId } }) : toast.show(`${p.title}: store coming soon`); // TODO(ads): open the advertiser link
-  const onLiveScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const p = Math.max(0, Math.min(slides.length - 1, Math.round(e.nativeEvent.contentOffset.x / (liveW + PAD))));
-    if (p !== page) setPage(p);
-  };
 
   // Auto-advance the carousel to the right every 2 s, looping back to the start,
-  // only while Home is on screen. As soon as the user touches or swipes it, auto-scroll
-  // stops (they're reading a card); it restarts only when they scroll the page down.
+  // only while Home is on screen. A swipe inside the carousel stops it (the user is
+  // looking at a card); a tap anywhere inside the carousel starts it again.
   const carouselRef = useRef<FlatList<(typeof slides)[number]>>(null);
   const [userTookOver, setUserTookOver] = useState(false);
+  /** When the carousel last moved itself (its own scroll events are ignored for ~0.8 s). */
+  const lastAutoAt = useRef(0);
   const reduced = useReducedMotion();
   const slideCount = slides.length;
   useFocusEffect(
@@ -145,6 +144,7 @@ export function HomeScreen() {
       const id = setInterval(() => {
         setPage((cur) => {
           const next = (cur + 1) % slideCount;
+          lastAutoAt.current = Date.now();
           carouselRef.current?.scrollToOffset({ offset: next * (liveW + PAD), animated: !reduced });
           return next;
         });
@@ -152,16 +152,30 @@ export function HomeScreen() {
       return () => clearInterval(id);
     }, [slideCount, liveW, reduced, userTookOver]),
   );
-  const stopAuto = () => {
+  // Swipe inside the carousel = stop auto-move. A tap (touch without a swipe)
+  // anywhere inside it = resume. A tap on a card still opens that card.
+  const dragged = useRef(false);
+  const touchX = useRef(0);
+  const onCarouselTouchStart = (e: GestureResponderEvent) => {
+    dragged.current = false;
+    touchX.current = e.nativeEvent.pageX;
+  };
+  // A finger that moves more than ~10 pt sideways is a swipe, not a tap.
+  const onCarouselTouchMove = (e: GestureResponderEvent) => {
+    if (!dragged.current && Math.abs(e.nativeEvent.pageX - touchX.current) > 10) onCarouselDrag();
+  };
+  const onCarouselDrag = () => {
+    dragged.current = true;
     if (!userTookOver) setUserTookOver(true);
   };
-  // Restart rule: once stopped, auto-swipe comes back only when the user scrolls the
-  // Home page DOWN (at least ~40 pt past where they were).
-  const lastY = useRef(0);
-  const onPageScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const y = e.nativeEvent.contentOffset.y;
-    if (userTookOver && y - lastY.current > 40) setUserTookOver(false);
-    if (y < lastY.current || !userTookOver) lastY.current = y;
+  const onLiveScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const p = Math.max(0, Math.min(slides.length - 1, Math.round(e.nativeEvent.contentOffset.x / (liveW + PAD))));
+    if (p !== page) setPage(p);
+    // Any scroll that isn't the carousel's own auto-move is the user swiping.
+    if (Date.now() - lastAutoAt.current > 800) onCarouselDrag();
+  };
+  const onCarouselTouchEnd = () => {
+    if (!dragged.current && userTookOver) setUserTookOver(false);
   };
 
   return (
@@ -171,8 +185,6 @@ export function HomeScreen() {
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabSpace }}
         showsVerticalScrollIndicator={false}
-        onScroll={onPageScroll}
-        scrollEventThrottle={64}
         refreshControl={
           <RefreshControl
             refreshing={false}
@@ -231,8 +243,10 @@ export function HomeScreen() {
                 decelerationRate="fast"
                 disableIntervalMomentum
                 onScroll={onLiveScroll}
-                onScrollBeginDrag={stopAuto}
-                onTouchStart={stopAuto}
+                onScrollBeginDrag={onCarouselDrag}
+                onTouchStart={onCarouselTouchStart}
+                onTouchMove={onCarouselTouchMove}
+                onTouchEnd={onCarouselTouchEnd}
                 scrollEventThrottle={32}
                 ItemSeparatorComponent={Gap}
                 style={styles.bleed}
