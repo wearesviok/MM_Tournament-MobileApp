@@ -147,7 +147,7 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
 });
 
 const PROMO_PHOTO: Record<HomePromo['photo'], number> = {
-  trophy: require('../../../assets/images/cards/trophy.jpg') as number,
+  trophy: require('../../../assets/images/cards/trophy.png') as number,
   football: require('../../../assets/photos/live-football.jpg') as number,
   badminton: require('../../../assets/photos/live-badminton.jpg') as number,
   pickleball: require('../../../assets/photos/live-pickleball.jpg') as number,

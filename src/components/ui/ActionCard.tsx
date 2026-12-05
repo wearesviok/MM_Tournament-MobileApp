@@ -3,7 +3,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { memo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fontFamily, jt } from '@/theme';
 import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
@@ -16,13 +16,13 @@ export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
  * blending in on the right, lime icon, white bold italic title + lime bar,
  * subtitle, then a lime pill and a separate round lime arrow.
  * `h` = picture height as a share of the card (from the design);
- * `aspect` = the picture's width / height. Pictures: assets/images/cards.
+ * `aspect` = the picture's width / height. Pictures: transparent PNG cut-outs in assets/images/cards.
  */
 const LOOK: Record<ActionArtKind, { image: number; aspect: number; h: number; icon: ComponentProps<typeof MaterialCommunityIcons>['name'] }> = {
-  join: { image: require('../../../assets/images/cards/trophy.jpg') as number, aspect: 386 / 497, h: 0.46, icon: 'trophy-outline' },
-  challenge: { image: require('../../../assets/images/cards/players.jpg') as number, aspect: 607 / 672, h: 0.58, icon: 'sword-cross' },
-  players: { image: require('../../../assets/images/cards/player17.jpg') as number, aspect: 547 / 785, h: 0.64, icon: 'account-group-outline' },
-  organise: { image: require('../../../assets/images/cards/clipboard.jpg') as number, aspect: 492 / 615, h: 0.54, icon: 'calendar-month-outline' },
+  join: { image: require('../../../assets/images/cards/trophy.png') as number, aspect: 369 / 449, h: 0.62, icon: 'trophy-outline' },
+  challenge: { image: require('../../../assets/images/cards/players.png') as number, aspect: 607 / 611, h: 0.7, icon: 'sword-cross' },
+  players: { image: require('../../../assets/images/cards/player17.png') as number, aspect: 544 / 571, h: 0.6, icon: 'account-group-outline' },
+  organise: { image: require('../../../assets/images/cards/clipboard.png') as number, aspect: 492 / 588, h: 0.54, icon: 'calendar-month-outline' },
 };
 
 export const ACTION_CARD_H = 212;
@@ -86,23 +86,9 @@ export const ActionCard = memo(function ActionCard({
         <Rect width={width} height={ACTION_CARD_H} fill={`url(#${id}g)`} />
       </Svg>
 
-      {/* Picture bottom-right, edges softened into the card. */}
+      {/* Transparent cut-out, bottom-right, straight on the card (no box, no fade). */}
       <View style={[styles.art, { width: imgW, height: imgH }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Image source={look.image} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right bottom" transition={0} />
-        <Svg width={imgW} height={imgH} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <LinearGradient id={`${id}x`} x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={jt.blue} stopOpacity={0.9} />
-              <Stop offset="0.22" stopColor={jt.blue} stopOpacity={0} />
-            </LinearGradient>
-            <LinearGradient id={`${id}y`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={jt.blue} stopOpacity={0.9} />
-              <Stop offset="0.14" stopColor={jt.blue} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect width={imgW} height={imgH} fill={`url(#${id}x)`} />
-          <Rect width={imgW} height={imgH} fill={`url(#${id}y)`} />
-        </Svg>
+        <Image source={look.image} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="right bottom" transition={0} />
       </View>
 
       <View style={styles.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
