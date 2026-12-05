@@ -134,7 +134,7 @@ export function HomeScreen() {
 
   // Auto-advance the carousel to the right every 2 s, looping back to the start,
   // only while Home is on screen. As soon as the user touches or swipes it, auto-scroll
-  // stops for good (they're reading a card) and the carousel is manual from then on.
+  // stops (they're reading a card); it restarts only when they scroll the page down.
   const carouselRef = useRef<FlatList<(typeof slides)[number]>>(null);
   const [userTookOver, setUserTookOver] = useState(false);
   const reduced = useReducedMotion();
@@ -155,6 +155,14 @@ export function HomeScreen() {
   const stopAuto = () => {
     if (!userTookOver) setUserTookOver(true);
   };
+  // Restart rule: once stopped, auto-swipe comes back only when the user scrolls the
+  // Home page DOWN (at least ~40 pt past where they were).
+  const lastY = useRef(0);
+  const onPageScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const y = e.nativeEvent.contentOffset.y;
+    if (userTookOver && y - lastY.current > 40) setUserTookOver(false);
+    if (y < lastY.current || !userTookOver) lastY.current = y;
+  };
 
   return (
     <View style={styles.root}>
@@ -163,6 +171,8 @@ export function HomeScreen() {
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabSpace }}
         showsVerticalScrollIndicator={false}
+        onScroll={onPageScroll}
+        scrollEventThrottle={64}
         refreshControl={
           <RefreshControl
             refreshing={false}
