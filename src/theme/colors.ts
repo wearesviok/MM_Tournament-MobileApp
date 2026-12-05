@@ -36,7 +36,7 @@ export const palette = {
   fillingFg: '#633806',
   red500: '#E24B4A',
   // Home v2 brand system
-  blue600: '#1240D6', // Maidaan Blue
+  blue600: '#071B49', // primary brand colour: Dark Navy (replaced Maidaan cobalt #1240D6, Dec 2026)
   blue800: '#0A2A8F', // Deep Blue
   blue50: '#E8EDFB', // Blue Tint
   cool50: '#F5F7FC', // Cool White
@@ -139,7 +139,7 @@ export const colors = {
   onBlue: palette.white,
   onBlueSoft: 'rgba(255,255,255,0.88)',
   onBlueFaint: 'rgba(255,255,255,0.14)',
-  blueFaint: 'rgba(18,64,214,0.25)',
+  blueFaint: 'rgba(7,27,73,0.25)',
   limeBorder: 'rgba(215,255,0,0.35)',
   limeSoft: 'rgba(215,255,0,0.60)',
   sampleBorder: palette.sample300,
@@ -198,8 +198,8 @@ export const jt = {
   lime10: 'rgba(215,255,0,0.10)',
   lime35: 'rgba(215,255,0,0.35)',
   lime40: 'rgba(215,255,0,0.40)',
-  blue7: 'rgba(18,64,214,0.07)',
-  blue25: 'rgba(18,64,214,0.25)',
+  blue7: 'rgba(7,27,73,0.07)',
+  blue25: 'rgba(7,27,73,0.25)',
   shadow6: 'rgba(10,26,74,0.06)',
   shadow16: 'rgba(10,26,74,0.16)',
   scrim: 'rgba(10,26,74,0.50)',

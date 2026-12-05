@@ -73,28 +73,28 @@ const side = (id: string, name: string, initials: string, color: string, kind: S
 
 /** My sides (the demo player's teams + the player). */
 const ME = {
-  strikers: side('team-strikers', 'Kakkanad Strikers', 'KS', '#1240D6'),
-  vyttilaFc: side('team-vyttila-fc', 'Vyttila FC', 'VF', '#1240D6'),
+  strikers: side('team-strikers', 'Kakkanad Strikers', 'KS', '#071B49'),
+  vyttilaFc: side('team-vyttila-fc', 'Vyttila FC', 'VF', '#071B49'),
   me: side('me', 'You', 'ME', '#0A2A8F', 'player'),
 };
 
 export const TEAMS: ExploreTeam[] = [
-  { id: 'team-strikers', name: 'Kakkanad Strikers', initials: 'KS', color: '#1240D6', sport: 'cricket', level: 'advanced', members: 14, area: 'Kakkanad', lat: 10.0159, lng: 76.3419 },
+  { id: 'team-strikers', name: 'Kakkanad Strikers', initials: 'KS', color: '#071B49', sport: 'cricket', level: 'advanced', members: 14, area: 'Kakkanad', lat: 10.0159, lng: 76.3419 },
   { id: 'xt-edp-eagles', name: 'Edappally Eagles', initials: 'EE', color: '#0A2A8F', sport: 'cricket', level: 'advanced', members: 13, area: 'Edappally', lat: 10.0261, lng: 76.3083 },
-  { id: 'xt-klr-knights', name: 'Kaloor Knights', initials: 'KK', color: '#1240D6', sport: 'cricket', level: 'intermediate', members: 12, area: 'Kaloor', lat: 9.9972, lng: 76.2997 },
+  { id: 'xt-klr-knights', name: 'Kaloor Knights', initials: 'KK', color: '#071B49', sport: 'cricket', level: 'intermediate', members: 12, area: 'Kaloor', lat: 9.9972, lng: 76.2997 },
   { id: 'xt-infopark-xi', name: 'InfoPark Techies XI', initials: 'IT', color: '#0A1A4A', sport: 'cricket', level: 'advanced', members: 15, area: 'Kakkanad', lat: 10.0105, lng: 76.364 },
   { id: 'xt-vyt-warriors', name: 'Vyttila Warriors', initials: 'VW', color: '#0A2A8F', sport: 'cricket', level: 'professional', members: 16, area: 'Vyttila', lat: 9.9673, lng: 76.3184 },
-  { id: 'xt-trp-tuskers', name: 'Thrippunithura Tuskers', initials: 'TT', color: '#1240D6', sport: 'cricket', level: 'beginner', members: 11, area: 'Thrippunithura', lat: 9.9439, lng: 76.3482 },
-  { id: 'xt-blue-waves', name: 'Kochi Blue Waves FC', initials: 'BW', color: '#1240D6', sport: 'football', level: 'intermediate', members: 10, area: 'Kakkanad', lat: 10.02, lng: 76.35 },
+  { id: 'xt-trp-tuskers', name: 'Thrippunithura Tuskers', initials: 'TT', color: '#071B49', sport: 'cricket', level: 'beginner', members: 11, area: 'Thrippunithura', lat: 9.9439, lng: 76.3482 },
+  { id: 'xt-blue-waves', name: 'Kochi Blue Waves FC', initials: 'BW', color: '#071B49', sport: 'football', level: 'intermediate', members: 10, area: 'Kakkanad', lat: 10.02, lng: 76.35 },
   { id: 'xt-marine-utd', name: 'Marine Drive United', initials: 'MU', color: '#0A2A8F', sport: 'football', level: 'advanced', members: 9, area: 'Marine Drive', lat: 9.9822, lng: 76.2756 },
   { id: 'xt-edp-city', name: 'Edappally City FC', initials: 'EC', color: '#0A1A4A', sport: 'football', level: 'beginner', members: 8, area: 'Edappally', lat: 10.0261, lng: 76.3083 },
-  { id: 'xt-kaloor-xi', name: 'Kaloor Stadium XI', initials: 'KX', color: '#1240D6', sport: 'football', level: 'intermediate', members: 11, area: 'Kaloor', lat: 9.9972, lng: 76.2997 },
-  { id: 'team-vyttila-fc', name: 'Vyttila FC', initials: 'VF', color: '#1240D6', sport: 'football', level: 'intermediate', members: 4, area: 'Vyttila', lat: 9.9673, lng: 76.3184 },
+  { id: 'xt-kaloor-xi', name: 'Kaloor Stadium XI', initials: 'KX', color: '#071B49', sport: 'football', level: 'intermediate', members: 11, area: 'Kaloor', lat: 9.9972, lng: 76.2997 },
+  { id: 'team-vyttila-fc', name: 'Vyttila FC', initials: 'VF', color: '#071B49', sport: 'football', level: 'intermediate', members: 4, area: 'Vyttila', lat: 9.9673, lng: 76.3184 },
   { id: 'xt-smash-duo', name: 'Smash Bros (doubles)', initials: 'SB', color: '#0A2A8F', sport: 'badminton', level: 'intermediate', members: 2, area: 'Edappally', lat: 10.0273, lng: 76.3087 },
-  { id: 'xt-shuttle-club', name: 'Shuttle Hub Club', initials: 'SH', color: '#1240D6', sport: 'badminton', level: 'beginner', members: 18, area: 'Kakkanad', lat: 10.023, lng: 76.33 },
+  { id: 'xt-shuttle-club', name: 'Shuttle Hub Club', initials: 'SH', color: '#071B49', sport: 'badminton', level: 'beginner', members: 18, area: 'Kakkanad', lat: 10.023, lng: 76.33 },
   { id: 'xt-feather-squad', name: 'Feather Squad', initials: 'FS', color: '#0A1A4A', sport: 'badminton', level: 'advanced', members: 6, area: 'Palarivattom', lat: 10.001, lng: 76.306 },
   { id: 'xt-raiders', name: 'Thrikkakara Raiders', initials: 'TR', color: '#0A2A8F', sport: 'kabaddi', level: 'intermediate', members: 10, area: 'Kakkanad', lat: 10.019, lng: 76.346 },
-  { id: 'xt-hoops', name: 'Palarivattom Hoops', initials: 'PH', color: '#1240D6', sport: 'basketball', level: 'beginner', members: 7, area: 'Palarivattom', lat: 10.001, lng: 76.306 },
+  { id: 'xt-hoops', name: 'Palarivattom Hoops', initials: 'PH', color: '#071B49', sport: 'basketball', level: 'beginner', members: 7, area: 'Palarivattom', lat: 10.001, lng: 76.306 },
 ];
 
 const OPP = (t: ExploreTeam): Side => side(t.id, t.name, t.initials, t.color);
