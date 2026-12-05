@@ -19,10 +19,10 @@ export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
  * `aspect` = the picture's width / height. Pictures: assets/images/cards.
  */
 const LOOK: Record<ActionArtKind, { image: number; aspect: number; h: number; icon: ComponentProps<typeof MaterialCommunityIcons>['name'] }> = {
-  join: { image: require('../../../assets/images/cards/trophy.jpg') as number, aspect: 386 / 497, h: 0.58, icon: 'trophy-outline' },
-  challenge: { image: require('../../../assets/images/cards/players.jpg') as number, aspect: 607 / 672, h: 0.76, icon: 'sword-cross' },
-  players: { image: require('../../../assets/images/cards/player17.jpg') as number, aspect: 547 / 785, h: 0.86, icon: 'account-group-outline' },
-  organise: { image: require('../../../assets/images/cards/clipboard.jpg') as number, aspect: 492 / 615, h: 0.7, icon: 'calendar-month-outline' },
+  join: { image: require('../../../assets/images/cards/trophy.jpg') as number, aspect: 386 / 497, h: 0.46, icon: 'trophy-outline' },
+  challenge: { image: require('../../../assets/images/cards/players.jpg') as number, aspect: 607 / 672, h: 0.58, icon: 'sword-cross' },
+  players: { image: require('../../../assets/images/cards/player17.jpg') as number, aspect: 547 / 785, h: 0.64, icon: 'account-group-outline' },
+  organise: { image: require('../../../assets/images/cards/clipboard.jpg') as number, aspect: 492 / 615, h: 0.54, icon: 'calendar-month-outline' },
 };
 
 export const ACTION_CARD_H = 212;
