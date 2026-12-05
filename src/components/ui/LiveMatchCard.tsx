@@ -73,9 +73,9 @@ function SplitBar({ left, right, pct, label }: { left: Team; right: Team; pct: n
         </Text>
       </View>
       <View style={styles.splitBar}>
-        <View style={{ flex: pct, backgroundColor: left.color }} />
+        <View style={[styles.splitL, { flex: pct }]} />
         <View style={styles.splitGap} />
-        <View style={{ flex: 100 - pct, backgroundColor: right.color }} />
+        <View style={[styles.splitR, { flex: 100 - pct }]} />
       </View>
     </View>
   );
@@ -250,7 +250,7 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
       accessibilityHint={t('home.matchCentre')}
       style={[styles.card, styles.liveCard, { width }]}
     >
-      <PhotoBackdrop photo={SPORT_PHOTO[match.sport]} stops={[0.86, 0.9, 0.96]} leftShade={0.2} />
+      <PhotoBackdrop photo={SPORT_PHOTO[match.sport]} stops={[0.88, 0.92, 0.97]} leftShade={0.2} tint={colors.blue} />
       <View style={styles.content}>
         <View style={styles.head}>
           <LiveBadge label={t('common.live')} />
@@ -270,13 +270,16 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
           )}
         </View>
 
-        <View style={styles.foot}>
-          <Text variant="v2BodyBold" color="lime" numberOfLines={1} style={styles.status} maxFontSizeMultiplier={MAXF}>
+        {/* White footer strip: key status in navy + lime Match centre pill. */}
+        <View style={styles.footWhite}>
+          <Text variant="v2BodyBold" color="blue" numberOfLines={1} style={styles.status} maxFontSizeMultiplier={MAXF}>
             {status}
           </Text>
-          <Text variant="v2SmallBold" color="onBlue" style={styles.mc} maxFontSizeMultiplier={1.1}>
-            {t('home.matchCentre')} ›
-          </Text>
+          <View style={styles.mcPill}>
+            <Text variant="v2SmallBold" color="onLime" style={styles.mc} maxFontSizeMultiplier={1.1}>
+              {t('home.matchCentre')} ›
+            </Text>
+          </View>
         </View>
       </View>
     </PressableScale>
@@ -462,7 +465,7 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', right: 12, top: 12, width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }], boxShadow: `0px 4px 10px ${colors.shadowBlue}` },
   badgeText: { fontSize: 12, lineHeight: 13, textAlign: 'center', fontFamily: fontFamily.bodyBlack },
   line: { marginTop: 4 },
-  liveCard: { backgroundColor: colors.ink },
+  liveCard: { backgroundColor: colors.blue },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   event2: { flex: 1, minWidth: 0 },
   liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.live, borderRadius: 6, paddingHorizontal: 7, height: 22 },
@@ -502,6 +505,10 @@ const styles = StyleSheet.create({
   curGameText: { fontSize: 18, lineHeight: 22 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colors.onBlueFaint, paddingTop: 8, marginTop: 6 },
   mc: { fontSize: 12.5 },
+  footWhite: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, marginHorizontal: -16, marginBottom: -16, marginTop: 8, paddingHorizontal: 16, height: 46 },
+  mcPill: { height: 30, borderRadius: 15, backgroundColor: colors.lime, paddingHorizontal: 12, justifyContent: 'center' },
+  splitL: { backgroundColor: colors.lime },
+  splitR: { backgroundColor: colors.surface },
   bottom: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 },
   cta: { height: 44, borderRadius: 22, backgroundColor: colors.lime, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
   ctaText: { fontSize: 15 },

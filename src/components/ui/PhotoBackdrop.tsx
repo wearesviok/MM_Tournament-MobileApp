@@ -20,25 +20,38 @@ export const SPORT_PHOTO: Partial<Record<Sport, number>> = {
  * the bottom (where text sits). Without a photo: solid Deep Blue.
  * `stops` = [top, middle, bottom] overlay opacities.
  */
-export function PhotoBackdrop({ photo, stops = [0.35, 0.45, 0.9], leftShade = 0.55 }: { photo?: number; stops?: [number, number, number]; leftShade?: number }) {
+export function PhotoBackdrop({
+  photo,
+  stops = [0.35, 0.45, 0.9],
+  leftShade = 0.55,
+  tint = colors.blueDeep,
+}: {
+  photo?: number;
+  stops?: [number, number, number];
+  leftShade?: number;
+  /** Overlay colour (default Deep Blue; live cards use Dark Navy). */
+  tint?: string;
+}) {
   const has = photo !== undefined;
+  // Gradient ids are global on web: make them unique per tint.
+  const k = tint.replace(/[^a-z0-9]/gi, '');
   return (
     <>
       {has && <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={150} />}
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
         <Defs>
-          <LinearGradient id="pv" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={colors.blueDeep} stopOpacity={has ? stops[0] : 1} />
-            <Stop offset="0.5" stopColor={colors.blueDeep} stopOpacity={has ? stops[1] : 1} />
-            <Stop offset="1" stopColor={colors.blueDeep} stopOpacity={has ? stops[2] : 1} />
+          <LinearGradient id={`pv${k}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={tint} stopOpacity={has ? stops[0] : 1} />
+            <Stop offset="0.5" stopColor={tint} stopOpacity={has ? stops[1] : 1} />
+            <Stop offset="1" stopColor={tint} stopOpacity={has ? stops[2] : 1} />
           </LinearGradient>
-          <LinearGradient id="ph" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={colors.blueDeep} stopOpacity={leftShade} />
-            <Stop offset="0.7" stopColor={colors.blueDeep} stopOpacity={0} />
+          <LinearGradient id={`ph${k}`} x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={tint} stopOpacity={leftShade} />
+            <Stop offset="0.7" stopColor={tint} stopOpacity={0} />
           </LinearGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#pv)" />
-        {leftShade > 0 && <Rect x="0" y="0" width="100%" height="100%" fill="url(#ph)" />}
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#pv${k})`} />
+        {leftShade > 0 && <Rect x="0" y="0" width="100%" height="100%" fill={`url(#ph${k})`} />}
       </Svg>
     </>
   );
