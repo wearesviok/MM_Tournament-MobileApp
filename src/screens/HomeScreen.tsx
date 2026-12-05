@@ -464,12 +464,12 @@ function RetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.coolWhite },
+  root: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1, minWidth: 0 },
   center: { alignSelf: 'center' },
   sheet: {
     marginTop: -SHEET_OVERLAP,
-    backgroundColor: colors.coolWhite,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: PAD,
