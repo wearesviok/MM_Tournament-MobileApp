@@ -6,7 +6,7 @@ import { teamById } from '@/mocks/teams';
 import { tournaments } from '@/mocks/tournaments';
 import { OfflineError, type DataService } from './DataService';
 import { previewScenario } from './previewScenario';
-import type { Area, HomeFeed, HomeStats } from './types';
+import type { Area, HomeFeed, HomePromo, HomeStats } from './types';
 
 const LATENCY_MS = 450;
 
@@ -44,12 +44,28 @@ export const mockDataService: DataService = {
       grounds: nearGrounds.slice(0, 6),
       // No ads/promo endpoint yet: DEV-only sample promos (fictional in-app store "Maidaan Gear").
       promos: __DEV__
-        ? [
-            { id: 'pr-kpl', kind: 'tournament', tag: 'Registration open', title: 'Kakkanad Premier League T10', subtitle: 'Sat 5 – Sun 6 Dec · ₹50,000 prize pool', cta: 'Register', photo: 'trophy', tournamentId: 'kpl-t10', isSample: true },
-            { id: 'pr-gear-pickle', kind: 'ad', tag: 'Sponsored · Maidaan Gear', title: 'Pickleball starter kit', subtitle: '2 paddles + 4 balls · from ₹1,999', cta: 'Shop now', photo: 'pickleball', isSample: true },
-            { id: 'pr-infopark', kind: 'tournament', tag: 'Filling fast', title: 'InfoPark Corporate 5s', subtitle: 'Thu 10 Dec · 2 spots left', cta: 'Register', photo: 'football', tournamentId: 'tr-infopark-5s', isSample: true },
-            { id: 'pr-gear-racket', kind: 'ad', tag: 'Sponsored · Maidaan Gear', title: 'Carbon badminton rackets', subtitle: 'Pro-grade frames · from ₹2,499', cta: 'Shop now', photo: 'badminton', isSample: true },
-          ]
+        ? ([
+            {
+              id: 'pr-kpl', kind: 'event', brand: 'MAIDAAN SPORTS CLUB', sponsored: false, title: 'Kakkanad Premier League T10', subtitle: 'Maidaan Turf, Kakkanad · 16 teams',
+              cta: 'Register', photo: 'trophy', date: { day: '5–6', month: 'DEC' }, fact: '₹50,000 prize pool', tournamentId: 'kpl-t10', isSample: true,
+              colors: { bg: '#111114', fg: '#FFFFFF', accent: '#F5B700', accentFg: '#111114' },
+            },
+            {
+              id: 'pr-gear-pickle', kind: 'product', brand: 'MAIDAAN GEAR', sponsored: true, title: 'Pickleball Starter Kit', subtitle: '2 paddles + 4 outdoor balls', cta: 'Shop now',
+              photo: 'pickleball', price: '₹1,999', was: '₹2,899', badge: '31% OFF', isSample: true,
+              colors: { bg: '#FF6B2C', fg: '#FFFFFF', accent: '#1B1B1B', accentFg: '#FFFFFF', badgeBg: '#FFE14D', badgeFg: '#1B1B1B' },
+            },
+            {
+              id: 'pr-turf', kind: 'offer', brand: 'MAIDAAN TURFS', sponsored: true, title: 'Book a turf near you', subtitle: '₹200 off your first booking', cta: 'Book now',
+              photo: 'football', code: 'MAIDAAN200', isSample: true,
+              colors: { bg: '#14532D', fg: '#FFFFFF', accent: '#A3E635', accentFg: '#14532D' },
+            },
+            {
+              id: 'pr-gear-racket', kind: 'product', brand: 'SMASHPRO', sponsored: true, title: 'Carbon Racket X9', subtitle: 'Free string + grip this week', cta: 'Shop now',
+              photo: 'badminton', price: '₹2,499', was: '₹4,199', badge: '40% OFF', isSample: true,
+              colors: { bg: '#0F766E', fg: '#FFFFFF', accent: '#FACC15', accentFg: '#111827', badgeBg: '#FACC15', badgeFg: '#111827' },
+            },
+          ] satisfies HomePromo[])
         : [],
     };
     return respond(feed, { live: [], upcomingTournaments: [], nearYou: [], highlights: [], grounds: [] });

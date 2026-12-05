@@ -233,18 +233,33 @@ export type HomeStats = {
   isSample?: boolean;
 };
 
-/** Home carousel promo: an upcoming tournament or a sponsored ad (e.g. sports equipment). */
+/**
+ * Home carousel promo: an upcoming tournament poster or a sponsored ad creative.
+ * Ads bring their own brand colours (from the ad server), so they don't use the
+ * app palette; the UI always marks them "Ad".
+ */
 export type HomePromo = {
   id: string;
-  kind: 'tournament' | 'ad';
-  /** Short tag on the card, e.g. "Registration open" / "Sponsored · Maidaan Gear". */
-  tag: string;
+  /** 'event' = tournament poster · 'product' = product ad with price · 'offer' = offer with a promo code. */
+  kind: 'event' | 'product' | 'offer';
+  /** Advertiser / organiser wordmark, e.g. "MAIDAAN GEAR". */
+  brand: string;
+  sponsored: boolean;
   title: string;
   subtitle: string;
   cta: string;
-  /** Design-phase picture key (phase 2: image URL from the API). */
   photo: 'trophy' | 'football' | 'badminton' | 'pickleball' | 'cricket';
-  /** In-app target (tournament id) — ads without one show a "coming soon" toast for now. */
+  colors: { bg: string; fg: string; accent: string; accentFg: string; badgeBg?: string; badgeFg?: string };
+  /** product: "₹1,999" / "₹2,899" struck through. */
+  price?: string;
+  was?: string;
+  /** Round badge on the photo, e.g. "31% OFF". */
+  badge?: string;
+  /** offer: promo code. */
+  code?: string;
+  /** event: date block, e.g. { day: '5–6', month: 'DEC' } + a key fact line. */
+  date?: { day: string; month: string };
+  fact?: string;
   tournamentId?: string;
   isSample?: boolean;
 };
