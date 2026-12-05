@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, type ImageSource } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import { colors } from '@/theme';
@@ -10,6 +10,9 @@ import { colors } from '@/theme';
 /** Arch that frames the athlete (mockup: ~172 × 250 pt, fully rounded top). */
 const ARCH_W = 172;
 const ARCH_TOP = 94;
+/** Night stadium view along the bottom of the arch (design-phase picture, assets/images/hero-stadium.jpg). */
+const STADIUM = require('../../../assets/images/hero-stadium.jpg') as number;
+const STADIUM_H = 150;
 /** Headline column (mockup: "THE / GAME / STARTS / HERE." on four lines). */
 const HEADLINE_W = 170;
 /** Lime band: −35° slope, ~100 pt thick, plus a thin 60% band below it. */
@@ -39,12 +42,25 @@ export function HeroBanner({ height, topInset, header, athlete }: { height: numb
       </Svg>
 
       <View style={[styles.arch, { top: topInset + ARCH_TOP }]} accessible accessibilityRole="image" accessibilityLabel={t('home.athleteA11y')}>
+        {/* Stadium lights at the bottom, fading up into the navy arch. */}
+        <View style={styles.stadium} pointerEvents="none">
+          <Image source={STADIUM} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" transition={0} />
+          <Svg width={ARCH_W} height={STADIUM_H} style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id="stadiumFade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={colors.blue} stopOpacity={1} />
+                <Stop offset="0.45" stopColor={colors.blue} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width={ARCH_W} height={STADIUM_H} fill="url(#stadiumFade)" />
+          </Svg>
+        </View>
         {athlete ? (
           <Image source={athlete} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
         ) : (
           <View style={styles.placeholder}>
-            <Ionicons name="image-outline" size={44} color={colors.onBlueSoft} />
-            <Text variant="v2Body" color="onBlueSoft" align="center" numberOfLines={2} maxFontSizeMultiplier={1.2}>
+            <Ionicons name="image-outline" size={44} color={colors.onBlue} />
+            <Text variant="v2Body" color="onBlue" align="center" numberOfLines={2} maxFontSizeMultiplier={1.2}>
               {t('home.athletePlaceholder')}
             </Text>
           </View>
@@ -76,14 +92,14 @@ const styles = StyleSheet.create({
     width: ARCH_W,
     borderTopLeftRadius: ARCH_W / 2,
     borderTopRightRadius: ARCH_W / 2,
-    backgroundColor: colors.blueDeep,
-    borderWidth: 1.5,
+    backgroundColor: colors.blue,
+    borderWidth: 5,
     borderBottomWidth: 0,
-    borderStyle: 'dashed',
-    borderColor: colors.outlineOnDark,
+    borderColor: colors.lime,
     overflow: 'hidden',
   },
-  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 30 },
+  stadium: { position: 'absolute', left: 0, right: 0, bottom: 0, height: STADIUM_H },
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: STADIUM_H * 0.55 },
   copy: { paddingTop: 30, paddingLeft: 20, width: HEADLINE_W + 20 },
   tagline: { marginTop: 14 },
 });
