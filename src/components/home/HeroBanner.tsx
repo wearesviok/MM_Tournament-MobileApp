@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.blue,
     borderWidth: 5,
     borderBottomWidth: 0,
-    borderColor: colors.lime,
+    borderColor: colors.surface, // white outline (owner's choice)
     overflow: 'hidden',
   },
   stadium: { position: 'absolute', left: 0, right: 0, bottom: 0, height: STADIUM_H },
