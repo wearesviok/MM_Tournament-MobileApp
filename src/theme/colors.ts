@@ -50,6 +50,7 @@ export const palette = {
   fastRedBar: '#FF5A3C', // 'Filling fast' bar
   dash300: '#C9D0E4', // dashed quick-filter border
   dash400: '#B9C3E2', // dashed create-team border
+  navyGlow: '#1C317E', // soft blue glow on Home action cards (owner's card design)
   fastRedTint: '#FFE9E4', // squad-short status pill
   kickerGrey: '#7A84A3', // onboarding sheet kicker (spec)
   disabledGrey: '#ADB3C2', // onboarding disabled Confirm (spec)
@@ -204,6 +205,7 @@ export const jt = {
   shadow16: 'rgba(10,26,74,0.16)',
   scrim: 'rgba(10,26,74,0.50)',
   mapBg: palette.grey50,
+  navyGlow: palette.navyGlow,
 } as const;
 
 /**

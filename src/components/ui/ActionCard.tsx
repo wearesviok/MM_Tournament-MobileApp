@@ -3,7 +3,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { memo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fontFamily, jt } from '@/theme';
 import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
@@ -12,26 +12,25 @@ import { Text } from './Text';
 export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
 
 /**
- * Card look per action (owner's card design): all four are Dark Navy cards with
- * a hero picture fading in from the right. (The light variant is kept for reuse.)
- * Pictures: assets/images/cards (design-phase placeholders cut from the sample).
+ * Owner's card design: navy card with a soft blue glow, the hero picture
+ * blending in on the right, lime icon, white bold italic title + lime bar,
+ * subtitle, then a lime pill and a separate round lime arrow.
+ * `h` = picture height as a share of the card (from the design);
+ * `aspect` = the picture's width / height. Pictures: assets/images/cards.
  */
-const LOOK: Record<ActionArtKind, { dark: boolean; image: number; aspect: number; icon: ComponentProps<typeof MaterialCommunityIcons>['name'] }> = {
-  join: { dark: true, image: require('../../../assets/images/cards/trophy.jpg') as number, aspect: 264 / 294, icon: 'trophy-outline' },
-  challenge: { dark: true, image: require('../../../assets/images/cards/players.jpg') as number, aspect: 337 / 434, icon: 'sword-cross' },
-  players: { dark: true, image: require('../../../assets/images/cards/player10.jpg') as number, aspect: 314 / 484, icon: 'account-group' },
-  organise: { dark: true, image: require('../../../assets/images/cards/clipboard.jpg') as number, aspect: 264 / 424, icon: 'calendar-month-outline' },
+const LOOK: Record<ActionArtKind, { image: number; aspect: number; h: number; icon: ComponentProps<typeof MaterialCommunityIcons>['name'] }> = {
+  join: { image: require('../../../assets/images/cards/trophy.jpg') as number, aspect: 386 / 497, h: 0.58, icon: 'trophy-outline' },
+  challenge: { image: require('../../../assets/images/cards/players.jpg') as number, aspect: 607 / 672, h: 0.76, icon: 'sword-cross' },
+  players: { image: require('../../../assets/images/cards/player17.jpg') as number, aspect: 547 / 785, h: 0.86, icon: 'account-group-outline' },
+  organise: { image: require('../../../assets/images/cards/clipboard.jpg') as number, aspect: 492 / 615, h: 0.7, icon: 'calendar-month-outline' },
 };
 
 export const ACTION_CARD_H = 212;
 const PAD = 14;
+const BTN = 34;
 const MAXF = 1.15; // fixed-height card: cap scaling so large system fonts never clip
 
-/**
- * Home action card: icon, bold italic title with a lime bar, short subtitle,
- * a hero picture on the right and a lime pill ("From ₹500 →") at the bottom.
- * The pill hides when there is no data.
- */
+/** Home action card. The pill hides when there is no data (the arrow stays). */
 export const ActionCard = memo(function ActionCard({
   title,
   description,
@@ -60,12 +59,10 @@ export const ActionCard = memo(function ActionCard({
   onPress: () => void;
 }) {
   const look = LOOK[art];
-  const dark = look.dark;
-  const bg = dark ? jt.blue : jt.white;
+  // Narrow cards (≤ ~165 pt, e.g. 360-wide phones): smaller pill text + arrow so labels fit.
+  const narrow = width < 165;
   const pill = metaValue ? [metaPrefix, metaValue, metaLabel].filter(Boolean).join(' ') : '';
-  // Picture box keeps the picture's own shape (whole subject visible), ~82% of the card height.
-  // Light cards: shorter so the players start below the navy title (keeps it readable).
-  const imgH = Math.round(ACTION_CARD_H * (dark ? 0.82 : 0.68));
+  const imgH = Math.round(ACTION_CARD_H * look.h);
   const imgW = Math.min(width, Math.round(imgH * look.aspect));
   const [id] = useState(() => `ac${Math.random().toString(36).slice(2, 8)}`);
 
@@ -76,21 +73,31 @@ export const ActionCard = memo(function ActionCard({
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${description}${pill ? `. ${pill}` : ''}`}
       accessibilityHint={hint}
-      style={[styles.card, { width, backgroundColor: bg }, dark ? styles.cardDark : styles.cardLight]}
+      style={[styles.card, { width }]}
     >
-      {/* Picture bottom-right, faded into the card from the left and the top. */}
+      {/* Navy base + soft blue glow toward the lower right. */}
+      <Svg width={width} height={ACTION_CARD_H} style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <RadialGradient id={`${id}g`} cx="78%" cy="72%" rx="75%" ry="65%">
+            <Stop offset="0" stopColor={jt.navyGlow} stopOpacity={1} />
+            <Stop offset="1" stopColor={jt.navyGlow} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width={width} height={ACTION_CARD_H} fill={`url(#${id}g)`} />
+      </Svg>
+
+      {/* Picture bottom-right, edges softened into the card. */}
       <View style={[styles.art, { width: imgW, height: imgH }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Image source={look.image} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right bottom" transition={0} />
         <Svg width={imgW} height={imgH} style={StyleSheet.absoluteFill}>
           <Defs>
             <LinearGradient id={`${id}x`} x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={bg} stopOpacity={1} />
-              <Stop offset={dark ? '0.14' : '0.22'} stopColor={bg} stopOpacity={dark ? 0.8 : 0.9} />
-              <Stop offset={dark ? '0.42' : '0.55'} stopColor={bg} stopOpacity={0} />
+              <Stop offset="0" stopColor={jt.blue} stopOpacity={0.9} />
+              <Stop offset="0.22" stopColor={jt.blue} stopOpacity={0} />
             </LinearGradient>
             <LinearGradient id={`${id}y`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={bg} stopOpacity={1} />
-              <Stop offset="0.16" stopColor={bg} stopOpacity={0} />
+              <Stop offset="0" stopColor={jt.blue} stopOpacity={0.9} />
+              <Stop offset="0.14" stopColor={jt.blue} stopOpacity={0} />
             </LinearGradient>
           </Defs>
           <Rect width={imgW} height={imgH} fill={`url(#${id}x)`} />
@@ -98,66 +105,58 @@ export const ActionCard = memo(function ActionCard({
         </Svg>
       </View>
 
-      {/* Lime slash accent: top-right on dark cards, bottom-left on light ones. */}
-      <Svg width={width} height={ACTION_CARD_H} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {dark ? (
-          <Polygon points={`${width * 0.7},0 ${width},0 ${width},${ACTION_CARD_H * 0.2} ${width * 0.86},${ACTION_CARD_H * 0.08}`} fill={jt.lime} />
-        ) : (
-          <Polygon points={`0,${ACTION_CARD_H * 0.82} 0,${ACTION_CARD_H} ${width * 0.34},${ACTION_CARD_H}`} fill={jt.lime} />
-        )}
-      </Svg>
-
-      <View style={dark ? styles.iconBare : styles.iconTile}>
-        <MaterialCommunityIcons name={look.icon} size={dark ? 26 : 20} color={dark ? jt.lime : jt.ink} />
+      <View style={styles.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <MaterialCommunityIcons name={look.icon} size={26} color={jt.lime} />
       </View>
-      <Text
-        variant="actionTitle"
-        color={dark ? 'onBlue' : 'blue'}
-        numberOfLines={2}
-        style={[styles.title, { fontFamily: fontFamily.bodyBlackItalic }]}
-        maxFontSizeMultiplier={MAXF}
-      >
+      <Text variant="actionTitle" color="onBlue" numberOfLines={2} style={[styles.title, { fontFamily: fontFamily.bodyBlackItalic }]} maxFontSizeMultiplier={MAXF}>
         {title}
       </Text>
       <View style={styles.bar} />
-      <Text variant="v2Body" color={dark ? 'onBlueSoft' : 'ink'} numberOfLines={2} style={styles.desc} maxFontSizeMultiplier={MAXF}>
+      <Text variant="v2Body" color="onBlueSoft" numberOfLines={2} style={styles.desc} maxFontSizeMultiplier={MAXF}>
         {description}
       </Text>
 
       <View style={styles.footer}>
         {metaLoading ? (
           <SkeletonGroup>
-            <Skeleton width={96} height={34} r={17} />
+            <Skeleton tone="navy" width={88} height={BTN} r={BTN / 2} />
           </SkeletonGroup>
         ) : metaValue ? (
-          <View style={styles.pill}>
-            <Text variant="v2BodyBold" color="onLime" numberOfLines={1} style={styles.pillText} maxFontSizeMultiplier={1}>
+          <View style={[styles.pill, narrow && styles.pillNarrow]}>
+            <Text variant="v2BodyBold" color="onLime" numberOfLines={1} style={[styles.pillText, narrow && styles.pillTextNarrow]} maxFontSizeMultiplier={1}>
               {pill}
             </Text>
-            <Ionicons name="arrow-forward" size={15} color={colors.onLime} />
           </View>
-        ) : (
-          <View style={[styles.pill, styles.pillArrowOnly]}>
-            <Ionicons name="arrow-forward" size={16} color={colors.onLime} />
-          </View>
-        )}
+        ) : null}
+        <View style={[styles.arrow, narrow && styles.arrowNarrow]}>
+          <Ionicons name="arrow-forward" size={narrow ? 15 : 17} color={colors.onLime} />
+        </View>
       </View>
     </PressableScale>
   );
 });
 
 const styles = StyleSheet.create({
-  card: { height: ACTION_CARD_H, borderRadius: 24, padding: PAD, overflow: 'hidden', borderWidth: 1 },
-  cardDark: { borderColor: jt.white16, boxShadow: `0px 8px 20px ${jt.shadow16}` },
-  cardLight: { borderColor: jt.line, boxShadow: `0px 6px 16px ${colors.shadowSoft}` },
+  card: {
+    height: ACTION_CARD_H,
+    borderRadius: 24,
+    padding: PAD,
+    overflow: 'hidden',
+    backgroundColor: jt.blue,
+    borderWidth: 1,
+    borderColor: jt.white10,
+    boxShadow: `0px 10px 24px ${jt.shadow16}`,
+  },
   art: { position: 'absolute', right: 0, bottom: 0 },
-  iconBare: { height: 30, justifyContent: 'center', alignSelf: 'flex-start' },
-  iconTile: { width: 32, height: 32, borderRadius: 9, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 20, lineHeight: 22, marginTop: 8, maxWidth: '96%' },
+  icon: { height: 28, justifyContent: 'center', alignSelf: 'flex-start' },
+  title: { fontSize: 20, lineHeight: 22, marginTop: 8, maxWidth: '96%', textShadowColor: jt.shadow16, textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   bar: { width: 26, height: 4, borderRadius: 2, backgroundColor: jt.lime, marginTop: 7 },
-  desc: { marginTop: 7, maxWidth: '66%', fontSize: 12.5, lineHeight: 16 },
-  footer: { position: 'absolute', left: PAD, bottom: PAD, right: PAD },
-  pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, borderRadius: 17, backgroundColor: jt.lime, paddingHorizontal: 12, maxWidth: '100%', boxShadow: `0px 4px 12px ${jt.shadow16}` },
-  pillArrowOnly: { width: 34, paddingHorizontal: 0, justifyContent: 'center' },
-  pillText: { fontSize: 13.5, lineHeight: 16, flexShrink: 1 },
+  desc: { marginTop: 7, maxWidth: '56%', fontSize: 12.5, lineHeight: 16, textShadowColor: jt.shadow16, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
+  footer: { position: 'absolute', left: PAD, bottom: PAD, right: PAD - 4, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  pill: { flexShrink: 1, height: BTN, borderRadius: BTN / 2, backgroundColor: jt.lime, paddingHorizontal: 12, justifyContent: 'center', boxShadow: `0px 4px 12px ${jt.shadow16}` },
+  pillText: { fontSize: 13.5, lineHeight: 16 },
+  pillNarrow: { paddingHorizontal: 9 },
+  pillTextNarrow: { fontSize: 11.5, lineHeight: 14 },
+  arrowNarrow: { width: 30, height: 30, borderRadius: 15 },
+  arrow: { width: BTN, height: BTN, borderRadius: BTN / 2, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${jt.shadow16}` },
 });
