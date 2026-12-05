@@ -112,7 +112,7 @@ export const ActionCard = memo(function ActionCard({
         {title}
       </Text>
       <View style={styles.bar} />
-      <Text variant="v2Body" color="onBlueSoft" numberOfLines={2} style={styles.desc} maxFontSizeMultiplier={MAXF}>
+      <Text variant="v2Body" color="onBlueSoft" numberOfLines={narrow ? 3 : 2} style={styles.desc} maxFontSizeMultiplier={MAXF}>
         {description}
       </Text>
 
