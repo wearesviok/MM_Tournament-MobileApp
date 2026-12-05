@@ -132,17 +132,17 @@ export function HomeScreen() {
     if (p !== page) setPage(p);
   };
 
-  // Auto-advance the carousel to the right every 2 s, looping back to the start.
-  // Pauses for 5 s after the user touches it; runs only while Home is on screen.
+  // Auto-advance the carousel to the right every 2 s, looping back to the start,
+  // only while Home is on screen. As soon as the user touches or swipes it, auto-scroll
+  // stops for good (they're reading a card) and the carousel is manual from then on.
   const carouselRef = useRef<FlatList<(typeof slides)[number]>>(null);
-  const pausedUntil = useRef(0);
+  const [userTookOver, setUserTookOver] = useState(false);
   const reduced = useReducedMotion();
   const slideCount = slides.length;
   useFocusEffect(
     useCallback(() => {
-      if (slideCount < 2) return;
+      if (slideCount < 2 || userTookOver) return;
       const id = setInterval(() => {
-        if (Date.now() < pausedUntil.current) return;
         setPage((cur) => {
           const next = (cur + 1) % slideCount;
           carouselRef.current?.scrollToOffset({ offset: next * (liveW + PAD), animated: !reduced });
@@ -150,10 +150,10 @@ export function HomeScreen() {
         });
       }, 2000);
       return () => clearInterval(id);
-    }, [slideCount, liveW, reduced]),
+    }, [slideCount, liveW, reduced, userTookOver]),
   );
-  const pauseAuto = () => {
-    pausedUntil.current = Date.now() + 5000;
+  const stopAuto = () => {
+    if (!userTookOver) setUserTookOver(true);
   };
 
   return (
@@ -221,8 +221,8 @@ export function HomeScreen() {
                 decelerationRate="fast"
                 disableIntervalMomentum
                 onScroll={onLiveScroll}
-                onScrollBeginDrag={pauseAuto}
-                onTouchStart={pauseAuto}
+                onScrollBeginDrag={stopAuto}
+                onTouchStart={stopAuto}
                 scrollEventThrottle={32}
                 ItemSeparatorComponent={Gap}
                 style={styles.bleed}
