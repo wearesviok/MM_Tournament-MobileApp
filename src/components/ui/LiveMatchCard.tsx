@@ -11,16 +11,17 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { data, tournamentById, type HomePromo, type Match, type MatchScore, type Team } from '@/data';
+import { data, tournamentById, type HomePromo, type Match, type Team } from '@/data';
 import { useT } from '@/i18n';
 import { colors, fontFamily } from '@/theme';
 import { PhotoBackdrop, SPORT_PHOTO } from './PhotoBackdrop';
+import { SportIcon } from './SportIcon';
 import { TeamCrest } from './TeamCrest';
 import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
 
-export const LIVE_CARD_H = 212;
+export const LIVE_CARD_H = 236;
 const MAXF = 1.2;
 
 /** Small pulsing dot (static under Reduce Motion). */
@@ -37,114 +38,261 @@ export function LiveDot({ size = 7, color = colors.lime }: { size?: number; colo
 }
 
 type Side = 'home' | 'away';
-type SideScore = { main: string; sub?: string };
 
-/** One side's score: cricket "168/6" + "17.3 ov"; football goals; racket sports current game + set count. */
-function sideScore(score: MatchScore, side: Side): SideScore {
-  if (score.kind === 'cricket') {
-    const inn = score[side];
-    if (!inn) return { main: '–', sub: 'Yet to bat' };
-    const ov = inn.overs.endsWith('.0') ? inn.overs.slice(0, -2) : inn.overs;
-    return { main: `${inn.runs}/${inn.wickets}`, sub: `${ov} ov` };
-  }
-  if (score.kind === 'goals') return { main: String(score[side]) };
-  const games = score[side];
-  return { main: String(games.at(-1) ?? 0), sub: `Game ${Math.max(1, games.length)}` };
+const ballsOf = (overs: string) => {
+  const [o, b] = overs.split('.').map(Number);
+  return (o ?? 0) * 6 + (b ?? 0);
+};
+const oversLabel = (overs: string) => (overs.endsWith('.0') ? overs.slice(0, -2) : overs);
+
+/** Live "LIVE" badge: red pill, pulsing white dot (like a broadcast score bug). */
+function LiveBadge({ label }: { label: string }) {
+  return (
+    <View style={styles.liveBadge}>
+      <LiveDot size={6} color={colors.surface} />
+      <Text variant="v2SmallBold" color="onBlue" style={styles.liveBadgeText} maxFontSizeMultiplier={1}>
+        {label.toUpperCase()}
+      </Text>
+    </View>
+  );
 }
 
-function ScoreRow({ team, s, active, lead }: { team: Team; s: SideScore; active: boolean; lead: boolean }) {
+/** Two-colour split bar (win probability / possession). */
+function SplitBar({ left, right, pct, label }: { left: Team; right: Team; pct: number; label: string }) {
   return (
-    <View style={styles.row}>
-      <TeamCrest team={team} size={30} />
-      <Text variant="v2BodyBold" color="onBlue" numberOfLines={1} style={styles.teamName} maxFontSizeMultiplier={MAXF}>
-        {team.name}
-      </Text>
-      {active && <View style={styles.batting} accessibilityLabel="batting" />}
-      <View style={styles.scoreBox}>
-        <Text variant="v2Digit" color={lead ? 'lime' : 'onBlue'} numberOfLines={1} style={styles.score} maxFontSizeMultiplier={1}>
-          {s.main}
+    <View accessibilityLabel={`${label}: ${left.shortName} ${pct}%, ${right.shortName} ${100 - pct}%`}>
+      <View style={styles.splitHead}>
+        <Text variant="v2SmallBold" color="onBlue" style={styles.splitPct} maxFontSizeMultiplier={1}>
+          {left.shortName} {pct}%
         </Text>
-        {!!s.sub && (
-          <Text variant="v2Small" color="onBlueSoft" numberOfLines={1} style={styles.scoreSub} maxFontSizeMultiplier={1}>
-            {s.sub}
-          </Text>
-        )}
+        <Text variant="v2Small" color="onBlueSoft" style={styles.splitLabel} maxFontSizeMultiplier={1}>
+          {label}
+        </Text>
+        <Text variant="v2SmallBold" color="onBlue" style={styles.splitPct} maxFontSizeMultiplier={1}>
+          {100 - pct}% {right.shortName}
+        </Text>
+      </View>
+      <View style={styles.splitBar}>
+        <View style={{ flex: pct, backgroundColor: left.color }} />
+        <View style={styles.splitGap} />
+        <View style={{ flex: 100 - pct, backgroundColor: right.color }} />
       </View>
     </View>
   );
 }
 
-/** Which side is ahead (goals / current game); cricket highlights the batting side. */
-function leader(score: MatchScore, active?: Side): Side | undefined {
-  if (score.kind === 'cricket') return active ?? (score.away ? 'away' : 'home');
-  const h = score.kind === 'goals' ? score.home : (score.home.at(-1) ?? 0);
-  const a = score.kind === 'goals' ? score.away : (score.away.at(-1) ?? 0);
-  return h === a ? undefined : h > a ? 'home' : 'away';
+/** One ball of "this over": 4 white, 6 lime, W red, others subtle. */
+function Ball({ b }: { b: string }) {
+  const tone = b === '6' ? styles.ball6 : b === '4' ? styles.ball4 : b.toUpperCase() === 'W' ? styles.ballW : styles.ballDot;
+  const fg = b === '6' || b === '4' ? 'ink' : 'onBlue';
+  return (
+    <View style={[styles.ball, tone]}>
+      <Text variant="v2SmallBold" color={fg} style={styles.ballText} maxFontSizeMultiplier={1}>
+        {b}
+      </Text>
+    </View>
+  );
+}
+
+function CricketBoard({ match, home, away }: { match: Match; home: Team; away: Team }) {
+  const sc = match.score.kind === 'cricket' ? match.score : undefined;
+  if (!sc) return null;
+  const active = match.live?.activeSide ?? (sc.away ? 'away' : 'home');
+  const row = (team: Team, side: Side) => {
+    const inn = sc[side];
+    const on = side === active;
+    return (
+      <View style={[styles.cRow, !on && styles.dim]}>
+        <TeamCrest team={team} size={26} />
+        <Text variant="v2BodyBold" color="onBlue" numberOfLines={1} style={styles.cName} maxFontSizeMultiplier={MAXF}>
+          {team.name}
+        </Text>
+        {on && <View style={styles.batDot} accessibilityLabel="batting" />}
+        <Text variant="v2Digit" color={on ? 'lime' : 'onBlue'} style={styles.cScore} maxFontSizeMultiplier={1}>
+          {inn ? `${inn.runs}/${inn.wickets}` : 'Yet to bat'}
+        </Text>
+        {inn && (
+          <Text variant="v2Small" color="onBlueSoft" style={styles.cOvers} maxFontSizeMultiplier={1}>
+            ({oversLabel(inn.overs)})
+          </Text>
+        )}
+      </View>
+    );
+  };
+  const bat = sc[active];
+  const crr = bat && ballsOf(bat.overs) ? (bat.runs / (ballsOf(bat.overs) / 6)).toFixed(2) : undefined;
+  const rates = [crr && `CRR ${crr}`, match.live?.secondaryStatus].filter(Boolean).join('  ·  ');
+  return (
+    <>
+      {row(home, 'home')}
+      {row(away, 'away')}
+      <View style={styles.overRow}>
+        <Text variant="v2Small" color="onBlueSoft" numberOfLines={1} style={styles.rates} maxFontSizeMultiplier={1}>
+          {rates}
+        </Text>
+        {!!match.live?.thisOver?.length && (
+          <View style={styles.balls} accessibilityLabel={`This over: ${match.live.thisOver.join(', ')}`}>
+            {match.live.thisOver.slice(-6).map((b, i) => (
+              <Ball key={i} b={b} />
+            ))}
+          </View>
+        )}
+      </View>
+      {match.live?.statPercentHome !== undefined && <SplitBar left={home} right={away} pct={match.live.statPercentHome} label="Win probability" />}
+    </>
+  );
+}
+
+function FootballBoard({ match, home, away }: { match: Match; home: Team; away: Team }) {
+  const sc = match.score.kind === 'goals' ? match.score : undefined;
+  if (!sc) return null;
+  // Latest goal by match minute (events may be stored in either order).
+  const goal = match.events.filter((e) => e.type === 'goal').sort((x, y) => (parseInt(y.minute, 10) || 0) - (parseInt(x.minute, 10) || 0))[0];
+  const side = (team: Team) => (
+    <View style={styles.fSide}>
+      <TeamCrest team={team} size={34} />
+      <Text variant="v2BodyBold" color="onBlue" numberOfLines={1} align="center" style={styles.fName} maxFontSizeMultiplier={MAXF}>
+        {team.name}
+      </Text>
+    </View>
+  );
+  return (
+    <>
+      <View style={styles.fRow}>
+        {side(home)}
+        <View style={styles.fMid}>
+          <Text variant="v2Digit" color="onBlue" style={styles.fScore} maxFontSizeMultiplier={1}>
+            {sc.home} – {sc.away}
+          </Text>
+          {!!match.live?.clock && (
+            <View style={styles.clock}>
+              <Text variant="v2SmallBold" color="lime" style={styles.clockText} maxFontSizeMultiplier={1}>
+                {match.live.clock}
+              </Text>
+            </View>
+          )}
+        </View>
+        {side(away)}
+      </View>
+      {goal && (
+        <Text variant="v2Small" color="onBlueSoft" numberOfLines={1} style={styles.event} maxFontSizeMultiplier={1}>
+          ⚽ {goal.minute} {goal.player ?? goal.text}
+          {goal.side ? ` · ${goal.side === 'home' ? home.shortName : away.shortName}` : ''}
+        </Text>
+      )}
+      {match.live?.statPercentHome !== undefined && <SplitBar left={home} right={away} pct={match.live.statPercentHome} label="Possession" />}
+    </>
+  );
+}
+
+function SetsBoard({ match, home, away }: { match: Match; home: Team; away: Team }) {
+  const sc = match.score.kind === 'sets' ? match.score : undefined;
+  if (!sc) return null;
+  const n = Math.max(sc.home.length, sc.away.length);
+  const row = (team: Team, side: Side) => {
+    const games = sc[side];
+    const other = sc[side === 'home' ? 'away' : 'home'];
+    const cur = games.at(-1) ?? 0;
+    const serving = match.live?.activeSide === side;
+    return (
+      <View style={styles.cRow}>
+        <TeamCrest team={team} size={26} />
+        <Text variant="v2BodyBold" color="onBlue" numberOfLines={1} style={styles.cName} maxFontSizeMultiplier={MAXF}>
+          {team.name}
+        </Text>
+        {serving && <View style={styles.batDot} accessibilityLabel="serving" />}
+        {games.slice(0, -1).map((g, i) => (
+          <Text key={i} variant="v2BodyBold" color={g > (other[i] ?? 0) ? 'onBlue' : 'onBlueSoft'} style={styles.prevGame} maxFontSizeMultiplier={1}>
+            {g}
+          </Text>
+        ))}
+        <View style={[styles.curGame, cur >= (other.at(-1) ?? 0) && styles.curGameLead]}>
+          <Text variant="v2Digit" color={cur >= (other.at(-1) ?? 0) ? 'ink' : 'onBlue'} style={styles.curGameText} maxFontSizeMultiplier={1}>
+            {cur}
+          </Text>
+        </View>
+      </View>
+    );
+  };
+  return (
+    <>
+      {row(home, 'home')}
+      {row(away, 'away')}
+      <Text variant="v2Small" color="onBlueSoft" numberOfLines={1} style={styles.event} maxFontSizeMultiplier={1}>
+        Game {n}
+        {match.live?.secondaryStatus ? `  ·  ${match.live.secondaryStatus}` : ''}
+      </Text>
+    </>
+  );
 }
 
 /**
- * Live scoreboard card (photo backdrop): LIVE tag + tournament, both teams with
- * crest, name and big score (overs / clock / game), key status and a lime
- * "Match centre" button. Public for guests.
+ * Live scoreboard card, styled like a broadcast score bug: red LIVE badge,
+ * stage + tournament, sport-specific board (cricket innings + run rates +
+ * this over + win probability; football centre score + clock + last goal +
+ * possession; racket sports previous games + current game), and the key status
+ * with "Match centre". The whole card opens Match Centre; public for guests.
  */
 export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress }: { match: Match; width: number; onPress: (id: string) => void }) {
   const { t } = useT();
   const home = data.getTeam(match.homeTeamId);
   const away = data.getTeam(match.awayTeamId);
   const tr = match.tournamentId ? tournamentById(match.tournamentId) : undefined;
-  const event = tr?.shortName ?? tr?.name;
+  const event = [match.stage, tr?.shortName ?? tr?.name].filter(Boolean).join(' · ');
   const status = match.live?.keyStatus ?? match.statusText;
-  const tag = [t('common.live'), match.stage].filter(Boolean).join(' · ');
-  const h = sideScore(match.score, 'home');
-  const a = sideScore(match.score, 'away');
-  const active = match.live?.activeSide;
-  const lead = leader(match.score, active);
-  const clock = match.score.kind === 'goals' ? match.live?.clock : undefined;
+  const summary = scoreSummary(match, home, away);
   return (
     <PressableScale
       onPress={() => onPress(match.id)}
       pressedScale={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`${tag}. ${event ?? ''}. ${home.name} ${h.main}${h.sub ? `, ${h.sub}` : ''}. ${away.name} ${a.main}${a.sub ? `, ${a.sub}` : ''}. ${clock ?? ''} ${status}`}
+      accessibilityLabel={`${t('common.live')}. ${event}. ${summary}. ${status}`}
       accessibilityHint={t('home.matchCentre')}
-      style={[styles.card, { width }]}
+      style={[styles.card, styles.liveCard, { width }]}
     >
-      <PhotoBackdrop photo={SPORT_PHOTO[match.sport]} stops={[0.55, 0.78, 0.94]} leftShade={0.35} />
+      <PhotoBackdrop photo={SPORT_PHOTO[match.sport]} stops={[0.86, 0.9, 0.96]} leftShade={0.2} />
       <View style={styles.content}>
         <View style={styles.head}>
-          <View style={styles.tag}>
-            <LiveDot />
-            <Text variant="v2SmallBold" color="onBlue" numberOfLines={1} style={styles.tagText} maxFontSizeMultiplier={1.1}>
-              {tag.toUpperCase()}
-            </Text>
-          </View>
-          <Text variant="v2SmallBold" color="onBlueSoft" numberOfLines={1} style={styles.event} maxFontSizeMultiplier={1.1}>
-            {clock ? `${clock} · ` : ''}
+          <LiveBadge label={t('common.live')} />
+          <Text variant="v2SmallBold" color="onBlueSoft" numberOfLines={1} style={styles.event2} maxFontSizeMultiplier={1.1}>
             {event}
           </Text>
+          <SportIcon sport={match.sport} size={16} color="lime" />
         </View>
 
         <View style={styles.board}>
-          <ScoreRow team={home} s={h} active={active === 'home'} lead={lead === 'home'} />
-          <View style={styles.divider} />
-          <ScoreRow team={away} s={a} active={active === 'away'} lead={lead === 'away'} />
+          {match.score.kind === 'cricket' ? (
+            <CricketBoard match={match} home={home} away={away} />
+          ) : match.score.kind === 'goals' ? (
+            <FootballBoard match={match} home={home} away={away} />
+          ) : (
+            <SetsBoard match={match} home={home} away={away} />
+          )}
         </View>
 
-        <View style={styles.bottom}>
-          {/* Visual button only: the whole card is the touch target (no nested buttons). */}
-          <View style={styles.cta} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text variant="v2BodyBold" color="onLime" numberOfLines={1} style={styles.ctaText} maxFontSizeMultiplier={1.1}>
-              {t('home.matchCentre')}
-            </Text>
-          </View>
-          <Text variant="v2BodyBold" color="onBlue" numberOfLines={2} style={styles.status} maxFontSizeMultiplier={MAXF}>
+        <View style={styles.foot}>
+          <Text variant="v2BodyBold" color="lime" numberOfLines={1} style={styles.status} maxFontSizeMultiplier={MAXF}>
             {status}
+          </Text>
+          <Text variant="v2SmallBold" color="onBlue" style={styles.mc} maxFontSizeMultiplier={1.1}>
+            {t('home.matchCentre')} ›
           </Text>
         </View>
       </View>
     </PressableScale>
   );
 });
+
+/** Plain-language score for screen readers. */
+function scoreSummary(match: Match, home: Team, away: Team): string {
+  const sc = match.score;
+  if (sc.kind === 'cricket') {
+    const inn = (t: Team, s: Side) => (sc[s] ? `${t.name} ${sc[s]!.runs} for ${sc[s]!.wickets} in ${oversLabel(sc[s]!.overs)} overs` : `${t.name} yet to bat`);
+    return `${inn(home, 'home')}. ${inn(away, 'away')}`;
+  }
+  if (sc.kind === 'goals') return `${home.name} ${sc.home}, ${away.name} ${sc.away}${match.live?.clock ? `, ${match.live.clock}` : ''}`;
+  return `${home.name} ${sc.home.join(', ')}. ${away.name} ${sc.away.join(', ')}`;
+}
 
 const PROMO_PHOTO: Record<HomePromo['photo'], number> = {
   trophy: require('../../../assets/images/cards/trophy.png') as number,
@@ -258,11 +406,15 @@ export function LiveCardSkeleton({ width }: { width: number }) {
   return (
     <SkeletonGroup style={[styles.card, styles.skel, { width }]}>
       <View style={styles.content}>
-        <Skeleton tone="navy" width={150} height={28} r={14} />
-        <Skeleton tone="navy" width="100%" height={89} r={14} style={styles.skelBoard} />
-        <View style={styles.bottom}>
-          <Skeleton tone="navy" width={128} height={44} r={22} />
-          <Skeleton tone="navy" width={110} height={14} />
+        <Skeleton tone="navy" width={170} height={22} r={6} />
+        <View style={styles.board}>
+          <Skeleton tone="navy" width="100%" height={30} r={8} />
+          <Skeleton tone="navy" width="100%" height={30} r={8} />
+          <Skeleton tone="navy" width="70%" height={14} />
+          <Skeleton tone="navy" width="100%" height={20} r={4} />
+        </View>
+        <View style={styles.foot}>
+          <Skeleton tone="navy" width="55%" height={14} />
         </View>
       </View>
     </SkeletonGroup>
@@ -273,7 +425,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   card: { height: LIVE_CARD_H, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.blueDeep },
   skel: { backgroundColor: colors.blueDeep },
-  skelBoard: { marginTop: 10 },
   content: { flex: 1, padding: 16 },
   tag: {
     flexDirection: 'row',
@@ -311,18 +462,48 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', right: 12, top: 12, width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }], boxShadow: `0px 4px 10px ${colors.shadowBlue}` },
   badgeText: { fontSize: 12, lineHeight: 13, textAlign: 'center', fontFamily: fontFamily.bodyBlack },
   line: { marginTop: 4 },
+  liveCard: { backgroundColor: colors.ink },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  event: { flex: 1, textAlign: 'right' },
-  board: { marginTop: 10, backgroundColor: colors.overlayBlue, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40 },
-  teamName: { flex: 1, minWidth: 0 },
-  batting: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.lime },
-  scoreBox: { alignItems: 'flex-end', minWidth: 54 },
-  score: { fontSize: 24, lineHeight: 26 },
-  scoreSub: { fontSize: 10.5, lineHeight: 12, marginTop: -1 },
-  divider: { height: 1, backgroundColor: colors.onBlueFaint },
+  event2: { flex: 1, minWidth: 0 },
+  liveBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.live, borderRadius: 6, paddingHorizontal: 7, height: 22 },
+  liveBadgeText: { fontSize: 10.5, letterSpacing: 1 },
+  board: { flex: 1, marginTop: 10, gap: 6 },
+  dim: { opacity: 0.72 },
+  cRow: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 30 },
+  cName: { flex: 1, minWidth: 0 },
+  batDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.lime },
+  cScore: { fontSize: 22, lineHeight: 26 },
+  cOvers: { fontSize: 11, minWidth: 34 },
+  overRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  rates: { flex: 1, fontSize: 11 },
+  balls: { flexDirection: 'row', gap: 3 },
+  ball: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  ball6: { backgroundColor: colors.lime },
+  ball4: { backgroundColor: colors.surface },
+  ballW: { backgroundColor: colors.live },
+  ballDot: { backgroundColor: colors.onBlueFaint },
+  ballText: { fontSize: 9.5, lineHeight: 11 },
+  splitHead: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+  splitPct: { fontSize: 10.5 },
+  splitLabel: { flex: 1, textAlign: 'center', fontSize: 10 },
+  splitBar: { flexDirection: 'row', height: 5, borderRadius: 3, overflow: 'hidden', marginTop: 3 },
+  splitGap: { width: 2 },
+  fRow: { flexDirection: 'row', alignItems: 'center' },
+  fSide: { flex: 1, alignItems: 'center', gap: 4 },
+  fName: { fontSize: 12.5, lineHeight: 15 },
+  fMid: { alignItems: 'center', gap: 4, paddingHorizontal: 6 },
+  fScore: { fontSize: 30, lineHeight: 34 },
+  clock: { backgroundColor: colors.onBlueFaint, borderRadius: 6, paddingHorizontal: 6, height: 18, justifyContent: 'center' },
+  clockText: { fontSize: 11 },
+  event: { fontSize: 11 },
+  prevGame: { width: 22, textAlign: 'center', fontSize: 13 },
+  curGame: { minWidth: 30, height: 26, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.onBlueFaint, paddingHorizontal: 4 },
+  curGameLead: { backgroundColor: colors.lime },
+  curGameText: { fontSize: 18, lineHeight: 22 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colors.onBlueFaint, paddingTop: 8, marginTop: 6 },
+  mc: { fontSize: 12.5 },
   bottom: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 },
   cta: { height: 44, borderRadius: 22, backgroundColor: colors.lime, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
   ctaText: { fontSize: 15 },
-  status: { flex: 1 },
+  status: { flex: 1, minWidth: 0 },
 });
