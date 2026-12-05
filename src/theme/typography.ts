@@ -13,6 +13,7 @@ export const fontFamily = {
   bodyBold: 'Barlow_700Bold',
   bodyHeavy: 'Barlow_800ExtraBold',
   bodyBlack: 'Barlow_900Black',
+  bodyBlackItalic: 'Barlow_900Black_Italic',
 } as const;
 
 type Variant = Pick<TextStyle, 'fontFamily' | 'fontSize' | 'lineHeight' | 'letterSpacing' | 'textTransform'>;
