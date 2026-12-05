@@ -95,19 +95,7 @@ export const mockDataService: DataService = {
       minEntryFee: fees.length ? Math.min(...fees) : undefined,
       // No endpoint for these yet: DEV-only sample counts, flagged and tagged in the UI.
       ...(__DEV__
-        ? {
-            activeTeams: 25 + (area.length % 7),
-            playersNearby: 140 + area.length * 3,
-            tournamentsThisMonth: thisMonth,
-            unreadNotifications: 2,
-            isSample: true,
-            live: {
-              join: { count: 248, avatars: [{ initials: 'RK', color: '#FF7A45' }, { initials: 'AS', color: '#3CCBF4' }, { initials: 'MJ', color: '#A86BF7' }] },
-              challenge: { count: 36, avatars: [{ initials: 'FC', color: '#FF7A45' }, { initials: 'KB', color: '#071B49' }, { initials: 'UT', color: '#3CCBF4' }] },
-              players: { count: 52, avatars: [{ initials: 'NV', color: '#A86BF7' }, { initials: 'SA', color: '#FF7A45' }, { initials: 'JP', color: '#071B49' }] },
-              organise: { count: 14, avatars: [{ initials: 'HL', color: '#3CCBF4' }, { initials: 'DM', color: '#A86BF7' }, { initials: 'PR', color: '#FF7A45' }] },
-            },
-          }
+        ? { activeTeams: 25 + (area.length % 7), playersNearby: 140 + area.length * 3, tournamentsThisMonth: thisMonth, unreadNotifications: 2, isSample: true }
         : {}),
     };
     return respond(stats, {});
