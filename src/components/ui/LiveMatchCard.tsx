@@ -9,7 +9,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { data, tournamentById, type Match, type MatchScore, type Team } from '@/data';
+import { data, tournamentById, type HomePromo, type Match, type MatchScore, type Team } from '@/data';
 import { useT } from '@/i18n';
 import { colors } from '@/theme';
 import { PhotoBackdrop, SPORT_PHOTO } from './PhotoBackdrop';
@@ -99,6 +99,55 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
   );
 });
 
+const PROMO_PHOTO: Record<HomePromo['photo'], number> = {
+  trophy: require('../../../assets/images/cards/trophy.jpg') as number,
+  football: require('../../../assets/photos/live-football.jpg') as number,
+  badminton: require('../../../assets/photos/live-badminton.jpg') as number,
+  pickleball: require('../../../assets/photos/live-pickleball.jpg') as number,
+  cricket: require('../../../assets/photos/live-cricket.jpg') as number,
+};
+
+/**
+ * Promo in the Home carousel (same frame as a live card): an upcoming
+ * tournament or a sponsored ad. Ads always show their "Sponsored" tag.
+ */
+export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { promo: HomePromo; width: number; onPress: (p: HomePromo) => void }) {
+  const ad = promo.kind === 'ad';
+  return (
+    <PressableScale
+      onPress={() => onPress(promo)}
+      pressedScale={0.98}
+      accessibilityRole="button"
+      accessibilityLabel={`${promo.tag}. ${promo.title}. ${promo.subtitle}. ${promo.cta}`}
+      style={[styles.card, { width }]}
+    >
+      <PhotoBackdrop photo={PROMO_PHOTO[promo.photo]} stops={[0.3, 0.5, 0.92]} />
+      <View style={styles.content}>
+        <View style={[styles.tag, ad ? styles.tagAd : styles.tagPromo]}>
+          {!ad && <View style={styles.promoDot} />}
+          <Text variant="v2SmallBold" color={ad ? 'onBlue' : 'onLime'} numberOfLines={1} style={styles.tagText} maxFontSizeMultiplier={1.1}>
+            {promo.tag.toUpperCase()}
+          </Text>
+        </View>
+        <View style={styles.flex} />
+        <Text variant="liveTitle" color="onBlue" numberOfLines={2} maxFontSizeMultiplier={MAXF}>
+          {promo.title}
+        </Text>
+        <Text variant="v2Body" color="onBlueSoft" numberOfLines={1} style={styles.line} maxFontSizeMultiplier={MAXF}>
+          {promo.subtitle}
+        </Text>
+        <View style={styles.bottom}>
+          <View style={styles.cta} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text variant="v2BodyBold" color="onLime" numberOfLines={1} style={styles.ctaText} maxFontSizeMultiplier={1.1}>
+              {promo.cta} →
+            </Text>
+          </View>
+        </View>
+      </View>
+    </PressableScale>
+  );
+});
+
 /** Loading placeholder: same size as the banner. */
 export function LiveCardSkeleton({ width }: { width: number }) {
   return (
@@ -134,6 +183,9 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   tagText: { letterSpacing: 1, flexShrink: 1 },
+  tagPromo: { backgroundColor: colors.lime },
+  tagAd: { backgroundColor: colors.overlayBlue, borderWidth: 1, borderColor: colors.outlineOnDark },
+  promoDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.ink },
   line: { marginTop: 4 },
   bottom: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
   cta: { height: 44, borderRadius: 22, backgroundColor: colors.lime, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },

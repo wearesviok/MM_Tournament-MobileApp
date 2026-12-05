@@ -20,7 +20,7 @@ import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { ClubCard, ClubCardSkeleton } from '@/components/ui/ClubCard';
-import { LiveCardSkeleton, LiveMatchCard } from '@/components/ui/LiveMatchCard';
+import { LiveCardSkeleton, LiveMatchCard, PromoCard } from '@/components/ui/LiveMatchCard';
 import { PageDots } from '@/components/ui/PageDots';
 import { PressableScale } from '@/components/ui/Pressable';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -28,10 +28,11 @@ import { SPORT_TILE, SportTile, sportTileWidth } from '@/components/ui/SportTile
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { TournamentCard, TournamentCardSkeleton } from '@/components/ui/TournamentCard';
-import { data, useAsync, type Area, type Group, type Match, type Sport, type Tournament } from '@/data';
+import { data, useAsync, type Area, type Group, type HomePromo, type Match, type Sport, type Tournament } from '@/data';
 import { useT } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
+import { useToast } from '@/state/toast';
 import { colors, radius, spacing, touch } from '@/theme';
 import { formatINR } from '@/utils/format';
 
@@ -56,6 +57,7 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
+  const toast = useToast();
 
   const [sport, setSport] = useState<Sport | null>(null);
   const [areaOpen, setAreaOpen] = useState(false);
@@ -110,8 +112,17 @@ export function HomeScreen() {
     if (p !== tourPage) setTourPage(p);
   };
 
+  // Live matches and promos alternate: live, promo, live, promo…
+  const promos = feed.status === 'success' ? (feed.data.promos ?? []) : [];
+  const slides: ({ k: 'live'; m: Match } | { k: 'promo'; p: HomePromo })[] = [];
+  for (let i = 0; i < Math.max(live.length, promos.length); i++) {
+    if (live[i]) slides.push({ k: 'live', m: live[i]! });
+    if (promos[i]) slides.push({ k: 'promo', p: promos[i]! });
+  }
+  const openPromo = (p: HomePromo) =>
+    p.tournamentId ? router.push({ pathname: '/tournament/[id]', params: { id: p.tournamentId } }) : toast.show(`${p.title}: store coming soon`); // TODO(ads): open the advertiser link
   const onLiveScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const p = Math.max(0, Math.min(live.length - 1, Math.round(e.nativeEvent.contentOffset.x / (liveW + PAD))));
+    const p = Math.max(0, Math.min(slides.length - 1, Math.round(e.nativeEvent.contentOffset.x / (liveW + PAD))));
     if (p !== page) setPage(p);
   };
 
@@ -154,7 +165,44 @@ export function HomeScreen() {
 
         {/* ===== Cool White sheet ===== */}
         <View style={styles.sheet}>
-          {/* 3 · action cards */}
+          {/* 3 · Live + promos carousel (no heading): live matches mixed with upcoming
+              tournaments and sponsored ads. Hidden when there's nothing to show. */}
+          {feed.status === 'loading' ? (
+            <View style={styles.carousel}>
+              <LiveCardSkeleton width={liveW} />
+            </View>
+          ) : feed.status === 'error' ? (
+            <View style={styles.carousel}>
+              <RetryRow label={feed.offline ? t('home.offlineBanner') : t('home.liveError')} onRetry={feed.reload} />
+            </View>
+          ) : slides.length > 0 ? (
+            <View style={styles.carousel}>
+              <FlatList
+                data={slides}
+                keyExtractor={(x) => (x.k === 'live' ? x.m.id : x.p.id)}
+                renderItem={({ item }) =>
+                  item.k === 'live' ? <LiveMatchCard match={item.m} width={liveW} onPress={openMatch} /> : <PromoCard promo={item.p} width={liveW} onPress={openPromo} />
+                }
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={liveW + PAD}
+                snapToAlignment="start"
+                decelerationRate="fast"
+                disableIntervalMomentum
+                onScroll={onLiveScroll}
+                scrollEventThrottle={32}
+                ItemSeparatorComponent={Gap}
+                style={styles.bleed}
+                contentContainerStyle={styles.bleedContent}
+                accessibilityLabel="Live matches and featured"
+              />
+              <View style={styles.dots}>
+                <PageDots count={slides.length} active={page} max={8} />
+              </View>
+            </View>
+          ) : null}
+
+          {/* 4 · action cards */}
           <View style={styles.grid}>
             <ActionCard
               width={cardW}
@@ -202,53 +250,6 @@ export function HomeScreen() {
               onPress={organise}
             />
           </View>
-
-          {/* 4 · MM Live: hidden entirely when nothing is live */}
-          {feed.status === 'loading' ? (
-            <View style={styles.section}>
-              <SectionHeader title={t('home.liveNow')} />
-              <LiveCardSkeleton width={liveW} />
-            </View>
-          ) : feed.status === 'error' ? (
-            <View style={styles.section}>
-              <SectionHeader title={t('home.liveNow')} />
-              <RetryRow label={feed.offline ? t('home.offlineBanner') : t('home.liveError')} onRetry={feed.reload} />
-            </View>
-          ) : live.length > 0 ? (
-            <View style={styles.section}>
-              <SectionHeader
-                title={t('home.liveNow')}
-                accessory={
-                  <View style={styles.countPill} accessibilityLabel={t('home.liveCountA11y', { n: live.length })}>
-                    <Text variant="v2SmallBold" color="lime" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                      ● {live.length}
-                    </Text>
-                  </View>
-                }
-                link={t('home.seeAll')}
-                onLink={() => router.push('/live')}
-              />
-              <FlatList
-                data={live}
-                keyExtractor={(m) => m.id}
-                renderItem={({ item }) => <LiveMatchCard match={item} width={liveW} onPress={openMatch} />}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={liveW + PAD}
-                snapToAlignment="start"
-                decelerationRate="fast"
-                disableIntervalMomentum
-                onScroll={onLiveScroll}
-                scrollEventThrottle={32}
-                ItemSeparatorComponent={Gap}
-                style={styles.bleed}
-                contentContainerStyle={styles.bleedContent}
-              />
-              <View style={styles.dots}>
-                <PageDots count={live.length} active={page} />
-              </View>
-            </View>
-          ) : null}
 
           {/* 5 · Explore sports */}
           <View style={styles.section}>
@@ -443,7 +444,7 @@ const styles = StyleSheet.create({
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   section: { marginTop: 22 },
-  countPill: { backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2 },
+  carousel: { marginBottom: 18 },
   // Carousels bleed to the screen edges but keep the 14 pt gutter as content padding.
   bleed: { marginHorizontal: -PAD },
   bleedContent: { paddingHorizontal: PAD },

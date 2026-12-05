@@ -42,6 +42,15 @@ export const mockDataService: DataService = {
         .slice(0, 4),
       highlights: publicHighlights().sort((a, b) => b.views - a.views).slice(0, 8),
       grounds: nearGrounds.slice(0, 6),
+      // No ads/promo endpoint yet: DEV-only sample promos (fictional in-app store "Maidaan Gear").
+      promos: __DEV__
+        ? [
+            { id: 'pr-kpl', kind: 'tournament', tag: 'Registration open', title: 'Kakkanad Premier League T10', subtitle: 'Sat 5 – Sun 6 Dec · ₹50,000 prize pool', cta: 'Register', photo: 'trophy', tournamentId: 'kpl-t10', isSample: true },
+            { id: 'pr-gear-pickle', kind: 'ad', tag: 'Sponsored · Maidaan Gear', title: 'Pickleball starter kit', subtitle: '2 paddles + 4 balls · from ₹1,999', cta: 'Shop now', photo: 'pickleball', isSample: true },
+            { id: 'pr-infopark', kind: 'tournament', tag: 'Filling fast', title: 'InfoPark Corporate 5s', subtitle: 'Thu 10 Dec · 2 spots left', cta: 'Register', photo: 'football', tournamentId: 'tr-infopark-5s', isSample: true },
+            { id: 'pr-gear-racket', kind: 'ad', tag: 'Sponsored · Maidaan Gear', title: 'Carbon badminton rackets', subtitle: 'Pro-grade frames · from ₹2,499', cta: 'Shop now', photo: 'badminton', isSample: true },
+          ]
+        : [],
     };
     return respond(feed, { live: [], upcomingTournaments: [], nearYou: [], highlights: [], grounds: [] });
   },

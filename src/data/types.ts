@@ -233,8 +233,26 @@ export type HomeStats = {
   isSample?: boolean;
 };
 
+/** Home carousel promo: an upcoming tournament or a sponsored ad (e.g. sports equipment). */
+export type HomePromo = {
+  id: string;
+  kind: 'tournament' | 'ad';
+  /** Short tag on the card, e.g. "Registration open" / "Sponsored · Maidaan Gear". */
+  tag: string;
+  title: string;
+  subtitle: string;
+  cta: string;
+  /** Design-phase picture key (phase 2: image URL from the API). */
+  photo: 'trophy' | 'football' | 'badminton' | 'pickleball' | 'cricket';
+  /** In-app target (tournament id) — ads without one show a "coming soon" toast for now. */
+  tournamentId?: string;
+  isSample?: boolean;
+};
+
 export type HomeFeed = {
   live: Match[];
+  /** Promos mixed into the Home live carousel. */
+  promos?: HomePromo[];
   upcomingTournaments: Tournament[];
   nearYou: Tournament[];
   highlights: Highlight[];
