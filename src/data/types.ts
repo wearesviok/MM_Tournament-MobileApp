@@ -252,6 +252,8 @@ export type HomePromo = {
   colors: { bg: string; fg: string; accent: string; accentFg: string; badgeBg?: string; badgeFg?: string };
   /** product: "₹1,999" / "₹2,899" struck through. */
   price?: string;
+  /** Price unit for rentals, e.g. "/day". */
+  unit?: string;
   was?: string;
   /** Round badge on the photo, e.g. "31% OFF". */
   badge?: string;

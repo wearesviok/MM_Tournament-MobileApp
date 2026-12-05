@@ -43,22 +43,18 @@ export const mockDataService: DataService = {
       highlights: publicHighlights().sort((a, b) => b.views - a.views).slice(0, 8),
       grounds: nearGrounds.slice(0, 6),
       // No ads/promo endpoint yet: DEV-only sample promos (fictional in-app store "Maidaan Gear").
+      // Equipment rentals + equipment offers (DEV sample creatives; fictional brands).
       promos: __DEV__
         ? ([
             {
-              id: 'pr-kpl', kind: 'event', brand: 'MAIDAAN SPORTS CLUB', sponsored: false, title: 'Kakkanad Premier League T10', subtitle: 'Maidaan Turf, Kakkanad · 16 teams',
-              cta: 'Register', photo: 'trophy', date: { day: '5–6', month: 'DEC' }, fact: '₹50,000 prize pool', tournamentId: 'kpl-t10', isSample: true,
-              colors: { bg: '#111114', fg: '#FFFFFF', accent: '#F5B700', accentFg: '#111114' },
+              id: 'pr-rent-cricket', kind: 'product', brand: 'MAIDAAN RENTALS', sponsored: true, title: 'Rent a full cricket kit', subtitle: 'Bats, pads, helmets · delivered to your ground', cta: 'Rent now',
+              photo: 'cricket', price: '₹299', unit: '/day', badge: 'RENT', isSample: true,
+              colors: { bg: '#1D4ED8', fg: '#FFFFFF', accent: '#FFFFFF', accentFg: '#1D4ED8', badgeBg: '#FACC15', badgeFg: '#111827' },
             },
             {
               id: 'pr-gear-pickle', kind: 'product', brand: 'MAIDAAN GEAR', sponsored: true, title: 'Pickleball Starter Kit', subtitle: '2 paddles + 4 outdoor balls', cta: 'Shop now',
               photo: 'pickleball', price: '₹1,999', was: '₹2,899', badge: '31% OFF', isSample: true,
               colors: { bg: '#FF6B2C', fg: '#FFFFFF', accent: '#1B1B1B', accentFg: '#FFFFFF', badgeBg: '#FFE14D', badgeFg: '#1B1B1B' },
-            },
-            {
-              id: 'pr-turf', kind: 'offer', brand: 'MAIDAAN TURFS', sponsored: true, title: 'Book a turf near you', subtitle: '₹200 off your first booking', cta: 'Book now',
-              photo: 'football', code: 'MAIDAAN200', isSample: true,
-              colors: { bg: '#14532D', fg: '#FFFFFF', accent: '#A3E635', accentFg: '#14532D' },
             },
             {
               id: 'pr-gear-racket', kind: 'product', brand: 'SMASHPRO', sponsored: true, title: 'Carbon Racket X9', subtitle: 'Free string + grip this week', cta: 'Shop now',

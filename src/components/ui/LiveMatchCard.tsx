@@ -315,7 +315,7 @@ export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { pr
   const c = promo.colors;
   const photoW = Math.round(width * 0.5);
   const cut = 34; // slant of the photo edge
-  const a11y = [promo.sponsored ? 'Ad' : undefined, promo.brand, promo.title, promo.subtitle, promo.date && `${promo.date.day} ${promo.date.month}`, promo.fact, promo.price && `${promo.price}, was ${promo.was}`, promo.badge, promo.code && `code ${promo.code}`, promo.cta]
+  const a11y = [promo.sponsored ? 'Ad' : undefined, promo.brand, promo.title, promo.subtitle, promo.date && `${promo.date.day} ${promo.date.month}`, promo.fact, promo.price && `${promo.price}${promo.unit ?? ''}${promo.was ? `, was ${promo.was}` : ''}`, promo.badge, promo.code && `code ${promo.code}`, promo.cta]
     .filter(Boolean)
     .join('. ');
   return (
@@ -374,6 +374,11 @@ export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { pr
           <View style={styles.priceRow}>
             <Text variant="v2BodyBold" style={[styles.price, { color: c.fg }]} maxFontSizeMultiplier={1}>
               {promo.price}
+              {!!promo.unit && (
+                <Text variant="v2BodyBold" style={[styles.unit, { color: c.fg }]}>
+                  {promo.unit}
+                </Text>
+              )}
             </Text>
             {promo.was && (
               <Text variant="v2Small" style={[styles.was, { color: c.fg }]} maxFontSizeMultiplier={1}>
@@ -465,6 +470,7 @@ const styles = StyleSheet.create({
   adSub: { fontSize: 12.5, lineHeight: 16, marginTop: 3, opacity: 0.9 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 8 },
   price: { fontSize: 22, lineHeight: 26, fontFamily: fontFamily.bodyBlack },
+  unit: { fontSize: 13, opacity: 0.85 },
   was: { fontSize: 13, textDecorationLine: 'line-through', opacity: 0.75 },
   code: { alignSelf: 'flex-start', borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 8, paddingHorizontal: 8, height: 26, justifyContent: 'center', marginBottom: 8 },
   codeText: { fontSize: 11.5, letterSpacing: 1 },

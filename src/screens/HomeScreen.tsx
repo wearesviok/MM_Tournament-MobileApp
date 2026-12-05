@@ -38,6 +38,11 @@ import { colors, radius, spacing, touch } from '@/theme';
 import { formatINR } from '@/utils/format';
 
 /** "25+" for big counts, exact below 25. */
+/** Importance of a live match for the Home carousel: final > semi > quarter > the rest. */
+const stageWeight = (stage?: string) => {
+  const s = (stage ?? '').toLowerCase();
+  return s.startsWith('final') ? 4 : s.startsWith('semi') ? 3 : s.startsWith('quarter') ? 2 : 1;
+};
 const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${Math.floor(n / 5) * 5}+` : String(n));
 
 const PAD = 14;
@@ -113,13 +118,13 @@ export function HomeScreen() {
     if (p !== tourPage) setTourPage(p);
   };
 
-  // Live matches and promos alternate: live, promo, live, promo…
+  // Carousel = the 2 most important live matches, then equipment rentals / offers (5 slides max).
   const promos = feed.status === 'success' ? (feed.data.promos ?? []) : [];
-  const slides: ({ k: 'live'; m: Match } | { k: 'promo'; p: HomePromo })[] = [];
-  for (let i = 0; i < Math.max(live.length, promos.length); i++) {
-    if (live[i]) slides.push({ k: 'live', m: live[i]! });
-    if (promos[i]) slides.push({ k: 'promo', p: promos[i]! });
-  }
+  const topLive = [...live].sort((a, b) => stageWeight(b.stage) - stageWeight(a.stage) || b.lastUpdated.localeCompare(a.lastUpdated)).slice(0, 2);
+  const slides: ({ k: 'live'; m: Match } | { k: 'promo'; p: HomePromo })[] = [
+    ...topLive.map((m) => ({ k: 'live' as const, m })),
+    ...promos.map((p) => ({ k: 'promo' as const, p })),
+  ].slice(0, 5);
   const openPromo = (p: HomePromo) =>
     p.tournamentId ? router.push({ pathname: '/tournament/[id]', params: { id: p.tournamentId } }) : toast.show(`${p.title}: store coming soon`); // TODO(ads): open the advertiser link
   const onLiveScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
