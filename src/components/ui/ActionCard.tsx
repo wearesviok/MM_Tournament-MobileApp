@@ -28,6 +28,8 @@ const LOOK: Record<ActionArtKind, { image: number; aspect: number; h: number; ic
 export const ACTION_CARD_H = 212;
 const PAD = 14;
 const BTN = 34;
+/** Pictures sit behind the text, softened so the words always read clearly. */
+const ART_OPACITY = 0.55;
 const MAXF = 1.15; // fixed-height card: cap scaling so large system fonts never clip
 
 /** Home action card. The pill hides when there is no data (the arrow stays). */
@@ -87,7 +89,7 @@ export const ActionCard = memo(function ActionCard({
       </Svg>
 
       {/* Transparent cut-out, bottom-right, straight on the card (no box, no fade). */}
-      <View style={[styles.art, { width: imgW, height: imgH }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.art, { width: imgW, height: imgH, opacity: ART_OPACITY }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Image source={look.image} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="right bottom" transition={0} />
       </View>
 
@@ -134,11 +136,11 @@ const styles = StyleSheet.create({
     boxShadow: `0px 10px 24px ${jt.shadow16}`,
   },
   art: { position: 'absolute', right: 0, bottom: 0 },
-  icon: { height: 28, justifyContent: 'center', alignSelf: 'flex-start' },
-  title: { fontSize: 20, lineHeight: 22, marginTop: 8, maxWidth: '96%', textShadowColor: jt.shadow16, textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
-  bar: { width: 26, height: 4, borderRadius: 2, backgroundColor: jt.lime, marginTop: 7 },
-  desc: { marginTop: 7, maxWidth: '56%', fontSize: 12.5, lineHeight: 16, textShadowColor: jt.shadow16, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
-  footer: { position: 'absolute', left: PAD, bottom: PAD, right: PAD - 4, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  icon: { height: 28, justifyContent: 'center', alignSelf: 'flex-start', zIndex: 2 },
+  title: { fontSize: 20, lineHeight: 22, marginTop: 8, maxWidth: '96%', textShadowColor: colors.blueDeep, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
+  bar: { width: 26, height: 4, borderRadius: 2, backgroundColor: jt.lime, marginTop: 7, zIndex: 2 },
+  desc: { marginTop: 7, maxWidth: '56%', fontSize: 12.5, lineHeight: 16, color: colors.onBlue, textShadowColor: colors.blueDeep, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
+  footer: { zIndex: 3, position: 'absolute', left: PAD, bottom: PAD, right: PAD - 4, flexDirection: 'row', alignItems: 'center', gap: 5 },
   pill: { flexShrink: 1, height: BTN, borderRadius: BTN / 2, backgroundColor: jt.lime, paddingHorizontal: 12, justifyContent: 'center', boxShadow: `0px 4px 12px ${jt.shadow16}` },
   pillText: { fontSize: 13.5, lineHeight: 16 },
   pillNarrow: { paddingHorizontal: 9 },
