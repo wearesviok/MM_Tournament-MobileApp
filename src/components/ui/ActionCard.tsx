@@ -12,15 +12,14 @@ import { Text } from './Text';
 export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
 
 /**
- * Card look per action (from the owner's card sample): two dark navy cards
- * (Explore Tournaments, Organise) and two light cards (Challenge, Find
- * Players), each with a hero picture fading in from the right.
+ * Card look per action (owner's card design): all four are Dark Navy cards with
+ * a hero picture fading in from the right. (The light variant is kept for reuse.)
  * Pictures: assets/images/cards (design-phase placeholders cut from the sample).
  */
 const LOOK: Record<ActionArtKind, { dark: boolean; image: number; aspect: number; icon: ComponentProps<typeof MaterialCommunityIcons>['name'] }> = {
   join: { dark: true, image: require('../../../assets/images/cards/trophy.jpg') as number, aspect: 264 / 294, icon: 'trophy-outline' },
-  challenge: { dark: false, image: require('../../../assets/images/cards/players.jpg') as number, aspect: 337 / 326, icon: 'sword-cross' },
-  players: { dark: false, image: require('../../../assets/images/cards/player10.jpg') as number, aspect: 314 / 484, icon: 'account-group' },
+  challenge: { dark: true, image: require('../../../assets/images/cards/players.jpg') as number, aspect: 337 / 434, icon: 'sword-cross' },
+  players: { dark: true, image: require('../../../assets/images/cards/player10.jpg') as number, aspect: 314 / 484, icon: 'account-group' },
   organise: { dark: true, image: require('../../../assets/images/cards/clipboard.jpg') as number, aspect: 264 / 424, icon: 'calendar-month-outline' },
 };
 
