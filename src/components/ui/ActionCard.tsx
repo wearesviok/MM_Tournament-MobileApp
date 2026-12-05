@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { memo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { colors, fontFamily, jt } from '@/theme';
+import { colors, fontFamily, jt, shadow } from '@/theme';
 import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
@@ -132,8 +132,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: jt.blue,
     borderWidth: 1,
-    borderColor: jt.white10,
-    boxShadow: `0px 10px 24px ${jt.shadow16}`,
+    borderColor: jt.edgeSoft,
+    borderTopColor: jt.edgeLight, // light on the top edge = raised card
+    boxShadow: shadow.projected,
   },
   art: { position: 'absolute', right: 0, bottom: 0 },
   icon: { height: 28, justifyContent: 'center', alignSelf: 'flex-start', zIndex: 2 },

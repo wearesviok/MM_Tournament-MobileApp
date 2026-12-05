@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -12,6 +12,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
 import { HeroBanner } from '@/components/home/HeroBanner';
@@ -126,6 +127,30 @@ export function HomeScreen() {
     if (p !== page) setPage(p);
   };
 
+  // Auto-advance the carousel to the right every 2 s, looping back to the start.
+  // Pauses for 5 s after the user touches it; runs only while Home is on screen.
+  const carouselRef = useRef<FlatList<(typeof slides)[number]>>(null);
+  const pausedUntil = useRef(0);
+  const reduced = useReducedMotion();
+  const slideCount = slides.length;
+  useFocusEffect(
+    useCallback(() => {
+      if (slideCount < 2) return;
+      const id = setInterval(() => {
+        if (Date.now() < pausedUntil.current) return;
+        setPage((cur) => {
+          const next = (cur + 1) % slideCount;
+          carouselRef.current?.scrollToOffset({ offset: next * (liveW + PAD), animated: !reduced });
+          return next;
+        });
+      }, 2000);
+      return () => clearInterval(id);
+    }, [slideCount, liveW, reduced]),
+  );
+  const pauseAuto = () => {
+    pausedUntil.current = Date.now() + 5000;
+  };
+
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
@@ -178,6 +203,7 @@ export function HomeScreen() {
           ) : slides.length > 0 ? (
             <View style={styles.carousel}>
               <FlatList
+                ref={carouselRef}
                 data={slides}
                 keyExtractor={(x) => (x.k === 'live' ? x.m.id : x.p.id)}
                 renderItem={({ item }) =>
@@ -190,13 +216,15 @@ export function HomeScreen() {
                 decelerationRate="fast"
                 disableIntervalMomentum
                 onScroll={onLiveScroll}
+                onScrollBeginDrag={pauseAuto}
+                onTouchStart={pauseAuto}
                 scrollEventThrottle={32}
                 ItemSeparatorComponent={Gap}
                 style={styles.bleed}
-                contentContainerStyle={styles.bleedContent}
+                contentContainerStyle={[styles.bleedContent, styles.carouselPad]}
                 accessibilityLabel="Live matches and featured"
               />
-              <View style={styles.dots}>
+              <View style={styles.carouselDots}>
                 <PageDots count={slides.length} active={page} max={8} />
               </View>
             </View>
@@ -444,11 +472,14 @@ const styles = StyleSheet.create({
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   section: { marginTop: 22 },
-  carousel: { marginBottom: 18 },
+  carousel: { marginBottom: 10, marginTop: -6 },
+  // Room for the cards' projected shadow (the list clips its content).
+  carouselPad: { paddingTop: 6, paddingBottom: 40 },
   // Carousels bleed to the screen edges but keep the 14 pt gutter as content padding.
   bleed: { marginHorizontal: -PAD },
   bleedContent: { paddingHorizontal: PAD },
   dots: { marginTop: 10 },
+  carouselDots: { marginTop: -26 },
   subhead: { marginTop: -10, marginBottom: 10 },
   communityHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   viewAll: { minHeight: touch.min, justifyContent: 'center', paddingLeft: 8 },

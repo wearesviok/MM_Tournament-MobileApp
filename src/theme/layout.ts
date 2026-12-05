@@ -39,6 +39,8 @@ export const shadow = {
   raised: '0px 12px 32px rgba(7, 27, 73, 0.14), 0px 2px 6px rgba(7, 27, 73, 0.08)',
   sheet: '0px -8px 32px rgba(7, 27, 73, 0.18)',
   limeGlow: '0px 6px 20px rgba(215, 255, 0, 0.35)',
+  /** Cards that "project" off the page: tight contact shadow + mid + wide soft shadow. */
+  projected: '0px 1px 2px rgba(7, 27, 73, 0.22), 0px 8px 16px rgba(7, 27, 73, 0.20), 0px 22px 40px rgba(7, 27, 73, 0.26)',
 } as const;
 
 export const motion = {

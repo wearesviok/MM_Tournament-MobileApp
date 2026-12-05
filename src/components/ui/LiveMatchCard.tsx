@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { data, tournamentById, type HomePromo, type Match, type Team } from '@/data';
 import { useT } from '@/i18n';
-import { colors, fontFamily } from '@/theme';
+import { colors, fontFamily, jt, shadow } from '@/theme';
 import { PhotoBackdrop, SPORT_PHOTO } from './PhotoBackdrop';
 import { SportIcon } from './SportIcon';
 import { TeamCrest } from './TeamCrest';
@@ -426,7 +426,16 @@ export function LiveCardSkeleton({ width }: { width: number }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: { height: LIVE_CARD_H, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.blueDeep },
+  card: {
+    height: LIVE_CARD_H,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: colors.blueDeep,
+    borderWidth: 1,
+    borderColor: jt.edgeSoft,
+    borderTopColor: jt.edgeLight, // light on the top edge = raised card
+    boxShadow: shadow.projected,
+  },
   skel: { backgroundColor: colors.blueDeep },
   content: { flex: 1, padding: 16 },
   tag: {

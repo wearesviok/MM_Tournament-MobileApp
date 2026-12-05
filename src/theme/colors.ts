@@ -206,6 +206,9 @@ export const jt = {
   scrim: 'rgba(10,26,74,0.50)',
   mapBg: palette.grey50,
   navyGlow: palette.navyGlow,
+  /** Light catching the top edge of a raised card. */
+  edgeLight: 'rgba(255,255,255,0.22)',
+  edgeSoft: 'rgba(255,255,255,0.06)',
 } as const;
 
 /**
