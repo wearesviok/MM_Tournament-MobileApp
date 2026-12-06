@@ -54,7 +54,7 @@ export function ChallengesScreen() {
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
   const toast = useToast();
-  const { user, completeProfile } = useSession();
+  const { user, updateSkills } = useSession();
   const { centre, version } = useJoin();
   const params = useLocalSearchParams();
   const query = useMemo(() => queryFromParams(params), [params]);
@@ -287,8 +287,10 @@ export function ChallengesScreen() {
         sport={setup && setup !== 'pick' ? setup : null}
         onConfirm={(level: SkillLevel) => {
           if (user && setup && setup !== 'pick') {
-            completeProfile({ ...user, skills: [...(user.skills ?? []).filter((s) => s.sport !== setup.id), { sport: setup.id, level }] });
-            toast.show(`${setup.name} · ${skillLevel(level).label}`);
+            const label = `${setup.name} · ${skillLevel(level).label}`;
+            updateSkills([...(user.skills ?? []).filter((s) => s.sport !== setup.id), { sport: setup.id, level }])
+              .then(() => toast.show(label))
+              .catch(() => toast.show("Couldn't save your level. Try again."));
           }
           setSetup(null);
         }}

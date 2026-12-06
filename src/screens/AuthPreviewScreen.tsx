@@ -3,6 +3,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { USE_MOCKS } from '@/api/config';
 import { Button } from '@/components/ui/Button';
 import { PreviewBanner } from '@/components/ui/PreviewBanner';
 import { PressableScale } from '@/components/ui/Pressable';
@@ -23,6 +24,11 @@ export function AuthPreviewScreen({ mode }: { mode: 'create' | 'sign-in' }) {
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)'));
   const done = () => {
+    if (!USE_MOCKS) {
+      // API mode: there is no demo account; sign in for real with the phone + OTP flow.
+      router.replace({ pathname: '/onboarding/phone', params: { returnTo } });
+      return;
+    }
     signInMock();
     if (!returnTo || returnTo === '/(tabs)' || returnTo === '/welcome') {
       router.dismissAll();

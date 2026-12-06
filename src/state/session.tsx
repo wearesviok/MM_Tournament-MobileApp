@@ -1,7 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { setAuthLostHandler } from '@/api/client';
+import { USE_MOCKS } from '@/api/config';
+import { OfflineError } from '@/data/DataService';
 import type { Area } from '@/data/types';
-import type { SessionUser } from '@/services/auth.model';
+import * as auth from '@/services/auth';
+import type { ProfileSport, SessionUser } from '@/services/auth.model';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
 export type Lang = 'en';
@@ -22,11 +26,15 @@ type Session = Persisted & {
   isGuest: boolean;
   finishOnboarding: (mode: 'guest' | 'registered') => void;
   signInMock: (user?: Partial<MockUser>) => void;
+  /** OTP verified: the player is signed in; onboarding counts as done only when the profile is complete. */
+  signIn: (user: SessionUser, profileComplete: boolean) => void;
   /** Onboarding finished as a registered player: store the profile and open Home on next launch. */
   completeProfile: (user: MockUser) => void;
-  signOut: () => void;
+  /** Replace the player's sports + levels (mock: local; API: PUT /me/interests). */
+  updateSkills: (skills: ProfileSport[]) => Promise<void>;
+  signOut: () => Promise<void>;
   /** Forget everything (as on a fresh install): next launch shows the splash + onboarding again. */
-  resetOnboarding: () => void;
+  resetOnboarding: () => Promise<void>;
   setArea: (area: Area) => void;
 };
 
@@ -51,6 +59,12 @@ export const DEMO_USER: MockUser = {
   ],
 };
 
+/** What goes to AsyncStorage. In API mode the user + mode come from the token store and GET /me, never from storage. */
+function toStored(p: Persisted): Partial<Persisted> {
+  if (USE_MOCKS) return p;
+  return { hasOnboarded: p.hasOnboarded, lang: p.lang, area: p.area };
+}
+
 const Ctx = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -62,8 +76,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Never block the app on storage: fall back to defaults after 1.5s or on error.
     const timeout = setTimeout(() => alive && setHydrated(true), 1500);
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (alive && raw) setState({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>), lang: 'en' });
+      .then(async (raw) => {
+        const stored = raw ? (JSON.parse(raw) as Partial<Persisted>) : {};
+        if (USE_MOCKS) {
+          if (alive && raw) setState({ ...DEFAULTS, ...stored, lang: 'en' });
+          return;
+        }
+        const { hasOnboarded, area } = stored;
+        const signedIn = await auth.hasStoredSession().catch(() => false);
+        if (!alive) return;
+        setState({
+          ...DEFAULTS,
+          ...(hasOnboarded !== undefined && { hasOnboarded }),
+          ...(area !== undefined && { area }),
+          lang: 'en',
+          mode: signedIn ? 'registered' : 'guest',
+        });
+        if (signedIn) {
+          // Background: the player stays registered (user: null) while offline; a lost session drops to guest.
+          auth
+            .fetchMe()
+            .then((user) => {
+              if (alive) setState((p) => (user ? { ...p, user } : { ...p, mode: 'guest', user: null }));
+            })
+            .catch((e) => {
+              if (alive && !(e instanceof OfflineError)) setState((p) => ({ ...p, mode: 'guest', user: null }));
+            });
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -79,9 +118,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const update = useCallback((patch: Partial<Persisted>) => {
     setState((prev) => {
       const next = { ...prev, ...patch };
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toStored(next))).catch(() => {});
       return next;
     });
+  }, []);
+
+  // A refresh that fails for good (revoked / expired refresh token): back to guest.
+  useEffect(() => {
+    setAuthLostHandler(() => setState((p) => ({ ...p, mode: 'guest', user: null })));
+    return () => setAuthLostHandler(() => {});
   }, []);
 
   const value = useMemo<Session>(
@@ -91,9 +136,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isGuest: state.mode !== 'registered',
       finishOnboarding: (mode) => update({ hasOnboarded: true, mode }),
       signInMock: (user) => update({ hasOnboarded: true, mode: 'registered', user: { ...DEMO_USER, ...user } }),
+      signIn: (user, profileComplete) =>
+        update({ mode: 'registered', user, ...(profileComplete && { hasOnboarded: true }) }),
       completeProfile: (user) => update({ hasOnboarded: true, mode: 'registered', user }),
-      signOut: () => update({ mode: 'guest', user: null }),
-      resetOnboarding: () => update({ hasOnboarded: false, mode: 'guest', user: null }),
+      updateSkills: async (skills) => {
+        if (USE_MOCKS) {
+          if (state.user) update({ hasOnboarded: true, mode: 'registered', user: { ...state.user, skills } });
+          return;
+        }
+        const user = await auth.updateSkills(skills);
+        update({ user });
+      },
+      signOut: async () => {
+        if (!USE_MOCKS) await auth.logout();
+        update({ mode: 'guest', user: null });
+      },
+      resetOnboarding: async () => {
+        if (!USE_MOCKS) await auth.logout();
+        update({ hasOnboarded: false, mode: 'guest', user: null });
+      },
       setArea: (area) => update({ area }),
     }),
     [state, hydrated, update],

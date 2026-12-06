@@ -6,7 +6,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } 
 import { resendOtp, verifyOtp } from '@/services/auth';
 import { authErrorMessage } from '@/services/authErrors';
 import { isApiError } from '@/api/errors';
-import { formatMobile, useOnboarding } from '@/state/onboarding';
+import { formatMobile, INITIAL, nextRouteAfterVerify, useOnboarding } from '@/state/onboarding';
+import { useSession } from '@/state/session';
 import { ob } from '@/theme';
 import { BackButton, CtaRow, Progress, Screen, Sub, T, Title } from './kit';
 
@@ -21,7 +22,8 @@ const haptic = (t: Haptics.NotificationFeedbackType) => {
  * paste and iOS one-time-code autofill all just work). Auto-verifies at 4 digits.
  */
 export function OtpStep() {
-  const { phone, showToast } = useOnboarding();
+  const { phone, set, showToast } = useOnboarding();
+  const { signIn } = useSession();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
   const [focused, setFocused] = useState(true);
@@ -51,9 +53,13 @@ export function OtpStep() {
       return;
     }
     if (outcome.ok) {
+      const o = outcome;
       setState('ok');
       haptic(Haptics.NotificationFeedbackType.Success);
-      setTimeout(() => router.push('/onboarding/about'), 750);
+      signIn(o.user, o.profileComplete);
+      // Pre-fill About you, and let Done greet a returning player by name.
+      set({ name: o.user.name, dob: o.user.dob ?? INITIAL.dob, gender: o.user.gender ?? null });
+      setTimeout(() => router.push(nextRouteAfterVerify(o)), 750);
     } else {
       haptic(Haptics.NotificationFeedbackType.Error);
       const d = 350 / 6;

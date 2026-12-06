@@ -86,7 +86,7 @@ export function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const j = useJoin();
   const toast = useToast();
-  const { user, completeProfile } = useSession();
+  const { user, updateSkills } = useSession();
   const [t, setT] = useState<JoinTournamentItem | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [teams, setTeams] = useState<MyTeam[] | null>(null);
@@ -564,8 +564,12 @@ export function RegisterScreen() {
       <SkillSheet
         sport={sheet === 'level' && sport ? sport : null}
         onConfirm={(level: SkillLevel) => {
-          if (user) completeProfile({ ...user, skills: [...(user.skills ?? []).filter((s) => s.sport !== t.sport), { sport: t.sport, level }] });
-          toast.show(`${sport?.name} · ${skillLevel(level).label}`);
+          const label = `${sport?.name} · ${skillLevel(level).label}`;
+          if (user) {
+            updateSkills([...(user.skills ?? []).filter((s) => s.sport !== t.sport), { sport: t.sport, level }])
+              .then(() => toast.show(label))
+              .catch(() => toast.show("Couldn't save your level. Try again."));
+          } else toast.show(label);
           setSheet(null);
         }}
         onRemove={() => setSheet(null)}

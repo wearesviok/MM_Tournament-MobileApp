@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Dob, Gender, ProfileSport } from '@/services/auth';
+import type { Dob, Gender, ProfileSport, VerifyOutcome } from '@/services/auth';
 
 export type OnboardingState = {
   phone: string; // 10 digits, no spaces
@@ -18,7 +18,7 @@ type Ctx = OnboardingState & {
   showToast: (msg: string) => void;
 };
 
-const INITIAL: OnboardingState = { phone: '', name: '', dob: { dd: '', mm: '', yyyy: '' }, gender: null, sports: [], isGuest: false };
+export const INITIAL: OnboardingState = { phone: '', name: '', dob: { dd: '', mm: '', yyyy: '' }, gender: null, sports: [], isGuest: false };
 
 const OnboardingCtx = createContext<Ctx | null>(null);
 
@@ -62,3 +62,8 @@ export function ageFromDob({ dd, mm, yyyy }: Dob, now = new Date()): number | nu
 /** Valid Indian mobile: 10 digits starting 6–9. */
 export const isValidIndianMobile = (digits: string) => /^[6-9]\d{9}$/.test(digits);
 export const formatMobile = (digits: string) => (digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits);
+
+/** After a successful OTP: a finished profile goes straight to Done, anything else to About you. */
+export function nextRouteAfterVerify(o: Extract<VerifyOutcome, { ok: true }>): '/onboarding/done' | '/onboarding/about' {
+  return o.profileComplete ? '/onboarding/done' : '/onboarding/about';
+}

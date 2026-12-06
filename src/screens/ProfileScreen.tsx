@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Header } from '@/components/ui/Header';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
+import { USE_MOCKS } from '@/api/config';
 import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
@@ -19,8 +20,8 @@ export function ProfileScreen() {
   const { t, dict } = useT();
   const { isGuest, user, resetOnboarding } = useSession();
   // Signing out returns to the splash + onboarding, as on a fresh install.
-  const signOut = () => {
-    resetOnboarding();
+  const signOut = async () => {
+    await resetOnboarding();
     router.dismissAll();
     router.replace('/');
   };
@@ -94,16 +95,18 @@ export function ProfileScreen() {
           </Card>
         )}
 
-        <Card style={styles.card}>
-          <Text variant="overline" color="textSecondary">
-            {t('profileGuest.previewStates')}
-          </Text>
-          <View style={styles.chips}>
-            {PREVIEW_SCENARIOS.map((s) => (
-              <Chip key={s} label={s} selected={scenario === s} onPress={() => previewScenario.set(s)} />
-            ))}
-          </View>
-        </Card>
+        {USE_MOCKS && (
+          <Card style={styles.card}>
+            <Text variant="overline" color="textSecondary">
+              {t('profileGuest.previewStates')}
+            </Text>
+            <View style={styles.chips}>
+              {PREVIEW_SCENARIOS.map((s) => (
+                <Chip key={s} label={s} selected={scenario === s} onPress={() => previewScenario.set(s)} />
+              ))}
+            </View>
+          </Card>
+        )}
       </ScrollView>
     </View>
   );
