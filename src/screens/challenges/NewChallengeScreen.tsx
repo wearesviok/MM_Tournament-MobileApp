@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { dayLabel, time12, toDay } from '@/screens/join/format';
 import { ChoiceChips } from '@/screens/join/parts';
 import { PressScale, T } from '@/screens/onboarding/kit';
-import { createChallenge, getChallenge, myTeams, TEAMS, VENUES, type Challenge, type Side } from '@/services/challenges';
+import { createChallenge, getChallenge, getExploreTeam, myTeams, VENUES, type Challenge, type Side } from '@/services/challenges';
 import type { MyTeam } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
 import { useToast } from '@/state/toast';
@@ -48,6 +48,8 @@ export function NewChallengeScreen() {
   const [asTeam, setAsTeam] = useState<string | undefined>();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // Read once for the ?teamId lookup; a later GPS fix must not reset the form.
+  const centre = useRef(j.centre);
 
   useEffect(() => {
     (async () => {
@@ -64,15 +66,15 @@ export function NewChallengeScreen() {
         const mineSide = c.challenger.id === opponentOf(c)?.id ? c.opponent : c.challenger;
         if (mineSide && mineSide.kind === 'team') setAsTeam(mineSide.id);
       } else if (teamId) {
-        const t = TEAMS.find((x) => x.id === teamId);
+        const t = await getExploreTeam(teamId, centre.current);
         if (!t) return;
         setOpponent({ id: t.id, name: t.name, initials: t.initials, color: t.color, kind: 'team' });
         setSport(t.sport);
         setFormat(FORMATS[t.sport]?.[0] ?? 'Friendly');
         setLevel(t.level);
       }
-    })();
-  }, [rematchOf, teamId]);
+    })().catch(() => toast.show("Couldn't load that team. Pick an opponent to continue."));
+  }, [rematchOf, teamId, toast]);
   useEffect(() => {
     myTeams(sport).then((m) => {
       setTeams(m);

@@ -65,9 +65,21 @@ export function rematchState(c: Challenge, all: Challenge[], opponents: Record<s
 /** The player's own sides (their teams + themselves). Phase 2: from the session. */
 export const MY_SIDE_IDS = new Set(['me', 'team-strikers', 'team-vyttila-fc', 'team-infopark-xi']);
 
-/** The other side of one of my challenges. */
+/** The other side of one of my challenges. The server's `mySide` wins; mock data falls back to MY_SIDE_IDS. */
 export function opponentOf(c: Challenge) {
+  if (c.mySide) return c.mySide === 'challenger' ? c.opponent : c.challenger;
   return MY_SIDE_IDS.has(c.challenger.id) ? c.opponent : c.challenger;
+}
+
+export type ChallengeAction = 'respond' | 'report' | 'awaiting' | 'disputed';
+
+/** What the My Challenges row under a card offers: respond > disputed > awaiting > report > nothing. */
+export function challengeActions(c: Challenge): ChallengeAction | null {
+  if (c.canRespond) return 'respond';
+  if (c.resultState === 'disputed') return 'disputed';
+  if (c.resultState === 'awaiting-opponent') return 'awaiting';
+  if (c.canReport) return 'report';
+  return null;
 }
 
 /**

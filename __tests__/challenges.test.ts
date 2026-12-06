@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-import { filterChallenges, isSearching, queryFromParams, rankTeams, rematchState } from '@/screens/challenges/logic';
+import { challengeActions, filterChallenges, isSearching, opponentOf, queryFromParams, rankTeams, rematchState } from '@/screens/challenges/logic';
 import type { Challenge, OpponentState, RankedTeam, Side } from '@/services/challenges';
 
 const NOW = new Date(2026, 11, 4); // Fri 4 Dec 2026
@@ -122,5 +122,29 @@ describe('team recommendations', () => {
   });
   it('returns nothing when the profile has no sports (prompt instead)', () => {
     expect(rankTeams(TEAMS, [], new Set())).toEqual([]);
+  });
+});
+
+describe('opponentOf with mySide', () => {
+  it('returns the other side when the server says which side I am', () => {
+    const c = ch({ id: 'x', challenger: side('t-other', 'Other'), opponent: side('t-mine', 'Mine'), mySide: 'opponent' });
+    expect(opponentOf(c)?.id).toBe('t-other');
+    expect(opponentOf({ ...c, mySide: 'challenger' })?.id).toBe('t-mine');
+  });
+});
+
+describe('challengeActions', () => {
+  it('respond wins for canRespond', () => {
+    expect(challengeActions(ch({ id: 'r', status: 'pending', canRespond: true }))).toBe('respond');
+  });
+  it('disputed beats canReport', () => {
+    expect(challengeActions(ch({ id: 'd', status: 'upcoming', resultState: 'disputed', canReport: true }))).toBe('disputed');
+  });
+  it('awaiting, then report', () => {
+    expect(challengeActions(ch({ id: 'a', status: 'upcoming', resultState: 'awaiting-opponent', canReport: true }))).toBe('awaiting');
+    expect(challengeActions(ch({ id: 'p', status: 'upcoming', canReport: true }))).toBe('report');
+  });
+  it('null for a plain open challenge', () => {
+    expect(challengeActions(ch({ id: 'o' }))).toBeNull();
   });
 });
