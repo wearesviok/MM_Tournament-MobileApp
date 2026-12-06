@@ -67,7 +67,9 @@ async function send<T>(
     json = undefined;
   }
   if (res.status >= 200 && res.status < 300) {
-    return (json && typeof json === 'object' && 'data' in json ? json.data : undefined) as T;
+    // Every backend success is {"data": …}; anything else would hand typed callers `undefined`.
+    if (json && typeof json === 'object' && 'data' in json) return json.data as T;
+    throw new ApiError(res.status, 'BAD_RESPONSE', GENERIC);
   }
   const err = json?.error;
   if (err && typeof err.code === 'string') {

@@ -59,6 +59,17 @@ describe('auth.api', () => {
     expect(tokenStore.clear).toHaveBeenCalled();
   });
 
+  it('logout also revokes the refresh token a 401-refresh rotated in during the call', async () => {
+    const load = tokenStore.load as jest.Mock;
+    load.mockResolvedValueOnce({ accessToken: 'a1', refreshToken: 'r1' }).mockResolvedValueOnce({ accessToken: 'a2', refreshToken: 'r2' });
+    post.mockResolvedValue(undefined);
+    await logout();
+    expect(post).toHaveBeenNthCalledWith(1, '/auth/logout', { refreshToken: 'r1' });
+    expect(post).toHaveBeenNthCalledWith(2, '/auth/logout', { refreshToken: 'r2' });
+    expect(tokenStore.clear).toHaveBeenCalled();
+    post.mockReset();
+  });
+
   it('lets OfflineError propagate from verify', async () => {
     post.mockRejectedValueOnce(new OfflineError());
     await expect(verifyOtp('9800000001', '1234')).rejects.toBeInstanceOf(OfflineError);

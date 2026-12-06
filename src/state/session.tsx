@@ -98,10 +98,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           auth
             .fetchMe()
             .then((user) => {
-              if (alive) setState((p) => (user ? { ...p, user } : { ...p, mode: 'guest', user: null }));
+              if (user) {
+                if (alive) setState((p) => ({ ...p, user }));
+                return;
+              }
+              auth.logout().catch(() => {}); // no profile: drop the tokens too, so requests don't carry them as "guest"
+              if (alive) setState((p) => ({ ...p, mode: 'guest', user: null }));
             })
             .catch((e) => {
-              if (alive && !meFailureKeepsSession(e)) setState((p) => ({ ...p, mode: 'guest', user: null }));
+              if (meFailureKeepsSession(e)) return;
+              auth.logout().catch(() => {}); // 403/404 etc.: the stored tokens are no good, clear them
+              if (alive) setState((p) => ({ ...p, mode: 'guest', user: null }));
             });
         }
       })

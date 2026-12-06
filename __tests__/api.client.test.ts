@@ -52,6 +52,12 @@ describe('api client', () => {
     await expect(s.api.get('/me')).resolves.toEqual({ x: 1 });
   });
 
+  it('a 2xx without {data} is a BAD_RESPONSE ApiError, not undefined', async () => {
+    const s = setup();
+    s.queue.push({ status: 200, body: { items: [] } });
+    await expect(s.api.get('/tournaments')).rejects.toMatchObject({ code: 'BAD_RESPONSE', status: 200 });
+  });
+
   it('builds query, skips undefined, sends headers', async () => {
     const s = setup({ accessToken: 'tok', refreshToken: 'r' });
     await s.ready;

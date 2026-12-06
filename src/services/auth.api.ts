@@ -77,7 +77,15 @@ export async function hasStoredSession(): Promise<boolean> {
 export async function logout(): Promise<void> {
   try {
     const t = await tokenStore.load();
-    await usersApi.post('/auth/logout', t ? { refreshToken: t.refreshToken } : {});
+    try {
+      await usersApi.post('/auth/logout', t ? { refreshToken: t.refreshToken } : {});
+    } catch {
+      /* fall through: a rotated token below still gets revoked */
+    }
+    // An expired access token makes the call refresh first, which rotates the refresh token; the retried call
+    // still carries the old one. Revoke the new one too so no live session is left on the server.
+    const after = t ? await tokenStore.load() : null;
+    if (t && after && after.refreshToken !== t.refreshToken) await usersApi.post('/auth/logout', { refreshToken: after.refreshToken });
   } catch {
     /* ignore: local tokens are cleared regardless */
   } finally {
