@@ -6,6 +6,7 @@ jest.mock('@/api/tokens', () => ({
 import { usersApi } from '@/api/client';
 import { tokenStore } from '@/api/tokens';
 import { ApiError } from '@/api/errors';
+import { OfflineError } from '@/data/DataService';
 import { logout, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth.api';
 
 const post = usersApi.post as jest.Mock;
@@ -56,5 +57,21 @@ describe('auth.api', () => {
     post.mockRejectedValueOnce(new Error('boom'));
     await logout();
     expect(tokenStore.clear).toHaveBeenCalled();
+  });
+
+  it('lets OfflineError propagate from verify', async () => {
+    post.mockRejectedValueOnce(new OfflineError());
+    await expect(verifyOtp('9800000001', '1234')).rejects.toBeInstanceOf(OfflineError);
+  });
+});
+
+describe('auth.api resend fallback', () => {
+  it('falls back to send when no requestId', async () => {
+    jest.resetModules();
+    const fresh = require('@/services/auth.api');
+    const { usersApi: u } = require('@/api/client');
+    u.post.mockResolvedValueOnce({ requestId: 'otp_9', expiresInSec: 300, resendAfterSec: 30 });
+    await fresh.resendOtp('9800000001');
+    expect(u.post).toHaveBeenCalledWith('/auth/otp/send', { phone: '+919800000001' }, { auth: 'none' });
   });
 });

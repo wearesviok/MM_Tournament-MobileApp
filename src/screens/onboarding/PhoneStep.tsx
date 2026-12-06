@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { authErrorMessage } from '@/services/authErrors';
 import { signInWithApple, signInWithGoogle, sendOtp } from '@/services/auth';
 import { formatMobile, isValidIndianMobile, useOnboarding } from '@/state/onboarding';
 import { fontFamily, ob } from '@/theme';
@@ -22,7 +23,7 @@ function GoogleG() {
 
 /** Step 1 of 2: Indian mobile number → OTP. Google / Apple skip straight to About you. */
 export function PhoneStep() {
-  const { phone, set } = useOnboarding();
+  const { phone, set, showToast } = useOnboarding();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   useEffect(() => {
     if (returnTo) set({ returnTo });
@@ -38,6 +39,8 @@ export function PhoneStep() {
     try {
       await sendOtp(phone);
       router.push('/onboarding/otp');
+    } catch (e) {
+      showToast(authErrorMessage(e));
     } finally {
       setBusy(false);
     }

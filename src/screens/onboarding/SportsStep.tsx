@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimens
 import { LevelBars, skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
 import { SPORTS_CATALOG, type CatalogSport, type SportCategory } from '@/data/sportsCatalog';
 import { saveProfile } from '@/services/auth';
+import { authErrorMessage } from '@/services/authErrors';
 import { useOnboarding } from '@/state/onboarding';
 import { useSession } from '@/state/session';
 import { fontFamily, ob } from '@/theme';
@@ -109,6 +110,8 @@ export function SportsStep() {
       const profile = { phone: ob_.phone || undefined, name: ob_.name.trim(), dob: ob_.dob, gender: ob_.gender ?? 'other', sports };
       completeProfile(await saveProfile(profile));
       router.push('/onboarding/done');
+    } catch (e) {
+      showToast(authErrorMessage(e));
     } finally {
       setSaving(false);
     }

@@ -3,7 +3,9 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { sendOtp, verifyOtp } from '@/services/auth';
+import { resendOtp, verifyOtp } from '@/services/auth';
+import { authErrorMessage } from '@/services/authErrors';
+import { isApiError } from '@/api/errors';
 import { formatMobile, useOnboarding } from '@/state/onboarding';
 import { ob } from '@/theme';
 import { BackButton, CtaRow, Progress, Screen, Sub, T, Title } from './kit';
@@ -19,12 +21,13 @@ const haptic = (t: Haptics.NotificationFeedbackType) => {
  * paste and iOS one-time-code autofill all just work). Auto-verifies at 4 digits.
  */
 export function OtpStep() {
-  const { phone } = useOnboarding();
+  const { phone, showToast } = useOnboarding();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
   const [focused, setFocused] = useState(true);
   const [state, setState] = useState<'idle' | 'checking' | 'ok'>('idle');
   const [left, setLeft] = useState(RESEND_S);
+  const [locked, setLocked] = useState(false); // too many attempts: wait for a new code
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
@@ -35,9 +38,18 @@ export function OtpStep() {
   }, [left]);
 
   const verify = async (value: string) => {
-    if (value.length !== LEN || state !== 'idle') return;
+    if (value.length !== LEN || state !== 'idle' || locked) return;
     setState('checking');
-    const outcome = await verifyOtp(phone, value);
+    let outcome;
+    try {
+      outcome = await verifyOtp(phone, value);
+    } catch (e) {
+      haptic(Haptics.NotificationFeedbackType.Error);
+      showToast(authErrorMessage(e));
+      setCode('');
+      setState('idle');
+      return;
+    }
     if (outcome.ok) {
       setState('ok');
       haptic(Haptics.NotificationFeedbackType.Success);
@@ -57,7 +69,17 @@ export function OtpStep() {
       );
       setCode('');
       setState('idle');
-      input.current?.focus();
+      if (outcome.code === 'OTP_EXPIRED') {
+        showToast('That code expired. Tap Resend OTP for a new one.');
+        setLeft(0);
+      } else if (outcome.code === 'OTP_TOO_MANY_ATTEMPTS') {
+        showToast('Too many wrong tries. Request a new code.');
+        setLocked(true);
+        setLeft(0);
+      } else if (outcome.code !== 'OTP_INVALID') {
+        showToast(outcome.message);
+      }
+      if (outcome.code !== 'OTP_TOO_MANY_ATTEMPTS') input.current?.focus();
     }
   };
 
@@ -67,9 +89,17 @@ export function OtpStep() {
     if (digits.length === LEN) verify(digits);
   };
 
-  const resend = () => {
-    sendOtp(phone).catch(() => {});
-    setLeft(RESEND_S);
+  const resend = async () => {
+    try {
+      await resendOtp(phone);
+      setLocked(false);
+      setCode('');
+      setLeft(RESEND_S);
+      input.current?.focus();
+    } catch (e) {
+      showToast(authErrorMessage(e));
+      if (isApiError(e, 'OTP_RESEND_TOO_SOON') || isApiError(e, 'OTP_RATE_LIMITED')) return;
+    }
   };
 
   const ok = state === 'ok';
@@ -83,7 +113,7 @@ export function OtpStep() {
           <Progress filled={2} />
         </View>
       }
-      footer={<CtaRow label="Verify" onPress={() => verify(code)} disabled={code.length !== LEN || state !== 'idle'} />}
+      footer={<CtaRow label="Verify" onPress={() => verify(code)} disabled={code.length !== LEN || state !== 'idle' || locked} />}
     >
       <Title>Enter the OTP</Title>
       <Sub>
@@ -118,7 +148,7 @@ export function OtpStep() {
           maxLength={LEN}
           autoFocus
           caretHidden
-          editable={state === 'idle'}
+          editable={state === 'idle' && !locked}
           style={styles.hidden}
           accessibilityLabel="One-time code"
         />
