@@ -2,10 +2,12 @@
 
 Reference for **Phase 2 (backend)**. It lists every screen, its route, the states it must support, and which actions guests can take versus which need login.
 
-- **Data**: screens read only from `data` (`src/data/index.ts`), which implements the `DataService` interface in `src/data/DataService.ts`. Phase 2 swaps `mockDataService` for a real implementation. Screens stay unchanged.
+- **Data**: screens read only from `data` (`src/data/index.ts`), which implements the `DataService` interface in `src/data/DataService.ts`. `data` is `mockDataService` when `EXPO_PUBLIC_USE_MOCKS=1`, and otherwise `apiDataService` (the tournament backend). Screens stay unchanged.
+  - **Home in API mode** hides every section that has no API (`data.features`, `homeSections()`). Today that means Clubs & communities. Live, promos, upcoming tournaments, the action cards and the corporate banner stay.
+  - The join, challenge and auth services (`src/services/*.ts`) switch between mock and API the same way.
 - **Login gate**: every login-required action goes through `useLoginGate().requireAuth(action, onAllowed)` (`src/state/loginGate.tsx`). Its copy lives in i18n under `gate.<action>`.
 - **States**: every data screen uses `useAsync` and renders **loading** (skeletons), **empty**, **error** (retry) and **offline** (banner + retry).
-  - Preview any state with `?state=loading|empty|error|offline` on web, or with Profile → *Preview states* on a device.
+  - Preview any state with `?state=loading|empty|error|offline` on web, or with Profile → *Preview states* on a device (mock mode only).
 - **Strings**: all UI text lives in `src/i18n/en.ts`. **English only for now.** Malayalam was descoped and can be added later as `src/i18n/ml.ts` with the same shape, without changing the screens.
 
 Status legend: ✅ designed · 🟡 placeholder route (next batch)
