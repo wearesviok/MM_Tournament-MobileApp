@@ -79,3 +79,20 @@ describe('token store', () => {
     for (const k of Object.keys(a)) expect(a[k]).not.toHaveBeenCalled();
   });
 });
+
+describe('token store resilience', () => {
+  it('load keeps in-memory tokens when the backend returns nothing', async () => {
+    const empty: KeyValueBackend = { get: async () => null, set: async () => {}, remove: async () => {} };
+    const s = createTokenStore(empty);
+    await s.save({ accessToken: 'a', refreshToken: 'r' });
+    expect(await s.load()).toEqual({ accessToken: 'a', refreshToken: 'r' });
+    expect(s.peekAccess()).toBe('a');
+  });
+
+  it('secureStoreBackend.get treats failures as null', async () => {
+    const SecureStore = require('expo-secure-store');
+    SecureStore.getItemAsync.mockRejectedValueOnce(new Error('keystore'));
+    const { secureStoreBackend } = require('@/api/tokens');
+    expect(await secureStoreBackend.get('k')).toBeNull();
+  });
+});

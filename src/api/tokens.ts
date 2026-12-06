@@ -24,7 +24,7 @@ export function createTokenStore(backend: KeyValueBackend): TokenStore {
   return {
     async load() {
       const [accessToken, refreshToken] = await Promise.all([backend.get(ACCESS_KEY), backend.get(REFRESH_KEY)]);
-      mem = accessToken && refreshToken ? { accessToken, refreshToken } : null;
+      if (accessToken && refreshToken) mem = { accessToken, refreshToken };
       return mem;
     },
     async save(t) {
@@ -42,7 +42,13 @@ export function createTokenStore(backend: KeyValueBackend): TokenStore {
 }
 
 export const secureStoreBackend: KeyValueBackend = {
-  get: (k) => SecureStore.getItemAsync(k),
+  get: async (k) => {
+    try {
+      return await SecureStore.getItemAsync(k);
+    } catch {
+      return null;
+    }
+  },
   set: (k, v) => SecureStore.setItemAsync(k, v),
   remove: (k) => SecureStore.deleteItemAsync(k),
 };

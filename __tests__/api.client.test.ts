@@ -158,4 +158,25 @@ describe('api client', () => {
     await expect(s.api.get('/a')).rejects.toMatchObject({ status: 401 });
     expect(s.calls).toHaveLength(3);
   });
+
+  it('refresh 429 keeps tokens, does not sign out, rethrows', async () => {
+    const s = setup({ accessToken: 'old', refreshToken: 'r1' });
+    await s.ready;
+    s.queue.push(unauth, { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'slow' } } });
+    await expect(s.api.get('/a')).rejects.toMatchObject({ status: 429 });
+    expect(s.onAuthLost).not.toHaveBeenCalled();
+    expect(await s.tokens.load()).toEqual({ accessToken: 'old', refreshToken: 'r1' });
+  });
+
+  it('if the token changed since the request was sent, retries with the current token without refreshing', async () => {
+    const s = setup({ accessToken: 'old', refreshToken: 'r1' });
+    await s.ready;
+    // First reply is a 401, but meanwhile another flow saved a newer token.
+    s.queue.push(unauth, { status: 200, body: { data: 'ok' } });
+    const p = s.api.get('/a');
+    await s.tokens.save({ accessToken: 'newer', refreshToken: 'r9' });
+    await expect(p).resolves.toBe('ok');
+    expect(s.calls.filter((c) => c.url.includes('/token/refresh'))).toHaveLength(0);
+    expect((s.calls[1]!.init.headers as Record<string, string>).Authorization).toBe('Bearer newer');
+  });
 });

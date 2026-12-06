@@ -1,7 +1,7 @@
 import { apiConfig } from './config';
 import { ApiError } from './errors';
 import { tokenStore, type TokenStore } from './tokens';
-import type { ApiTokens } from './types';
+import type { RefreshResponse } from './types';
 import { OfflineError } from '@/data/DataService';
 
 export type RequestOptions = {
@@ -88,7 +88,7 @@ export function createRefresher(d: {
     const current = await d.tokens.load();
     if (!current) return null;
     try {
-      const data = await send<{ tokens: ApiTokens }>(
+      const data = await send<RefreshResponse>(
         d.fetchImpl,
         15000,
         `${d.usersBaseUrl}/auth/token/refresh`,
@@ -99,12 +99,12 @@ export function createRefresher(d: {
       await d.tokens.save({ accessToken: data.tokens.accessToken, refreshToken: data.tokens.refreshToken });
       return data.tokens.accessToken;
     } catch (e) {
-      if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) {
         await d.tokens.clear();
         d.onAuthLost();
         return null;
       }
-      throw e; // OfflineError or 5xx: keep the session
+      throw e; // OfflineError, 5xx or 429: keep the session
     }
   }
 
@@ -136,7 +136,8 @@ export function createApiClient(d: {
       return await send<T>(fetchImpl, timeoutMs, url, method, body, token);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 401 || !token) throw e;
-      const fresh = await d.refresh();
+      const current = d.tokens.peekAccess();
+      const fresh = current && current !== token ? current : await d.refresh();
       if (!fresh) throw e;
       return send<T>(fetchImpl, timeoutMs, url, method, body, fresh);
     }
