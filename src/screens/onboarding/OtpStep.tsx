@@ -37,8 +37,8 @@ export function OtpStep() {
   const verify = async (value: string) => {
     if (value.length !== LEN || state !== 'idle') return;
     setState('checking');
-    const ok = await verifyOtp(phone, value);
-    if (ok) {
+    const outcome = await verifyOtp(phone, value);
+    if (outcome.ok) {
       setState('ok');
       haptic(Haptics.NotificationFeedbackType.Success);
       setTimeout(() => router.push('/onboarding/about'), 750);

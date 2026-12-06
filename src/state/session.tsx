@@ -1,26 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Area, Role, Sport } from '@/data/types';
-import type { Dob, Gender, ProfileSport } from '@/services/auth';
+import type { Area } from '@/data/types';
+import type { SessionUser } from '@/services/auth.model';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
 export type Lang = 'en';
 
-/** Fake signed-in user (design preview). Phase 2: from the auth provider. */
-export type MockUser = {
-  id: string; // MM-XXXXXX
-  name: string;
-  role: Role;
-  verified: boolean;
-  sports: { sport: Sport; position?: string }[];
-  /** Profile photo URL, when the user has one (shown in the dock). */
-  photo?: string;
-  /** From onboarding (About you + Pick your sports). */
-  phone?: string;
-  dob?: Dob;
-  gender?: Gender;
-  skills?: ProfileSport[];
-};
+/** Signed-in user (mock in design preview, backend user in API mode). */
+export type MockUser = SessionUser;
 
 type Persisted = {
   hasOnboarded: boolean;

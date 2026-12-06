@@ -4,8 +4,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { LevelBars, skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
-import { asAppSport, SPORTS_CATALOG, type CatalogSport, type SportCategory } from '@/data/sportsCatalog';
-import type { Sport } from '@/data/types';
+import { SPORTS_CATALOG, type CatalogSport, type SportCategory } from '@/data/sportsCatalog';
 import { saveProfile } from '@/services/auth';
 import { useOnboarding } from '@/state/onboarding';
 import { useSession } from '@/state/session';
@@ -108,18 +107,7 @@ export function SportsStep() {
     setSaving(true);
     try {
       const profile = { phone: ob_.phone || undefined, name: ob_.name.trim(), dob: ob_.dob, gender: ob_.gender ?? 'other', sports };
-      const { id } = await saveProfile(profile);
-      completeProfile({
-        id,
-        name: profile.name,
-        role: 'athlete',
-        verified: false,
-        sports: sports.map((x) => asAppSport(x.sport)).filter((x): x is Sport => !!x).map((sport) => ({ sport })),
-        phone: profile.phone,
-        dob: profile.dob,
-        gender: profile.gender,
-        skills: sports,
-      });
+      completeProfile(await saveProfile(profile));
       router.push('/onboarding/done');
     } finally {
       setSaving(false);
