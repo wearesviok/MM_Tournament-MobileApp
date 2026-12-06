@@ -6,7 +6,7 @@ import { teamById } from '@/mocks/teams';
 import { tournaments } from '@/mocks/tournaments';
 import { OfflineError, type DataService } from './DataService';
 import { previewScenario } from './previewScenario';
-import type { Area, HomeFeed, HomePromo, HomeStats } from './types';
+import type { Area, Ground, HomeFeed, HomePromo, HomeStats, Tournament } from './types';
 
 const LATENCY_MS = 450;
 
@@ -26,6 +26,8 @@ const publicHighlights = () => highlights.filter((h) => h.approved && h.visibili
 const publicPlayers = () => players.filter((p) => p.visibility === 'public');
 
 export const mockDataService: DataService = {
+  features: { groups: true, highlights: true, grounds: true, coaches: true },
+
   getHomeFeed(area: Area) {
     const upcoming = tournaments
       .filter((t) => t.status === 'registration-open')
@@ -134,5 +136,5 @@ export const mockDataService: DataService = {
 };
 
 /** Synchronous lookup used by cards (static reference data). */
-export const groundById = (id: string) => grounds.find((g) => g.id === id);
-export const tournamentById = (id: string) => tournaments.find((t) => t.id === id);
+export const groundById = (id: string): Pick<Ground, 'id' | 'name' | 'area'> | undefined => grounds.find((g) => g.id === id);
+export const tournamentById = (id: string): Pick<Tournament, 'id' | 'name' | 'shortName'> | undefined => tournaments.find((t) => t.id === id);

@@ -33,7 +33,11 @@ export type MatchQuery = {
  * All methods return GUEST-SAFE data: unapproved/private clips, private profiles
  * and personal contact fields are filtered server-side, never in the UI.
  */
+export type DataFeatures = { groups: boolean; highlights: boolean; grounds: boolean; coaches: boolean };
+
 export interface DataService {
+  /** Which optional sections have a backend. Screens hide a section whose flag is false. */
+  features: DataFeatures;
   getHomeFeed(area: Area): Promise<HomeFeed>;
   listTournaments(q?: TournamentQuery): Promise<Tournament[]>;
   getTournament(id: string): Promise<Tournament | null>;

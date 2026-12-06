@@ -375,58 +375,60 @@ export function HomeScreen() {
           </View>
 
           {/* 7 · Clubs & communities (reference: "Find your sports community") */}
-          <View style={styles.section}>
-            <View style={styles.communityHead}>
-              <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
-                {t('home.clubs')}
-              </Text>
-              <PressableScale onPress={() => router.push('/groups')} accessibilityRole="link" accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`} style={styles.viewAll} hitSlop={4}>
-                <Text variant="v2BodyBold" color="blue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                  {t('home.viewAll')} ›
+          {data.features.groups && (
+            <View style={styles.section}>
+              <View style={styles.communityHead}>
+                <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
+                  {t('home.clubs')}
                 </Text>
-              </PressableScale>
-            </View>
-            <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
-              {t('home.clubsSub')}
-            </Text>
-            {groups.status === 'loading' ? (
-              <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
-                <ClubCardSkeleton width={clubW} />
-                <ClubCardSkeleton width={clubW} />
-              </ScrollView>
-            ) : groups.status === 'error' ? (
-              <RetryRow label={t('home.sectionError')} onRetry={groups.reload} />
-            ) : communities.length > 0 ? (
-              <>
-                <FlatList
-                  data={communities}
-                  keyExtractor={(g) => g.id}
-                  renderItem={({ item }) => <ClubCard group={item} width={clubW} onOpen={openClub} onJoin={joinClub} />}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  snapToInterval={clubW + TOUR_GAP}
-                  snapToAlignment="start"
-                  decelerationRate="fast"
-                  disableIntervalMomentum
-                  onScroll={onClubScroll}
-                  scrollEventThrottle={32}
-                  ItemSeparatorComponent={TourGap}
-                  style={styles.bleed}
-                  contentContainerStyle={styles.bleedContent}
-                />
-                <View style={styles.dots}>
-                  <PageDots count={communities.length} active={clubPage} />
-                </View>
-              </>
-            ) : (
-              <View style={styles.blueCard}>
-                <Text variant="v2Section" color="onBlue" numberOfLines={2} style={styles.flex}>
-                  {t('home.exploreClubsTitle')}
-                </Text>
-                <Button label={t('home.exploreClubsBtn')} size="sm" onPress={() => router.push('/groups')} />
+                <PressableScale onPress={() => router.push('/groups')} accessibilityRole="link" accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`} style={styles.viewAll} hitSlop={4}>
+                  <Text variant="v2BodyBold" color="blue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                    {t('home.viewAll')} ›
+                  </Text>
+                </PressableScale>
               </View>
-            )}
-          </View>
+              <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
+                {t('home.clubsSub')}
+              </Text>
+              {groups.status === 'loading' ? (
+                <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
+                  <ClubCardSkeleton width={clubW} />
+                  <ClubCardSkeleton width={clubW} />
+                </ScrollView>
+              ) : groups.status === 'error' ? (
+                <RetryRow label={t('home.sectionError')} onRetry={groups.reload} />
+              ) : communities.length > 0 ? (
+                <>
+                  <FlatList
+                    data={communities}
+                    keyExtractor={(g) => g.id}
+                    renderItem={({ item }) => <ClubCard group={item} width={clubW} onOpen={openClub} onJoin={joinClub} />}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    snapToInterval={clubW + TOUR_GAP}
+                    snapToAlignment="start"
+                    decelerationRate="fast"
+                    disableIntervalMomentum
+                    onScroll={onClubScroll}
+                    scrollEventThrottle={32}
+                    ItemSeparatorComponent={TourGap}
+                    style={styles.bleed}
+                    contentContainerStyle={styles.bleedContent}
+                  />
+                  <View style={styles.dots}>
+                    <PageDots count={communities.length} active={clubPage} />
+                  </View>
+                </>
+              ) : (
+                <View style={styles.blueCard}>
+                  <Text variant="v2Section" color="onBlue" numberOfLines={2} style={styles.flex}>
+                    {t('home.exploreClubsTitle')}
+                  </Text>
+                  <Button label={t('home.exploreClubsBtn')} size="sm" onPress={() => router.push('/groups')} />
+                </View>
+              )}
+            </View>
+          )}
 
 
           {/* 8 · Corporate sports events (last) */}
