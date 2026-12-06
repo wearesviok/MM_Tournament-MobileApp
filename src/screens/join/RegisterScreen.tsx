@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { LevelBars, skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
+import { OfflineError } from '@/data/DataService';
 import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import { SkillSheet } from '@/screens/onboarding/SkillSheet';
@@ -19,6 +20,7 @@ import {
   getQuote,
   getTournament,
   registerTournament,
+  RegistrationNotConfirmedError,
   releaseRegistration,
   scheduleReminders,
   searchPartners,
@@ -211,8 +213,12 @@ export function RegisterScreen() {
       j.bump();
       scheduleReminders(t).catch(() => {});
       router.replace({ pathname: '/registered/[id]', params: { id: reg.registrationId } });
-    } catch {
-      toast.show('Something went wrong. Please try again.');
+    } catch (e) {
+      if (e instanceof OfflineError) toast.show('No internet — try again');
+      else if (e instanceof RegistrationNotConfirmedError) {
+        toast.show(e.message);
+        j.bump();
+      } else toast.show('Something went wrong. Please try again.');
     } finally {
       setBusy(false);
     }

@@ -387,3 +387,6 @@ export async function myCompleted(page = 0, pageSize = 10): Promise<CompletedPag
     },
   };
 }
+
+/** Mock: nothing is cached per player. */
+export function resetTournamentSession(): void {}

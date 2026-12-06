@@ -7,6 +7,7 @@ import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import type { CompletedEntry, UpcomingEntry } from '@/services/tournaments';
 import { jt } from '@/theme';
 import { dayLabel, inr, km, parseDay, time12, toDay } from './format';
+import { regView } from './regView';
 
 /** "Today" / "Tomorrow" / "In 3 days" until a yyyy-mm-dd date. */
 export function relDays(d: string) {
@@ -101,14 +102,13 @@ function StatusPill({ e, onInvite }: { e: UpcomingEntry; onInvite: () => void })
         </T>
       </Pressable>
     );
-  const [label, style, color] =
-    e.status === 'partner-pending'
-      ? ['Partner invite pending', styles.stWait, jt.ink]
-      : e.status === 'waitlisted'
-        ? ['Waitlisted', styles.stWait, jt.ink]
-        : e.status === 'cancelled'
-          ? [`Cancelled — refund ${inr(e.refund ?? e.amount)}`, styles.stGrey, jt.mute]
-          : ['✓ Confirmed', styles.stOk, jt.ink];
+  const label = regView(e).pill;
+  const [style, color] =
+    e.status === 'partner-pending' || e.status === 'waitlisted'
+      ? [styles.stWait, jt.ink]
+      : e.status === 'cancelled'
+        ? [styles.stGrey, jt.mute]
+        : [styles.stOk, jt.ink];
   return (
     <View style={[styles.status, style]}>
       <T size={12} w={800} color={color} numberOfLines={1}>

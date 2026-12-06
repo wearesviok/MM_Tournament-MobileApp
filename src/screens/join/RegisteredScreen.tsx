@@ -15,6 +15,7 @@ import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
 import { dateSpan, feeUnitLabel, inr, reportBy, startAt } from './format';
+import { regView } from './regView';
 
 /** "You're registered": pop-in check, ticket card, calendar + share, View my tournaments. */
 export function RegisteredScreen() {
@@ -92,7 +93,7 @@ export function RegisteredScreen() {
   };
   const share = () =>
     Share.share({
-      message: `I'm in! ${t.name}\n${dateSpan(t)} · report by ${reportBy(t)}\n${t.venue.name}, ${t.venue.area}\nRegistration ${reg.registrationId}\nJoin on Mera Maidaan: https://meramaidaan.app/t/${t.id}`,
+      message: `${reg.status === 'waitlisted' ? "I'm on the waitlist for" : "I'm in!"} ${t.name}\n${dateSpan(t)} · report by ${reportBy(t)}\n${t.venue.name}, ${t.venue.area}\nRegistration ${reg.registrationId}\nJoin on Mera Maidaan: https://meramaidaan.app/t/${t.id}`,
     }).catch(() => {});
 
   // Tournaments → My Tournaments › Upcoming (stack reset so Back can't return to payment).
@@ -102,7 +103,8 @@ export function RegisteredScreen() {
     router.push({ pathname: '/my-tournaments', params: { sub: 'upcoming' } });
   };
   const n = Math.round((new Date(t.startDate + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
-  const heading = isTicket ? (n <= 0 ? 'Today!' : n === 1 ? 'Tomorrow!' : `In ${n} days!`) : 'See you on the field!';
+  const view = regView(reg, isTicket);
+  const heading = view.waitlisted && !isTicket ? "You're on the list" : isTicket ? (n <= 0 ? 'Today!' : n === 1 ? 'Tomorrow!' : `In ${n} days!`) : 'See you on the field!';
   const who = reg.teamName ?? (reg.playerName === 'You' || !reg.playerName ? (user?.name ?? 'You') : reg.playerName);
 
   return (
@@ -118,13 +120,13 @@ export function RegisteredScreen() {
           <Ionicons name={isTicket ? 'ticket-outline' : 'checkmark'} size={isTicket ? 44 : 50} color={jt.ink} />
         </Animated.View>
         <T size={12} w={800} em={0.3} color={jt.lime} style={styles.mt22}>
-          {isTicket ? 'YOUR TICKET' : "YOU'RE REGISTERED"}
+          {view.kicker}
         </T>
         <T size={32} w={900} color={jt.white} align="center" style={styles.mt8} accessibilityRole="header">
           {heading}
         </T>
         <T size={15} color={jt.white75} align="center" style={styles.mt8}>
-          {isTicket ? 'Show this at the venue desk.' : team ? "Invite your squad and you're set." : 'Fixtures arrive 24 hrs before the start.'}
+          {view.note ?? (isTicket ? 'Show this at the venue desk.' : team ? "Invite your squad and you're set." : 'Fixtures arrive 24 hrs before the start.')}
         </T>
 
         <Animated.View style={[styles.ticket, riseStyle]}>
@@ -167,12 +169,14 @@ export function RegisteredScreen() {
                 {reg.registrationId}
               </T>
             </View>
-            <View style={styles.paid}>
-              <Ionicons name="checkmark" size={14} color={jt.ink} />
-              <T size={12.5} w={900} color={jt.ink}>
-                PAID {inr(reg.amount)}
-              </T>
-            </View>
+            {view.badge && (
+              <View style={styles.paid}>
+                <Ionicons name="checkmark" size={14} color={jt.ink} />
+                <T size={12.5} w={900} color={jt.ink}>
+                  {view.badge}
+                </T>
+              </View>
+            )}
           </View>
         </Animated.View>
 

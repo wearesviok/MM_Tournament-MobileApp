@@ -40,3 +40,4 @@ export const getRegistration = (registrationId: string): Promise<Registration | 
 export const scheduleReminders = (t: JoinTournament): Promise<void> => impl.scheduleReminders(t);
 export const myUpcoming = (from?: LatLng): Promise<UpcomingEntry[]> => impl.myUpcoming(from);
 export const myCompleted = (page?: number, pageSize?: number): Promise<CompletedPage> => impl.myCompleted(page, pageSize);
+export const resetTournamentSession = (): void => impl.resetTournamentSession();

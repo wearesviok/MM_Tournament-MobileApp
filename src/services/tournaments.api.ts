@@ -13,6 +13,7 @@ import { publicUserToPartner } from '@/api/mappers/users';
 import type { PublicUser } from '@/api/types';
 import { fetchMe } from './auth';
 import {
+  RegistrationNotConfirmedError,
   SlotTakenError,
   type CompletedPage,
   type JoinTournament,
@@ -39,6 +40,12 @@ type ApiRegisterResult = { registrationId: string; registration: ApiRegistration
 
 /** Registrations this session created or confirmed, so the Registered screen does not need a round trip. */
 const known = new Map<string, Registration>();
+
+/** Forget per-player caches (own id, known registrations). Called on sign-out and when the session is lost. */
+export function resetTournamentSession(): void {
+  myId = null;
+  known.clear();
+}
 
 export async function listTournaments(p: ListParams): Promise<ListResult> {
   const r = await tournamentApi.get<ApiListResult>('/tournaments', { query: listQuery(p) });
@@ -116,7 +123,7 @@ export async function startPayment(order: PaymentOrder): Promise<PaymentOutcome>
 export async function confirmPayment(registrationId: string, proof?: PaymentProof): Promise<Registration> {
   const r = await tournamentApi.post<ApiRegistration>(`/registrations/${encodeURIComponent(registrationId)}/confirm`, proof);
   const reg = registrationFromApi(r);
-  if (!reg) throw new Error(`Registration ${registrationId} is not confirmed (status ${r.status})`);
+  if (!reg) throw new RegistrationNotConfirmedError(r.status);
   known.set(registrationId, reg);
   return reg;
 }

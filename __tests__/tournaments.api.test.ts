@@ -6,15 +6,19 @@ jest.mock('@/services/auth', () => ({ fetchMe: jest.fn(async () => ({ id: 'me' }
 
 import { tournamentApi, usersApi } from '@/api/client';
 import { ApiError } from '@/api/errors';
-import { getTournament, registerTournament, searchPartners } from '@/services/tournaments.api';
-import { SlotTakenError } from '@/services/tournaments.model';
+import { fetchMe } from '@/services/auth';
+import { confirmPayment, getRegistration, getTournament, registerTournament, resetTournamentSession, searchPartners } from '@/services/tournaments.api';
+import { RegistrationNotConfirmedError, SlotTakenError } from '@/services/tournaments.model';
 
 const tGet = tournamentApi.get as jest.Mock;
 const tPost = tournamentApi.post as jest.Mock;
 const uGet = usersApi.get as jest.Mock;
 const input = { tournamentId: 't1', mode: 'singles' as const };
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetTournamentSession();
+});
 
 describe('tournaments.api', () => {
   it.each(['SLOT_TAKEN', 'slot_taken'])('409 %s rejects with SlotTakenError', async (code) => {
@@ -54,5 +58,30 @@ describe('tournaments.api', () => {
   it('getTournament resolves null on a 404', async () => {
     tGet.mockRejectedValueOnce(new ApiError(404, 'NOT_FOUND', 'Not found'));
     await expect(getTournament('nope')).resolves.toBeNull();
+  });
+
+  it('resetTournamentSession forgets the cached own id and registrations', async () => {
+    const me = fetchMe as jest.Mock;
+    uGet.mockResolvedValue([]);
+    await searchPartners('an');
+    await searchPartners('an');
+    expect(me).toHaveBeenCalledTimes(1);
+
+    tPost.mockResolvedValueOnce({ registrationId: 'r9', tournamentId: 't1', mode: 'singles', playersCount: 1, squadMin: 1, amount: 300, paid: true, status: 'confirmed' });
+    await confirmPayment('r9', { testOutcome: 'success' });
+    expect((await getRegistration('r9'))?.status).toBe('confirmed');
+    expect(tGet).not.toHaveBeenCalled();
+
+    resetTournamentSession();
+    await searchPartners('an');
+    expect(me).toHaveBeenCalledTimes(2);
+    tGet.mockResolvedValueOnce([]);
+    expect(await getRegistration('r9')).toBeNull();
+    expect(tGet).toHaveBeenCalledWith('/me/registrations', { query: { status: 'upcoming' } });
+  });
+
+  it('confirm with an unmappable status throws RegistrationNotConfirmedError', async () => {
+    tPost.mockResolvedValueOnce({ registrationId: 'r2', tournamentId: 't1', mode: 'singles', playersCount: 1, squadMin: 1, amount: 300, paid: false, status: 'payment_pending' });
+    await expect(confirmPayment('r2', { testOutcome: 'success' })).rejects.toBeInstanceOf(RegistrationNotConfirmedError);
   });
 });

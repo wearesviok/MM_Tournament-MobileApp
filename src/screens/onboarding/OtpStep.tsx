@@ -5,7 +5,6 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { resendOtp, verifyOtp } from '@/services/auth';
 import { authErrorMessage } from '@/services/authErrors';
-import { isApiError } from '@/api/errors';
 import { formatMobile, INITIAL, nextRouteAfterVerify, useOnboarding } from '@/state/onboarding';
 import { useSession } from '@/state/session';
 import { ob } from '@/theme';
@@ -104,7 +103,6 @@ export function OtpStep() {
       input.current?.focus();
     } catch (e) {
       showToast(authErrorMessage(e));
-      if (isApiError(e, 'OTP_RESEND_TOO_SOON') || isApiError(e, 'OTP_RATE_LIMITED')) return;
     }
   };
 

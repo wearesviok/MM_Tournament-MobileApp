@@ -104,6 +104,16 @@ export class SlotTakenError extends Error {
   }
 }
 
+/** Payment went through but the server did not return a confirmed-type registration (e.g. still payment-pending). */
+export class RegistrationNotConfirmedError extends Error {
+  status: string;
+  constructor(status: string) {
+    super("Payment received, but your entry isn't confirmed yet. Check My Tournaments in a minute.");
+    this.name = 'RegistrationNotConfirmedError';
+    this.status = status;
+  }
+}
+
 /** Area centres (fallback when location is off). */
 export const AREA_CENTRES: Record<Area, LatLng> = {
   Kakkanad: { lat: 10.0159, lng: 76.3419 },

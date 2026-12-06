@@ -2,10 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { setAuthLostHandler } from '@/api/client';
 import { USE_MOCKS } from '@/api/config';
-import { OfflineError } from '@/data/DataService';
 import type { Area } from '@/data/types';
 import * as auth from '@/services/auth';
+import { resetTournamentSession } from '@/services/tournaments';
 import type { ProfileSport, SessionUser } from '@/services/auth.model';
+import { meFailureKeepsSession } from './sessionRules';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
 export type Lang = 'en';
@@ -93,14 +94,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           mode: signedIn ? 'registered' : 'guest',
         });
         if (signedIn) {
-          // Background: the player stays registered (user: null) while offline; a lost session drops to guest.
+          // Background: the player stays registered (user: null) while offline / on a 5xx or 429; a lost session drops to guest.
           auth
             .fetchMe()
             .then((user) => {
               if (alive) setState((p) => (user ? { ...p, user } : { ...p, mode: 'guest', user: null }));
             })
             .catch((e) => {
-              if (alive && !(e instanceof OfflineError)) setState((p) => ({ ...p, mode: 'guest', user: null }));
+              if (alive && !meFailureKeepsSession(e)) setState((p) => ({ ...p, mode: 'guest', user: null }));
             });
         }
       })
@@ -125,7 +126,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // A refresh that fails for good (revoked / expired refresh token): back to guest.
   useEffect(() => {
-    setAuthLostHandler(() => setState((p) => ({ ...p, mode: 'guest', user: null })));
+    setAuthLostHandler(() => {
+      resetTournamentSession();
+      setState((p) => ({ ...p, mode: 'guest', user: null }));
+    });
     return () => setAuthLostHandler(() => {});
   }, []);
 
@@ -149,10 +153,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       signOut: async () => {
         if (!USE_MOCKS) await auth.logout();
+        resetTournamentSession();
         update({ mode: 'guest', user: null });
       },
       resetOnboarding: async () => {
         if (!USE_MOCKS) await auth.logout();
+        resetTournamentSession();
         update({ hasOnboarded: false, mode: 'guest', user: null });
       },
       setArea: (area) => update({ area }),
