@@ -1,9 +1,9 @@
 import { asAppSport, catalogById } from '@/data/sportsCatalog';
 import type { Dob, SessionUser } from '@/services/auth.model';
+import type { Partner } from '@/services/tournaments.model';
 import type { Me, PublicUser } from '../types';
 
-/** A searchable doubles partner. Never carries a phone number. (Moves to tournaments.model in Task 5.) */
-export type Partner = { id: string; name: string; initials: string; detail: string };
+export type { Partner };
 
 export function isoToDob(iso: string | null): Dob | undefined {
   const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;

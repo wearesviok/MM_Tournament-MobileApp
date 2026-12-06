@@ -8,7 +8,7 @@ import { FlatList, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { T } from '@/screens/onboarding/kit';
-import { myCompleted, type CompletedEntry, type UpcomingEntry } from '@/services/tournaments';
+import { acceptPartnerInvite, myCompleted, type CompletedEntry, type UpcomingEntry } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
@@ -35,6 +35,7 @@ export function MyTournamentsScreen() {
   const { sub, setSub, upcoming } = j;
   const [done, setDone] = useState<Done | null>(null);
   const [invite, setInvite] = useState<UpcomingEntry | null>(null);
+  const [accepting, setAccepting] = useState<string | null>(null);
 
   useEffect(() => {
     if (params.sub === 'upcoming' || params.sub === 'completed') setSub(params.sub);
@@ -60,6 +61,22 @@ export function MyTournamentsScreen() {
   const openUpcoming = useCallback((e: UpcomingEntry) => router.push({ pathname: '/tournament/[id]', params: { id: e.tournamentId } }), []);
   const ticket = useCallback((e: UpcomingEntry) => router.push({ pathname: '/registered/[id]', params: { id: e.registrationId, ticket: '1' } }), []);
   const result = useCallback(() => toast.show('Full results and scorecards are coming soon'), [toast]); // TODO(results): tournament result screen
+  const { bump } = j;
+  const accept = useCallback(
+    async (e: UpcomingEntry) => {
+      setAccepting(e.registrationId);
+      try {
+        await acceptPartnerInvite(e.registrationId);
+        toast.show(`You're in for ${e.tournament.name}`);
+        bump(); // refetch the upcoming list
+      } catch {
+        toast.show("Couldn't accept the invite. Please try again.");
+      } finally {
+        setAccepting(null);
+      }
+    },
+    [bump, toast],
+  );
   const findOne = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/tournaments'));
 
   const rows: Row[] = isGuest ? [] : sub === 'upcoming' ? (upcoming ?? []).map((e) => ({ k: 'u' as const, e })) : (done?.items ?? []).map((c) => ({ k: 'c' as const, c }));
@@ -111,7 +128,15 @@ export function MyTournamentsScreen() {
         keyExtractor={(r) => (r.k === 'u' ? r.e.registrationId : r.c.registrationId)}
         renderItem={({ item: r }) =>
           r.k === 'u' ? (
-            <UpcomingCard e={r.e} userName={userName} onOpen={openUpcoming} onTicket={ticket} onInvite={setInvite} />
+            <UpcomingCard
+              e={r.e}
+              userName={userName}
+              onOpen={openUpcoming}
+              onTicket={ticket}
+              onInvite={setInvite}
+              onAccept={accept}
+              accepting={accepting === r.e.registrationId}
+            />
           ) : (
             <ResultCard c={r.c} userName={userName} onPress={result} />
           )

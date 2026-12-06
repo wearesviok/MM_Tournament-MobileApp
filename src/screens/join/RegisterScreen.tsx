@@ -175,6 +175,11 @@ export function RegisterScreen() {
       let tid = pickedTeam?.id;
       if (isTeam && teamId === NEW) tid = (await ensureNewTeam()).id;
       const { registrationId, paymentOrder } = await registerTournament({ tournamentId: t.id, mode, teamId: tid, partnerId: partner?.id });
+      if (!paymentOrder) {
+        j.bump();
+        router.replace({ pathname: '/registered/[id]', params: { id: registrationId } });
+        return;
+      }
       const outcome = await startPayment(paymentOrder);
       if (outcome === 'cancelled') return; // stay, no error
       if (outcome === 'failed') {
@@ -183,7 +188,7 @@ export function RegisterScreen() {
       }
       const reg = await confirmPayment(registrationId);
       // Optimistic: badge, list card, detail bar and slots update straight away; the refetch confirms.
-      j.addUpcoming({ ...reg, tournament: { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) } });
+      j.addUpcoming({ ...reg, tournament: { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) }, partnerInvite: false });
       j.bump();
       scheduleReminders(t).catch(() => {});
       router.replace({ pathname: '/registered/[id]', params: { id: registrationId } });
@@ -433,7 +438,7 @@ export function RegisterScreen() {
                             {p.name}
                           </T>
                           <T size={12} color={jt.mute}>
-                            {p.phoneMasked}
+                            {p.detail}
                           </T>
                         </View>
                         <Radio on={on} />

@@ -125,12 +125,17 @@ export const UpcomingCard = memo(function UpcomingCard({
   onOpen,
   onTicket,
   onInvite,
+  onAccept,
+  accepting,
 }: {
   e: UpcomingEntry;
   userName: string;
   onOpen: (e: UpcomingEntry) => void;
   onTicket: (e: UpcomingEntry) => void;
   onInvite: (e: UpcomingEntry) => void;
+  /** Accept a doubles partner invite (rows with `partnerInvite`). */
+  onAccept?: (e: UpcomingEntry) => void;
+  accepting?: boolean;
 }) {
   const t = e.tournament;
   const sport = catalogById(t.sport);
@@ -184,6 +189,25 @@ export const UpcomingCard = memo(function UpcomingCard({
           </View>
         </View>
       </Pressable>
+      {e.partnerInvite && onAccept && (
+        <View style={styles.inviteRow}>
+          <T size={13} w={700} color={jt.ink} lh={18} style={styles.flex}>
+            {e.playerName ?? 'A player'} invited you as doubles partner
+          </T>
+          <Pressable
+            onPress={() => onAccept(e)}
+            disabled={accepting}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !!accepting, busy: !!accepting }}
+            accessibilityLabel={`Accept doubles invite from ${e.playerName ?? 'a player'} for ${t.name}`}
+            style={[styles.acceptBtn, accepting && styles.dim]}
+          >
+            <T size={12.5} w={900} em={0.06} color={jt.ink}>
+              {accepting ? 'ACCEPTING…' : 'ACCEPT'}
+            </T>
+          </Pressable>
+        </View>
+      )}
       <View style={styles.bottom}>
         <View style={styles.shrink}>
           <StatusPill e={e} onInvite={() => onInvite(e)} />
@@ -326,6 +350,9 @@ const styles = StyleSheet.create({
   stShort: { backgroundColor: jt.dangerTint },
   stWait: { backgroundColor: jt.cool },
   stGrey: { backgroundColor: jt.line },
+  inviteRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: jt.cool },
+  acceptBtn: { height: 36, borderRadius: 18, backgroundColor: jt.lime, paddingHorizontal: 16, justifyContent: 'center' },
+  dim: { opacity: 0.5 },
   ticketBtn: { height: 36, borderRadius: 18, backgroundColor: jt.deep, paddingHorizontal: 14, justifyContent: 'center' },
   stats: { flexDirection: 'row', backgroundColor: jt.blue, borderRadius: 24, paddingVertical: 16, marginHorizontal: 20, marginBottom: 14 },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
