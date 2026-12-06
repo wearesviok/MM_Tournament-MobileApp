@@ -13,15 +13,14 @@ function mapped(c: ApiChallenge): Challenge {
   return out;
 }
 
-/** Open challenges plus all of mine, de-duplicated by id. */
+/** Open challenges plus all of mine (GET /me/challenges with no status returns every one), de-duplicated by id. */
 export async function listChallenges(): Promise<Challenge[]> {
-  const lists = await Promise.all([
+  const [open, mine] = await Promise.all([
     tournamentApi.get<ApiChallenge[]>('/challenges', { query: { status: 'open' } }),
-    tournamentApi.get<ApiChallenge[]>('/me/challenges', { query: { status: 'active' } }),
-    tournamentApi.get<ApiChallenge[]>('/me/challenges', { query: { status: 'completed' } }),
+    tournamentApi.get<ApiChallenge[]>('/me/challenges'),
   ]);
   const seen = new Map<string, Challenge>();
-  for (const c of challengesFromApi(lists.flat())) seen.set(c.id, c);
+  for (const c of challengesFromApi([...open, ...mine])) seen.set(c.id, c);
   return [...seen.values()];
 }
 

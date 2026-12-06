@@ -1,4 +1,4 @@
-import { tournamentApi, usersApi } from '@/api/client';
+import { tournamentApi } from '@/api/client';
 import { isApiError } from '@/api/errors';
 import { homeFromApi, matchFromApi, type ApiHome, type ApiMatch } from '@/api/mappers/home';
 import { tokenStore } from '@/api/tokens';
@@ -26,7 +26,7 @@ function loadHome(area: Area) {
 async function unreadCount(): Promise<number | undefined> {
   if (!tokenStore.peekAccess()) return undefined;
   try {
-    const r = await usersApi.get<{ unreadCount?: number }>('/me/notifications', { query: { limit: 1 } });
+    const r = await tournamentApi.get<{ unreadCount?: number }>('/me/notifications', { query: { limit: 1 } });
     return typeof r?.unreadCount === 'number' ? r.unreadCount : undefined;
   } catch {
     return undefined;

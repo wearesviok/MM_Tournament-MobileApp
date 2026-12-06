@@ -30,7 +30,7 @@ import { SPORT_TILE, SportTile, sportTileWidth } from '@/components/ui/SportTile
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { TournamentCard, TournamentCardSkeleton } from '@/components/ui/TournamentCard';
-import { data, useAsync, type Area, type Group, type HomePromo, type Match, type Sport, type Tournament } from '@/data';
+import { data, homeSections, useAsync, type Area, type Group, type HomePromo, type Match, type Sport, type Tournament } from '@/data';
 import { useT } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
@@ -74,6 +74,7 @@ export function HomeScreen() {
 
   const feed = useAsync(() => data.getHomeFeed(area), [area]);
   const stats = useAsync(() => data.getHomeStats(area), [area]);
+  const show = homeSections(data.features);
   const groups = useAsync(() => data.listGroups(area), [area]);
 
   // Sport tile filters Live now, Clubs and Upcoming tournaments.
@@ -375,7 +376,7 @@ export function HomeScreen() {
           </View>
 
           {/* 7 · Clubs & communities (reference: "Find your sports community") */}
-          {data.features.groups && (
+          {show.clubs && (
             <View style={styles.section}>
               <View style={styles.communityHead}>
                 <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>

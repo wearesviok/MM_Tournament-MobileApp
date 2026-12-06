@@ -13,6 +13,7 @@ export const tournamentById = (id: string): TournamentRef | undefined => (USE_MO
 
 export { OfflineError } from './DataService';
 export type { DataFeatures } from './DataService';
+export { homeSections, type HomeSections } from './homeSections';
 export * from './types';
 export { useAsync } from './useAsync';
 export type { AsyncState } from './useAsync';
