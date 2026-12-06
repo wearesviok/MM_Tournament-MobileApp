@@ -68,6 +68,15 @@ export function closesIn(isoTime: string, now = Date.now()) {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+/** "6:30 PM today" / "9:05 AM, Tue 8 Dec" for a hold or offer deadline (ISO datetime); null when missing or invalid. */
+export function holdDeadline(isoTime: string | null | undefined, now = Date.now()): string | null {
+  if (!isoTime) return null;
+  const d = new Date(isoTime);
+  if (Number.isNaN(d.getTime())) return null;
+  const t = time12(`${d.getHours()}:${d.getMinutes()}`);
+  return toDay(d) === toDay(new Date(now)) ? `${t} today` : `${t}, ${dayLabel(toDay(d))}`;
+}
+
 // ── date presets ───────────────────────────────────────────────────────────
 export type DatePreset = 'today' | 'tomorrow' | 'weekend' | 'next7' | 'month' | 'any';
 export const DATE_PRESETS: { id: DatePreset; label: string }[] = [

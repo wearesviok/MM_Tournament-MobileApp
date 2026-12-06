@@ -9,12 +9,14 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, 
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { catalogById } from '@/data/sportsCatalog';
+import { useT } from '@/i18n';
 import { PressScale, T } from '@/screens/onboarding/kit';
 import { getRegistration, getTournament, type JoinTournamentItem, type Registration } from '@/services/tournaments';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
 import { dateSpan, feeUnitLabel, inr, reportBy, startAt } from './format';
+import { LoadError } from './LoadError';
 import { regView } from './regView';
 
 /** "You're registered": pop-in check, ticket card, calendar + share, View my tournaments. */
@@ -30,16 +32,32 @@ export function RegisteredScreen() {
   const { user } = useSession();
   const [reg, setReg] = useState<Registration | null>(null);
   const [t, setT] = useState<JoinTournamentItem | null>(null);
+  const [failed, setFailed] = useState<null | 'error' | 'gone'>(null);
+  const [attempt, setAttempt] = useState(0);
+  const { t: tr } = useT();
   const pop = useSharedValue(0);
   const rise = useSharedValue(0);
 
   useEffect(() => {
-    getRegistration(id).then((r) => {
-      if (!r) return;
-      setReg(r);
-      getTournament(r.tournamentId).then(setT);
-    });
-  }, [id]);
+    let alive = true;
+    (async () => {
+      try {
+        const r = await getRegistration(id);
+        if (!alive) return;
+        if (!r) return setFailed('gone');
+        setReg(r);
+        const tour = await getTournament(r.tournamentId);
+        if (!alive) return;
+        if (!tour) return setFailed('gone');
+        setT(tour);
+      } catch {
+        if (alive) setFailed('error');
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [id, attempt]);
   useEffect(() => {
     if (!t) return;
     if (!isTicket && Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -62,6 +80,18 @@ export function RegisteredScreen() {
     transform: [{ translateY: (1 - rise.value) * 60 }],
   }));
 
+  if (failed === 'gone') return <LoadError dark text={tr('join.registrationGone')} />;
+  if (failed === 'error')
+    return (
+      <LoadError
+        dark
+        text={tr('join.registrationError')}
+        onRetry={() => {
+          setFailed(null);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
   if (!reg || !t)
     return (
       <View style={styles.loading}>
@@ -104,7 +134,7 @@ export function RegisteredScreen() {
   };
   const n = Math.round((new Date(t.startDate + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
   const view = regView(reg, isTicket);
-  const heading = view.waitlisted && !isTicket ? "You're on the list" : isTicket ? (n <= 0 ? 'Today!' : n === 1 ? 'Tomorrow!' : `In ${n} days!`) : 'See you on the field!';
+  const heading = reg.status === 'payment-pending' ? 'Almost there' : view.waitlisted && !isTicket ? "You're on the list" : isTicket ? (n <= 0 ? 'Today!' : n === 1 ? 'Tomorrow!' : `In ${n} days!`) : 'See you on the field!';
   const who = reg.teamName ?? (reg.playerName === 'You' || !reg.playerName ? (user?.name ?? 'You') : reg.playerName);
 
   return (

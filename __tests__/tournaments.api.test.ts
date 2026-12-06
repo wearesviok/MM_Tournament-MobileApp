@@ -69,8 +69,8 @@ describe('tournaments.api', () => {
 
     tPost.mockResolvedValueOnce({ registrationId: 'r9', tournamentId: 't1', mode: 'singles', playersCount: 1, squadMin: 1, amount: 300, paid: true, status: 'confirmed' });
     await confirmPayment('r9', { testOutcome: 'success' });
-    expect((await getRegistration('r9'))?.status).toBe('confirmed');
-    expect(tGet).not.toHaveBeenCalled();
+    tGet.mockRejectedValueOnce(new Error('offline'));
+    expect((await getRegistration('r9'))?.status).toBe('confirmed'); // cache only when the fetch fails
 
     resetTournamentSession();
     await searchPartners('an');
@@ -78,6 +78,31 @@ describe('tournaments.api', () => {
     tGet.mockResolvedValueOnce([]);
     expect(await getRegistration('r9')).toBeNull();
     expect(tGet).toHaveBeenCalledWith('/me/registrations', { query: { status: 'upcoming' } });
+  });
+
+  it('getRegistration prefers the fresh list over the cache (promotion / cancellation)', async () => {
+    tPost.mockResolvedValueOnce({
+      registrationId: 'r5',
+      registration: { registrationId: 'r5', tournamentId: 't1', mode: 'singles', playersCount: 1, squadMin: 1, amount: 300, paid: false, status: 'waitlisted' },
+      paymentOrder: null,
+    });
+    await registerTournament(input);
+    tGet.mockResolvedValueOnce([]);
+    expect(await getRegistration('r5')).toBeNull();
+  });
+
+  it('a 201 payment_pending registration is mapped but not cached as a ticket', async () => {
+    const order = { orderId: 'o1', amount: 350, provider: 'test' };
+    tPost.mockResolvedValueOnce({
+      registrationId: 'r6',
+      registration: { registrationId: 'r6', tournamentId: 't1', mode: 'singles', playersCount: 1, squadMin: 1, amount: 350, paid: false, status: 'payment_pending' },
+      paymentOrder: order,
+    });
+    const out = await registerTournament(input);
+    expect(out.registration?.status).toBe('payment-pending');
+    expect(out.paymentOrder).toEqual(order);
+    tGet.mockRejectedValueOnce(new Error('offline'));
+    await expect(getRegistration('r6')).rejects.toThrow('offline');
   });
 
   it('confirm with an unmappable status throws RegistrationNotConfirmedError', async () => {

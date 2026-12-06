@@ -3,14 +3,16 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Notice } from '@/components/ui/Notice';
 import { LevelBars, skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
-import { OfflineError } from '@/data/DataService';
+import { isApiError } from '@/api/errors';
 import { catalogById } from '@/data/sportsCatalog';
+import { useT } from '@/i18n';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import { SkillSheet } from '@/screens/onboarding/SkillSheet';
 import {
@@ -19,6 +21,7 @@ import {
   getMyTeams,
   getQuote,
   getTournament,
+  myUpcoming,
   registerTournament,
   RegistrationNotConfirmedError,
   releaseRegistration,
@@ -38,8 +41,11 @@ import { useToast } from '@/state/toast';
 import { fontFamily, jt } from '@/theme';
 import { runCheckout } from './checkout';
 import { dateSpan, dayLabel, inr } from './format';
+import { LoadError } from './LoadError';
 import { select } from './parts';
+import { existingEntryFor, isAlreadyEntered, joinErrorMessage, pendingHoldFor, quoteMode, teamNameOk } from './registerLogic';
 import { useTestCheckout } from './TestCheckoutSheet';
+import { useResumePayment, type PendingHold } from './useResumePayment';
 
 type Mode = RegisterInput['mode'];
 type MCI = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -92,8 +98,18 @@ export function RegisterScreen() {
   const j = useJoin();
   const toast = useToast();
   const testCheckout = useTestCheckout();
+  const resumer = useResumePayment();
+  const { t: tr } = useT();
   const { user, updateSkills, area } = useSession();
-  const [t, setT] = useState<JoinTournamentItem | null>(null);
+  const [t, setT] = useState<JoinTournamentItem | null | undefined>(undefined);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadTry, setLoadTry] = useState(0);
+  const [teamsFailed, setTeamsFailed] = useState(false);
+  const [teamsTry, setTeamsTry] = useState(0);
+  const [quoteFailed, setQuoteFailed] = useState(false);
+  const [quoteTry, setQuoteTry] = useState(0);
+  /** The unpaid hold this screen created whose checkout didn't finish: the next Pay resumes it (never a 409). */
+  const held = useRef<PendingHold | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [teams, setTeams] = useState<MyTeam[] | null>(null);
   const [teamId, setTeamId] = useState<string | null>(null);
@@ -108,17 +124,58 @@ export function RegisterScreen() {
   const [sheet, setSheet] = useState<null | 'rules' | 'refund' | 'level'>(null);
 
   useEffect(() => {
-    getTournament(id, j.centre).then((r) => {
-      if (!r) return;
-      setT(r);
-      if (r.entryMode === 'team') setMode('team');
-      if (r.entryMode === 'solo') setMode('solo');
-      getMyTeams(r.sport).then(setTeams);
-    });
-  }, [id, j.centre]);
+    let alive = true;
+    getTournament(id, j.centre)
+      .then((r) => {
+        if (!alive) return;
+        setT(r);
+        // Preselect the first mode the tournament takes: team / solo / singles (never `solo` for singles+doubles).
+        if (r) setMode((m) => quoteMode(r.entryMode, m));
+      })
+      .catch(() => {
+        if (alive) setLoadFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id, j.centre, loadTry]);
+  const sportId = t?.sport;
   useEffect(() => {
-    if (t) getQuote(t, mode ?? (t.entryMode === 'team' ? 'team' : 'solo')).then(setQuote);
-  }, [t, mode]);
+    if (!sportId) return;
+    let alive = true;
+    getMyTeams(sportId)
+      .then((r) => {
+        if (alive) setTeams(r);
+      })
+      .catch(() => {
+        if (alive) setTeamsFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [sportId, teamsTry]);
+  // A new mode (or a Retry) starts a fresh quote: clear the old total while it loads.
+  const quoteKey = t ? `${t.id}:${quoteMode(t.entryMode, mode)}:${quoteTry}` : '';
+  const [lastQuoteKey, setLastQuoteKey] = useState(quoteKey);
+  if (lastQuoteKey !== quoteKey) {
+    setLastQuoteKey(quoteKey);
+    setQuote(null);
+    setQuoteFailed(false);
+  }
+  useEffect(() => {
+    if (!t) return;
+    let alive = true; // a slower, older quote (singles → doubles) must not overwrite the newer one
+    getQuote(t, quoteMode(t.entryMode, mode))
+      .then((q) => {
+        if (alive) setQuote(q);
+      })
+      .catch(() => {
+        if (alive) setQuoteFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [t, mode, quoteTry]);
   useEffect(() => {
     if (mode !== 'doubles') return;
     let alive = true;
@@ -139,7 +196,18 @@ export function RegisterScreen() {
     .join('');
   const phone = user?.phone ? `+91 ${user.phone.slice(0, 5)} ${user.phone.slice(5)}` : '+91 •••••';
 
-  if (!t || !quote)
+  if (t === undefined && loadFailed)
+    return (
+      <LoadError
+        text={tr('join.tournamentError')}
+        onRetry={() => {
+          setLoadFailed(false);
+          setLoadTry((n) => n + 1);
+        }}
+      />
+    );
+  if (t === null) return <LoadError text={tr('join.notAvailable')} />;
+  if (!t)
     return (
       <View style={[styles.loading, { paddingTop: insets.top }]}>
         <ActivityIndicator color={jt.blue} />
@@ -149,8 +217,9 @@ export function RegisterScreen() {
   const isTeam = mode === 'team';
   const solo = mode === 'solo' || mode === 'singles';
   const pickedTeam = teamId === NEW ? null : teams?.find((x) => x.id === teamId);
-  const teamOk = isTeam && ((teamId === NEW && newName.trim().length >= 2) || !!pickedTeam);
-  const valid = !!mode && agree && (solo || teamOk || (mode === 'doubles' && !!partner));
+  const teamOk = isTeam && ((teamId === NEW && teamNameOk(newName)) || !!pickedTeam);
+  const valid = !!mode && !!quote && agree && (solo || teamOk || (mode === 'doubles' && !!partner));
+  const working = busy || resumer.busyId !== null;
   const lastDay = dayLabel(t.startDate);
 
   const ensureNewTeam = async () => {
@@ -161,35 +230,75 @@ export function RegisterScreen() {
   };
   const inviteText = (link: string) => `Join my team "${newName.trim()}" for ${t.name} on Mera Maidaan: ${link}`;
   const whatsapp = async () => {
-    if (newName.trim().length < 2) return toast.show('Add a team name first');
-    const tm = await ensureNewTeam();
-    Linking.openURL(`whatsapp://send?text=${encodeURIComponent(inviteText(tm.inviteLink))}`).catch(() =>
-      Linking.openURL(`https://wa.me/?text=${encodeURIComponent(inviteText(tm.inviteLink))}`),
-    );
+    if (!teamNameOk(newName)) return toast.show(newName.trim() ? tr('join.teamNameShort') : 'Add a team name first');
+    try {
+      const tm = await ensureNewTeam();
+      Linking.openURL(`whatsapp://send?text=${encodeURIComponent(inviteText(tm.inviteLink))}`).catch(() =>
+        Linking.openURL(`https://wa.me/?text=${encodeURIComponent(inviteText(tm.inviteLink))}`),
+      );
+    } catch (e) {
+      toast.show(joinErrorMessage(e));
+    }
   };
   const copyLink = async () => {
-    if (newName.trim().length < 2) return toast.show('Add a team name first');
-    const tm = await ensureNewTeam();
-    await Clipboard.setStringAsync(tm.inviteLink);
-    toast.show('Invite link copied');
+    if (!teamNameOk(newName)) return toast.show(newName.trim() ? tr('join.teamNameShort') : 'Add a team name first');
+    try {
+      const tm = await ensureNewTeam();
+      await Clipboard.setStringAsync(tm.inviteLink);
+      toast.show('Invite link copied');
+    } catch (e) {
+      toast.show(joinErrorMessage(e));
+    }
+  };
+
+  /** Finish paying for an existing hold, then show the ticket. */
+  const resumeHold = async (hold: PendingHold) => {
+    toast.show(tr('join.resumingHold'));
+    const reg = await resumer.resume({ ...hold, tournament: t });
+    if (!reg) return;
+    held.current = null;
+    scheduleReminders(t).catch(() => {});
+    router.replace({ pathname: '/registered/[id]', params: { id: reg.registrationId } });
+  };
+
+  /** 409 "already registered": an unpaid hold is resumed; a firm entry opens its ticket with the server's message. */
+  const onAlreadyEntered = async (e: unknown) => {
+    const list = await myUpcoming(j.centre).catch(() => j.upcoming);
+    const hold = pendingHoldFor(list, t.id);
+    if (hold) return resumeHold(hold);
+    const existing = existingEntryFor(list, t.id);
+    toast.show(joinErrorMessage(e));
+    j.bump();
+    if (existing) router.replace({ pathname: '/registered/[id]', params: { id: existing.registrationId, ticket: '1' } });
   };
 
   const pay = async () => {
-    if (!valid || busy || !mode) return;
+    if (!valid || working || !mode) return;
+    // A hold from an earlier attempt (this screen's, or one listed in My Tournaments): pay for it, don't register again.
+    const hold = held.current ?? pendingHoldFor(j.upcoming, t.id);
+    if (hold) return resumeHold(hold);
     setBusy(true);
     try {
       let tid = pickedTeam?.id;
       if (isTeam && teamId === NEW) tid = (await ensureNewTeam()).id;
       const res = await runCheckout(
-        { tournamentId: t.id, mode, teamId: tid, partnerId: partner?.id },
+        { tournamentId: t.id, mode: quoteMode(t.entryMode, mode), teamId: tid, partnerId: partner?.id },
         {
-          register: registerTournament,
+          register: async (input) => {
+            const r = await registerTournament(input);
+            if (r.paymentOrder) held.current = { registrationId: r.registrationId, paymentOrder: r.paymentOrder };
+            return r;
+          },
           // The backend's test gateway gets an in-app sheet; anything else goes to the provider checkout.
           pay: (order: PaymentOrder) => (order.provider === 'test' ? testCheckout.open(order) : startPayment(order)),
           confirm: confirmPayment,
-          release: releaseRegistration,
+          release: async (rid) => {
+            held.current = null;
+            await releaseRegistration(rid);
+          },
         },
       );
+      if (res.kind === 'confirmed') held.current = null;
       if (res.kind === 'cancelled') return; // stay, no error
       if (res.kind === 'failed') {
         toast.show("Payment failed. You weren't charged.");
@@ -214,11 +323,13 @@ export function RegisterScreen() {
       scheduleReminders(t).catch(() => {});
       router.replace({ pathname: '/registered/[id]', params: { id: reg.registrationId } });
     } catch (e) {
-      if (e instanceof OfflineError) toast.show('No internet — try again');
-      else if (e instanceof RegistrationNotConfirmedError) {
-        toast.show(e.message);
-        j.bump();
-      } else toast.show('Something went wrong. Please try again.');
+      if (isAlreadyEntered(e)) {
+        await onAlreadyEntered(e);
+        return;
+      }
+      if (isApiError(e, 'HOLD_EXPIRED') || e instanceof RegistrationNotConfirmedError) held.current = null;
+      toast.show(joinErrorMessage(e)); // the server's own words: closed, partner already entered, payment failed…
+      j.bump(); // an unfinished hold now shows in My Tournaments as "Payment pending — Pay now"
     } finally {
       setBusy(false);
     }
@@ -331,7 +442,21 @@ export function RegisterScreen() {
             <>
               <Label>CHOOSE YOUR TEAM</Label>
               <View style={styles.teams} accessibilityRole="radiogroup">
-                {teams === null && <ActivityIndicator color={jt.blue} />}
+                {teams === null &&
+                  (teamsFailed ? (
+                    <Notice
+                      tone="error"
+                      text={tr('join.teamsError')}
+                      action={tr('common.retry')}
+                      onAction={() => {
+                        setTeamsFailed(false);
+                        setTeamsTry((n) => n + 1);
+                      }}
+                      style={styles.inlineNotice}
+                    />
+                  ) : (
+                    <ActivityIndicator color={jt.blue} />
+                  ))}
                 {teams?.map((tm) => {
                   const on = teamId === tm.id;
                   const short = t.squadMin - tm.players;
@@ -481,27 +606,41 @@ export function RegisterScreen() {
           )}
 
           <Label>PAYMENT SUMMARY</Label>
-          <View style={styles.card}>
-            {quote.lines.map((l) => (
-              <View key={l.label} style={styles.line}>
-                <T size={14} color={jt.mute}>
-                  {l.label}
+          {quoteFailed ? (
+            <Notice
+              tone="error"
+              text={tr('join.quoteError')}
+              action={tr('common.retry')}
+              onAction={() => setQuoteTry((n) => n + 1)}
+              style={styles.inlineNotice}
+            />
+          ) : !quote ? (
+            <View style={styles.card}>
+              <ActivityIndicator color={jt.blue} />
+            </View>
+          ) : (
+            <View style={styles.card}>
+              {quote.lines.map((l) => (
+                <View key={l.label} style={styles.line}>
+                  <T size={14} color={jt.mute}>
+                    {l.label}
+                  </T>
+                  <T size={14} w={700} color={jt.ink}>
+                    {inr(l.amount)}
+                  </T>
+                </View>
+              ))}
+              <View style={styles.divider} />
+              <View style={styles.line}>
+                <T size={16} w={900} color={jt.ink}>
+                  Total
                 </T>
-                <T size={14} w={700} color={jt.ink}>
-                  {inr(l.amount)}
+                <T size={20} w={900} color={jt.ink}>
+                  {inr(quote.total)}
                 </T>
               </View>
-            ))}
-            <View style={styles.divider} />
-            <View style={styles.line}>
-              <T size={16} w={900} color={jt.ink}>
-                Total
-              </T>
-              <T size={20} w={900} color={jt.ink}>
-                {inr(quote.total)}
-              </T>
             </View>
-          </View>
+          )}
 
           <View style={styles.agree}>
             <Pressable
@@ -543,22 +682,22 @@ export function RegisterScreen() {
               TOTAL
             </T>
             <T size={22} w={900} color={jt.ink}>
-              {inr(quote.total)}
+              {quote ? inr(quote.total) : '—'}
             </T>
           </View>
           <PressScale
             scale={0.97}
             onPress={pay}
-            disabled={!valid}
+            disabled={!valid || working}
             accessibilityRole="button"
-            accessibilityLabel={busy ? 'Processing' : valid ? `Pay ${inr(quote.total)}` : 'Pay and register'}
-            accessibilityState={{ busy }}
+            accessibilityLabel={working ? 'Processing' : valid && quote ? `Pay ${inr(quote.total)}` : 'Pay and register'}
+            accessibilityState={{ busy: working }}
             wrapStyle={styles.flex}
             style={styles.cta}
           >
-            {busy && <ActivityIndicator color={jt.lime} size="small" />}
+            {working && <ActivityIndicator color={jt.lime} size="small" />}
             <T size={15} w={900} color={jt.lime} em={0.06} numberOfLines={1}>
-              {busy ? 'PROCESSING…' : valid ? `PAY ${inr(quote.total)}` : 'PAY & REGISTER'}
+              {working ? 'PROCESSING…' : valid && quote ? `PAY ${inr(quote.total)}` : 'PAY & REGISTER'}
             </T>
           </PressScale>
         </View>
@@ -587,6 +726,7 @@ export function RegisterScreen() {
         </View>
       </BottomSheet>
       {testCheckout.sheet}
+      {resumer.sheet}
       <SkillSheet
         sport={sheet === 'level' && sport ? sport : null}
         onConfirm={(level: SkillLevel) => {
@@ -666,4 +806,5 @@ const styles = StyleSheet.create({
   fade: { position: 'absolute', left: 0, right: 0, top: -36 },
   cta: { height: 60, borderRadius: 30, backgroundColor: jt.deep, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   sheetBody: { gap: 10, paddingBottom: 8 },
+  inlineNotice: { marginHorizontal: 0 },
 });

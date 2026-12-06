@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/errors';
 import {
   haversineKm,
   isClosed,
@@ -20,6 +21,7 @@ import {
   type RegisterResult,
   type Registration,
   type UpcomingEntry,
+  type EntryMode,
 } from './tournaments.model';
 
 /** Join-a-tournament service, mock mode (EXPO_PUBLIC_USE_MOCKS=1): typed in-memory data with fake latency. */
@@ -170,6 +172,20 @@ const PARTNERS: Partner[] = [
 const REGISTRATIONS: Registration[] = [
   { registrationId: 'MM-SHO-0098', tournamentId: 'shuttle-hub-open', mode: 'singles', playerName: 'You', playersCount: 1, squadMin: 1, amount: 550, paid: true, status: 'confirmed' },
   { registrationId: 'MM-VHT-0112', tournamentId: 'vyttila-hub-t20', mode: 'team', teamName: 'InfoPark XI', playersCount: 6, squadMin: 11, amount: 5050, paid: true, status: 'squad-short' },
+  // A waitlist offer (the backend's offer_next): unpaid, 2-hour deadline, shows as "Payment pending — Pay now".
+  {
+    registrationId: 'MM-PTT-0131',
+    tournamentId: 'panampilly-tt',
+    mode: 'solo',
+    playerName: 'You',
+    playersCount: 1,
+    squadMin: 1,
+    amount: 400,
+    paid: false,
+    status: 'payment-pending',
+    holdExpiresAt: new Date(Date.now() + 2 * 3600000).toISOString(),
+    paymentOrder: { orderId: 'order_offer_demo', amount: 400 },
+  },
 ];
 const ago = (days: number) => iso(-days);
 const COMPLETED: CompletedEntry[] = [
@@ -261,9 +277,20 @@ export async function searchPartners(q: string): Promise<Partner[]> {
   return PARTNERS.filter((p) => p.name.toLowerCase().replace(/\s/g, '').includes(s));
 }
 
+/** The backend's mode rule (fees.check_mode): team → team, solo → solo, both → singles | doubles; else 422. */
+const MODES: Record<EntryMode, readonly string[]> = { team: ['team'], solo: ['solo'], both: ['singles', 'doubles'] };
+function checkMode(t: JoinTournament, mode: string) {
+  const allowed = MODES[t.entryMode];
+  if (!allowed.includes(mode)) {
+    const msg = `Choose how to enter: ${allowed.join(' or ')}.`;
+    throw new ApiError(422, 'VALIDATION_ERROR', msg, { mode: msg });
+  }
+}
+
 /** Mock of GET /tournaments/:id/quote?mode — fees are always decided by the server. */
 export async function getQuote(t: JoinTournament, mode: RegisterInput['mode']): Promise<Quote> {
   await wait(150);
+  checkMode(t, mode);
   const qty = mode === 'doubles' ? 2 : 1;
   const entry = t.fee * qty;
   const platform = 50;
@@ -291,6 +318,9 @@ export async function registerTournament(input: RegisterInput): Promise<Register
   const t = DB.find((x) => x.id === input.tournamentId);
   const forceTaken = (globalThis as { __mmSlotTaken?: boolean }).__mmSlotTaken;
   if (!t || spotsLeft(t) === 0 || forceTaken) throw new SlotTakenError();
+  checkMode(t, input.mode);
+  if (REGISTRATIONS.some((r) => r.tournamentId === t.id && r.status !== 'cancelled'))
+    throw new ApiError(409, 'CONFLICT', "You're already registered for this tournament.");
   const quote = await getQuote(t, input.mode);
   const registrationId = `MM-${code(t.name)}-${String(150 + REGISTRATIONS.length + 1).padStart(4, '0')}`;
   const team = input.teamId ? MY_TEAMS.find((m) => m.id === input.teamId) : undefined;
@@ -307,10 +337,13 @@ export async function registerTournament(input: RegisterInput): Promise<Register
     squadMin: input.mode === 'team' ? t.squadMin : 1,
     amount: quote.total,
     paid: false,
-    status: 'confirmed',
+    status: 'payment-pending',
+    holdExpiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
+    paymentOrder: { orderId: `order_${Date.now()}`, amount: quote.total },
   };
   REGISTRATIONS.push(registration);
-  return { registrationId, registration: { ...registration }, paymentOrder: { orderId: `order_${Date.now()}`, amount: quote.total } };
+  const { paymentOrder, ...shape } = registration;
+  return { registrationId, registration: shape, paymentOrder: paymentOrder! };
 }
 
 /**
@@ -332,6 +365,8 @@ export async function confirmPayment(registrationId: string, proof?: PaymentProo
   const r = REGISTRATIONS.find((x) => x.registrationId === registrationId);
   if (!r) throw new Error('Registration not found');
   r.paid = true;
+  r.holdExpiresAt = undefined;
+  r.paymentOrder = undefined;
   r.status = r.mode === 'doubles' ? 'partner-pending' : r.mode === 'team' && r.playersCount < r.squadMin ? 'squad-short' : 'confirmed';
   DB = DB.map((t) => (t.id === r.tournamentId ? { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) } : t));
   return r;
@@ -363,7 +398,7 @@ export async function scheduleReminders(t: JoinTournament): Promise<void> {
 export async function myUpcoming(from?: LatLng): Promise<UpcomingEntry[]> {
   await wait(250);
   const today = todayIso();
-  return REGISTRATIONS.filter((r) => r.paid)
+  return REGISTRATIONS.filter((r) => r.paid || r.status === 'payment-pending')
     .map((r) => {
       const t = DB.find((x) => x.id === r.tournamentId);
       return t && (t.endDate ?? t.startDate) >= today ? { ...r, tournament: { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 }, partnerInvite: false } : null;

@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { TileMap } from '@/components/map/TileMap';
 import { catalogById } from '@/data/sportsCatalog';
+import { useT } from '@/i18n';
 import { PressScale, T } from '@/screens/onboarding/kit';
 import { getTournament, isClosed, spotsLeft, type JoinTournamentItem } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
@@ -15,8 +16,10 @@ import { useSession } from '@/state/session';
 import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
-import { dateSpan, feeUnitLabel, inr, km, time12 } from './format';
+import { dateSpan, feeUnitLabel, holdDeadline, inr, km, time12 } from './format';
+import { LoadError } from './LoadError';
 import { select } from './parts';
+import { useResumePayment } from './useResumePayment';
 
 type MCI = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -59,15 +62,38 @@ export function TournamentDetailScreen() {
   const now = useNow();
   const [t, setT] = useState<JoinTournamentItem | null | undefined>(undefined);
   const [saved, setSaved] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const { t: tr } = useT();
+  const payment = useResumePayment();
+  const unpaid = mine?.status === 'payment-pending' && !mine.partnerInvite ? mine : undefined;
 
   useEffect(() => {
     let alive = true;
-    getTournament(id, j.centre).then((r) => alive && setT(r));
+    getTournament(id, j.centre)
+      .then((r) => {
+        if (!alive) return;
+        setT(r);
+        setLoadFailed(false);
+      })
+      .catch(() => {
+        if (alive) setLoadFailed(true);
+      });
     return () => {
       alive = false;
     };
-  }, [id, j.centre, j.version]);
+  }, [id, j.centre, j.version, attempt]);
 
+  if (t === undefined && loadFailed)
+    return (
+      <LoadError
+        text={tr('join.tournamentError')}
+        onRetry={() => {
+          setLoadFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
   if (t === undefined)
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
@@ -169,7 +195,7 @@ export function TournamentDetailScreen() {
                 {entryLabel(t)}
               </T>
             </View>
-            {mine && (
+            {mine && !unpaid && (
               <View style={[styles.tag, { backgroundColor: jt.lime }]}>
                 <T size={11} w={900} color={jt.ink} upper>
                   ✓ Registered
@@ -335,7 +361,35 @@ export function TournamentDetailScreen() {
           </Defs>
           <Rect width="100%" height={40} fill="url(#fade)" />
         </Svg>
-        {mine ? (
+        {unpaid ? (
+          <>
+            <View style={styles.shrink}>
+              <T size={10.5} w={800} em={0.14} color={jt.danger} numberOfLines={1}>
+                {tr('join.paymentPending').toUpperCase()}
+              </T>
+              <T size={13} w={700} color={jt.ink} numberOfLines={2}>
+                {holdDeadline(unpaid.holdExpiresAt) ? tr('join.payBy', { when: holdDeadline(unpaid.holdExpiresAt)! }) : (unpaid.teamName ?? user?.name ?? 'You')}
+              </T>
+            </View>
+            <PressScale
+              scale={0.97}
+              onPress={async () => {
+                const reg = await payment.resume({ ...unpaid, tournament: t });
+                if (reg) router.push({ pathname: '/registered/[id]', params: { id: reg.registrationId } });
+              }}
+              disabled={payment.busyId === unpaid.registrationId}
+              accessibilityRole="button"
+              accessibilityLabel={tr('join.payNowA11y', { name: t.name })}
+              accessibilityState={{ busy: payment.busyId === unpaid.registrationId }}
+              wrapStyle={styles.flex}
+              style={[styles.cta, styles.ctaDeep]}
+            >
+              <T size={16} w={900} color={jt.lime} em={0.06}>
+                {payment.busyId === unpaid.registrationId ? tr('join.paying') : tr('join.payNow')}
+              </T>
+            </PressScale>
+          </>
+        ) : mine ? (
           <>
             <View style={styles.shrink}>
               <T size={10.5} w={800} em={0.14} color={jt.mute}>
@@ -392,6 +446,7 @@ export function TournamentDetailScreen() {
           </>
         )}
       </View>
+      {payment.sheet}
     </View>
   );
 }

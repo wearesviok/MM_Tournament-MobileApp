@@ -38,7 +38,7 @@ import {
 type ApiListResult = Omit<ListResult, 'items'> & { items: ApiTournament[] };
 type ApiRegisterResult = { registrationId: string; registration: ApiRegistration | null; paymentOrder: PaymentOrder | null };
 
-/** Registrations this session created or confirmed, so the Registered screen does not need a round trip. */
+/** Registrations this session created, confirmed or read: the Registered screen's fallback when offline. */
 const known = new Map<string, Registration>();
 
 /** Forget per-player caches (own id, known registrations). Called on sign-out and when the session is lost. */
@@ -106,7 +106,7 @@ export async function registerTournament(input: RegisterInput): Promise<Register
   try {
     const r = await tournamentApi.post<ApiRegisterResult>('/registrations', body);
     const registration = r.registration ? registrationFromApi(r.registration) : null;
-    if (registration) known.set(r.registrationId, registration); // free entry or waitlist place
+    if (registration && registration.status !== 'payment-pending') known.set(r.registrationId, registration); // free entry or waitlist place
     return { registrationId: r.registrationId, registration, paymentOrder: r.paymentOrder ?? null };
   } catch (e) {
     if (isApiError(e, 'SLOT_TAKEN') && e.status === 409) throw new SlotTakenError();
@@ -123,7 +123,7 @@ export async function startPayment(order: PaymentOrder): Promise<PaymentOutcome>
 export async function confirmPayment(registrationId: string, proof?: PaymentProof): Promise<Registration> {
   const r = await tournamentApi.post<ApiRegistration>(`/registrations/${encodeURIComponent(registrationId)}/confirm`, proof);
   const reg = registrationFromApi(r);
-  if (!reg) throw new RegistrationNotConfirmedError(r.status);
+  if (!reg || reg.status === 'payment-pending') throw new RegistrationNotConfirmedError(r.status);
   known.set(registrationId, reg);
   return reg;
 }
@@ -144,10 +144,18 @@ export async function acceptPartnerInvite(registrationId: string): Promise<Regis
   return registrationFromApi(r);
 }
 
+/** The fresh upcoming list wins (promotion, cancellation); this session's cached copy is only an offline fallback. */
 export async function getRegistration(registrationId: string): Promise<Registration | null> {
-  const cached = known.get(registrationId);
-  if (cached) return cached;
-  return (await myUpcoming()).find((e) => e.registrationId === registrationId) ?? null;
+  try {
+    const found = (await myUpcoming()).find((e) => e.registrationId === registrationId) ?? null;
+    if (found) known.set(registrationId, found);
+    else known.delete(registrationId);
+    return found;
+  } catch (e) {
+    const cached = known.get(registrationId);
+    if (cached) return cached;
+    throw e;
+  }
 }
 
 /** TODO(notifications): schedule local reminders 24 h and 2 h before the report time (expo-notifications). */

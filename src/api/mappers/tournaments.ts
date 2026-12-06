@@ -46,7 +46,8 @@ export function listQuery(p: ListParams): Query {
 }
 
 export function tournamentItemFromApi(t: ApiTournament, from?: LatLng): JoinTournamentItem {
-  const distanceKm = typeof t.distanceKm === 'number' ? t.distanceKm : from ? haversineKm(from, t.venue) : 0;
+  const hasCoords = Number.isFinite(t.venue?.lat) && Number.isFinite(t.venue?.lng);
+  const distanceKm = typeof t.distanceKm === 'number' ? t.distanceKm : from && hasCoords ? haversineKm(from, t.venue) : 0;
   return {
     ...t,
     rules: t.rules ?? [],
@@ -56,9 +57,9 @@ export function tournamentItemFromApi(t: ApiTournament, from?: LatLng): JoinTour
   };
 }
 
-const PASS: readonly RegStatus[] = ['confirmed', 'squad-short', 'partner-pending', 'waitlisted', 'cancelled'];
+const PASS: readonly RegStatus[] = ['payment-pending', 'confirmed', 'squad-short', 'partner-pending', 'waitlisted', 'cancelled'];
 
-/** Backend status → app status. `rejected` shows as cancelled; `payment-pending` and unknowns are not shown (null). */
+/** Backend status → app status. `rejected` shows as cancelled; unknowns are not shown (null). */
 export function normaliseRegStatus(s: string): RegStatus | null {
   const v = s.trim().toLowerCase().replace(/_/g, '-');
   if (v === 'rejected') return 'cancelled';
@@ -70,7 +71,7 @@ export function registrationFromApi(r: ApiRegistration): Registration | null {
   return status ? { ...r, status } : null;
 }
 
-/** GET /me/registrations?status=upcoming → soonest first; unpaid holds and unknown statuses dropped. */
+/** GET /me/registrations?status=upcoming → soonest first; unknown statuses dropped. Unpaid holds stay (Pay now). */
 export function upcomingFromApi(list: ApiUpcoming[], from?: LatLng): UpcomingEntry[] {
   const out: UpcomingEntry[] = [];
   for (const row of list) {

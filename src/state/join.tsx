@@ -43,6 +43,11 @@ type JoinState = {
   setSub: (s: MySub) => void;
   /** Signed-in player's upcoming registrations (null while loading; [] for guests). */
   upcoming: UpcomingEntry[] | null;
+  /** The last upcoming fetch failed (show an error with Retry when `upcoming` is null). */
+  upcomingError: boolean;
+  /** Refetch the upcoming list (Retry). */
+  reloadUpcoming: () => void;
+  /** Tournaments with a firm or waitlisted entry (unpaid holds are not "registered"). */
   registeredIds: Set<string>;
   /** Optimistic add right after payment (before the refetch lands). */
   addUpcoming: (e: UpcomingEntry) => void;
@@ -67,6 +72,7 @@ export function JoinProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
   const [sub, setSub] = useState<MySub>('upcoming');
   const [mine, setMine] = useState<UpcomingEntry[] | null>(null);
+  const [mineError, setMineError] = useState(false);
   const asked = useRef(false);
 
   // Restore the last Range / Date choice.
@@ -88,12 +94,27 @@ export function JoinProvider({ children }: { children: ReactNode }) {
     if (isGuest) return;
     let alive = true;
     myUpcoming(gps ?? AREA_CENTRES[area])
-      .then((r) => alive && setMine(r))
-      .catch(() => {});
+      .then((r) => {
+        if (!alive) return;
+        setMine(r);
+        setMineError(false);
+      })
+      .catch(() => {
+        if (alive) setMineError(true);
+      });
     return () => {
       alive = false;
     };
   }, [isGuest, version, gps, area]);
+  // Signed out: forget the previous account's entries so the next account never sees them.
+  const [wasGuest, setWasGuest] = useState(isGuest);
+  if (wasGuest !== isGuest) {
+    setWasGuest(isGuest);
+    if (isGuest) {
+      setMine(null);
+      setMineError(false);
+    }
+  }
 
   const locate = useCallback(async () => {
     try {
@@ -124,7 +145,12 @@ export function JoinProvider({ children }: { children: ReactNode }) {
       sub,
       setSub,
       upcoming,
-      registeredIds: new Set((upcoming ?? []).map((u) => u.tournamentId)),
+      upcomingError: !isGuest && mineError,
+      reloadUpcoming: () => {
+        setMineError(false);
+        setVersion((v) => v + 1);
+      },
+      registeredIds: new Set((upcoming ?? []).filter((u) => u.status !== 'payment-pending').map((u) => u.tournamentId)),
       addUpcoming: (e) => setMine((cur) => [...(cur ?? []).filter((x) => x.registrationId !== e.registrationId), e].sort((a, b) => a.tournament.startDate.localeCompare(b.tournament.startDate))),
       centre,
       area,
@@ -161,7 +187,7 @@ export function JoinProvider({ children }: { children: ReactNode }) {
     };
     // persist reads the latest range/date via closure on each render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gps, area, locationStatus, rangeKm, datePreset, sport, q, filters, sort, version, locate, ensureLocation, setArea, sub, mine, isGuest]);
+  }, [gps, area, locationStatus, rangeKm, datePreset, sport, q, filters, sort, version, locate, ensureLocation, setArea, sub, mine, mineError, isGuest]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

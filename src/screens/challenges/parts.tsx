@@ -213,22 +213,7 @@ export function RowSkeleton({ horizontal, w = 260, h = 150 }: { horizontal?: boo
 }
 
 /** Inline error with retry / empty state with an action. */
-export function Notice({ text, action, onAction, tone = 'empty' }: { text: string; action?: string; onAction?: () => void; tone?: 'empty' | 'error' }) {
-  return (
-    <View style={styles.notice} accessibilityLiveRegion={tone === 'error' ? 'polite' : undefined}>
-      <T size={14.5} w={800} color={jt.ink} lh={20}>
-        {text}
-      </T>
-      {action && (
-        <Pressable onPress={onAction} accessibilityRole="button" style={[styles.noticeBtn, tone === 'error' ? styles.noticeBtnErr : null]}>
-          <T size={13.5} w={900} color={tone === 'error' ? jt.lime : jt.ink}>
-            {action}
-          </T>
-        </Pressable>
-      )}
-    </View>
-  );
-}
+export { Notice } from '@/components/ui/Notice';
 
 const DATES: { label: string; v?: DateRange }[] = [
   { label: 'Any date', v: undefined },
@@ -347,9 +332,6 @@ const styles = StyleSheet.create({
   actGhost: { backgroundColor: jt.cool },
   skelRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 20 },
   skelCol: { gap: 12, paddingHorizontal: 20 },
-  notice: { marginHorizontal: 20, backgroundColor: jt.white, borderRadius: 22, padding: 16, gap: 12, alignItems: 'flex-start' },
-  noticeBtn: { height: 42, borderRadius: 21, backgroundColor: jt.lime, paddingHorizontal: 16, justifyContent: 'center' },
-  noticeBtnErr: { backgroundColor: jt.deep },
   kicker: { marginTop: 4, marginBottom: 12 },
   sportWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   sportChip: { minHeight: 40, borderRadius: 20, backgroundColor: jt.cool, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },

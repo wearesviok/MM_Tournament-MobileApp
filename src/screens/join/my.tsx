@@ -3,10 +3,11 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { catalogById } from '@/data/sportsCatalog';
+import { useT } from '@/i18n';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import type { CompletedEntry, UpcomingEntry } from '@/services/tournaments';
 import { jt } from '@/theme';
-import { dayLabel, inr, km, parseDay, time12, toDay } from './format';
+import { dayLabel, holdDeadline, inr, km, parseDay, time12, toDay } from './format';
 import { regView } from './regView';
 
 /** "Today" / "Tomorrow" / "In 3 days" until a yyyy-mm-dd date. */
@@ -104,7 +105,7 @@ function StatusPill({ e, onInvite }: { e: UpcomingEntry; onInvite: () => void })
     );
   const label = regView(e).pill;
   const [style, color] =
-    e.status === 'partner-pending' || e.status === 'waitlisted'
+    e.status === 'partner-pending' || e.status === 'waitlisted' || e.status === 'payment-pending'
       ? [styles.stWait, jt.ink]
       : e.status === 'cancelled'
         ? [styles.stGrey, jt.mute]
@@ -127,6 +128,8 @@ export const UpcomingCard = memo(function UpcomingCard({
   onInvite,
   onAccept,
   accepting,
+  onPay,
+  paying,
 }: {
   e: UpcomingEntry;
   userName: string;
@@ -136,11 +139,17 @@ export const UpcomingCard = memo(function UpcomingCard({
   /** Accept a doubles partner invite (rows with `partnerInvite`). */
   onAccept?: (e: UpcomingEntry) => void;
   accepting?: boolean;
+  /** Pay for an unpaid hold or waitlist offer (rows with status `payment-pending`). */
+  onPay?: (e: UpcomingEntry) => void;
+  paying?: boolean;
 }) {
   const t = e.tournament;
   const sport = catalogById(t.sport);
   const isTeam = e.mode === 'team';
   const who = isTeam ? e.teamName : e.playerName === 'You' || !e.playerName ? userName : e.playerName;
+  const { t: tr } = useT();
+  const unpaid = e.status === 'payment-pending';
+  const deadline = unpaid ? holdDeadline(e.holdExpiresAt) : null;
   return (
     // Card = a tappable summary (→ detail) + a separate action row (no nested buttons).
     <View style={[styles.cardWrap, styles.card]}>
@@ -208,15 +217,35 @@ export const UpcomingCard = memo(function UpcomingCard({
           </Pressable>
         </View>
       )}
+      {unpaid && deadline && (
+        <T size={12.5} w={700} color={jt.danger} lh={17}>
+          {tr('join.payBy', { when: deadline })}
+        </T>
+      )}
       <View style={styles.bottom}>
         <View style={styles.shrink}>
           <StatusPill e={e} onInvite={() => onInvite(e)} />
         </View>
-        <Pressable onPress={() => onTicket(e)} accessibilityRole="button" accessibilityLabel={`View ticket for ${t.name}`} style={styles.ticketBtn}>
-          <T size={12.5} w={900} em={0.06} color={jt.lime}>
-            VIEW TICKET
-          </T>
-        </Pressable>
+        {unpaid && onPay ? (
+          <Pressable
+            onPress={() => onPay(e)}
+            disabled={paying}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !!paying, busy: !!paying }}
+            accessibilityLabel={tr('join.payNowA11y', { name: t.name })}
+            style={[styles.payBtn, paying && styles.dim]}
+          >
+            <T size={12.5} w={900} em={0.06} color={jt.ink}>
+              {paying ? tr('join.paying') : tr('join.payNow')}
+            </T>
+          </Pressable>
+        ) : (
+          <Pressable onPress={() => onTicket(e)} accessibilityRole="button" accessibilityLabel={`View ticket for ${t.name}`} style={styles.ticketBtn}>
+            <T size={12.5} w={900} em={0.06} color={jt.lime}>
+              VIEW TICKET
+            </T>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -353,6 +382,7 @@ const styles = StyleSheet.create({
   inviteRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: jt.cool },
   acceptBtn: { height: 36, borderRadius: 18, backgroundColor: jt.lime, paddingHorizontal: 16, justifyContent: 'center' },
   dim: { opacity: 0.5 },
+  payBtn: { height: 36, borderRadius: 18, backgroundColor: jt.lime, paddingHorizontal: 14, justifyContent: 'center' },
   ticketBtn: { height: 36, borderRadius: 18, backgroundColor: jt.deep, paddingHorizontal: 14, justifyContent: 'center' },
   stats: { flexDirection: 'row', backgroundColor: jt.blue, borderRadius: 24, paddingVertical: 16, marginHorizontal: 20, marginBottom: 14 },
   stat: { flex: 1, alignItems: 'center', gap: 2 },

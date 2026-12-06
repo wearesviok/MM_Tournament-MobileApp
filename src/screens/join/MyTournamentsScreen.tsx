@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Notice } from '@/components/ui/Notice';
+import { useT } from '@/i18n';
 import { T } from '@/screens/onboarding/kit';
 import { acceptPartnerInvite, myCompleted, type CompletedEntry, type UpcomingEntry } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
@@ -16,6 +18,7 @@ import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
 import { EmptyMy, ResultCard, StatsBar, SubTabs, UpcomingCard } from './my';
 import { ListSkeleton, select } from './parts';
+import { useResumePayment } from './useResumePayment';
 
 type Row = { k: 'u'; e: UpcomingEntry } | { k: 'c'; c: CompletedEntry };
 type Done = { items: CompletedEntry[]; hasMore: boolean; page: number; stats: { played: number; titles: number; podiums: number; won: number } };
@@ -32,8 +35,13 @@ export function MyTournamentsScreen() {
   const { requireAuth } = useLoginGate();
   const toast = useToast();
   const j = useJoin();
-  const { sub, setSub, upcoming } = j;
+  const { t: tr } = useT();
+  const { sub, setSub, upcoming, upcomingError, reloadUpcoming } = j;
+  const payment = useResumePayment();
   const [done, setDone] = useState<Done | null>(null);
+  const [doneError, setDoneError] = useState(false);
+  const [doneTry, setDoneTry] = useState(0);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [invite, setInvite] = useState<UpcomingEntry | null>(null);
   const [accepting, setAccepting] = useState<string | null>(null);
 
@@ -41,20 +49,42 @@ export function MyTournamentsScreen() {
     if (params.sub === 'upcoming' || params.sub === 'completed') setSub(params.sub);
   }, [params.sub, setSub]);
 
+  // Signed out: never show the previous account's results to the next one.
+  const [wasGuest, setWasGuest] = useState(isGuest);
+  if (wasGuest !== isGuest) {
+    setWasGuest(isGuest);
+    if (isGuest) {
+      setDone(null);
+      setDoneError(false);
+    }
+  }
   useEffect(() => {
     if (isGuest) return;
     let alive = true;
     myCompleted(0)
-      .then((r) => alive && setDone({ ...r, page: 0 }))
-      .catch(() => {});
+      .then((r) => {
+        if (!alive) return;
+        setDone({ ...r, page: 0 });
+        setDoneError(false);
+      })
+      .catch(() => {
+        if (alive) setDoneError(true);
+      });
     return () => {
       alive = false;
     };
-  }, [isGuest, j.version]);
+  }, [isGuest, j.version, doneTry]);
   const loadOlder = async () => {
-    if (!done?.hasMore) return;
-    const r = await myCompleted(done.page + 1);
-    setDone({ ...r, items: [...done.items, ...r.items], page: done.page + 1 });
+    if (!done?.hasMore || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const r = await myCompleted(done.page + 1);
+      setDone({ ...r, items: [...done.items, ...r.items], page: done.page + 1 });
+    } catch {
+      toast.show(tr('join.olderError'));
+    } finally {
+      setLoadingOlder(false);
+    }
   };
 
   const userName = user?.name ?? 'You';
@@ -76,6 +106,14 @@ export function MyTournamentsScreen() {
       }
     },
     [bump, toast],
+  );
+  const { resume } = payment;
+  const pay = useCallback(
+    async (e: UpcomingEntry) => {
+      const reg = await resume(e);
+      if (reg) router.push({ pathname: '/registered/[id]', params: { id: reg.registrationId } });
+    },
+    [resume],
   );
   const findOne = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/tournaments'));
 
@@ -105,12 +143,29 @@ export function MyTournamentsScreen() {
           <EmptyMy text="Sign in to see your tournaments, tickets and results." cta="Sign in" onCta={() => requireAuth('account')} />
         ) : sub === 'upcoming' ? (
           upcoming === null ? (
-            <ListSkeleton />
+            upcomingError ? (
+              <Notice tone="error" text={tr('join.myError')} action={tr('common.retry')} onAction={reloadUpcoming} style={styles.notice} />
+            ) : (
+              <ListSkeleton />
+            )
           ) : upcoming.length === 0 ? (
             <EmptyMy text="No upcoming tournaments yet." cta="Find a tournament" onCta={findOne} />
           ) : null
         ) : done === null ? (
-          <ListSkeleton />
+          doneError ? (
+            <Notice
+              tone="error"
+              text={tr('join.myError')}
+              action={tr('common.retry')}
+              onAction={() => {
+                setDoneError(false);
+                setDoneTry((n) => n + 1);
+              }}
+              style={styles.notice}
+            />
+          ) : (
+            <ListSkeleton />
+          )
         ) : done.items.length === 0 ? (
           <EmptyMy text="Your results will show here after your first tournament." />
         ) : (
@@ -136,6 +191,8 @@ export function MyTournamentsScreen() {
               onInvite={setInvite}
               onAccept={accept}
               accepting={accepting === r.e.registrationId}
+              onPay={pay}
+              paying={payment.busyId === r.e.registrationId}
             />
           ) : (
             <ResultCard c={r.c} userName={userName} onPress={result} />
@@ -149,6 +206,7 @@ export function MyTournamentsScreen() {
         style={styles.list}
       />
 
+      {payment.sheet}
       <BottomSheet visible={!!invite} onClose={() => setInvite(null)} title="Invite players">
         {invite && (
           <View style={styles.inviteBody}>
@@ -197,6 +255,7 @@ const styles = StyleSheet.create({
   back: { width: 42, height: 42, borderRadius: 21, backgroundColor: jt.white14, alignItems: 'center', justifyContent: 'center' },
   title: { marginTop: 16 },
   sheet: { backgroundColor: jt.cool, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -28, paddingBottom: 4 },
+  notice: { marginTop: 16 },
   inviteBody: { gap: 16, paddingBottom: 8 },
   inviteRow: { flexDirection: 'row', gap: 10 },
   inviteBtn: { flex: 1, height: 48, borderRadius: 24, backgroundColor: jt.cool, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },

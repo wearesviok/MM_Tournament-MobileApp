@@ -71,7 +71,8 @@ export type Quote = { lines: { label: string; amount: number }[]; total: number 
 /** Server payment order. `amount` is in rupees. The mock leaves `provider` unset. */
 export type PaymentOrder = { orderId: string; amount: number; provider?: 'test' | 'razorpay' };
 export type RegisterInput = { tournamentId: string; mode: 'team' | 'solo' | 'singles' | 'doubles'; teamId?: string; partnerId?: string };
-export type RegStatus = 'confirmed' | 'squad-short' | 'partner-pending' | 'waitlisted' | 'cancelled';
+/** `payment-pending`: an unpaid hold (a checkout that didn't finish, or a waitlist offer) the player can still pay. */
+export type RegStatus = 'payment-pending' | 'confirmed' | 'squad-short' | 'partner-pending' | 'waitlisted' | 'cancelled';
 export type Registration = {
   registrationId: string;
   tournamentId: string;
@@ -85,6 +86,10 @@ export type Registration = {
   paid: boolean;
   status: RegStatus;
   refund?: number;
+  /** payment-pending only: when the hold (or waitlist offer) lapses, ISO datetime. */
+  holdExpiresAt?: string | null;
+  /** payment-pending only: the open order to pay. Missing while the server is still creating it. */
+  paymentOrder?: PaymentOrder | null;
 };
 /** Final placing: 1–3 = podium; otherwise the round reached. */
 export type RegResult = { place: 1 | 2 | 3 | null; label: string; short: string; summary: string; prizeWon: number };

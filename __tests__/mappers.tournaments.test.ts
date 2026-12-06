@@ -21,15 +21,23 @@ describe('tournament mappers', () => {
   it('normaliseRegStatus', () => {
     expect(normaliseRegStatus('squad_short')).toBe('squad-short');
     expect(normaliseRegStatus('rejected')).toBe('cancelled');
-    expect(normaliseRegStatus('payment_pending')).toBeNull();
+    expect(normaliseRegStatus('payment_pending')).toBe('payment-pending');
     expect(normaliseRegStatus('weird')).toBeNull();
   });
 
-  it('upcomingFromApi drops unpaid holds and orders by start', () => {
-    const out = upcomingFromApi([row('late', 'confirmed', '2026-12-30'), row('hold', 'payment_pending', '2026-12-10'), row('early', 'waitlisted', '2026-12-15')]);
-    expect(out.map((e) => e.registrationId)).toEqual(['early', 'late']);
-    expect(out[0]!.status).toBe('waitlisted');
-    expect(out[0]!.partnerInvite).toBe(false);
+  it('upcomingFromApi keeps unpaid holds (with order + deadline), drops unknowns, orders by start', () => {
+    const order = { orderId: 'o1', amount: 350, provider: 'test' as const };
+    const out = upcomingFromApi([
+      row('late', 'confirmed', '2026-12-30'),
+      row('hold', 'payment_pending', '2026-12-10', { paid: false, holdExpiresAt: '2026-12-08T10:00:00Z', paymentOrder: order }),
+      row('odd', 'weird', '2026-12-11'),
+      row('early', 'waitlisted', '2026-12-15'),
+    ]);
+    expect(out.map((e) => e.registrationId)).toEqual(['hold', 'early', 'late']);
+    expect(out[0]!.status).toBe('payment-pending');
+    expect(out[0]!.holdExpiresAt).toBe('2026-12-08T10:00:00Z');
+    expect(out[0]!.paymentOrder).toEqual(order);
+    expect(out[1]!.partnerInvite).toBe(false);
   });
 
   it('upcomingFromApi keeps partnerInvite on a partner_pending row', () => {
@@ -37,6 +45,11 @@ describe('tournament mappers', () => {
     expect(out).toHaveLength(1);
     expect(out[0]!.status).toBe('partner-pending');
     expect(out[0]!.partnerInvite).toBe(true);
+  });
+
+  it('tournamentItemFromApi: no server distance and no venue coordinates is 0, not thousands of km', () => {
+    const t = tournamentItemFromApi(tournament({ venue: { name: 'Hall', area: 'Kakkanad', lat: null as unknown as number, lng: null as unknown as number } }), { lat: 10, lng: 76.3 });
+    expect(t.distanceKm).toBe(0);
   });
 
   it('tournamentItemFromApi computes the haversine when the server sends no distance', () => {
