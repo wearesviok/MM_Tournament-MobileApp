@@ -37,8 +37,8 @@ import {
 type ApiListResult = Omit<ListResult, 'items'> & { items: ApiTournament[] };
 type ApiRegisterResult = { registrationId: string; registration: ApiRegistration | null; paymentOrder: PaymentOrder | null };
 
-/** Registrations this session confirmed, so the Registered screen does not need a round trip. */
-const confirmed = new Map<string, Registration>();
+/** Registrations this session created or confirmed, so the Registered screen does not need a round trip. */
+const known = new Map<string, Registration>();
 
 export async function listTournaments(p: ListParams): Promise<ListResult> {
   const r = await tournamentApi.get<ApiListResult>('/tournaments', { query: listQuery(p) });
@@ -98,11 +98,9 @@ export async function registerTournament(input: RegisterInput): Promise<Register
   if (input.partnerId) body.partnerId = input.partnerId;
   try {
     const r = await tournamentApi.post<ApiRegisterResult>('/registrations', body);
-    return {
-      registrationId: r.registrationId,
-      registration: r.registration ? registrationFromApi(r.registration) : null,
-      paymentOrder: r.paymentOrder ?? null,
-    };
+    const registration = r.registration ? registrationFromApi(r.registration) : null;
+    if (registration) known.set(r.registrationId, registration); // free entry or waitlist place
+    return { registrationId: r.registrationId, registration, paymentOrder: r.paymentOrder ?? null };
   } catch (e) {
     if (isApiError(e, 'SLOT_TAKEN') && e.status === 409) throw new SlotTakenError();
     throw e;
@@ -119,13 +117,14 @@ export async function confirmPayment(registrationId: string, proof?: PaymentProo
   const r = await tournamentApi.post<ApiRegistration>(`/registrations/${encodeURIComponent(registrationId)}/confirm`, proof);
   const reg = registrationFromApi(r);
   if (!reg) throw new Error(`Registration ${registrationId} is not confirmed (status ${r.status})`);
-  confirmed.set(registrationId, reg);
+  known.set(registrationId, reg);
   return reg;
 }
 
 /** Give back an unpaid hold (checkout cancelled or failed). Best effort: the server also expires holds. */
 export async function releaseRegistration(registrationId: string): Promise<void> {
   try {
+    known.delete(registrationId);
     await tournamentApi.post(`/registrations/${encodeURIComponent(registrationId)}/cancel`);
   } catch {
     /* ignore */
@@ -139,7 +138,7 @@ export async function acceptPartnerInvite(registrationId: string): Promise<Regis
 }
 
 export async function getRegistration(registrationId: string): Promise<Registration | null> {
-  const cached = confirmed.get(registrationId);
+  const cached = known.get(registrationId);
   if (cached) return cached;
   return (await myUpcoming()).find((e) => e.registrationId === registrationId) ?? null;
 }

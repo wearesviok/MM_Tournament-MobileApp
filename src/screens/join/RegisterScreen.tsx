@@ -19,11 +19,12 @@ import {
   getQuote,
   getTournament,
   registerTournament,
+  releaseRegistration,
   scheduleReminders,
   searchPartners,
-  SlotTakenError,
   startPayment,
   type JoinTournamentItem,
+  type PaymentOrder,
   type MyTeam,
   type Partner,
   type Quote,
@@ -33,8 +34,10 @@ import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { fontFamily, jt } from '@/theme';
+import { runCheckout } from './checkout';
 import { dateSpan, dayLabel, inr } from './format';
 import { select } from './parts';
+import { useTestCheckout } from './TestCheckoutSheet';
 
 type Mode = RegisterInput['mode'];
 type MCI = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -86,6 +89,7 @@ export function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const j = useJoin();
   const toast = useToast();
+  const testCheckout = useTestCheckout();
   const { user, updateSkills } = useSession();
   const [t, setT] = useState<JoinTournamentItem | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -174,31 +178,41 @@ export function RegisterScreen() {
     try {
       let tid = pickedTeam?.id;
       if (isTeam && teamId === NEW) tid = (await ensureNewTeam()).id;
-      const { registrationId, paymentOrder } = await registerTournament({ tournamentId: t.id, mode, teamId: tid, partnerId: partner?.id });
-      if (!paymentOrder) {
-        j.bump();
-        router.replace({ pathname: '/registered/[id]', params: { id: registrationId } });
-        return;
-      }
-      const outcome = await startPayment(paymentOrder);
-      if (outcome === 'cancelled') return; // stay, no error
-      if (outcome === 'failed') {
+      const res = await runCheckout(
+        { tournamentId: t.id, mode, teamId: tid, partnerId: partner?.id },
+        {
+          register: registerTournament,
+          // The backend's test gateway gets an in-app sheet; anything else goes to the provider checkout.
+          pay: (order: PaymentOrder) => (order.provider === 'test' ? testCheckout.open(order) : startPayment(order)),
+          confirm: confirmPayment,
+          release: releaseRegistration,
+        },
+      );
+      if (res.kind === 'cancelled') return; // stay, no error
+      if (res.kind === 'failed') {
         toast.show("Payment failed. You weren't charged.");
         return;
       }
-      const reg = await confirmPayment(registrationId);
-      // Optimistic: badge, list card, detail bar and slots update straight away; the refetch confirms.
-      j.addUpcoming({ ...reg, tournament: { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) }, partnerInvite: false });
-      j.bump();
-      scheduleReminders(t).catch(() => {});
-      router.replace({ pathname: '/registered/[id]', params: { id: registrationId } });
-    } catch (e) {
-      if (e instanceof SlotTakenError) {
+      if (res.kind === 'slot-taken') {
         toast.show('Sorry, this filled up');
         j.bump();
         if (router.canGoBack()) router.back();
         else router.replace({ pathname: '/tournament/[id]', params: { id: t.id } });
-      } else toast.show('Something went wrong. Please try again.');
+        return;
+      }
+      if (res.kind === 'waitlisted') {
+        j.bump();
+        router.replace({ pathname: '/registered/[id]', params: { id: res.registrationId } });
+        return;
+      }
+      const reg = res.registration;
+      // Optimistic: badge, list card, detail bar and slots update straight away; the refetch confirms.
+      j.addUpcoming({ ...reg, tournament: { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) }, partnerInvite: false });
+      j.bump();
+      scheduleReminders(t).catch(() => {});
+      router.replace({ pathname: '/registered/[id]', params: { id: reg.registrationId } });
+    } catch {
+      toast.show('Something went wrong. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -566,6 +580,7 @@ export function RegisterScreen() {
           </T>
         </View>
       </BottomSheet>
+      {testCheckout.sheet}
       <SkillSheet
         sport={sheet === 'level' && sport ? sport : null}
         onConfirm={(level: SkillLevel) => {
