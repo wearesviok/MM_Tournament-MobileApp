@@ -8,6 +8,7 @@ import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { dayLabel, time12, toDay } from '@/screens/join/format';
 import { ChoiceChips } from '@/screens/join/parts';
 import { PressScale, T } from '@/screens/onboarding/kit';
+import { OfflineError } from '@/data/DataService';
 import { createChallenge, getChallenge, getExploreTeam, myTeams, VENUES, type Challenge, type Side } from '@/services/challenges';
 import type { MyTeam } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
@@ -73,7 +74,9 @@ export function NewChallengeScreen() {
         setFormat(FORMATS[t.sport]?.[0] ?? 'Friendly');
         setLevel(t.level);
       }
-    })().catch(() => toast.show("Couldn't load that team. Pick an opponent to continue."));
+    })().catch(() =>
+      toast.show(rematchOf ? "Couldn't load the rematch. Set up the challenge to continue." : "Couldn't load that team. Pick an opponent to continue."),
+    );
   }, [rematchOf, teamId, toast]);
   useEffect(() => {
     myTeams(sport).then((m) => {
@@ -97,8 +100,8 @@ export function NewChallengeScreen() {
       j.bump();
       toast.show(`Challenge sent to ${opponent.name}`);
       router.back();
-    } catch {
-      toast.show('Could not send. Please try again.');
+    } catch (e) {
+      toast.show(e instanceof OfflineError ? 'No internet — try again' : 'Could not send. Please try again.');
     } finally {
       setBusy(false);
     }

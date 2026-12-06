@@ -6,6 +6,7 @@ import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isApiError } from '@/api/errors';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { OfflineError } from '@/data/DataService';
 import { ChoiceChips, select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
 import {
@@ -46,12 +47,15 @@ export function MyChallengesScreen() {
     async (c: Challenge, call: () => Promise<unknown>, done: string) => {
       setBusyId(c.id);
       try {
-        await call();
-        toast.show(done);
+        // null = it worked, but the challenge moved to a state this list doesn't show: just refetch.
+        const out = await call();
+        toast.show(out === null ? 'Challenge updated' : done);
         bump();
         return true;
       } catch (e) {
-        toast.show(isApiError(e) ? e.message : 'Something went wrong. Please try again.');
+        toast.show(
+          e instanceof OfflineError ? 'No internet — try again' : isApiError(e) ? e.message : 'Something went wrong. Please try again.',
+        );
         return false;
       } finally {
         setBusyId(null);

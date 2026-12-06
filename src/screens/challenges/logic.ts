@@ -1,3 +1,4 @@
+import { USE_MOCKS } from '@/api/config';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import type { Challenge, ChallengeStatus, OpponentState, RankedTeam } from '@/services/challenges';
 
@@ -65,10 +66,14 @@ export function rematchState(c: Challenge, all: Challenge[], opponents: Record<s
 /** The player's own sides (their teams + themselves). Phase 2: from the session. */
 export const MY_SIDE_IDS = new Set(['me', 'team-strikers', 'team-vyttila-fc', 'team-infopark-xi']);
 
-/** The other side of one of my challenges. The server's `mySide` wins; mock data falls back to MY_SIDE_IDS. */
+/**
+ * The other side of one of my challenges. The server's `mySide` wins. Without it, mock data uses
+ * MY_SIDE_IDS; API data (where those ids mean nothing) treats the challenger as me only when it's mine.
+ */
 export function opponentOf(c: Challenge) {
   if (c.mySide) return c.mySide === 'challenger' ? c.opponent : c.challenger;
-  return MY_SIDE_IDS.has(c.challenger.id) ? c.opponent : c.challenger;
+  if (USE_MOCKS) return MY_SIDE_IDS.has(c.challenger.id) ? c.opponent : c.challenger;
+  return c.mine ? c.opponent : c.challenger;
 }
 
 export type ChallengeAction = 'respond' | 'report' | 'awaiting' | 'disputed';

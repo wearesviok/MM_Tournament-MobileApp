@@ -1,4 +1,6 @@
 /// <reference types="jest" />
+// These suites cover mock-mode data (no `mySide`), where MY_SIDE_IDS decides my side.
+jest.mock('@/api/config', () => ({ USE_MOCKS: true }));
 import { challengeActions, filterChallenges, isSearching, opponentOf, queryFromParams, rankTeams, rematchState } from '@/screens/challenges/logic';
 import type { Challenge, OpponentState, RankedTeam, Side } from '@/services/challenges';
 

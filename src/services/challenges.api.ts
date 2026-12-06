@@ -7,11 +7,17 @@ import { haversineKm, type LatLng, type MyTeam } from './tournaments.model';
 
 const byDate = (a: Challenge, b: Challenge) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
 
-function mapped(c: ApiChallenge): Challenge {
+/** Rows from /me/challenges are the caller's own, whatever the payload says. */
+const mineFromApi = (list: ApiChallenge[]): Challenge[] => challengesFromApi(list).map((c) => ({ ...c, mine: true }));
+
+/**
+ * A successful write. Null when the challenge now has a status the app doesn't show (e.g. declined):
+ * the caller refetches its lists instead of treating that as an error.
+ */
+const mapped = (c: ApiChallenge): Challenge | null => {
   const out = challengeFromApi(c);
-  if (!out) throw new Error(`Challenge ${c.id} is ${c.status}`);
-  return out;
-}
+  return out ? { ...out, mine: true } : null;
+};
 
 /** Open challenges plus all of mine (GET /me/challenges with no status returns every one), de-duplicated by id. */
 export async function listChallenges(): Promise<Challenge[]> {
@@ -20,7 +26,7 @@ export async function listChallenges(): Promise<Challenge[]> {
     tournamentApi.get<ApiChallenge[]>('/me/challenges'),
   ]);
   const seen = new Map<string, Challenge>();
-  for (const c of challengesFromApi([...open, ...mine])) seen.set(c.id, c);
+  for (const c of [...challengesFromApi(open), ...mineFromApi(mine)]) seen.set(c.id, c);
   return [...seen.values()];
 }
 
@@ -29,13 +35,13 @@ export async function myHistory(limit?: number): Promise<Challenge[]> {
   const list = limit
     ? await tournamentApi.get<ApiChallenge[]>('/me/challenges/recent', { query: { limit } })
     : await tournamentApi.get<ApiChallenge[]>('/me/challenges', { query: { status: 'completed' } });
-  return challengesFromApi(list).sort((a, b) => byDate(b, a));
+  return mineFromApi(list).sort((a, b) => byDate(b, a));
 }
 
 /** Active: pending, upcoming and disputed (shown as upcoming), soonest first. */
 export async function myActive(): Promise<Challenge[]> {
   const list = await tournamentApi.get<ApiChallenge[]>('/me/challenges', { query: { status: 'active' } });
-  return challengesFromApi(list).sort(byDate);
+  return mineFromApi(list).sort(byDate);
 }
 
 /** Blocking is out of scope for the API: every opponent counts as existing and not blocking. */
@@ -54,7 +60,7 @@ export async function myTeams(sport?: string): Promise<MyTeam[]> {
   return tournamentApi.get<MyTeam[]>('/me/teams', { query: { sport } });
 }
 
-export async function createChallenge(input: NewChallenge): Promise<Challenge> {
+export async function createChallenge(input: NewChallenge): Promise<Challenge | null> {
   const body = {
     sport: input.sport,
     format: input.format,
@@ -74,7 +80,7 @@ export async function getChallenge(id: string): Promise<Challenge | null> {
   return (await listChallenges()).find((c) => c.id === id) ?? null;
 }
 
-export async function acceptChallenge(id: string): Promise<Challenge> {
+export async function acceptChallenge(id: string): Promise<Challenge | null> {
   return mapped(await tournamentApi.post<ApiChallenge>(`/challenges/${encodeURIComponent(id)}/accept`));
 }
 
@@ -82,7 +88,7 @@ export async function declineChallenge(id: string): Promise<void> {
   await tournamentApi.post(`/challenges/${encodeURIComponent(id)}/decline`);
 }
 
-export async function reportResult(id: string, r: { outcome: 'win' | 'loss' | 'draw'; score?: string }): Promise<Challenge> {
+export async function reportResult(id: string, r: { outcome: 'win' | 'loss' | 'draw'; score?: string }): Promise<Challenge | null> {
   const body = r.score?.trim() ? { outcome: r.outcome, score: r.score.trim() } : { outcome: r.outcome };
   return mapped(await tournamentApi.post<ApiChallenge>(`/challenges/${encodeURIComponent(id)}/result`, body));
 }

@@ -17,9 +17,10 @@ export const myActive = (): Promise<Challenge[]> => impl.myActive();
 export const opponentStates = (): Promise<Record<string, OpponentState>> => impl.opponentStates();
 export const teamDirectory = (centre?: LatLng): Promise<RankedTeam[]> => impl.teamDirectory(centre);
 export const myTeams = (sport?: string): Promise<MyTeam[]> => impl.myTeams(sport);
-export const createChallenge = (input: NewChallenge): Promise<Challenge> => impl.createChallenge(input);
+/** Writes resolve null when the result has a status the app doesn't show; refetch the lists then. */
+export const createChallenge = (input: NewChallenge): Promise<Challenge | null> => impl.createChallenge(input);
 export const getChallenge = (id: string): Promise<Challenge | null> => impl.getChallenge(id);
-export const acceptChallenge = (id: string): Promise<Challenge> => impl.acceptChallenge(id);
+export const acceptChallenge = (id: string): Promise<Challenge | null> => impl.acceptChallenge(id);
 export const declineChallenge = (id: string): Promise<void> => impl.declineChallenge(id);
-export const reportResult = (id: string, r: ResultReport): Promise<Challenge> => impl.reportResult(id, r);
+export const reportResult = (id: string, r: ResultReport): Promise<Challenge | null> => impl.reportResult(id, r);
 export const getExploreTeam = (id: string, centre?: LatLng): Promise<RankedTeam | null> => impl.getExploreTeam(id, centre);
