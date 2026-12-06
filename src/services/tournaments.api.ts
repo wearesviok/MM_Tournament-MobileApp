@@ -68,8 +68,8 @@ export async function getMyTeams(sport: string): Promise<MyTeam[]> {
   return tournamentApi.get<MyTeam[]>('/me/teams', { query: { sport } });
 }
 
-export async function createTeam(input: { name: string; sport: string }): Promise<MyTeam & { inviteLink: string }> {
-  return tournamentApi.post<MyTeam & { inviteLink: string }>('/teams', { name: input.name, sport: input.sport });
+export async function createTeam(input: { name: string; sport: string; area?: string }): Promise<MyTeam & { inviteLink: string }> {
+  return tournamentApi.post<MyTeam & { inviteLink: string }>('/teams', { name: input.name, sport: input.sport, area: input.area });
 }
 
 let myId: string | null = null;

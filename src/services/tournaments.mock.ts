@@ -245,7 +245,7 @@ export async function getMyTeams(sport: string): Promise<MyTeam[]> {
 }
 
 /** Mock of POST /teams → the captain is the only player until invites are accepted. */
-export async function createTeam(input: { name: string; sport: string }): Promise<MyTeam & { inviteLink: string }> {
+export async function createTeam(input: { name: string; sport: string; area?: string }): Promise<MyTeam & { inviteLink: string }> {
   await wait(300);
   const initials = input.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'MT';
   const team: MyTeam = { id: `team-${Date.now()}`, name: input.name.trim(), initials, color: '#071B49', sport: input.sport, players: 1 };

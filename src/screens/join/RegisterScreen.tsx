@@ -92,7 +92,7 @@ export function RegisterScreen() {
   const j = useJoin();
   const toast = useToast();
   const testCheckout = useTestCheckout();
-  const { user, updateSkills } = useSession();
+  const { user, updateSkills, area } = useSession();
   const [t, setT] = useState<JoinTournamentItem | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [teams, setTeams] = useState<MyTeam[] | null>(null);
@@ -155,7 +155,7 @@ export function RegisterScreen() {
 
   const ensureNewTeam = async () => {
     if (newTeam && newTeam.name === newName.trim()) return newTeam;
-    const created = await createTeam({ name: newName.trim(), sport: t.sport });
+    const created = await createTeam({ name: newName.trim(), sport: t.sport, area });
     setNewTeam(created);
     return created;
   };

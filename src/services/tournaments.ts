@@ -28,7 +28,7 @@ const impl = USE_MOCKS ? mock : api;
 export const listTournaments = (p: ListParams): Promise<ListResult> => impl.listTournaments(p);
 export const getTournament = (id: string, from?: LatLng): Promise<JoinTournamentItem | null> => impl.getTournament(id, from);
 export const getMyTeams = (sport: string): Promise<MyTeam[]> => impl.getMyTeams(sport);
-export const createTeam = (input: { name: string; sport: string }): Promise<MyTeam & { inviteLink: string }> => impl.createTeam(input);
+export const createTeam = (input: { name: string; sport: string; area?: string }): Promise<MyTeam & { inviteLink: string }> => impl.createTeam(input);
 export const searchPartners = (q: string): Promise<Partner[]> => impl.searchPartners(q);
 export const getQuote = (t: JoinTournament, mode: RegisterInput['mode']): Promise<Quote> => impl.getQuote(t, mode);
 export const registerTournament = (input: RegisterInput): Promise<RegisterResult> => impl.registerTournament(input);
