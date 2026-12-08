@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurView } from 'expo-blur';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ClubArt } from '@/components/home/ClubArt';
@@ -21,7 +20,7 @@ const AVATAR_FG = ['onBlue', 'blue', 'blue'] as const;
 
 /**
  * Club / community card (owner reference, Dec 2026): minimal white card ·
- * navy-tinted sports photo with a frosted-lime sport badge · name · pin +
+ * navy-tinted sports photo with a round lime sport badge · name · pin +
  * sport · area · member avatars · divider · glassy next-session pill with a
  * lime "spots left" chip · lime "Join group" pill (people icon + arrow), or
  * an outlined "View group" for members / restricted groups. Joining is
@@ -52,13 +51,16 @@ export const ClubCard = memo(function ClubCard({ group: g, width, onOpen, onJoin
           ) : (
             <ClubArt sport={g.sport} width={artW} height={ART_H} />
           )}
-          {/* Frosted lime badge: the card's one glass element, sitting on the photo. */}
+          {/* Sport badge: round lime circle with the navy icon, name in a small lime pill under it. */}
           <View style={styles.badge}>
-            <BlurView intensity={24} tint="light" style={StyleSheet.absoluteFill} />
-            <SportIcon sport={g.sport} size={24} color="blue" />
-            <Text variant="v2SmallBold" color="blue" numberOfLines={1} style={styles.badgeText} maxFontSizeMultiplier={1}>
-              {sportName}
-            </Text>
+            <View style={styles.badgeCircle}>
+              <SportIcon sport={g.sport} size={24} color="blue" />
+            </View>
+            <View style={styles.badgeLabel}>
+              <Text variant="v2SmallBold" color="blue" numberOfLines={1} style={styles.badgeText} maxFontSizeMultiplier={1}>
+                {sportName}
+              </Text>
+            </View>
           </View>
         </View>
         <Text variant="liveTitle" color="ink" numberOfLines={2} style={styles.name} maxFontSizeMultiplier={MAXF}>
@@ -148,21 +150,19 @@ const styles = StyleSheet.create({
   },
   main: { gap: 0 },
   art: { height: ART_H, borderRadius: 18, backgroundColor: colors.blue, overflow: 'hidden' },
-  badge: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    minWidth: 64,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 14,
-    overflow: 'hidden',
+  badge: { position: 'absolute', top: 12, left: 12, alignItems: 'center', gap: 4 },
+  badgeCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
-    gap: 2,
-    backgroundColor: colors.glassLime,
+    justifyContent: 'center',
+    backgroundColor: colors.lime,
     borderWidth: 1,
     borderColor: colors.glassBorder,
+    boxShadow: `0px 4px 10px ${colors.blueFaint}`,
   },
+  badgeLabel: { height: 20, borderRadius: 10, paddingHorizontal: 8, justifyContent: 'center', backgroundColor: colors.lime },
   badgeText: { fontSize: 12, lineHeight: 15 },
   name: { marginTop: 12, fontSize: 20, lineHeight: 25 },
   where: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
