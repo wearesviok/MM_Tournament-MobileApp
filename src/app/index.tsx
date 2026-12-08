@@ -13,17 +13,20 @@ const hideNative = () => NativeSplash.hideAsync().catch(() => {});
 const replay = __DEV__ && Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('onboarding');
 
 /**
- * Route "/": players who finished onboarding go straight to Home. Everyone
- * else gets the swipe-up splash, which opens into the onboarding flow.
+ * Route "/" (app launch): signed-in players go straight to Home. Guests (and
+ * anyone not signed in) get the swipe-up splash + onboarding on every launch,
+ * even if they finished onboarding as a guest before (owner decision, Dec 2026).
  */
 export default function SplashRoute() {
   const fontsSettled = useFontsSettled();
-  const { hydrated, hasOnboarded, resetOnboarding } = useSession();
+  const { hydrated, hasOnboarded: onboarded, mode, resetOnboarding } = useSession();
+  // Only a registered (signed-in) session skips the splash; guests always see it.
+  const hasOnboarded = onboarded && mode === 'registered';
   const ready = fontsSettled && hydrated;
 
   useEffect(() => {
-    if (replay && hydrated && hasOnboarded) resetOnboarding();
-  }, [hydrated, hasOnboarded, resetOnboarding]);
+    if (replay && hydrated && onboarded) resetOnboarding();
+  }, [hydrated, onboarded, resetOnboarding]);
 
   useEffect(() => {
     if (ready && hasOnboarded) hideNative();
@@ -33,7 +36,7 @@ export default function SplashRoute() {
 
   // Same blue as the native splash while fonts / storage load.
   if (!ready) return <View style={styles.hold} />;
-  if (hasOnboarded && replay) return <View style={styles.hold} />; // resetting, splash next
+  if (onboarded && replay) return <View style={styles.hold} />; // resetting, splash next
   if (hasOnboarded) return <Redirect href="/(tabs)" />;
   return <PillSplash onOpen={onOpen} onLayout={hideNative} />;
 }
