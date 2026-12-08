@@ -24,16 +24,17 @@ export const TABS: Record<string, { label: TKey; icon: IconKind }> = {
 const PASSPORT = 'passport';
 
 /** Height of the pill and the Passport circle. */
-export const DOCK_HEIGHT = 56;
+export const DOCK_HEIGHT = 64;
 const GAP = 10; // pill ↔ circle
-const PILL_PAD = 6;
-const CAPSULE_H = 40;
-const CAP_PAD = 12;
-const ICON = 23;
-const ICON_ACTIVE = 19;
+const PILL_PAD = 7;
+const CAPSULE_H = 48;
+const CAP_PAD = 14;
+const CAP_PAD_MIN = 12;
+const ICON = 27;
+const ICON_ACTIVE = 24;
 const LABEL_GAP = 6;
-const MIN_TAB = 44;
-const MAX_TAB = 52;
+const MIN_TAB = 48; // minimum touch target per tab
+const MAX_TAB = 58;
 const DURATION = 220;
 const EASE = Easing.out(Easing.cubic);
 
@@ -42,7 +43,7 @@ function dockOffset(bottomInset: number) {
   return Math.max(bottomInset + 8, 12);
 }
 
-/** Bottom padding for every scroll screen: dock (56) + bottom offset + 12, so content never hides behind it. */
+/** Bottom padding for every scroll screen: dock (64) + bottom offset + 12, so content never hides behind it. */
 export function useTabBarSpace(): number {
   const { bottom } = useSafeAreaInsets();
   return DOCK_HEIGHT + dockOffset(bottom) + 12;
@@ -155,13 +156,16 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
 
   // Natural width of each active label, measured off-screen so it is never truncated.
   const [labelW, setLabelW] = useState<number[]>(() => tabs.map(() => 0));
-  // Fit-content pill, capped so pill + gap + circle ≤ screen − 32.
-  const maxPillInner = screenW - 32 - GAP - DOCK_HEIGHT - PILL_PAD * 2;
+  // Fit-content pill, capped so pill + gap + circle ≤ screen − 24.
+  const maxPillInner = screenW - 24 - GAP - DOCK_HEIGHT - PILL_PAD * 2;
   // Very narrow phones (~320 pt): a label that can't fit even with 8 pt side margins is dropped,
   // and the active tab is shown as the blue capsule + lime icon (its label stays the a11y name).
-  const hardInner = screenW - 16 - GAP - DOCK_HEIGHT - PILL_PAD * 2;
-  const showLabel = (i: number) => CAP_PAD * 2 + ICON + LABEL_GAP + (labelW[i] || 64) + (tabs.length - 1) * MIN_TAB <= hardInner;
-  const activeW = (i: number) => CAP_PAD * 2 + ICON + (showLabel(i) ? LABEL_GAP + (labelW[i] || 64) : 0);
+  // Margins shrink to 6 pt and the capsule padding to 12 pt before a label is dropped (keeps "Tournaments" on 375 pt phones).
+  const hardInner = screenW - 12 - GAP - DOCK_HEIGHT - PILL_PAD * 2;
+  const fits = (i: number, pad: number) => pad * 2 + ICON + LABEL_GAP + (labelW[i] || 64) + (tabs.length - 1) * MIN_TAB <= hardInner;
+  const capPad = (i: number) => (fits(i, CAP_PAD) ? CAP_PAD : CAP_PAD_MIN);
+  const showLabel = (i: number) => fits(i, CAP_PAD_MIN);
+  const activeW = (i: number) => capPad(i) * 2 + ICON + (showLabel(i) ? LABEL_GAP + (labelW[i] || 64) : 0);
   const widest = Math.max(...tabs.map((_, i) => activeW(i)));
   const inactiveW = Math.max(MIN_TAB, Math.min(MAX_TAB, Math.floor((maxPillInner - widest) / Math.max(1, tabs.length - 1))));
 
@@ -335,7 +339,7 @@ function PassportButton({
               <Image source={{ uri: photo }} style={styles.avatar} contentFit="cover" />
             ) : (
               <View style={[styles.avatar, styles.initials]}>
-                <Text variant="v2DockInitials" color="blueDeep" maxFontSizeMultiplier={1}>
+                <Text variant="v2DockInitials" color="blueDeep" style={styles.initialsType} maxFontSizeMultiplier={1}>
                   {initials(name)}
                 </Text>
               </View>
@@ -364,9 +368,10 @@ const styles = StyleSheet.create({
   measure: { position: 'absolute', opacity: 0, left: 0, top: 0, flexDirection: 'row', pointerEvents: 'none' },
   circle: { width: DOCK_HEIGHT, height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2 },
   circlePress: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  // 2 pt ring, 2 pt offset around the 40 pt inner circle.
-  ring: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: colors.transparent, alignItems: 'center', justifyContent: 'center' },
+  // 2 pt ring, 2 pt offset around the 48 pt inner circle.
+  ring: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.transparent, alignItems: 'center', justifyContent: 'center' },
   ringOn: { borderColor: colors.blue },
-  avatar: { width: 40, height: 40, borderRadius: 20 },
+  avatar: { width: 48, height: 48, borderRadius: 24 },
+  initialsType: { fontSize: 16, lineHeight: 20 },
   initials: { backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
 });
