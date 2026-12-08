@@ -38,7 +38,7 @@ function SportTileOb({ sport, level, width, onPress }: { sport: CatalogSport; le
       accessibilityHint={on ? 'Change level or remove' : 'Choose your skill level'}
       style={({ pressed }) => [styles.tile, { width, backgroundColor: on ? ob.lime : ob.white }, pressed && styles.pressed]}
     >
-      <View style={[styles.tileCircle, { backgroundColor: on ? ob.deep : ob.paleLime }]}>
+      <View style={[styles.tileCircle, { backgroundColor: on ? ob.blue : ob.paleLime }]}>
         <CatalogGlyph icon={sport.icon} size={26} color={on ? ob.lime : ob.sportAccent} />
       </View>
       <T size={13.5} w={700} color={ob.ink} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} align="center" style={styles.tileName}>
@@ -114,7 +114,10 @@ export function SportsStep() {
         name: profile.name,
         role: 'athlete',
         verified: false,
-        sports: sports.map((x) => asAppSport(x.sport)).filter((x): x is Sport => !!x).map((sport) => ({ sport })),
+        sports: sports
+          .map((x) => asAppSport(x.sport))
+          .filter((x): x is Sport => !!x)
+          .map((sport) => ({ sport })),
         phone: profile.phone,
         dob: profile.dob,
         gender: profile.gender,
@@ -216,7 +219,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   tileCircle: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
   tileName: { alignSelf: 'stretch' },
-  levelTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: ob.deep, borderRadius: 8, paddingHorizontal: 6, height: 18, marginTop: -2 },
-  tick: { position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10, backgroundColor: ob.deep, alignItems: 'center', justifyContent: 'center' },
+  levelTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: ob.blue, borderRadius: 8, paddingHorizontal: 6, height: 18, marginTop: -2 },
+  tick: { position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10, backgroundColor: ob.blue, alignItems: 'center', justifyContent: 'center' },
   empty: { marginTop: 12 },
 });

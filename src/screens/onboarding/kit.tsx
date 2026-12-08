@@ -133,13 +133,7 @@ export function CtaRow({ label, onPress, disabled }: { label: string; onPress: (
 /** 40 pt translucent back circle (44 pt hit area). */
 export function BackButton({ onPress }: { onPress?: () => void }) {
   return (
-    <PressScale
-      onPress={onPress ?? (() => router.back())}
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-      hitSlop={4}
-      style={styles.back}
-    >
+    <PressScale onPress={onPress ?? (() => router.back())} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} style={styles.back}>
       <Ionicons name="chevron-back" size={22} color={ob.white} />
     </PressScale>
   );
@@ -224,7 +218,20 @@ export function Toast() {
  * Blue onboarding frame: safe areas, keyboard avoidance, a scrolling body and
  * a footer that stays above the keyboard. `header` sits above the body.
  */
-export function Screen({ header, children, footer, scroll = true }: { header?: ReactNode; children: ReactNode; footer?: ReactNode; scroll?: boolean }) {
+export function Screen({
+  header,
+  children,
+  footer,
+  scroll = true,
+  scrollRef,
+}: {
+  header?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+  scroll?: boolean;
+  /** Lets a step scroll its own content (e.g. bring the next field into view after the keyboard closes). */
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
+}) {
   const insets = useSafeAreaInsets();
   const body = (
     <View style={styles.bodyInner}>
@@ -238,7 +245,7 @@ export function Screen({ header, children, footer, scroll = true }: { header?: R
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.flex, { paddingTop: insets.top + 14 }]}>
           {scroll ? (
-            <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <ScrollView ref={scrollRef} style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {body}
             </ScrollView>
           ) : (

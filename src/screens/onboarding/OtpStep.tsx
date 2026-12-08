@@ -16,7 +16,8 @@ const haptic = (t: Haptics.NotificationFeedbackType) => {
 
 /**
  * Step 2 of 2: four OTP boxes driven by one hidden input (so typing, Backspace,
- * paste and iOS one-time-code autofill all just work). Auto-verifies at 4 digits.
+ * paste and iOS one-time-code autofill all just work). Each entered digit lights
+ * its box Neon Lime; the arrow enables only at 4 digits and verifies only when tapped.
  */
 export function OtpStep() {
   const { phone } = useOnboarding();
@@ -41,17 +42,17 @@ export function OtpStep() {
     if (ok) {
       setState('ok');
       haptic(Haptics.NotificationFeedbackType.Success);
-      setTimeout(() => router.push('/onboarding/about'), 750);
+      setTimeout(() => router.push('/onboarding/about'), 400);
     } else {
       haptic(Haptics.NotificationFeedbackType.Error);
       const d = 350 / 6;
       shake.set(
         withSequence(
-        withTiming(-6, { duration: d }),
-        withTiming(6, { duration: d }),
-        withTiming(-6, { duration: d }),
-        withTiming(6, { duration: d }),
-        withTiming(-3, { duration: d }),
+          withTiming(-6, { duration: d }),
+          withTiming(6, { duration: d }),
+          withTiming(-6, { duration: d }),
+          withTiming(6, { duration: d }),
+          withTiming(-3, { duration: d }),
           withTiming(0, { duration: d }),
         ),
       );
@@ -64,7 +65,6 @@ export function OtpStep() {
   const onChange = (v: string) => {
     const digits = v.replace(/\D/g, '').slice(0, LEN);
     setCode(digits);
-    if (digits.length === LEN) verify(digits);
   };
 
   const resend = () => {
@@ -96,10 +96,11 @@ export function OtpStep() {
       <Pressable onPress={() => input.current?.focus()} accessibilityLabel={`One-time code, ${code.length} of ${LEN} digits entered`} style={styles.boxesWrap}>
         <Animated.View style={[styles.boxes, shakeStyle]}>
           {Array.from({ length: LEN }, (_, i) => {
-            const isFocus = focused && !ok && i === active && state === 'idle';
+            const isFocus = focused && !ok && i === active && state === 'idle' && code.length < LEN;
+            const filled = i < code.length;
             return (
-              <View key={i} style={[styles.box, isFocus && styles.boxFocus, ok && styles.boxOk]}>
-                <T size={30} w={800} color={ok ? ob.ink : ob.white} maxFontSizeMultiplier={1}>
+              <View key={i} style={[styles.box, isFocus && styles.boxFocus, filled && styles.boxFilled, ok && styles.boxOk]}>
+                <T size={30} w={800} color={ok ? ob.ink : filled ? ob.lime : ob.white} maxFontSizeMultiplier={1}>
                   {code[i] ?? ''}
                 </T>
               </View>
@@ -150,7 +151,9 @@ const styles = StyleSheet.create({
   boxesWrap: { marginTop: 36 },
   boxes: { flexDirection: 'row', gap: 12 },
   box: { flex: 1, height: 72, borderRadius: 16, backgroundColor: ob.white8, borderWidth: 2, borderColor: ob.white22, alignItems: 'center', justifyContent: 'center' },
-  boxFocus: { borderColor: ob.lime },
+  boxFocus: { borderColor: ob.lime60 },
+  // Entered digit: box lights up Neon Lime (border + tint + soft glow).
+  boxFilled: { borderColor: ob.lime, backgroundColor: ob.lime14, boxShadow: `0px 0px 14px ${ob.lime40}` },
   boxOk: { backgroundColor: ob.lime, borderColor: ob.lime },
   // Real input sits over the boxes, invisible, so taps focus it and the OS can autofill.
   hidden: { outlineWidth: 0, position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: 0.011, color: ob.blue },

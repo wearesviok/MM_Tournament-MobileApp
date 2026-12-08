@@ -115,7 +115,7 @@ export function SkillSheet({
           accessibilityRole="button"
           accessibilityLabel="Confirm"
           wrapStyle={styles.confirmWrap}
-          style={[styles.confirm, { backgroundColor: level ? ob.deep : ob.disabled }]}
+          style={[styles.confirm, { backgroundColor: level ? ob.blue : ob.disabled }]}
         >
           <T size={18} w={800} color={level ? ob.lime : ob.paleLime}>
             Confirm
@@ -136,7 +136,17 @@ export function SkillSheet({
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   scrim: { backgroundColor: ob.scrim },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: ob.white, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 12, paddingHorizontal: 24 },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: ob.white,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingTop: 12,
+    paddingHorizontal: 24,
+  },
   grabber: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: ob.disabled, marginBottom: 16 },
   sportRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 14 },
   sportCircle: { width: 78, height: 78, borderRadius: 39, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },

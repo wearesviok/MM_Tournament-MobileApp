@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import type { Dob, Gender } from '@/services/auth';
 import { ageFromDob, useOnboarding } from '@/state/onboarding';
 import { fontFamily, ob } from '@/theme';
@@ -25,7 +25,12 @@ function Underline({ focused, style, inputRef, ...rest }: TextInputProps & { foc
   );
 }
 
-/** Profile 1 of 2: full name, date of birth (DD / MM / YYYY, shows age) and gender. */
+/**
+ * Profile 1 of 2: full name, date of birth (DD / MM / YYYY, shows age) and gender.
+ * Fields unlock in order (name → date of birth → gender → Next). Enter on the name,
+ * or a tap outside, closes the keyboard and scrolls date of birth + gender into view;
+ * the keyboard also closes once the 4-digit year is typed.
+ */
 export function AboutStep() {
   const { name, dob, gender, set } = useOnboarding();
   const [focus, setFocus] = useState<string | null>(null);
@@ -34,7 +39,16 @@ export function AboutStep() {
   const yyRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const age = ageFromDob(dob);
   const dobDone = dob.dd.length === 2 && dob.mm.length === 2 && dob.yyyy.length === 4;
-  const canNext = name.trim().length >= 2 && age !== null && !!gender;
+  const nameOk = name.trim().length >= 2;
+  const dobOk = nameOk && age !== null;
+  const canNext = dobOk && !!gender;
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [dobY, setDobY] = useState(0);
+  // Keyboard down, then bring date of birth + gender up into view.
+  const closeAndReveal = () => {
+    Keyboard.dismiss();
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, dobY - 24), animated: true }), 120);
+  };
 
   const setDob = (patch: Partial<Dob>) => set({ dob: { ...dob, ...patch } });
   const num = (v: string, n: number) => v.replace(/\D/g, '').slice(0, n);
@@ -42,6 +56,7 @@ export function AboutStep() {
 
   return (
     <Screen
+      scrollRef={scrollRef}
       header={
         <View style={styles.head}>
           <BackButton />
@@ -51,130 +66,143 @@ export function AboutStep() {
       }
       footer={<CtaRow label="Next" onPress={() => router.push('/onboarding/sports')} disabled={!canNext} />}
     >
-      <Title>{'Tell us\nabout you'}</Title>
-      <Sub>This goes on your sports passport</Sub>
+      {/* Tap anywhere outside a field: keyboard closes. */}
+      <Pressable onPress={() => (focus === 'name' && nameOk ? closeAndReveal() : Keyboard.dismiss())} accessible={false} style={styles.tapAway}>
+        <Title>{'Tell us\nabout you'}</Title>
+        <Sub>This goes on your sports passport</Sub>
 
-      <View style={styles.block}>
-        <FieldLabel>FULL NAME</FieldLabel>
-        <Underline
-          {...f('name')}
-          value={name}
-          onChangeText={(v) => set({ name: v })}
-          placeholder="Your name"
-          autoCapitalize="words"
-          textContentType="name"
-          autoComplete="name"
-          returnKeyType="next"
-          maxLength={40}
-          accessibilityLabel="Full name"
-          style={styles.name}
-        />
-      </View>
-
-      <View style={styles.block}>
-        <FieldLabel
-          right={
-            age !== null ? (
-              <T size={11} w={800} em={0.2} color={ob.lime}>
-                AGE {age}
-              </T>
-            ) : dobDone ? (
-              <T size={11} w={800} em={0.1} color={ob.lime}>
-                CHECK DATE
-              </T>
-            ) : undefined
-          }
-        >
-          DATE OF BIRTH
-        </FieldLabel>
-        <View style={styles.dobRow}>
+        <View style={styles.block}>
+          <FieldLabel>FULL NAME</FieldLabel>
           <Underline
-            {...f('dd')}
-            inputRef={ddRef}
-            value={dob.dd}
-            onChangeText={(v) => {
-              const d = num(v, 2);
-              setDob({ dd: d });
-              if (d.length === 2) mmRef.current?.focus();
-            }}
-            placeholder="DD"
-            keyboardType="number-pad"
-            maxLength={2}
-            accessibilityLabel="Day of birth"
-            style={styles.dobSmall}
-          />
-          <T size={24} w={700} color={ob.white30}>
-            /
-          </T>
-          <Underline
-            {...f('mm')}
-            inputRef={mmRef}
-            value={dob.mm}
-            onChangeText={(v) => {
-              const m = num(v, 2);
-              setDob({ mm: m });
-              if (m.length === 2) yyRef.current?.focus();
-            }}
-            onKeyPress={(e) => {
-              if (e.nativeEvent.key === 'Backspace' && !dob.mm) ddRef.current?.focus();
-            }}
-            placeholder="MM"
-            keyboardType="number-pad"
-            maxLength={2}
-            accessibilityLabel="Month of birth"
-            style={styles.dobSmall}
-          />
-          <T size={24} w={700} color={ob.white30}>
-            /
-          </T>
-          <Underline
-            {...f('yyyy')}
-            inputRef={yyRef}
-            value={dob.yyyy}
-            onChangeText={(v) => setDob({ yyyy: num(v, 4) })}
-            onKeyPress={(e) => {
-              if (e.nativeEvent.key === 'Backspace' && !dob.yyyy) mmRef.current?.focus();
-            }}
-            placeholder="YYYY"
-            keyboardType="number-pad"
-            maxLength={4}
-            accessibilityLabel="Year of birth"
-            style={styles.dobYear}
+            {...f('name')}
+            value={name}
+            onChangeText={(v) => set({ name: v })}
+            placeholder="Your name"
+            autoCapitalize="words"
+            textContentType="name"
+            autoComplete="name"
+            returnKeyType="done"
+            blurOnSubmit
+            onSubmitEditing={closeAndReveal}
+            maxLength={40}
+            accessibilityLabel="Full name"
+            style={styles.name}
           />
         </View>
-      </View>
 
-      <View style={styles.block}>
-        <FieldLabel>GENDER</FieldLabel>
-        <View style={styles.genders} accessibilityRole="radiogroup">
-          {GENDERS.map((g) => {
-            const on = gender === g.id;
-            return (
-              <Pressable
-                key={g.id}
-                onPress={() => {
-                  if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-                  set({ gender: g.id });
-                }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={g.label}
-                style={[styles.gender, on && styles.genderOn]}
-              >
-                <T size={16} w={800} color={on ? ob.ink : ob.white}>
-                  {g.label}
+        <View style={[styles.block, !nameOk && styles.locked]} onLayout={(e) => setDobY(e.nativeEvent.layout.y)} pointerEvents={nameOk ? 'auto' : 'none'}>
+          <FieldLabel
+            right={
+              age !== null ? (
+                <T size={11} w={800} em={0.2} color={ob.lime}>
+                  AGE {age}
                 </T>
-              </Pressable>
-            );
-          })}
+              ) : dobDone ? (
+                <T size={11} w={800} em={0.1} color={ob.lime}>
+                  CHECK DATE
+                </T>
+              ) : undefined
+            }
+          >
+            DATE OF BIRTH
+          </FieldLabel>
+          <View style={styles.dobRow}>
+            <Underline
+              {...f('dd')}
+              inputRef={ddRef}
+              value={dob.dd}
+              onChangeText={(v) => {
+                const d = num(v, 2);
+                setDob({ dd: d });
+                if (d.length === 2) mmRef.current?.focus();
+              }}
+              placeholder="DD"
+              keyboardType="number-pad"
+              maxLength={2}
+              accessibilityLabel="Day of birth"
+              style={styles.dobSmall}
+            />
+            <T size={24} w={700} color={ob.white30}>
+              /
+            </T>
+            <Underline
+              {...f('mm')}
+              inputRef={mmRef}
+              value={dob.mm}
+              onChangeText={(v) => {
+                const m = num(v, 2);
+                setDob({ mm: m });
+                if (m.length === 2) yyRef.current?.focus();
+              }}
+              onKeyPress={(e) => {
+                if (e.nativeEvent.key === 'Backspace' && !dob.mm) ddRef.current?.focus();
+              }}
+              placeholder="MM"
+              keyboardType="number-pad"
+              maxLength={2}
+              accessibilityLabel="Month of birth"
+              style={styles.dobSmall}
+            />
+            <T size={24} w={700} color={ob.white30}>
+              /
+            </T>
+            <Underline
+              {...f('yyyy')}
+              inputRef={yyRef}
+              value={dob.yyyy}
+              onChangeText={(v) => {
+                const y = num(v, 4);
+                setDob({ yyyy: y });
+                if (y.length === 4) Keyboard.dismiss();
+              }}
+              onKeyPress={(e) => {
+                if (e.nativeEvent.key === 'Backspace' && !dob.yyyy) mmRef.current?.focus();
+              }}
+              placeholder="YYYY"
+              keyboardType="number-pad"
+              maxLength={4}
+              accessibilityLabel="Year of birth"
+              style={styles.dobYear}
+            />
+          </View>
         </View>
-      </View>
+
+        <View style={[styles.block, !dobOk && styles.locked]} pointerEvents={dobOk ? 'auto' : 'none'}>
+          <FieldLabel>GENDER</FieldLabel>
+          <View style={styles.genders} accessibilityRole="radiogroup">
+            {GENDERS.map((g) => {
+              const on = gender === g.id;
+              return (
+                <Pressable
+                  key={g.id}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+                    set({ gender: g.id });
+                  }}
+                  disabled={!dobOk}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on, disabled: !dobOk }}
+                  accessibilityLabel={g.label}
+                  style={[styles.gender, on && styles.genderOn]}
+                >
+                  <T size={16} w={800} color={on ? ob.ink : ob.white}>
+                    {g.label}
+                  </T>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   head: { gap: 16 },
+  tapAway: { flexGrow: 1, cursor: 'auto' },
+  // Not yet available: dimmed and not tappable until the field above is filled.
+  locked: { opacity: 0.35 },
   block: { marginTop: 26, gap: 8 },
   underline: { outlineWidth: 0, borderBottomWidth: 2.5, color: ob.white, fontFamily: fontFamily.bodyHeavy, paddingVertical: 6 },
   name: { fontSize: 24 },
