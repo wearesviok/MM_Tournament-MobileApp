@@ -32,23 +32,26 @@ const BORDER = 1.5;
 const PAD = 12;
 const BADGE = 30;
 const GAP = 6; // clear space kept between the picture and any text
-/** Width of the longest subtitle ("Play a friendly vs a team") per point of font size, Barlow Regular, with a little slack. */
+/** Width of the longest subtitle ("Fixtures, teams, scores") per point of font size, Barlow Regular, with a little slack. */
 const SUB_EM = 10.4;
 
 /**
  * Square card (width = height). Type scales with the card so every card uses the
  * same sizes: the title fits "Tournaments" on one line, and the subtitle shrinks
  * (down to 10 pt) to stay on one line beside the badge; below that (≈ 360-wide
- * phones and smaller) it wraps to two lines at 10.5 pt rather than get unreadable.
+ * phones and smaller) it wraps to two lines at 11 pt rather than get unreadable.
  */
 function metrics(width: number) {
   const inner = width - BORDER * 2 - PAD * 2;
   const titleSize = width >= 160 ? 19 : width >= 145 ? 17 : 15;
-  const fit = (inner - BADGE - GAP) / SUB_EM;
-  const subLines = fit >= 10 ? 1 : 2;
-  const subSize = subLines === 1 ? Math.min(11.5, Math.floor(fit * 10) / 10) : 10.5;
+  const avail = inner - BADGE - GAP;
+  const fit = avail / SUB_EM;
+  // One line if it stays >= 10 pt; otherwise as many 11 pt lines as the longest subtitle needs (max 3).
+  // (+15% because lines break between words, not mid-word.)
+  const subLines = fit >= 10 ? 1 : Math.min(3, Math.ceil((SUB_EM * 11 * 1.15) / avail));
+  const subSize = subLines === 1 ? Math.min(11.5, Math.floor(fit * 10) / 10) : 11;
   const subLH = Math.round(subSize * 1.35);
-  const footH = titleSize + 3 + 2 + Math.max(BADGE, subLines * subLH);
+  const footH = titleSize + 2 + 2 + Math.max(BADGE, subLines * subLH);
   return { titleSize, subSize, subLH, subLines, footH, statSize: width >= 145 ? 24 : 21 };
 }
 
@@ -177,7 +180,7 @@ export const ActionCard = memo(function ActionCard({
 
       {/* Title (same spot on every card), then subtitle + badge in a fixed-height row. */}
       <View style={styles.foot}>
-        <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, { fontSize: m.titleSize, lineHeight: m.titleSize + 3 }]} maxFontSizeMultiplier={1}>
+        <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, { fontSize: m.titleSize, lineHeight: m.titleSize + 2 }]} maxFontSizeMultiplier={1}>
           {title}
         </Text>
         <View style={[styles.subRow, { height: Math.max(BADGE, m.subLines * m.subLH) }]}>

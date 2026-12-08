@@ -84,7 +84,7 @@ export const en = {
     joinTitle: 'Tournaments',
     joinBody: 'Find events near you',
     challengeTitle: 'Challenge',
-    challengeBody: 'Play a friendly vs a team',
+    challengeBody: 'Friendly vs a team',
     playersTitle: 'Find Players',
     playersBody: 'Build your squad',
     organiseTitle: 'Organise',

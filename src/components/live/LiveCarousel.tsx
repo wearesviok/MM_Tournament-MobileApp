@@ -123,8 +123,8 @@ function Gap() {
 }
 
 const styles = StyleSheet.create({
-  // Vertical room so the cards' neumorphic shadows aren't clipped by the list.
-  content: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 40 },
-  skel: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 40 },
-  dots: { marginTop: -24 },
+  // Vertical room so the cards' soft shadows fade out fully instead of ending in a hard line at the list edge.
+  content: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 56 },
+  skel: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 56 },
+  dots: { marginTop: -40 },
 });
