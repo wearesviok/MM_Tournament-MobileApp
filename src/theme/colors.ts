@@ -201,6 +201,7 @@ export const lv = {
   cardBottom: '#0A1428',
   cardBorder: 'rgba(200,214,240,0.22)',
   cardSub: 'rgba(255,255,255,0.72)',
+  badgeBorder: 'rgba(255,255,255,0.14)',
   badgeGlow: 'inset 2px 2px 5px rgba(0,0,0,0.6), inset -1px -1px 3px rgba(255,255,255,0.10), 0px 0px 12px rgba(212,255,0,0.28)',
 } as const;
 

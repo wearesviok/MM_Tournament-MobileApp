@@ -7,3 +7,8 @@ real transparency; the other three came with an alpha channel. Replace them with
 commissioned art) before release, keeping the subject on the right over navy.
 
 `../hero-stadium.jpg` (Home hero arch) is cut from the owner's arch sample; also a placeholder.
+
+`players.png` was replaced (8 Dec 2026) with the owner's full-body running duo.
+That render had a generic "MM" wordmark on the shirts and shorts; it was painted
+out and the official logo (assets from the owner's navy / lime SVGs, unchanged)
+placed on top: navy on the shirts, lime on the shorts.
