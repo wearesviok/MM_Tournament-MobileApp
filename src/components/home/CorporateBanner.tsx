@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useId, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Path } from 'react-native-svg';
 import { Logo } from '@/components/brand/Logo';
 import { PressableScale } from '@/components/ui/Pressable';
@@ -109,7 +109,7 @@ type Feature = { icon: 'calendar-month-outline' | 'trophy-outline' | 'account-gr
  * "Corporate Sports Events" (owner reference, Dec 2026): white card · logo ·
  * lime FOR COMPANIES pill · "Corporate" + "Sports Events" on a slanted lime
  * highlight · lime-ruled description · four-panel slanted sports collage ·
- * three icon-left feature cards · navy "Book Corporate Event" pill with a
+ * three minimal icon-left feature rows · navy "Book Corporate Event" pill with a
  * lime arrow circle. Stacks on phones; side by side from 640 pt.
  */
 export function CorporateBanner({ onBook }: { onBook: () => void }) {
@@ -120,8 +120,6 @@ export function CorporateBanner({ onBook }: { onBook: () => void }) {
   const collageW = wide ? Math.round(inner * 0.5) : inner;
   // ~320 pt phones: smaller CTA type so "Book Corporate Event" fits beside the arrow.
   const narrow = inner > 0 && inner < 300;
-  // Phone feature cards: ~82% of the inner width (max 290) so the next one peeks.
-  const featW = Math.min(290, Math.round(inner * 0.82));
   const collageH = Math.round(collageW * (wide ? 0.62 : 0.6));
   const features: Feature[] = [
     { icon: 'calendar-month-outline', title: t('home.corpDays'), sub: t('home.corpDaysSub') },
@@ -173,66 +171,31 @@ export function CorporateBanner({ onBook }: { onBook: () => void }) {
         )}
       </View>
 
-      {/* Feature cards: one row. Phones swipe sideways (next card peeks); wide cards fit all three. */}
-      {wide ? (
-        <View style={[styles.features, styles.featuresWide]}>
-          {features.map((f) => (
-            <PressableScale
-              key={f.title}
-              onPress={onBook}
-              pressedScale={0.98}
-              accessibilityRole="button"
-              accessibilityLabel={`${f.title}. ${f.sub}`}
-              style={[styles.feature, wide ? styles.flex : { width: featW }]}
-            >
-              <View style={styles.featureIcon}>
-                <MaterialCommunityIcons name={f.icon} size={26} color={colors.blue} />
-              </View>
-              <View style={styles.featureText}>
-                <Text variant="v2Section" color="blue" numberOfLines={1} style={styles.featureTitle} maxFontSizeMultiplier={1.15}>
-                  {f.title}
-                </Text>
-                <Text variant="v2Body" color="blue" numberOfLines={2} style={styles.featureSub} maxFontSizeMultiplier={1.2}>
-                  {f.sub}
-                </Text>
-              </View>
-            </PressableScale>
-          ))}
-        </View>
-      ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={featW + 12}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          style={styles.featureScroll}
-          contentContainerStyle={styles.featureRow}
-        >
-          {features.map((f) => (
-            <PressableScale
-              key={f.title}
-              onPress={onBook}
-              pressedScale={0.98}
-              accessibilityRole="button"
-              accessibilityLabel={`${f.title}. ${f.sub}`}
-              style={[styles.feature, wide ? styles.flex : { width: featW }]}
-            >
-              <View style={styles.featureIcon}>
-                <MaterialCommunityIcons name={f.icon} size={26} color={colors.blue} />
-              </View>
-              <View style={styles.featureText}>
-                <Text variant="v2Section" color="blue" numberOfLines={1} style={styles.featureTitle} maxFontSizeMultiplier={1.15}>
-                  {f.title}
-                </Text>
-                <Text variant="v2Body" color="blue" numberOfLines={2} style={styles.featureSub} maxFontSizeMultiplier={1.2}>
-                  {f.sub}
-                </Text>
-              </View>
-            </PressableScale>
-          ))}
-        </ScrollView>
-      )}
+      {/* Features, minimal: phones = vertical list with hairline dividers; wide cards = three columns. */}
+      <View style={[styles.features, wide && styles.featuresWide]}>
+        {features.map((f, i) => (
+          <PressableScale
+            key={f.title}
+            onPress={onBook}
+            pressedScale={0.98}
+            accessibilityRole="button"
+            accessibilityLabel={`${f.title}. ${f.sub}`}
+            style={[styles.feature, wide ? styles.flex : i > 0 && styles.featureDivider]}
+          >
+            <View style={styles.featureIcon}>
+              <MaterialCommunityIcons name={f.icon} size={22} color={colors.blue} />
+            </View>
+            <View style={styles.featureText}>
+              <Text variant="v2Section" color="blue" numberOfLines={1} style={styles.featureTitle} maxFontSizeMultiplier={1.15}>
+                {f.title}
+              </Text>
+              <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.featureSub} maxFontSizeMultiplier={1.2}>
+                {f.sub}
+              </Text>
+            </View>
+          </PressableScale>
+        ))}
+      </View>
 
       <PressableScale onPress={onBook} pressedScale={0.98} accessibilityRole="button" accessibilityLabel={t('home.corpCta')} style={[styles.cta, narrow && styles.ctaNarrow]}>
         <Text variant="v2Section" color="lime" numberOfLines={1} style={[styles.ctaText, narrow && styles.ctaTextNarrow]} maxFontSizeMultiplier={1.1}>
@@ -284,26 +247,14 @@ const styles = StyleSheet.create({
   sub: { flex: 1, fontSize: 16, lineHeight: 22 },
   collage: { alignItems: 'center' },
   collageWide: { flexShrink: 0 },
-  features: { gap: 12 },
-  featuresWide: { flexDirection: 'row' },
-  // Bleeds to the card edges; vertical padding leaves room for the card shadows.
-  featureScroll: { marginHorizontal: -20, marginVertical: -8, flexGrow: 0 },
-  featureRow: { paddingHorizontal: 20, paddingVertical: 8, gap: 12 },
-  feature: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.line,
-    boxShadow: `0px 6px 16px ${colors.shadowSoft}`,
-  },
-  featureIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.limeTint },
-  featureText: { flex: 1, minWidth: 0, gap: 2 },
-  featureTitle: { fontSize: 18, lineHeight: 22 },
-  featureSub: { fontSize: 14, lineHeight: 19, opacity: 0.85 },
+  features: {},
+  featuresWide: { flexDirection: 'row', gap: 20 },
+  feature: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
+  featureDivider: { borderTopWidth: 1, borderTopColor: colors.line },
+  featureIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.limeTint },
+  featureText: { flex: 1, minWidth: 0, gap: 1 },
+  featureTitle: { fontSize: 16, lineHeight: 20 },
+  featureSub: { fontSize: 13.5, lineHeight: 18 },
   cta: {
     flexDirection: 'row',
     alignItems: 'center',
