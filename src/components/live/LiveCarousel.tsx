@@ -133,8 +133,9 @@ function Gap() {
 }
 
 const styles = StyleSheet.create({
-  // Vertical room so the cards' soft shadows fade out fully instead of ending in a hard line at the list edge.
-  content: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 56 },
-  skel: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 56 },
-  dots: { marginTop: -40 },
+  // Vertical room under the cards for their shadow (28 pt ≈ its 8 pt offset + 20 pt blur).
+  content: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 28 },
+  skel: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 28 },
+  // Normal flow right after the list (no negative margin / absolute), so the dots can never ride up onto a card.
+  dots: { alignItems: 'center', paddingBottom: 4 },
 });
