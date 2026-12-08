@@ -125,6 +125,9 @@ export const en = {
     joinGroup: 'Join group',
     viewGroup: 'View group',
     plusMembers: '+{n} members',
+    bubbleA11y: '{sport}: {n} members in {k} communities. Opens the list.',
+    sportCommunities: '{sport} communities',
+    membersN: '{n} members',
     nextSession: 'Next: {when} · {n} spots left',
     nextWhen: 'Next: {when}',
     clubSpots: '{n} spots left',
@@ -233,10 +236,6 @@ export const en = {
   },
 } as const;
 
-type Widen<T> = T extends string
-  ? string
-  : T extends readonly string[]
-    ? readonly string[]
-    : { [K in keyof T]: Widen<T[K]> };
+type Widen<T> = T extends string ? string : T extends readonly string[] ? readonly string[] : { [K in keyof T]: Widen<T[K]> };
 
 export type Dictionary = Widen<typeof en>;

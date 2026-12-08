@@ -5,13 +5,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { CommunityBubbles } from '@/components/home/CommunityBubbles';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
 import { EarnRewards } from '@/components/home/EarnRewards';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
-import { ClubCard, ClubCardSkeleton } from '@/components/ui/ClubCard';
 import { LiveCarousel, LiveCarouselSkeleton, type LiveSlide } from '@/components/live/LiveCarousel';
 import { byClosestFinish } from '@/components/live/liveCardModel';
 import { PageDots } from '@/components/ui/PageDots';
@@ -53,7 +53,6 @@ export function HomeScreen() {
   const [sport, setSport] = useState<Sport | null>(null);
   const [areaOpen, setAreaOpen] = useState(false);
   const [tourPage, setTourPage] = useState(0);
-  const [clubPage, setClubPage] = useState(0);
 
   const feed = useAsync(() => data.getHomeFeed(area), [area]);
   const stats = useAsync(() => data.getHomeStats(area), [area]);
@@ -68,8 +67,6 @@ export function HomeScreen() {
   const tileW = sportTileWidth(width);
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
-  // Community cards: ~78% of the screen (max 340) so names and the next-session row fit on 320 pt phones while the next card still peeks.
-  const clubW = Math.min(340, Math.round(width * 0.78));
   const st = stats.status === 'success' ? stats.data : undefined;
   const unread = !isGuest ? (st?.unreadNotifications ?? 0) : 0;
   const firstName = isGuest ? t('home.guestName') : (user?.name.split(' ')[0] ?? '');
@@ -85,10 +82,6 @@ export function HomeScreen() {
   }, []);
 
   const communities = clubs;
-  const onClubScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const p = Math.max(0, Math.min(communities.length - 1, Math.round(e.nativeEvent.contentOffset.x / (clubW + TOUR_GAP))));
-    if (p !== clubPage) setClubPage(p);
-  };
 
   const onTourScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const p = Math.max(0, Math.min(upcoming.length - 1, Math.round(e.nativeEvent.contentOffset.x / (tourW + TOUR_GAP))));
@@ -305,35 +298,10 @@ export function HomeScreen() {
             <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
               {t('home.clubsSub')}
             </Text>
-            {groups.status === 'loading' ? (
-              <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
-                <ClubCardSkeleton width={clubW} />
-                <ClubCardSkeleton width={clubW} />
-              </ScrollView>
-            ) : groups.status === 'error' ? (
+            {groups.status === 'error' ? (
               <RetryRow label={t('home.sectionError')} onRetry={groups.reload} />
-            ) : communities.length > 0 ? (
-              <>
-                <FlatList
-                  data={communities}
-                  keyExtractor={(g) => g.id}
-                  renderItem={({ item }) => <ClubCard group={item} width={clubW} onOpen={openClub} onJoin={joinClub} />}
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  snapToInterval={clubW + TOUR_GAP}
-                  snapToAlignment="start"
-                  decelerationRate="fast"
-                  disableIntervalMomentum
-                  onScroll={onClubScroll}
-                  scrollEventThrottle={32}
-                  ItemSeparatorComponent={TourGap}
-                  style={styles.bleed}
-                  contentContainerStyle={[styles.bleedContent, styles.clubList]}
-                />
-                <View style={styles.clubDots}>
-                  <PageDots count={communities.length} active={clubPage} />
-                </View>
-              </>
+            ) : groups.status === 'loading' || communities.length > 0 ? (
+              <CommunityBubbles groups={communities} loading={groups.status === 'loading'} width={width} pad={PAD} onOpen={openClub} onJoin={joinClub} />
             ) : (
               <View style={styles.blueCard}>
                 <Text variant="v2Section" color="onBlue" numberOfLines={2} style={styles.flex}>
@@ -424,9 +392,6 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -PAD },
   bleedContent: { paddingHorizontal: PAD },
   dots: { marginTop: 10 },
-  // Community carousel: room inside the list for the card shadow, then the dots in normal flow below it (never over a card).
-  clubList: { paddingTop: 4, paddingBottom: 20 },
-  clubDots: { marginTop: 0 },
   subhead: { marginTop: -10, marginBottom: 10 },
   communityHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   viewAll: { minHeight: touch.min, justifyContent: 'center', paddingLeft: 8 },

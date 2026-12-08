@@ -154,6 +154,10 @@ export const colors = {
   neuLight: '-3px -3px 6px rgba(255,255,255,0.95), 3px 3px 8px rgba(7,27,73,0.12)',
   glassLime: 'rgba(215,255,0,0.88)',
   /** Earn More Rewards: per-activity icon accents (on navy) + glass card surface. */
+  /** Community bubbles: Deep Navy #0B1633, its lifted gradient top, soft flowing curves. */
+  bubbleNavy: palette.navyLaunch,
+  bubbleNavyTop: '#1E2D5C',
+  bubbleCurve: 'rgba(11,22,51,0.07)',
   rewardSky: '#6CC8FF',
   rewardCoral: '#FF9A6B',
   rewardGlass: 'rgba(255,255,255,0.06)',
