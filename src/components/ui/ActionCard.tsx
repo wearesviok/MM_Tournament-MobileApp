@@ -31,33 +31,38 @@ const LOOK: Record<ActionArtKind, { image: number; aspect: number; fade: boolean
 const R = 24;
 const BORDER = 1.5;
 const PAD = 12;
-const BADGE = 30;
-const BADGE_RING = BADGE + 6;
 const GAP = 6; // clear space kept between the picture and any text
-/** Width of the longest subtitle ("Fixtures, teams, scores") per point of font size, Barlow Regular, with a little slack. */
-const SUB_EM = 10.4;
+/** Width of the longest subtitle ("Find events near you") per point of font size, Barlow Regular, with a little slack. */
+const SUB_EM = 9.0;
 
 /** Width of the longest title ("Tournaments") per point of font size, Barlow Black Italic, incl. the italic overhang. */
 const TITLE_EM = 5.9;
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 /**
- * Square card (width = height). Bottom block: [title ........ (badge)] on one row,
- * vertically centred, then the subtitle under the title at full width.
- * One title size for all four cards, the largest (up to 19 pt) at which "Tournaments"
- * fits beside the badge and its ring. The subtitle shrinks (down to 10 pt) to stay on
- * one line; below that it wraps (11 pt) rather than get unreadable.
+ * Square card (width = height). Bottom row, identical on all four cards:
+ *   [ title            ]  (badge)
+ *   [ subtitle (1 line) ]
+ * text block left (flex 1), round badge right, centred against the whole text block;
+ * the row has a fixed height so every title, subtitle and badge sits at the same spot.
+ * Owner spec sizes (56 pt badge, 16 pt gap, 24 pt icon) are for a large card, so they
+ * scale with the card width (≈ 35 pt badge on a 390-wide phone). One title size for
+ * all four cards, the largest (≤ 19 pt) at which "Tournaments" fits; the subtitle
+ * shrinks to fit one line (10–12 pt) and ellipsizes only if it still can't.
  */
 function metrics(width: number) {
   const inner = width - BORDER * 2 - PAD * 2;
-  const titleAvail = inner - BADGE - (BADGE_RING - BADGE) / 2 - GAP;
-  const titleSize = Math.min(19, Math.floor((titleAvail / TITLE_EM) * 2) / 2);
-  const fit = inner / SUB_EM;
-  // (+15% because lines break between words, not mid-word.)
-  const subLines = fit >= 10 ? 1 : Math.min(3, Math.ceil((SUB_EM * 11 * 1.15) / inner));
-  const subSize = subLines === 1 ? Math.min(11.5, Math.floor(fit * 10) / 10) : 11;
-  const subLH = Math.round(subSize * 1.35);
-  const footH = BADGE + 1 + subLines * subLH;
-  return { titleSize, subSize, subLH, subLines, footH, statSize: width >= 145 ? 24 : 21 };
+  const badge = clamp(Math.round(width * 0.2), 28, 56);
+  const icon = Math.round(badge * 0.43);
+  const rowGap = clamp(Math.round(width * 0.06), 8, 16);
+  const textW = inner - badge - rowGap;
+  const titleSize = Math.min(19, Math.floor((textW / TITLE_EM) * 2) / 2);
+  const subSize = clamp(Math.floor((textW / SUB_EM) * 10) / 10, 10, 12);
+  const titleLH = titleSize + 1;
+  const subLH = Math.round(subSize * 1.3);
+  const footH = Math.max(badge, titleLH + 4 + subLH);
+  return { badge, icon, rowGap, titleSize, titleLH, subSize, subLH, footH, statSize: width >= 145 ? 24 : 21 };
 }
 
 /**
@@ -183,23 +188,23 @@ export const ActionCard = memo(function ActionCard({
         ) : null}
       </View>
 
-      {/* [Title ...... badge] on one row, subtitle directly under the title (full width). */}
-      <View style={styles.foot}>
-        <View style={styles.titleRow}>
-          <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, { fontSize: m.titleSize, lineHeight: m.titleSize + 1 }]} maxFontSizeMultiplier={1}>
+      {/* Bottom row: [title / subtitle] left, ringed badge right, centred against both lines. */}
+      <View style={[styles.foot, { height: m.footH, gap: m.rowGap }]}>
+        <View style={styles.words}>
+          <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, { fontSize: m.titleSize, lineHeight: m.titleLH }]} maxFontSizeMultiplier={1}>
             {title}
           </Text>
-          {/* Badge with a slowly rotating 2 pt lime ring 3 pt outside it (the icon stays still). */}
-          <View style={styles.badgeWrap}>
-            <GlowRing size={BADGE_RING} stroke={2} soft style={styles.badgeRing} />
-            <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <MaterialCommunityIcons name={look.icon} size={16} color={colors.lime} />
-            </View>
-          </View>
+          <Text variant="v2Body" numberOfLines={1} style={[styles.desc, { fontSize: m.subSize, lineHeight: m.subLH }]} maxFontSizeMultiplier={1}>
+            {description}
+          </Text>
         </View>
-        <Text variant="v2Body" numberOfLines={m.subLines} style={[styles.desc, { fontSize: m.subSize, lineHeight: m.subLH }]} maxFontSizeMultiplier={1}>
-          {description}
-        </Text>
+        {/* Navy badge with a 2 pt lime ring on its edge that slowly rotates (the icon stays still). */}
+        <View style={{ width: m.badge, height: m.badge }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={[styles.badge, { width: m.badge, height: m.badge, borderRadius: m.badge / 2 }]}>
+            <MaterialCommunityIcons name={look.icon} size={m.icon} color={colors.lime} />
+          </View>
+          <GlowRing size={m.badge} stroke={2} soft style={styles.badgeRing} />
+        </View>
       </View>
     </PressableScale>
   );
@@ -222,21 +227,10 @@ const styles = StyleSheet.create({
   statValue: { color: colors.lime, fontFamily: fontFamily.bodyHeavy, ...shadow },
   statLabel: { fontSize: 12, lineHeight: 14, ...shadow },
   skelGap: { marginTop: 4 },
-  foot: { zIndex: 2 },
-  title: { flex: 1, minWidth: 0, fontFamily: fontFamily.bodyBlackItalic, ...shadow },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: GAP, height: BADGE },
-  desc: { marginTop: 1, color: lv.cardSub },
-  badgeWrap: { width: BADGE, height: BADGE },
-  badgeRing: { top: (BADGE - BADGE_RING) / 2, left: (BADGE - BADGE_RING) / 2 },
-  badge: {
-    width: BADGE,
-    height: BADGE,
-    borderRadius: BADGE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: lv.cardBottom,
-    borderWidth: 1,
-    borderColor: lv.badgeBorder,
-    boxShadow: lv.badgeGlow,
-  },
+  foot: { zIndex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  words: { flex: 1, minWidth: 0 },
+  title: { fontFamily: fontFamily.bodyBlackItalic, ...shadow },
+  desc: { marginTop: 4, color: lv.cardSubtitle },
+  badgeRing: { top: 0, left: 0 },
+  badge: { alignItems: 'center', justifyContent: 'center', backgroundColor: lv.badgeFill },
 });

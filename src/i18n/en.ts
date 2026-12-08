@@ -88,7 +88,7 @@ export const en = {
     playersTitle: 'Find Players',
     playersBody: 'Build your squad',
     organiseTitle: 'Organise',
-    organiseBody: 'Fixtures, teams, scores',
+    organiseBody: 'Fixtures & scores',
     metaFrom: 'From',
     metaTeams: 'teams',
     metaEvents: 'events',

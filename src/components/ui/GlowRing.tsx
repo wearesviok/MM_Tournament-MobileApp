@@ -58,5 +58,5 @@ export function GlowRing({
 
 const styles = StyleSheet.create({
   ring: { position: 'absolute', boxShadow: `0px 0px 10px ${colors.limeShadow}` },
-  soft: { boxShadow: `0px 0px 6px ${colors.limeShadowSoft}` },
+  soft: { boxShadow: `0px 0px 12px ${colors.limeShadowSoft}` },
 });
