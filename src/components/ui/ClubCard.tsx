@@ -20,7 +20,7 @@ const AVATAR_FG = ['onBlue', 'blue', 'blue'] as const;
 
 /**
  * Club / community card (owner reference, Dec 2026): minimal white card ·
- * navy-tinted sports photo with a round lime sport badge · name · pin +
+ * navy-tinted sports photo with a round lime sport-icon badge · name · pin +
  * sport · area · member avatars · divider · glassy next-session pill with a
  * lime "spots left" chip · lime "Join group" pill (people icon + arrow), or
  * an outlined "View group" for members / restricted groups. Joining is
@@ -51,15 +51,10 @@ export const ClubCard = memo(function ClubCard({ group: g, width, onOpen, onJoin
           ) : (
             <ClubArt sport={g.sport} width={artW} height={ART_H} />
           )}
-          {/* Sport badge: round lime circle with the navy icon, name in a small lime pill under it. */}
+          {/* Sport badge: round lime circle with the navy sport icon (no label; the sport is named under the title). */}
           <View style={styles.badge}>
             <View style={styles.badgeCircle}>
               <SportIcon sport={g.sport} size={24} color="blue" />
-            </View>
-            <View style={styles.badgeLabel}>
-              <Text variant="v2SmallBold" color="blue" numberOfLines={1} style={styles.badgeText} maxFontSizeMultiplier={1}>
-                {sportName}
-              </Text>
             </View>
           </View>
         </View>
@@ -162,8 +157,6 @@ const styles = StyleSheet.create({
     borderColor: colors.glassBorder,
     boxShadow: `0px 4px 10px ${colors.blueFaint}`,
   },
-  badgeLabel: { height: 20, borderRadius: 10, paddingHorizontal: 8, justifyContent: 'center', backgroundColor: colors.lime },
-  badgeText: { fontSize: 12, lineHeight: 15 },
   name: { marginTop: 12, fontSize: 20, lineHeight: 25 },
   where: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   members: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
