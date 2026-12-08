@@ -75,6 +75,7 @@ function scoreSummary(match: Match, home: Team, away: Team): string {
 /** Night-venue photos per sport (owner-supplied). Sports without one use the drawn stadium. */
 const PHOTO_SHARE = 0.68;
 const VENUE_PHOTO: Partial<Record<Match['sport'], number>> = {
+  cricket: require('../../../assets/images/live/cricket.jpg') as number,
   football: require('../../../assets/images/live/football.jpg') as number,
   badminton: require('../../../assets/images/live/badminton.jpg') as number,
 };
@@ -276,7 +277,7 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
   const longest = Math.max(h.text.length, a.text.length);
   const narrow = width < 340;
   // 64 pt for short scores ("14"); smaller for long cricket scores so they fit.
-  const scoreSize = longest <= 2 ? 64 : longest <= 3 ? 54 : narrow ? 34 : 40;
+  const scoreSize = longest <= 2 ? 64 : longest <= 3 ? 54 : narrow ? 34 : 36;
   // Long cricket scores ("168/6") leave less room, so names step down a little.
   const nameStyle = longest >= 4 ? (narrow ? styles.lvNameSm : styles.lvNameMd) : undefined;
   const rawId = useId();
@@ -518,14 +519,14 @@ const styles = StyleSheet.create({
   lvDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: lv.lime, boxShadow: `0px 0px 8px ${lv.limeGlow}` },
   lvPillText: { color: lv.lime, fontSize: 15, lineHeight: 18 },
   lvComp: { color: lv.comp, fontSize: 15, lineHeight: 18, fontFamily: fontFamily.bodySemiBold, flexShrink: 1, textAlign: 'right' },
-  lvStage: { color: lv.meta, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, fontFamily: fontFamily.bodySemiBold, flexShrink: 0 },
+  lvStage: { color: lv.meta, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, fontFamily: fontFamily.bodySemiBold, flexShrink: 0, textShadowColor: lv.overlay, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   lvStageRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2 },
-  lvKey: { color: lv.lime, fontSize: 14, lineHeight: 18, marginLeft: 'auto', flexShrink: 1 },
+  lvKey: { color: lv.lime, fontSize: 14, lineHeight: 18, marginLeft: 'auto', flexShrink: 1, textShadowColor: lv.overlay, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   lvNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   lvActive: { width: 7, height: 7, borderRadius: 4, backgroundColor: lv.lime },
   lvScoreGlow: { textShadowColor: lv.limeGlow, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 } },
   details: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
-  detailText: { color: lv.comp, fontSize: 12.5, lineHeight: 16, flexShrink: 1 },
+  detailText: { color: lv.comp, fontSize: 12.5, lineHeight: 16, flexShrink: 1, textShadowColor: lv.overlay, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   balls: { flexDirection: 'row', gap: 4, marginLeft: 'auto' },
   ball: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   ballText: { fontSize: 10, lineHeight: 12 },
@@ -543,7 +544,7 @@ const styles = StyleSheet.create({
   lvName: { color: lv.text, fontSize: 25, lineHeight: 32 },
   lvNameMd: { fontSize: 21, lineHeight: 28 },
   lvNameSm: { fontSize: 18, lineHeight: 26 },
-  lvScores: { alignItems: 'flex-end', backgroundColor: lv.panel, borderWidth: 1, borderColor: lv.panelBorder, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 4 },
+  lvScores: { alignItems: 'flex-end', backgroundColor: lv.panel, borderWidth: 1, borderColor: lv.panelBorder, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 4 },
   lvScore: { fontFamily: fontFamily.bodyBlack, lineHeight: 60, letterSpacing: -1.5, textAlign: 'right' },
   lvVenueRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 12 },
   lvVenue: { color: lv.meta, fontSize: 15, lineHeight: 20, flexShrink: 1 },
