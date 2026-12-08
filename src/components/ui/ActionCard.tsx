@@ -36,7 +36,7 @@ const GAP = 6; // clear space kept between the picture and any text
 const SUB_EM = 9.0;
 
 /** Width of the longest title ("Tournaments") per point of font size, Barlow Black Italic, incl. the italic overhang. */
-const TITLE_EM = 5.9;
+const TITLE_EM = 5.85;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -47,17 +47,17 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * text block left (flex 1), round badge right, centred against the whole text block;
  * the row has a fixed height so every title, subtitle and badge sits at the same spot.
  * Owner spec sizes (56 pt badge, 16 pt gap, 24 pt icon) are for a large card, so they
- * scale with the card width (≈ 35 pt badge on a 390-wide phone). One title size for
- * all four cards, the largest (≤ 19 pt) at which "Tournaments" fits; the subtitle
+ * scale with the card width (≈ 29 pt badge, 6 pt gap on a 390-wide phone, leaving the
+ * titles as much room as possible). One title size for all four cards, the largest (≤ 20 pt) at which "Tournaments" fits; the subtitle
  * shrinks to fit one line (10–12 pt) and ellipsizes only if it still can't.
  */
 function metrics(width: number) {
   const inner = width - BORDER * 2 - PAD * 2;
-  const badge = clamp(Math.round(width * 0.2), 28, 56);
+  const badge = clamp(Math.round(width * 0.17), 28, 56);
   const icon = Math.round(badge * 0.43);
-  const rowGap = clamp(Math.round(width * 0.06), 8, 16);
+  const rowGap = clamp(Math.round(width * 0.035), 6, 16);
   const textW = inner - badge - rowGap;
-  const titleSize = Math.min(19, Math.floor((textW / TITLE_EM) * 2) / 2);
+  const titleSize = Math.min(20, Math.floor((textW / TITLE_EM) * 2) / 2);
   const subSize = clamp(Math.floor((textW / SUB_EM) * 10) / 10, 10, 12);
   const titleLH = titleSize + 1;
   const subLH = Math.round(subSize * 1.3);
