@@ -151,6 +151,11 @@ export const colors = {
   clubShadow: '0px 10px 24px rgba(7,27,73,0.08), 0px 2px 6px rgba(7,27,73,0.05)',
   neuLight: '-3px -3px 6px rgba(255,255,255,0.95), 3px 3px 8px rgba(7,27,73,0.12)',
   glassLime: 'rgba(215,255,0,0.88)',
+  /** Earn More Rewards: per-activity icon accents (on navy) + glass card surface. */
+  rewardSky: '#6CC8FF',
+  rewardCoral: '#FF9A6B',
+  rewardGlass: 'rgba(255,255,255,0.06)',
+  rewardGlassBorder: 'rgba(255,255,255,0.14)',
   glassLimeTint: 'rgba(238,255,176,0.72)',
   /** Split dock glass (white only — no new hues). */
   glassOverlay: 'rgba(255,255,255,0.72)',

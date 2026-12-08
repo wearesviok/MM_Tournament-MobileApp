@@ -6,6 +6,7 @@ import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
+import { EarnRewards } from '@/components/home/EarnRewards';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -67,7 +68,6 @@ export function HomeScreen() {
   const tileW = sportTileWidth(width);
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
-  // Community cards: ~68% of the screen so the next card clearly peeks.
   // Community cards: ~78% of the screen (max 340) so names and the next-session row fit on 320 pt phones while the next card still peeks.
   const clubW = Math.min(340, Math.round(width * 0.78));
   const st = stats.status === 'success' ? stats.data : undefined;
@@ -236,6 +236,11 @@ export function HomeScreen() {
               ))}
               <SportTile kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
             </ScrollView>
+          </View>
+
+          {/* 5b · Earn More Rewards (refer / shop / steps) */}
+          <View style={styles.section}>
+            <EarnRewards width={width} pad={PAD} />
           </View>
 
           {/* 6 · Upcoming tournaments */}
