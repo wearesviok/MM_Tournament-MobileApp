@@ -9,3 +9,12 @@
 
 Design-phase placeholders for Live cards (one per sport). Phase 2 should use
 match / venue photos from the API.
+
+Corporate banner collage (Home, "Corporate Sports Events"), 480×640 crops:
+
+| File | Photographer | Source |
+|---|---|---|
+| corp-football.jpg | Abdennour Boudjema | https://unsplash.com/photos/1B_yIvrk5XU |
+| corp-badminton.jpg | Glen Carrie | https://unsplash.com/photos/H3DPSERMnpk |
+| corp-basketball.jpg | Danny Lines | https://unsplash.com/photos/7yfKErZo5ro |
+| corp-athletics.jpg | Lysander Yuen | https://unsplash.com/photos/LKaN_tqplEw |

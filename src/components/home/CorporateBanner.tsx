@@ -1,141 +1,207 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Ellipse, Line, Path, Polygon, Rect } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, Image as SvgImage, Path } from 'react-native-svg';
+import { Logo } from '@/components/brand/Logo';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
-import { colors } from '@/theme';
+import { colors, fontFamily } from '@/theme';
 
-const ART = 150;
+/** Collage photos (Unsplash, see assets/photos/CREDITS.md), left → right. */
+const PHOTOS = [
+  require('../../../assets/photos/corp-football.jpg') as number,
+  require('../../../assets/photos/corp-badminton.jpg') as number,
+  require('../../../assets/photos/corp-basketball.jpg') as number,
+  require('../../../assets/photos/corp-athletics.jpg') as number,
+];
+/** Staggered tops for the four panels (fraction of collage height). */
+const STAGGER = [0.06, 0, 0.04, 0.09];
+/** Card width from which the heading and collage sit side by side, and the feature cards share a row. */
+const WIDE = 640;
+
+type Pt = [number, number];
+
+/** Polygon with every corner rounded by r (quadratic corners). */
+function roundedPoly(pts: Pt[], r: number) {
+  const n = pts.length;
+  const toward = (a: Pt, b: Pt): Pt => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const k = Math.min(r, len / 2) / len;
+    return [a[0] + dx * k, a[1] + dy * k];
+  };
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const p = pts[i]!;
+    const a = toward(p, pts[(i - 1 + n) % n]!);
+    const b = toward(p, pts[(i + 1) % n]!);
+    d += `${i === 0 ? 'M' : 'L'}${a[0].toFixed(1)},${a[1].toFixed(1)} Q${p[0].toFixed(1)},${p[1].toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)} `;
+  }
+  return `${d}Z`;
+}
 
 /**
- * Office team celebrating: the middle player (lime kit) lifts a trophy, two
- * colleagues cheer either side (one with a lanyard ID, one in a tie), with
- * confetti and a soft ground shadow. Flat shapes in the brand palette.
+ * Four slanted, rounded photo panels (football · badminton · basketball ·
+ * athletics) with a thin lime arc behind them.
  */
-function TeamCelebration() {
-  const arm = { strokeWidth: 7, strokeLinecap: 'round' as const };
+function Collage({ w, h }: { w: number; h: number }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const gap = Math.max(6, Math.round(w * 0.02));
+  const skew = h * 0.26;
+  const pw = (w - skew - gap * 3) / 4;
+  const ph = h * 0.9;
+  const panels = PHOTOS.map((src, i) => {
+    const x = i * (pw + gap);
+    const y = (STAGGER[i] ?? 0) * h;
+    const d = roundedPoly(
+      [
+        [x + skew, y],
+        [x + skew + pw, y],
+        [x + pw, y + ph],
+        [x, y + ph],
+      ],
+      Math.min(16, pw * 0.22),
+    );
+    return { src, x, y, d };
+  });
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg width={ART} height={ART} viewBox="0 0 150 150">
-        {/* ground */}
-        <Ellipse cx="75" cy="146" rx="66" ry="5" fill={colors.onBlueFaint} />
-
-        {/* confetti */}
-        <Rect x="18" y="22" width="7" height="4" rx="1" fill={colors.lime} transform="rotate(-30 21 24)" />
-        <Rect x="122" y="16" width="7" height="4" rx="1" fill={colors.surface} transform="rotate(25 125 18)" />
-        <Rect x="134" y="52" width="6" height="4" rx="1" fill={colors.lime} transform="rotate(-15 137 54)" />
-        <Rect x="8" y="58" width="6" height="4" rx="1" fill={colors.surface} transform="rotate(40 11 60)" />
-        <Circle cx="40" cy="40" r="3" fill={colors.surface} />
-        <Circle cx="108" cy="38" r="3" fill={colors.lime} />
-        <Path d="M27 6 L29 11 L34 13 L29 15 L27 20 L25 15 L20 13 L25 11 Z" fill={colors.lime} />
-        <Path d="M128 80 L129.5 84 L133.5 85.5 L129.5 87 L128 91 L126.5 87 L122.5 85.5 L126.5 84 Z" fill={colors.surface} />
-
-        {/* trophy */}
-        <Path d="M64 10 C56 10 54 22 64 26" stroke={colors.lime} strokeWidth="3.5" fill="none" />
-        <Path d="M86 10 C94 10 96 22 86 26" stroke={colors.lime} strokeWidth="3.5" fill="none" />
-        <Path d="M62 6 H88 V16 Q88 34 75 34 Q62 34 62 16 Z" fill={colors.lime} />
-        <Polygon points="75,12 77,17 82,17 78,20 79.5,25 75,22 70.5,25 72,20 68,17 73,17" fill={colors.blueDeep} />
-        <Rect x="72" y="34" width="6" height="8" fill={colors.lime} />
-        <Rect x="65" y="42" width="20" height="6" rx="2" fill={colors.lime} />
-
-        {/* middle player: lime kit, both arms holding the trophy */}
-        <Path d="M63 90 L50 68 L66 48" stroke={colors.lime} fill="none" strokeLinejoin="round" {...arm} />
-        <Path d="M87 90 L100 68 L84 48" stroke={colors.lime} fill="none" strokeLinejoin="round" {...arm} />
-        <Circle cx="75" cy="68" r="10" fill={colors.surface} />
-        <Rect x="59" y="81" width="32" height="58" rx="13" fill={colors.lime} />
-        <Rect x="71" y="90" width="8" height="12" rx="2" fill={colors.blueDeep} />
-
-        {/* left colleague: white shirt, lanyard ID, waving */}
-        <Line x1="42" y1="106" x2="50" y2="80" stroke={colors.surface} {...arm} />
-        <Circle cx="33" cy="90" r="9" fill={colors.surface} />
-        <Rect x="20" y="102" width="27" height="40" rx="11" fill={colors.surface} />
-        <Path d="M28 102 L33 114 L38 102" stroke={colors.blue} strokeWidth="2.5" fill="none" />
-        <Rect x="29" y="114" width="8" height="10" rx="2" fill={colors.blue} />
-
-        {/* right colleague: blue shirt, tie, fist up */}
-        <Line x1="108" y1="106" x2="100" y2="80" stroke={colors.blue} {...arm} />
-        <Circle cx="99" cy="78" r="4.5" fill={colors.surface} />
-        <Circle cx="117" cy="90" r="9" fill={colors.surface} />
-        <Rect x="103" y="102" width="27" height="40" rx="11" fill={colors.blue} />
-        <Path d="M116.5 103 L120 107 L118.5 122 L116.5 125 L114.5 122 L113 107 Z" fill={colors.lime} />
+      <Svg width={w} height={h}>
+        <Defs>
+          {panels.map((p, i) => (
+            <ClipPath key={i} id={`cc${id}${i}`}>
+              <Path d={p.d} />
+            </ClipPath>
+          ))}
+        </Defs>
+        {/* Lime geometric accent: a thin arc sweeping behind the panels. */}
+        <Path d={`M${w * 0.02},${h * 0.98} Q${w * 0.1},${h * 0.02} ${w * 0.62},${-h * 0.02}`} stroke={colors.lime} strokeWidth={3} fill="none" strokeLinecap="round" />
+        <Path d={`M${w * 0.4},${h * 1.0} Q${w * 0.96},${h * 1.02} ${w * 0.99},${h * 0.12}`} stroke={colors.lime} strokeWidth={3} fill="none" strokeLinecap="round" />
+        {panels.map((p, i) => (
+          <G key={i} clipPath={`url(#cc${id}${i})`}>
+            <SvgImage href={p.src} x={p.x} y={p.y} width={pw + skew} height={ph} preserveAspectRatio="xMidYMid slice" />
+          </G>
+        ))}
       </Svg>
     </View>
   );
 }
 
-/** Faint pitch centre-circle, behind everything (decor). */
-function Backdrop({ w, h }: { w: number; h: number }) {
+/** Lime crescents in the top-right and bottom-left corners (decor, behind everything). */
+function Corners({ w, h }: { w: number; h: number }) {
   if (!w) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={w} height={h}>
-        <Circle cx={w * 0.88} cy={h * 0.16} r={92} stroke={colors.onBlueFaint} strokeWidth={2} fill="none" />
-        <Line x1={w * 0.58} y1={0} x2={w * 0.58} y2={h * 0.34} stroke={colors.onBlueFaint} strokeWidth={2} />
+        <Path d={`M${w - 120},0 L${w},0 L${w},${110} Q${w - 30},${20} ${w - 120},0 Z`} fill={colors.lime} />
+        <Path d={`M0,${h - 90} Q${16},${h - 16} ${100},${h} L0,${h} Z`} fill={colors.lime} />
       </Svg>
     </View>
   );
 }
 
+type Feature = { icon: 'calendar-month-outline' | 'trophy-outline' | 'account-group-outline'; title: string; sub: string };
+
 /**
- * "Corporate Sports Events" banner shown at the end of Home: deep-blue card
- * with a celebrating-team illustration, three offer tiles and a full-width
- * lime booking button.
+ * "Corporate Sports Events" (owner reference, Dec 2026): white card · logo ·
+ * lime FOR COMPANIES pill · "Corporate" + "Sports Events" on a slanted lime
+ * highlight · lime-ruled description · four-panel slanted sports collage ·
+ * three icon-left feature cards · navy "Book Corporate Event" pill with a
+ * lime arrow circle. Stacks on phones; side by side from 640 pt.
  */
 export function CorporateBanner({ onBook }: { onBook: () => void }) {
   const { t } = useT();
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const items: { icon: 'calendar-month-outline' | 'trophy-outline' | 'account-group-outline'; label: string }[] = [
-    { icon: 'calendar-month-outline', label: t('home.corpDays') },
-    { icon: 'trophy-outline', label: t('home.corpTournaments') },
-    { icon: 'account-group-outline', label: t('home.corpTeam') },
+  const wide = size.w >= WIDE;
+  const inner = Math.max(0, size.w - 40);
+  const collageW = wide ? Math.round(inner * 0.5) : inner;
+  // ~320 pt phones: smaller CTA type so "Book Corporate Event" fits beside the arrow.
+  const narrow = inner > 0 && inner < 300;
+  const collageH = Math.round(collageW * (wide ? 0.62 : 0.6));
+  const features: Feature[] = [
+    { icon: 'calendar-month-outline', title: t('home.corpDays'), sub: t('home.corpDaysSub') },
+    { icon: 'trophy-outline', title: t('home.corpTournaments'), sub: t('home.corpTournamentsSub') },
+    { icon: 'account-group-outline', title: t('home.corpTeam'), sub: t('home.corpTeamSub') },
   ];
   return (
     <View style={styles.card} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      <Backdrop w={size.w} h={size.h} />
-      <View style={styles.art}>
-        <TeamCelebration />
-      </View>
+      <Corners w={size.w} h={size.h} />
 
-      <View style={styles.copy}>
-        <View style={styles.eyebrow}>
-          <MaterialCommunityIcons name="briefcase-outline" size={13} color={colors.lime} />
-          <Text variant="v2SmallBold" color="lime" numberOfLines={1} style={styles.caps} maxFontSizeMultiplier={1.1}>
-            {t('home.corpEyebrow')}
-          </Text>
-        </View>
-        <Text variant="liveTitle" color="onBlue" numberOfLines={1} accessibilityRole="header" maxFontSizeMultiplier={1.15}>
-          {t('home.corpTitleA')}
-        </Text>
-        <Text variant="liveTitle" color="lime" numberOfLines={2} maxFontSizeMultiplier={1.15}>
-          {t('home.corpTitleB')}
-        </Text>
-        <Text variant="v2Body" color="onBlueSoft" numberOfLines={3} style={styles.sub} maxFontSizeMultiplier={1.2}>
-          {t('home.corpSub')}
-        </Text>
-      </View>
-
-      <View style={styles.items}>
-        {items.map((it) => (
-          <View key={it.label} style={styles.item}>
-            <View style={styles.iconDot}>
-              <MaterialCommunityIcons name={it.icon} size={20} color={colors.blueDeep} />
-            </View>
-            <Text variant="v2SmallBold" color="onBlue" align="center" numberOfLines={2} maxFontSizeMultiplier={1.15}>
-              {it.label}
+      <View style={[styles.head, wide && styles.headWide]}>
+        <View style={wide ? styles.flex : undefined}>
+          <View style={styles.brand}>
+            <Logo width={46} color={colors.blue} />
+            <Text variant="v2BodyBold" color="blue" style={styles.brandText} maxFontSizeMultiplier={1}>
+              {'Mera\nMaidaan'}
             </Text>
           </View>
+
+          <View style={styles.eyebrow}>
+            <MaterialCommunityIcons name="briefcase-outline" size={15} color={colors.blue} />
+            <Text variant="v2SmallBold" color="blue" numberOfLines={1} style={styles.caps} maxFontSizeMultiplier={1.1}>
+              {t('home.corpEyebrow')}
+            </Text>
+          </View>
+
+          <Text variant="liveTitle" color="blue" numberOfLines={1} accessibilityRole="header" style={styles.titleA} maxFontSizeMultiplier={1.15}>
+            {t('home.corpTitleA')}
+          </Text>
+          <View style={styles.highlightWrap}>
+            <View style={styles.highlight} />
+            <Text variant="liveTitle" color="blue" numberOfLines={1} style={styles.titleB} maxFontSizeMultiplier={1.15}>
+              {t('home.corpTitleB')}
+            </Text>
+          </View>
+
+          <View style={styles.subRow}>
+            <View style={styles.subRule} />
+            <Text variant="v2Body" color="blue" numberOfLines={3} style={styles.sub} maxFontSizeMultiplier={1.2}>
+              {t('home.corpSub')}
+            </Text>
+          </View>
+        </View>
+
+        {inner > 0 && (
+          <View style={wide ? styles.collageWide : styles.collage}>
+            <Collage w={collageW} h={collageH} />
+          </View>
+        )}
+      </View>
+
+      <View style={[styles.features, wide && styles.featuresWide]}>
+        {features.map((f) => (
+          <PressableScale
+            key={f.title}
+            onPress={onBook}
+            pressedScale={0.98}
+            accessibilityRole="button"
+            accessibilityLabel={`${f.title}. ${f.sub}`}
+            style={[styles.feature, wide && styles.flex]}
+          >
+            <View style={styles.featureIcon}>
+              <MaterialCommunityIcons name={f.icon} size={26} color={colors.blue} />
+            </View>
+            <View style={styles.featureText}>
+              <Text variant="v2Section" color="blue" numberOfLines={1} style={styles.featureTitle} maxFontSizeMultiplier={1.15}>
+                {f.title}
+              </Text>
+              <Text variant="v2Body" color="blue" numberOfLines={2} style={styles.featureSub} maxFontSizeMultiplier={1.2}>
+                {f.sub}
+              </Text>
+            </View>
+          </PressableScale>
         ))}
       </View>
 
-      <PressableScale onPress={onBook} accessibilityRole="button" accessibilityLabel={t('home.corpCta')} style={styles.cta}>
-        <Text variant="v2Section" color="onLime" numberOfLines={1} style={styles.ctaText} maxFontSizeMultiplier={1.1}>
+      <PressableScale onPress={onBook} pressedScale={0.98} accessibilityRole="button" accessibilityLabel={t('home.corpCta')} style={[styles.cta, narrow && styles.ctaNarrow]}>
+        <Text variant="v2Section" color="lime" numberOfLines={1} style={[styles.ctaText, narrow && styles.ctaTextNarrow]} maxFontSizeMultiplier={1.1}>
           {t('home.corpCta')}
         </Text>
         <View style={styles.ctaArrow}>
-          <Ionicons name="arrow-forward" size={18} color={colors.lime} />
+          <Ionicons name="arrow-forward" size={22} color={colors.blue} />
         </View>
       </PressableScale>
     </View>
@@ -143,27 +209,72 @@ export function CorporateBanner({ onBook }: { onBook: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.blueDeep, borderRadius: 24, padding: 20, gap: 18, overflow: 'hidden' },
-  art: { position: 'absolute', top: 14, right: 4 },
-  copy: { marginRight: ART - 10, minHeight: ART - 6 },
+  flex: { flex: 1, minWidth: 0 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 20,
+    gap: 18,
+    overflow: 'hidden',
+    boxShadow: colors.clubShadow,
+  },
+  head: { gap: 18 },
+  headWide: { flexDirection: 'row', alignItems: 'center', gap: 20 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+  brandText: { fontFamily: fontFamily.bodyHeavy, fontSize: 14, lineHeight: 15 },
   eyebrow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
     alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: colors.limeBorder,
+    backgroundColor: colors.lime,
     borderRadius: 99,
-    paddingHorizontal: 10,
-    height: 26,
-    marginBottom: 10,
+    paddingHorizontal: 14,
+    height: 30,
+    marginBottom: 12,
   },
   caps: { letterSpacing: 0.8, textTransform: 'uppercase' },
-  sub: { marginTop: 6 },
-  items: { flexDirection: 'row', gap: 8 },
-  item: { flex: 1, minWidth: 0, alignItems: 'center', gap: 8, backgroundColor: colors.onBlueFaint, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 6 },
-  iconDot: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
-  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 52, borderRadius: 26, backgroundColor: colors.lime, paddingLeft: 22, paddingRight: 6 },
-  ctaText: { fontSize: 16, flexShrink: 1 },
-  ctaArrow: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.blueDeep, alignItems: 'center', justifyContent: 'center' },
+  titleA: { fontFamily: fontFamily.bodyBlack, fontSize: 34, lineHeight: 38 },
+  // "Sports Events" sits on a slanted lime bar (owner reference).
+  highlightWrap: { alignSelf: 'flex-start', paddingHorizontal: 10, marginLeft: -6, marginTop: 2 },
+  highlight: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.lime, borderRadius: 6, transform: [{ skewX: '-14deg' }] },
+  titleB: { fontFamily: fontFamily.bodyBlackItalic, fontSize: 30, lineHeight: 40 },
+  subRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  subRule: { width: 4, borderRadius: 2, backgroundColor: colors.lime },
+  sub: { flex: 1, fontSize: 16, lineHeight: 22 },
+  collage: { alignItems: 'center' },
+  collageWide: { flexShrink: 0 },
+  features: { gap: 12 },
+  featuresWide: { flexDirection: 'row' },
+  feature: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    boxShadow: `0px 6px 16px ${colors.shadowSoft}`,
+  },
+  featureIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.limeTint },
+  featureText: { flex: 1, minWidth: 0, gap: 2 },
+  featureTitle: { fontSize: 18, lineHeight: 22 },
+  featureSub: { fontSize: 14, lineHeight: 19, opacity: 0.85 },
+  cta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: colors.blue,
+    paddingLeft: 24,
+    paddingRight: 8,
+  },
+  ctaText: { fontFamily: fontFamily.bodyBlackItalic, fontSize: 20, flexShrink: 1 },
+  ctaNarrow: { paddingLeft: 18 },
+  ctaTextNarrow: { fontSize: 16.5 },
+  ctaArrow: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
 });
