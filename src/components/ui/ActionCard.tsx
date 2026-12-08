@@ -27,7 +27,7 @@ const LOOK: Record<ActionArtKind, { image: number; aspect: number; fade: boolean
   organise: { image: require('../../../assets/images/cards/clipboard.png') as number, aspect: 480 / 328, fade: false, icon: 'calendar-month-outline' },
 };
 
-export const ACTION_CARD_H = 220;
+export const ACTION_CARD_H = 244;
 const R = 24;
 const BORDER = 1.5;
 const PAD = 14;
