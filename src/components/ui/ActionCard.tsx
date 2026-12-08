@@ -14,7 +14,7 @@ export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
  * Neumorphic card: same navy as the page, raised by a soft light shadow
  * (top-left) and a dark one (bottom-right). Lime icon in an inset well, white
  * bold italic title, subtitle, the picture on the right, then the stat (big
- * lime number over its label) and a raised round arrow button.
+ * lime number over its label) and a lime arrow pill.
  * `h` = picture height as a share of the card (from the design);
  * `aspect` = the picture's width / height. Pictures: transparent PNG cut-outs in assets/images/cards.
  */
@@ -27,7 +27,8 @@ const LOOK: Record<ActionArtKind, { image: number; aspect: number; h: number; ic
 
 export const ACTION_CARD_H = 212;
 const PAD = 14;
-const BTN = 36;
+const BTN = 34; // arrow pill height
+const PILL_W = 54;
 /** Pictures sit behind the text, softened so the words always read clearly. */
 const ART_OPACITY = 0.9;
 const MAXF = 1.15; // fixed-height card: cap scaling so large system fonts never clip
@@ -117,7 +118,7 @@ export const ActionCard = memo(function ActionCard({
         ) : null}
       </View>
       <View style={[styles.arrow, narrow && styles.arrowNarrow]}>
-        <Ionicons name="arrow-forward" size={narrow ? 16 : 18} color={jt.lime} />
+        <Ionicons name="arrow-forward" size={narrow ? 18 : 20} color={colors.onLime} />
       </View>
     </PressableScale>
   );
@@ -137,23 +138,24 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: lv.bg, boxShadow: lv.neuInset, zIndex: 2 },
   title: { fontSize: 20, lineHeight: 22, marginTop: 10, maxWidth: '96%', textShadowColor: lv.bg, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
   desc: { marginTop: 6, maxWidth: '56%', fontSize: 12.5, lineHeight: 16, color: colors.onBlue, textShadowColor: lv.bg, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
-  stat: { zIndex: 3, position: 'absolute', left: PAD, bottom: PAD - 2, right: PAD + BTN + 8 },
+  stat: { zIndex: 3, position: 'absolute', left: PAD, bottom: PAD - 2, right: PAD + PILL_W + 6 },
   statValue: { color: jt.lime, fontFamily: fontFamily.bodyHeavy, fontSize: 26, lineHeight: 28, textShadowColor: lv.bg, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   statValueNarrow: { fontSize: 23, lineHeight: 25 },
   statLabel: { fontSize: 13.5, lineHeight: 17, textShadowColor: lv.bg, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   skelGap: { marginTop: 4 },
+  // Lime pill with a dark arrow, raised off the card.
   arrow: {
     zIndex: 3,
     position: 'absolute',
     right: PAD - 2,
-    bottom: PAD - 2,
-    width: BTN,
+    bottom: PAD,
+    width: PILL_W,
     height: BTN,
     borderRadius: BTN / 2,
-    backgroundColor: lv.bg,
+    backgroundColor: jt.lime,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: lv.neuRaisedSm,
   },
-  arrowNarrow: { width: 32, height: 32, borderRadius: 16 },
+  arrowNarrow: { width: 46, height: 30, borderRadius: 15 },
 });
