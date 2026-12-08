@@ -3,15 +3,7 @@ import { memo, useEffect, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import Svg, { Defs, Ellipse, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
-import Animated, {
-  cancelAnimation,
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { data, groundById, tournamentById, type HomePromo, type Match, type Team } from '@/data';
 import { useT } from '@/i18n';
 import { colors, fontFamily, jt, lv, shadow } from '@/theme';
@@ -80,10 +72,17 @@ function scoreSummary(match: Match, home: Team, away: Team): string {
  * stripes and a small goal on the horizon, then the readability overlay
  * (0.7 → clear by 24% → clear to 46% → 0.55 at 62% → 0.94 at the bottom).
  */
-function StadiumBackdrop({ w, h, id }: { w: number; h: number; id: string }) {
+/** Night-venue photos per sport (owner-supplied). Sports without one use the drawn stadium. */
+const PHOTO_SHARE = 0.68;
+const VENUE_PHOTO: Partial<Record<Match['sport'], number>> = {
+  football: require('../../../assets/images/live/football.jpg') as number,
+  badminton: require('../../../assets/images/live/badminton.jpg') as number,
+};
+
+function StadiumBackdrop({ w, h, id, photo }: { w: number; h: number; id: string; photo?: number }) {
   const horizon = h * 0.5;
   const stripes = 12;
-  return (
+  const drawn = (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
       <Defs>
         <LinearGradient id={`${id}sky`} x1="0" y1="0" x2="0" y2="1">
@@ -107,22 +106,52 @@ function StadiumBackdrop({ w, h, id }: { w: number; h: number; id: string }) {
           <Stop offset="1" stopColor={lv.overlay} stopOpacity={0.94} />
         </LinearGradient>
       </Defs>
-      <Rect width={w} height={h} fill={`url(#${id}sky)`} />
-      {/* stand under the lights */}
-      <Rect y={h * 0.38} width={w} height={horizon - h * 0.38} fill={lv.stand} />
-      {/* floodlight glows near the left and right edges, ~33% down */}
-      <Ellipse cx={w * 0.08} cy={h * 0.33} rx={w * 0.26} ry={h * 0.2} fill={`url(#${id}glow)`} />
-      <Ellipse cx={w * 0.92} cy={h * 0.33} rx={w * 0.26} ry={h * 0.2} fill={`url(#${id}glow)`} />
-      {/* pitch with faint vertical grass stripes */}
-      <Rect y={horizon} width={w} height={h - horizon} fill={`url(#${id}pitch)`} />
-      {Array.from({ length: stripes }, (_, i) =>
-        i % 2 ? <Rect key={i} x={(w / stripes) * i} y={horizon} width={w / stripes} height={h - horizon} fill={lv.light} opacity={0.035} /> : null,
+      {photo ? null : (
+        <>
+          <Rect width={w} height={h} fill={`url(#${id}sky)`} />
+          {/* stand under the lights */}
+          <Rect y={h * 0.38} width={w} height={horizon - h * 0.38} fill={lv.stand} />
+          {/* floodlight glows near the left and right edges, ~33% down */}
+          <Ellipse cx={w * 0.08} cy={h * 0.33} rx={w * 0.26} ry={h * 0.2} fill={`url(#${id}glow)`} />
+          <Ellipse cx={w * 0.92} cy={h * 0.33} rx={w * 0.26} ry={h * 0.2} fill={`url(#${id}glow)`} />
+          {/* pitch with faint vertical grass stripes */}
+          <Rect y={horizon} width={w} height={h - horizon} fill={`url(#${id}pitch)`} />
+          {Array.from({ length: stripes }, (_, i) =>
+            i % 2 ? <Rect key={i} x={(w / stripes) * i} y={horizon} width={w / stripes} height={h - horizon} fill={lv.light} opacity={0.035} /> : null,
+          )}
+          <Line x1={0} y1={horizon} x2={w} y2={horizon} stroke={lv.light} strokeOpacity={0.25} strokeWidth={1} />
+          {/* small goal outline in the centre of the horizon */}
+          <Path d={`M${w / 2 - 26} ${horizon} V${horizon - 16} H${w / 2 + 26} V${horizon}`} stroke={lv.light} strokeOpacity={0.6} strokeWidth={1.5} fill="none" />
+        </>
       )}
-      <Line x1={0} y1={horizon} x2={w} y2={horizon} stroke={lv.light} strokeOpacity={0.25} strokeWidth={1} />
-      {/* small goal outline in the centre of the horizon */}
-      <Path d={`M${w / 2 - 26} ${horizon} V${horizon - 16} H${w / 2 + 26} V${horizon}`} stroke={lv.light} strokeOpacity={0.6} strokeWidth={1.5} fill="none" />
       <Rect width={w} height={h} fill={`url(#${id}shade)`} />
     </Svg>
+  );
+  if (!photo) return drawn;
+  // Photo covers the top ~2/3 (wide 16:10 scene stays whole: lights, net/goal), then fades into navy.
+  const ph = Math.round(h * PHOTO_SHARE);
+  return (
+    <>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: lv.bg }]} />
+      <Image
+        source={photo}
+        style={{ position: 'absolute', top: 0, left: 0, width: w, height: ph }}
+        contentFit="cover"
+        contentPosition="top"
+        transition={0}
+        accessibilityElementsHidden
+      />
+      <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <LinearGradient id={`${id}fade`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={lv.overlay} stopOpacity={0} />
+            <Stop offset="1" stopColor={lv.overlay} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect y={ph * 0.6} width={w} height={ph * 0.4 + 1} fill={`url(#${id}fade)`} />
+      </Svg>
+      {drawn}
+    </>
   );
 }
 
@@ -170,10 +199,12 @@ function LiveDetails({ match, home, away }: { match: Match; home: Team; away: Te
   if (sc.kind === 'cricket') {
     const active = match.live?.activeSide ?? (sc.away ? 'away' : 'home');
     const bat = sc[active];
-    const balls = bat ? (() => {
-      const [o, x] = bat.overs.split('.').map(Number);
-      return (o ?? 0) * 6 + (x ?? 0);
-    })() : 0;
+    const balls = bat
+      ? (() => {
+          const [o, x] = bat.overs.split('.').map(Number);
+          return (o ?? 0) * 6 + (x ?? 0);
+        })()
+      : 0;
     const crr = bat && balls ? (bat.runs / (balls / 6)).toFixed(2) : undefined;
     const rates = [crr && `CRR ${crr}`, match.live?.secondaryStatus].filter(Boolean).join('  ·  ');
     return (
@@ -264,7 +295,7 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
       accessibilityHint={t('home.matchCentre')}
       style={[styles.lvCard, { width }]}
     >
-      <StadiumBackdrop w={width} h={LIVE_CARD_H} id={id} />
+      <StadiumBackdrop w={width} h={LIVE_CARD_H} id={id} photo={VENUE_PHOTO[match.sport]} />
       <View style={styles.lvContent}>
         <View>
           <View style={styles.lvTop}>
@@ -301,7 +332,9 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
                   <Text variant="v2BodyBold" style={[styles.lvName, nameStyle]} numberOfLines={1} maxFontSizeMultiplier={1.05}>
                     {(side === 'home' ? home : away).name}
                   </Text>
-                  {active === side && <View style={styles.lvActive} accessibilityLabel={match.score.kind === 'cricket' ? 'batting' : match.score.kind === 'sets' ? 'serving' : 'attacking'} />}
+                  {active === side && (
+                    <View style={styles.lvActive} accessibilityLabel={match.score.kind === 'cricket' ? 'batting' : match.score.kind === 'sets' ? 'serving' : 'attacking'} />
+                  )}
                 </View>
               ))}
             </View>
@@ -344,7 +377,18 @@ export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { pr
   const c = promo.colors;
   const photoW = Math.round(width * 0.5);
   const cut = 34; // slant of the photo edge
-  const a11y = [promo.sponsored ? 'Ad' : undefined, promo.brand, promo.title, promo.subtitle, promo.date && `${promo.date.day} ${promo.date.month}`, promo.fact, promo.price && `${promo.price}${promo.unit ?? ''}${promo.was ? `, was ${promo.was}` : ''}`, promo.badge, promo.code && `code ${promo.code}`, promo.cta]
+  const a11y = [
+    promo.sponsored ? 'Ad' : undefined,
+    promo.brand,
+    promo.title,
+    promo.subtitle,
+    promo.date && `${promo.date.day} ${promo.date.month}`,
+    promo.fact,
+    promo.price && `${promo.price}${promo.unit ?? ''}${promo.was ? `, was ${promo.was}` : ''}`,
+    promo.badge,
+    promo.code && `code ${promo.code}`,
+    promo.cta,
+  ]
     .filter(Boolean)
     .join('. ');
   return (
@@ -389,7 +433,6 @@ export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { pr
             </View>
           )}
         </View>
-
 
         <Text variant="v2BodyBold" numberOfLines={2} style={[styles.adTitle, width < 345 && styles.adTitleNarrow, { color: c.fg }]} maxFontSizeMultiplier={MAXF}>
           {promo.title}
@@ -551,7 +594,18 @@ const styles = StyleSheet.create({
   fact: { fontSize: 14, marginBottom: 8 },
   adCta: { alignSelf: 'flex-start', height: 38, borderRadius: 19, paddingHorizontal: 18, justifyContent: 'center' },
   adCtaText: { fontSize: 14 },
-  badge: { position: 'absolute', right: 12, top: 12, width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }], boxShadow: `0px 4px 10px ${colors.shadowBlue}` },
+  badge: {
+    position: 'absolute',
+    right: 12,
+    top: 12,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-12deg' }],
+    boxShadow: `0px 4px 10px ${colors.shadowBlue}`,
+  },
   badgeText: { fontSize: 12, lineHeight: 13, textAlign: 'center', fontFamily: fontFamily.bodyBlack },
   line: { marginTop: 4 },
   liveCard: { backgroundColor: colors.blue },
@@ -586,7 +640,17 @@ const styles = StyleSheet.create({
   curGameText: { fontSize: 18, lineHeight: 22 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colors.onBlueFaint, paddingTop: 8, marginTop: 6 },
   mc: { fontSize: 12.5 },
-  footWhite: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, marginHorizontal: -16, marginBottom: -16, marginTop: 8, paddingHorizontal: 16, height: 46 },
+  footWhite: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    marginHorizontal: -16,
+    marginBottom: -16,
+    marginTop: 8,
+    paddingHorizontal: 16,
+    height: 46,
+  },
   mcPill: { height: 30, borderRadius: 15, backgroundColor: colors.lime, paddingHorizontal: 12, justifyContent: 'center' },
   bottom: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 },
   cta: { height: 44, borderRadius: 22, backgroundColor: colors.lime, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
