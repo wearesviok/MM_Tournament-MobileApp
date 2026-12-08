@@ -10,7 +10,7 @@ import { Text } from './Text';
 export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
 
 /**
- * Home action card (owner spec, Dec 2026). Navy gradient card with a thin light
+ * Home action card (owner spec, Dec 2026): a square, navy gradient card with a thin light
  * border, raised off the page:
  *   top-left     big lime stat, white label under it
  *   right        the picture, sized so it never touches the stat, title or subtitle
@@ -27,40 +27,51 @@ const LOOK: Record<ActionArtKind, { image: number; aspect: number; fade: boolean
   organise: { image: require('../../../assets/images/cards/clipboard.png') as number, aspect: 480 / 328, fade: false, icon: 'calendar-month-outline' },
 };
 
-export const ACTION_CARD_H = 244;
 const R = 24;
 const BORDER = 1.5;
-const PAD = 14;
-const BADGE = 34;
-const TITLE_LH = 23;
-const SUB_LH = 15;
+const PAD = 12;
+const BADGE = 30;
 const GAP = 6; // clear space kept between the picture and any text
-const MAXF = 1.15; // fixed-height card: cap scaling so large system fonts never clip
+/** Width of the longest subtitle ("Play a friendly vs a team") per point of font size, Barlow Regular, with a little slack. */
+const SUB_EM = 10.4;
+
+/**
+ * Square card (width = height). Type scales with the card so every card uses the
+ * same sizes: the title fits "Tournaments" on one line, and the subtitle shrinks
+ * (down to 10 pt) to stay on one line beside the badge; below that (≈ 360-wide
+ * phones and smaller) it wraps to two lines at 10.5 pt rather than get unreadable.
+ */
+function metrics(width: number) {
+  const inner = width - BORDER * 2 - PAD * 2;
+  const titleSize = width >= 160 ? 19 : width >= 145 ? 17 : 15;
+  const fit = (inner - BADGE - GAP) / SUB_EM;
+  const subLines = fit >= 10 ? 1 : 2;
+  const subSize = subLines === 1 ? Math.min(11.5, Math.floor(fit * 10) / 10) : 10.5;
+  const subLH = Math.round(subSize * 1.35);
+  const footH = titleSize + 3 + 2 + Math.max(BADGE, subLines * subLH);
+  return { titleSize, subSize, subLH, subLines, footH, statSize: width >= 145 ? 24 : 21 };
+}
 
 /**
  * Picture box: the biggest size that fits either in the column right of the stat
  * (tall pictures) or in the band under the stat (wide pictures), never over text.
  * The stat's real size is measured, so short stats ("5 events") leave a bigger picture.
  */
-function artBox(width: number, aspect: number, narrow: boolean, stat: { w: number; h: number }) {
-  const statW = stat.w;
-  const statH = stat.h;
-  const subLines = narrow ? 3 : 2;
-  const footH = TITLE_LH + 4 + Math.max(BADGE, subLines * SUB_LH);
+function artBox(width: number, aspect: number, footH: number, stat: { w: number; h: number }) {
   const innerW = width - BORDER * 2;
   const right = innerW - GAP;
-  const bottom = ACTION_CARD_H - BORDER * 2 - PAD - footH - GAP;
+  const bottom = width - BORDER * 2 - PAD - footH - GAP;
   const colTop = GAP;
-  const bandTop = PAD + statH + GAP;
-  const colW = right - (PAD + statW + GAP);
+  const bandTop = PAD + stat.h + GAP;
+  const colW = right - (PAD + stat.w + GAP);
   const fullW = right - PAD;
   const hCol = Math.min(bottom - colTop, colW / aspect);
   const hBand = Math.min(bottom - bandTop, fullW / aspect);
   const inCol = hCol >= hBand;
-  const h = Math.floor(inCol ? hCol : hBand);
+  const h = Math.max(0, Math.floor(inCol ? hCol : hBand));
   const w = Math.floor(h * aspect);
   const top = inCol ? colTop : bandTop;
-  return { x: right - w, y: Math.round(top + (bottom - top - h) / 2), w, h, subLines };
+  return { x: right - w, y: Math.round(top + (bottom - top - h) / 2), w, h };
 }
 
 /** Home action card. The stat hides when there is no data. The whole card is the button. */
@@ -93,13 +104,12 @@ export const ActionCard = memo(function ActionCard({
 }) {
   const id = `ac${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const look = LOOK[art];
-  // Narrow cards (≤ ~165 pt, e.g. 360-wide phones): slightly smaller stat, room for a third subtitle line.
-  const narrow = width < 165;
+  const m = metrics(width);
   const pill = metaValue ? [metaPrefix, metaValue, metaLabel].filter(Boolean).join(' ') : '';
   const statLabel = [metaPrefix, metaLabel].filter(Boolean).join(' ');
   // Until measured, assume the widest stat ("160+ players").
-  const [stat, setStat] = useState({ w: narrow ? 56 : 66, h: narrow ? 42 : 46 });
-  const box = artBox(width, look.aspect, narrow, stat);
+  const [stat, setStat] = useState({ w: 58, h: 42 });
+  const box = artBox(width, look.aspect, m.footH, stat);
 
   return (
     <PressableScale
@@ -108,11 +118,11 @@ export const ActionCard = memo(function ActionCard({
       accessibilityRole="button"
       accessibilityLabel={`${title}. ${description}${pill ? `. ${pill}` : ''}`}
       accessibilityHint={hint}
-      style={[styles.card, { width }]}
+      style={[styles.card, { width, height: width }]}
     >
       {/* Fill + picture, clipped to the rounded corners (the card itself can't clip, or its shadow would be cut). */}
       <View style={styles.clip} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Svg width={width} height={ACTION_CARD_H} style={StyleSheet.absoluteFill}>
+        <Svg width={width} height={width} style={StyleSheet.absoluteFill}>
           <Defs>
             <LinearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={lv.cardTop} />
@@ -130,7 +140,7 @@ export const ActionCard = memo(function ActionCard({
               <Rect x={box.x} y={box.y} width={box.w} height={box.h} fill={`url(#${id}vg)`} />
             </Mask>
           </Defs>
-          <Rect width={width} height={ACTION_CARD_H} fill={`url(#${id}f)`} />
+          <Rect width={width} height={width} fill={`url(#${id}f)`} />
           <Rect x={box.x - box.w * 0.15} y={box.y - box.h * 0.1} width={box.w * 1.3} height={box.h * 1.2} fill={`url(#${id}g)`} />
           <G mask={look.fade ? `url(#${id}v)` : undefined}>
             <SvgImage href={look.image} x={box.x} y={box.y} width={box.w} height={box.h} preserveAspectRatio="xMidYMid meet" />
@@ -153,7 +163,7 @@ export const ActionCard = memo(function ActionCard({
           </SkeletonGroup>
         ) : metaValue ? (
           <>
-            <Text numberOfLines={1} style={[styles.statValue, narrow && styles.statValueNarrow]} maxFontSizeMultiplier={1}>
+            <Text numberOfLines={1} style={[styles.statValue, { fontSize: m.statSize, lineHeight: m.statSize + 2 }]} maxFontSizeMultiplier={1}>
               {metaValue}
             </Text>
             {!!statLabel && (
@@ -167,15 +177,15 @@ export const ActionCard = memo(function ActionCard({
 
       {/* Title (same spot on every card), then subtitle + badge in a fixed-height row. */}
       <View style={styles.foot}>
-        <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, narrow && styles.titleNarrow]} maxFontSizeMultiplier={1}>
+        <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, { fontSize: m.titleSize, lineHeight: m.titleSize + 3 }]} maxFontSizeMultiplier={1}>
           {title}
         </Text>
-        <View style={[styles.subRow, { height: Math.max(BADGE, box.subLines * SUB_LH) }]}>
-          <Text variant="v2Body" numberOfLines={box.subLines} style={styles.desc} maxFontSizeMultiplier={MAXF}>
+        <View style={[styles.subRow, { height: Math.max(BADGE, m.subLines * m.subLH) }]}>
+          <Text variant="v2Body" numberOfLines={m.subLines} style={[styles.desc, { fontSize: m.subSize, lineHeight: m.subLH }]} maxFontSizeMultiplier={1}>
             {description}
           </Text>
           <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <MaterialCommunityIcons name={look.icon} size={18} color={colors.lime} />
+            <MaterialCommunityIcons name={look.icon} size={16} color={colors.lime} />
           </View>
         </View>
       </View>
@@ -187,7 +197,6 @@ const shadow = { textShadowColor: lv.cardBottom, textShadowRadius: 6, textShadow
 
 const styles = StyleSheet.create({
   card: {
-    height: ACTION_CARD_H,
     borderRadius: R,
     padding: PAD,
     justifyContent: 'space-between',
@@ -198,15 +207,13 @@ const styles = StyleSheet.create({
   },
   clip: { ...StyleSheet.absoluteFill, borderRadius: R - BORDER, overflow: 'hidden' },
   stat: { alignSelf: 'flex-start', zIndex: 2 },
-  statValue: { color: colors.lime, fontFamily: fontFamily.bodyHeavy, fontSize: 28, lineHeight: 30, ...shadow },
-  statValueNarrow: { fontSize: 24, lineHeight: 26 },
-  statLabel: { fontSize: 13, lineHeight: 16, ...shadow },
+  statValue: { color: colors.lime, fontFamily: fontFamily.bodyHeavy, ...shadow },
+  statLabel: { fontSize: 12, lineHeight: 14, ...shadow },
   skelGap: { marginTop: 4 },
   foot: { zIndex: 2 },
-  title: { fontFamily: fontFamily.bodyBlackItalic, fontSize: 20, lineHeight: TITLE_LH, ...shadow },
-  titleNarrow: { fontSize: 18 },
-  subRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  desc: { flex: 1, minWidth: 0, fontSize: 11.5, lineHeight: SUB_LH, color: lv.cardSub },
+  title: { fontFamily: fontFamily.bodyBlackItalic, ...shadow },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: GAP, marginTop: 2 },
+  desc: { flex: 1, minWidth: 0, color: lv.cardSub },
   badge: {
     width: BADGE,
     height: BADGE,
