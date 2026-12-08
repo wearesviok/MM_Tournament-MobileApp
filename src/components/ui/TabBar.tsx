@@ -155,9 +155,13 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
 
   // Natural width of each active label, measured off-screen so it is never truncated.
   const [labelW, setLabelW] = useState<number[]>(() => tabs.map(() => 0));
-  const activeW = (i: number) => CAP_PAD * 2 + ICON + LABEL_GAP + (labelW[i] || 64);
   // Fit-content pill, capped so pill + gap + circle ≤ screen − 32.
   const maxPillInner = screenW - 32 - GAP - DOCK_HEIGHT - PILL_PAD * 2;
+  // Very narrow phones (~320 pt): a label that can't fit even with 8 pt side margins is dropped,
+  // and the active tab is shown as the blue capsule + lime icon (its label stays the a11y name).
+  const hardInner = screenW - 16 - GAP - DOCK_HEIGHT - PILL_PAD * 2;
+  const showLabel = (i: number) => CAP_PAD * 2 + ICON + LABEL_GAP + (labelW[i] || 64) + (tabs.length - 1) * MIN_TAB <= hardInner;
+  const activeW = (i: number) => CAP_PAD * 2 + ICON + (showLabel(i) ? LABEL_GAP + (labelW[i] || 64) : 0);
   const widest = Math.max(...tabs.map((_, i) => activeW(i)));
   const inactiveW = Math.max(MIN_TAB, Math.min(MAX_TAB, Math.floor((maxPillInner - widest) / Math.max(1, tabs.length - 1))));
 
@@ -190,6 +194,7 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
                 inactiveW={inactiveW}
                 activeW={activeW(i)}
                 labelW={labelW[i] || 64}
+                showLabel={showLabel(i)}
                 reduced={reduced}
                 onPress={() => press(route.key, focused)}
                 onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
@@ -221,6 +226,7 @@ function PillTab({
   inactiveW,
   activeW,
   labelW,
+  showLabel,
   reduced,
   onPress,
   onLongPress,
@@ -232,6 +238,7 @@ function PillTab({
   inactiveW: number;
   activeW: number;
   labelW: number;
+  showLabel: boolean;
   reduced: boolean;
   onPress: () => void;
   onLongPress: () => void;
@@ -245,7 +252,7 @@ function PillTab({
 
   const box = useAnimatedStyle(() => ({ width: inactiveW + p.value * (activeW - inactiveW) }));
   const capsule = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ scaleX: 0.6 + 0.4 * p.value }] }));
-  const labelBox = useAnimatedStyle(() => ({ width: p.value * (LABEL_GAP + labelW), opacity: p.value }));
+  const labelBox = useAnimatedStyle(() => ({ width: showLabel ? p.value * (LABEL_GAP + labelW) : 0, opacity: p.value }));
   const inkIcon = useAnimatedStyle(() => ({ opacity: 0.7 * (1 - p.value) }));
   const limeIcon = useAnimatedStyle(() => ({ opacity: p.value }));
 

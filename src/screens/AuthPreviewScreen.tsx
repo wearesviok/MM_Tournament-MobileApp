@@ -36,7 +36,7 @@ export function AuthPreviewScreen({ mode }: { mode: 'create' | 'sign-in' }) {
     <View style={[styles.root, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}>
       <StatusBar style="dark" />
       <View style={styles.top}>
-        <PreviewBanner />
+        <PreviewBanner style={styles.banner} />
         <PressableScale onPress={close} accessibilityRole="button" accessibilityLabel={t('common.close')} style={styles.close}>
           <Ionicons name="close" size={24} color={colors.text} />
         </PressableScale>
@@ -55,6 +55,8 @@ export function AuthPreviewScreen({ mode }: { mode: 'create' | 'sign-in' }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background, paddingHorizontal: gutter },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  close: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  // The banner shrinks (its text ellipsizes) so the close button always stays on screen.
+  banner: { flexShrink: 1, marginRight: spacing.sm },
+  close: { flexShrink: 0, width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   body: { flex: 1, justifyContent: 'center', gap: spacing.md },
 });
