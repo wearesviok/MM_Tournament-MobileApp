@@ -112,7 +112,17 @@ export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: Liv
         accessibilityLabel="Live tournaments"
       />
       <View style={styles.dots}>
-        <PageDots count={count} active={page} max={8} />
+        <PageDots
+          count={count}
+          active={page}
+          max={8}
+          onSelect={(i) => {
+            // Choosing a slide is the user taking over, like a swipe: auto-advance stops.
+            setUserTookOver(true);
+            setPage(i);
+            listRef.current?.scrollToOffset({ offset: i * step, animated: !reduced });
+          }}
+        />
       </View>
     </View>
   );

@@ -203,6 +203,9 @@ export const lv = {
   cardBorder: 'rgba(200,214,240,0.22)',
   cardSub: 'rgba(255,255,255,0.72)',
   badgeBorder: 'rgba(255,255,255,0.14)',
+  // Carousel page dots (owner spec, Dec 2026): navy inactive dots, lime active pill.
+  dotNavy: '#0C1734',
+  dotRing: 'rgba(255,255,255,0.25)', // only on dark backgrounds, so navy dots stay visible
   badgeGlow: 'inset 2px 2px 5px rgba(0,0,0,0.6), inset -1px -1px 3px rgba(255,255,255,0.10)', // outer glow now comes from the rotating GlowRing
 } as const;
 
