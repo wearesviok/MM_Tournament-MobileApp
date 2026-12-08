@@ -114,7 +114,6 @@ export const mockDataService: DataService = {
     }).length;
     const stats: HomeStats = {
       minEntryFee: fees.length ? Math.min(...fees) : undefined,
-      openTournaments: tournaments.filter((t) => t.status === 'registration-open').length,
       // No endpoint for these yet: DEV-only sample counts, flagged and tagged in the UI.
       ...(__DEV__
         ? { activeTeams: 25 + (area.length % 7), playersNearby: 140 + area.length * 3, tournamentsThisMonth: thisMonth, unreadNotifications: 2, isSample: true }

@@ -166,21 +166,6 @@ export type ColorToken = keyof typeof colors;
  * Home on a solid deep blue-black background + the night-stadium live card
  * (owner's spec, Dec 2026). Accent lime here is #D4FF00 as specified.
  */
-/** Home action cards: off-white cards on the navy page, one accent colour per card. */
-export const ac = {
-  card: '#F7F8FA',
-  navy: '#0B1A3A', // titles, stat labels
-  body: 'rgba(11,26,58,0.75)',
-  lime: '#D4FF00', // arrow pill
-  arrow: '#000000',
-  shadow: '0px 10px 24px rgba(0,0,0,0.35)',
-  // Accents (icon + stat number). Darker than pure neon so the numbers stay readable on white.
-  green: '#4E9A0E',
-  orange: '#F06A1A',
-  blue: '#1F4FFF',
-  purple: '#7C3AED',
-} as const;
-
 export const lv = {
   bg: '#0A1228', // deep navy: Home background + card surface behind the photo
   lime: '#D4FF00',

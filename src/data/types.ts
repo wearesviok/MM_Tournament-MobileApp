@@ -224,8 +224,6 @@ export type Group = {
 export type HomeStats = {
   /** Lowest entry fee among open tournaments (INR), from tournament data. */
   minEntryFee?: number;
-  /** Tournaments open for registration, from tournament data. */
-  openTournaments?: number;
   activeTeams?: number;
   playersNearby?: number;
   tournamentsThisMonth?: number;

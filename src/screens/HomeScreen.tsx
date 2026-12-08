@@ -25,6 +25,7 @@ import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { colors, lv, radius, spacing, touch } from '@/theme';
+import { formatINR } from '@/utils/format';
 
 /** "25+" for big counts, exact below 25. */
 const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${Math.floor(n / 5) * 5}+` : String(n));
@@ -163,8 +164,8 @@ export function HomeScreen() {
               art="join"
               title={t('home.joinTitle')}
               description={t('home.joinBody')}
-              metaValue={countLabel(st?.openTournaments)}
-              metaLabel={t('home.metaEvents')}
+              metaPrefix={t('home.metaFrom')}
+              metaValue={st?.minEntryFee ? formatINR(st.minEntryFee) : undefined}
               metaLoading={stats.status === 'loading'}
               onPress={() => router.navigate('/(tabs)/tournaments')}
             />
