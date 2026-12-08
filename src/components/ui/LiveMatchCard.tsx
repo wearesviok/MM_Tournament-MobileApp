@@ -78,6 +78,10 @@ const VENUE_PHOTO: Partial<Record<Match['sport'], number>> = {
   cricket: require('../../../assets/images/live/cricket.jpg') as number,
   football: require('../../../assets/images/live/football.jpg') as number,
   badminton: require('../../../assets/images/live/badminton.jpg') as number,
+  pickleball: require('../../../assets/images/live/pickleball.jpg') as number,
+  basketball: require('../../../assets/images/live/basketball.jpg') as number,
+  cycling: require('../../../assets/images/live/cycling.jpg') as number,
+  // assets/images/live/tennis.jpg is stored for when tennis becomes a sport.
 };
 
 function StadiumBackdrop({ w, h, id, photo }: { w: number; h: number; id: string; photo?: number }) {
