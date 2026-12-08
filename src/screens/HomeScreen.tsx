@@ -238,11 +238,6 @@ export function HomeScreen() {
             </ScrollView>
           </View>
 
-          {/* 5b · Earn More Rewards (refer / shop / steps) */}
-          <View style={styles.section}>
-            <EarnRewards width={width} pad={PAD} />
-          </View>
-
           {/* 6 · Upcoming tournaments */}
           <View style={styles.section}>
             <SectionHeader title={t('home.upcoming')} link={t('home.viewAll')} onLink={() => router.navigate('/(tabs)/tournaments')} />
@@ -347,6 +342,11 @@ export function HomeScreen() {
                 <Button label={t('home.exploreClubsBtn')} size="sm" onPress={() => router.push('/groups')} />
               </View>
             )}
+          </View>
+
+          {/* 7b · Earn More Rewards (refer / shop / steps), after the community section */}
+          <View style={styles.section}>
+            <EarnRewards width={width} pad={PAD} />
           </View>
 
           {/* 8 · Corporate sports events (last) */}
