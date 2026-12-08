@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#071B49",
+    "backgroundColor": "#0B1633",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "in.meramaidaan.app"
@@ -25,24 +25,24 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "backgroundColor": "#071B49"
+      "backgroundColor": "#0B1633"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#071B49",
+          "backgroundColor": "#0B1633",
           "image": "./assets/splash-logo.png",
           "imageWidth": 140,
           "resizeMode": "contain",
           "android": {
-            "backgroundColor": "#071B49",
+            "backgroundColor": "#0B1633",
             "image": "./assets/splash-logo.png",
             "imageWidth": 140
           },
           "ios": {
-            "backgroundColor": "#071B49",
+            "backgroundColor": "#0B1633",
             "image": "./assets/splash-logo.png",
             "imageWidth": 140
           }

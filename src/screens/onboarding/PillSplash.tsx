@@ -59,7 +59,7 @@ function IconStrip({ reduced }: { reduced: boolean }) {
     <Animated.View style={[styles.stripCol, style]}>
       {icons.map((id, i) => (
         <View key={`${id}-${i}`} style={styles.stripIcon}>
-          <CatalogGlyph icon={catalogById(id)!.icon} size={ICON} color={ob.deep55} />
+          <CatalogGlyph icon={catalogById(id)!.icon} size={ICON} color={ob.sportAccent} />
         </View>
       ))}
     </Animated.View>

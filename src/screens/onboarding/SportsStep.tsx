@@ -39,7 +39,7 @@ function SportTileOb({ sport, level, width, onPress }: { sport: CatalogSport; le
       style={({ pressed }) => [styles.tile, { width, backgroundColor: on ? ob.lime : ob.white }, pressed && styles.pressed]}
     >
       <View style={[styles.tileCircle, { backgroundColor: on ? ob.deep : ob.paleLime }]}>
-        <CatalogGlyph icon={sport.icon} size={26} color={on ? ob.lime : ob.ink} />
+        <CatalogGlyph icon={sport.icon} size={26} color={on ? ob.lime : ob.sportAccent} />
       </View>
       <T size={13.5} w={700} color={ob.ink} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} align="center" style={styles.tileName}>
         {sport.name}

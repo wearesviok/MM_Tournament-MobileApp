@@ -38,6 +38,8 @@ export const palette = {
   // Home v2 brand system
   blue600: '#071B49', // primary brand colour: Dark Navy (replaced Maidaan cobalt #1240D6, Dec 2026)
   blue800: '#0A2A8F', // Deep Blue
+  navyLaunch: '#0B1633', // loading (splash) + onboarding background (owner spec, Dec 2026)
+  sportAccent: '#5B6B8C', // secondary blue-grey for sport icon accents (4.9:1 on white)
   blue50: '#E8EDFB', // Blue Tint
   cool50: '#F5F7FC', // Cool White
   ink900: '#0A1A4A', // Ink
@@ -275,7 +277,10 @@ export const jt = {
  * white / ink / lime alphas. Every onboarding screen sits on `blue`.
  */
 export const ob = {
-  blue: palette.blue600,
+  /** Loading + onboarding background: Deep Navy #0B1633. */
+  blue: palette.navyLaunch,
+  /** Secondary blue-grey for sport icon accents. */
+  sportAccent: palette.sportAccent,
   deep: palette.blue800,
   lime: palette.lime500,
   paleLime: palette.paleLime,
