@@ -11,7 +11,7 @@ export { ClubCard } from './ClubCard';
 export { SportTile } from './SportTile';
 export { ActionCard } from './ActionCard';
 export { PageDots } from './PageDots';
-export { LiveMatchCard, LiveCardSkeleton, LiveDot } from './LiveMatchCard';
+export { PromoCard } from './PromoCard';
 export { BottomSheet } from './BottomSheet';
 export { Skeleton, SkeletonGroup } from './Skeleton';
 export { EmptyState } from './EmptyState';

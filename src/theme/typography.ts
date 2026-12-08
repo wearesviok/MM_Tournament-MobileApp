@@ -12,6 +12,7 @@ export const fontFamily = {
   bodySemiBold: 'Barlow_600SemiBold',
   bodyBold: 'Barlow_700Bold',
   bodyHeavy: 'Barlow_800ExtraBold',
+  bodyHeavyItalic: 'Barlow_800ExtraBold_Italic',
   bodyBlack: 'Barlow_900Black',
   bodyBlackItalic: 'Barlow_900Black_Italic',
 } as const;

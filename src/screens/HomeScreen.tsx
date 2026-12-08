@@ -1,19 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  FlatList,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type GestureResponderEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
@@ -21,7 +10,8 @@ import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { ClubCard, ClubCardSkeleton } from '@/components/ui/ClubCard';
-import { LiveCardSkeleton, LiveMatchCard, PromoCard } from '@/components/ui/LiveMatchCard';
+import { LiveCarousel, LiveCarouselSkeleton, type LiveSlide } from '@/components/live/LiveCarousel';
+import { byClosestFinish } from '@/components/live/liveCardModel';
 import { PageDots } from '@/components/ui/PageDots';
 import { PressableScale } from '@/components/ui/Pressable';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -38,15 +28,9 @@ import { colors, lv, radius, spacing, touch } from '@/theme';
 import { formatINR } from '@/utils/format';
 
 /** "25+" for big counts, exact below 25. */
-/** Importance of a live match for the Home carousel: final > semi > quarter > the rest. */
-const stageWeight = (stage?: string) => {
-  const s = (stage ?? '').toLowerCase();
-  return s.startsWith('final') ? 4 : s.startsWith('semi') ? 3 : s.startsWith('quarter') ? 2 : 1;
-};
 const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${Math.floor(n / 5) * 5}+` : String(n));
 
 const PAD = 14;
-const LIVE_SIDE = 20;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 const TILE_SPORTS: Sport[] = ['cricket', 'football', 'badminton', 'pickleball', 'basketball', 'cycling'];
 
@@ -67,7 +51,6 @@ export function HomeScreen() {
 
   const [sport, setSport] = useState<Sport | null>(null);
   const [areaOpen, setAreaOpen] = useState(false);
-  const [page, setPage] = useState(0);
   const [tourPage, setTourPage] = useState(0);
   const [clubPage, setClubPage] = useState(0);
 
@@ -77,16 +60,11 @@ export function HomeScreen() {
 
   // Sport tile filters Live now, Clubs and Upcoming tournaments.
   const live = useMemo<Match[]>(() => (feed.status === 'success' ? feed.data.live.filter((m) => !sport || m.sport === sport) : []), [feed, sport]);
-  const upcoming = useMemo<Tournament[]>(
-    () => (feed.status === 'success' ? feed.data.upcomingTournaments.filter((x) => !sport || x.sport === sport) : []),
-    [feed, sport],
-  );
+  const upcoming = useMemo<Tournament[]>(() => (feed.status === 'success' ? feed.data.upcomingTournaments.filter((x) => !sport || x.sport === sport) : []), [feed, sport]);
   const clubs = useMemo<Group[]>(() => (groups.status === 'success' ? groups.data.filter((g) => !sport || g.sport === sport) : []), [groups, sport]);
 
   const cardW = (width - PAD * 2 - 12) / 2;
   const tileW = sportTileWidth(width);
-  // Live carousel card: full content width with 20 pt on each side.
-  const liveW = width - LIVE_SIDE * 2;
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
   // Community cards: ~68% of the screen so the next card clearly peeks.
@@ -102,7 +80,6 @@ export function HomeScreen() {
   const organise = useCallback(() => requireAuth('createTournament', () => router.push('/organise')), [requireAuth]);
   const toggleSport = useCallback((sp: Sport) => {
     setSport((cur) => (cur === sp ? null : sp));
-    setPage(0);
     setTourPage(0);
   }, []);
 
@@ -117,64 +94,17 @@ export function HomeScreen() {
     if (p !== tourPage) setTourPage(p);
   };
 
-  // Carousel = the 2 most important live matches, then equipment rentals / offers (5 slides max).
+  // Carousel = the 2 live matches closest to their finish, then equipment rentals / offers (5 slides max).
   const promos = feed.status === 'success' ? (feed.data.promos ?? []) : [];
-  const topLive = [...live].sort((a, b) => stageWeight(b.stage) - stageWeight(a.stage) || b.lastUpdated.localeCompare(a.lastUpdated)).slice(0, 2);
-  const slides: ({ k: 'live'; m: Match } | { k: 'promo'; p: HomePromo })[] = [
-    ...topLive.map((m) => ({ k: 'live' as const, m })),
+  const slides: LiveSlide[] = [
+    ...[...live]
+      .sort(byClosestFinish)
+      .slice(0, 2)
+      .map((m) => ({ k: 'live' as const, m })),
     ...promos.map((p) => ({ k: 'promo' as const, p })),
   ].slice(0, 5);
   const openPromo = (p: HomePromo) =>
     p.tournamentId ? router.push({ pathname: '/tournament/[id]', params: { id: p.tournamentId } }) : toast.show(`${p.title}: store coming soon`); // TODO(ads): open the advertiser link
-
-  // Auto-advance the carousel to the right every 2 s, looping back to the start,
-  // only while Home is on screen. A swipe inside the carousel stops it (the user is
-  // looking at a card); a tap anywhere inside the carousel starts it again.
-  const carouselRef = useRef<FlatList<(typeof slides)[number]>>(null);
-  const [userTookOver, setUserTookOver] = useState(false);
-  /** When the carousel last moved itself (its own scroll events are ignored for ~0.8 s). */
-  const lastAutoAt = useRef(0);
-  const reduced = useReducedMotion();
-  const slideCount = slides.length;
-  useFocusEffect(
-    useCallback(() => {
-      if (slideCount < 2 || userTookOver) return;
-      const id = setInterval(() => {
-        setPage((cur) => {
-          const next = (cur + 1) % slideCount;
-          lastAutoAt.current = Date.now();
-          carouselRef.current?.scrollToOffset({ offset: next * (liveW + PAD), animated: !reduced });
-          return next;
-        });
-      }, 2000);
-      return () => clearInterval(id);
-    }, [slideCount, liveW, reduced, userTookOver]),
-  );
-  // Swipe inside the carousel = stop auto-move. A tap (touch without a swipe)
-  // anywhere inside it = resume. A tap on a card still opens that card.
-  const dragged = useRef(false);
-  const touchX = useRef(0);
-  const onCarouselTouchStart = (e: GestureResponderEvent) => {
-    dragged.current = false;
-    touchX.current = e.nativeEvent.pageX;
-  };
-  // A finger that moves more than ~10 pt sideways is a swipe, not a tap.
-  const onCarouselTouchMove = (e: GestureResponderEvent) => {
-    if (!dragged.current && Math.abs(e.nativeEvent.pageX - touchX.current) > 10) onCarouselDrag();
-  };
-  const onCarouselDrag = () => {
-    dragged.current = true;
-    if (!userTookOver) setUserTookOver(true);
-  };
-  const onLiveScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const p = Math.max(0, Math.min(slides.length - 1, Math.round(e.nativeEvent.contentOffset.x / (liveW + PAD))));
-    if (p !== page) setPage(p);
-    // Any scroll that isn't the carousel's own auto-move is the user swiping.
-    if (Date.now() - lastAutoAt.current > 800) onCarouselDrag();
-  };
-  const onCarouselTouchEnd = () => {
-    if (!dragged.current && userTookOver) setUserTookOver(false);
-  };
 
   return (
     <View style={styles.root}>
@@ -214,42 +144,16 @@ export function HomeScreen() {
           {/* 3 · Live + promos carousel (no heading): live matches mixed with upcoming
               tournaments and sponsored ads. Hidden when there's nothing to show. */}
           {feed.status === 'loading' ? (
-            <View style={styles.carousel}>
-              <LiveCardSkeleton width={liveW} />
+            <View style={[styles.carousel, styles.bleed]}>
+              <LiveCarouselSkeleton />
             </View>
           ) : feed.status === 'error' ? (
             <View style={styles.carousel}>
               <RetryRow label={feed.offline ? t('home.offlineBanner') : t('home.liveError')} onRetry={feed.reload} />
             </View>
           ) : slides.length > 0 ? (
-            <View style={styles.carousel}>
-              <FlatList
-                ref={carouselRef}
-                data={slides}
-                keyExtractor={(x) => (x.k === 'live' ? x.m.id : x.p.id)}
-                renderItem={({ item }) =>
-                  item.k === 'live' ? <LiveMatchCard match={item.m} width={liveW} onPress={openMatch} /> : <PromoCard promo={item.p} width={liveW} onPress={openPromo} />
-                }
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                snapToInterval={liveW + PAD}
-                snapToAlignment="start"
-                decelerationRate="fast"
-                disableIntervalMomentum
-                onScroll={onLiveScroll}
-                onScrollBeginDrag={onCarouselDrag}
-                onTouchStart={onCarouselTouchStart}
-                onTouchMove={onCarouselTouchMove}
-                onTouchEnd={onCarouselTouchEnd}
-                scrollEventThrottle={32}
-                ItemSeparatorComponent={Gap}
-                style={styles.bleed}
-                contentContainerStyle={[styles.liveContent, styles.carouselPad]}
-                accessibilityLabel="Live matches and featured"
-              />
-              <View style={styles.carouselDots}>
-                <PageDots count={slides.length} active={page} max={8} onDark />
-              </View>
+            <View style={[styles.carousel, styles.bleed]}>
+              <LiveCarousel key={sport ?? 'all'} slides={slides} onOpenMatch={openMatch} onOpenPromo={openPromo} />
             </View>
           ) : null}
 
@@ -375,7 +279,13 @@ export function HomeScreen() {
               <Text variant="liveTitle" color="onBlue" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
                 {t('home.clubs')}
               </Text>
-              <PressableScale onPress={() => router.push('/groups')} accessibilityRole="link" accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`} style={styles.viewAll} hitSlop={4}>
+              <PressableScale
+                onPress={() => router.push('/groups')}
+                accessibilityRole="link"
+                accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`}
+                style={styles.viewAll}
+                hitSlop={4}
+              >
                 <Text variant="v2BodyBold" color="lime" numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {t('home.viewAll')} ›
                 </Text>
@@ -423,7 +333,6 @@ export function HomeScreen() {
             )}
           </View>
 
-
           {/* 8 · Corporate sports events (last) */}
           <View style={styles.section}>
             <CorporateBanner onBook={() => router.push('/corporate')} />
@@ -461,7 +370,6 @@ export function HomeScreen() {
 
 /* ---------------- pieces ---------------- */
 
-const Gap = () => <View style={{ width: PAD }} />;
 const TOUR_GAP = 12;
 const TourGap = () => <View style={{ width: TOUR_GAP }} />;
 
@@ -493,15 +401,11 @@ const styles = StyleSheet.create({
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   section: { marginTop: 22 },
-  carousel: { marginBottom: 10, marginTop: -6 },
-  // Room for the cards' projected shadow (the list clips its content).
-  carouselPad: { paddingTop: 6, paddingBottom: 40 },
+  carousel: { marginBottom: 22 },
   // Carousels bleed to the screen edges but keep the 14 pt gutter as content padding.
   bleed: { marginHorizontal: -PAD },
   bleedContent: { paddingHorizontal: PAD },
-  liveContent: { paddingHorizontal: LIVE_SIDE },
   dots: { marginTop: 10 },
-  carouselDots: { marginTop: -26 },
   subhead: { marginTop: -10, marginBottom: 10 },
   communityHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   viewAll: { minHeight: touch.min, justifyContent: 'center', paddingLeft: 8 },
@@ -521,7 +425,17 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   retryBtn: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: spacing.md },
-  skelRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 9, marginBottom: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  skelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 9,
+    marginBottom: 8,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
   skelBody: { flex: 1, gap: 6 },
   areaList: { maxHeight: 420 },
   areaItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },

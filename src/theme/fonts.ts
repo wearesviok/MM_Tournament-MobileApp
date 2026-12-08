@@ -11,6 +11,7 @@ import {
   Barlow_600SemiBold,
   Barlow_700Bold,
   Barlow_800ExtraBold,
+  Barlow_800ExtraBold_Italic,
   Barlow_900Black,
   Barlow_900Black_Italic,
 } from '@expo-google-fonts/barlow';
@@ -27,6 +28,7 @@ export const fontAssets = {
   Barlow_600SemiBold,
   Barlow_700Bold,
   Barlow_800ExtraBold,
+  Barlow_800ExtraBold_Italic,
   Barlow_900Black,
   Barlow_900Black_Italic,
 };

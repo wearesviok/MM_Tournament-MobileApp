@@ -167,26 +167,28 @@ export type ColorToken = keyof typeof colors;
  * (owner's spec, Dec 2026). Accent lime here is #D4FF00 as specified.
  */
 export const lv = {
-  bg: '#0B1120',
+  bg: '#0A1228', // deep navy: Home background + card surface behind the photo
   lime: '#D4FF00',
   lime16: 'rgba(212,255,0,0.16)',
+  lime08: 'rgba(212,255,0,0.08)',
+  lime18: 'rgba(212,255,0,0.18)',
   limeGlow: 'rgba(212,255,0,0.55)',
-  text: '#F4F6FA',
-  comp: '#D0D5E0',
-  meta: '#B7BFD3',
+  text: '#FFFFFF',
+  text85: 'rgba(255,255,255,0.85)',
+  text75: 'rgba(255,255,255,0.75)',
+  text70: 'rgba(255,255,255,0.7)',
+  comp: 'rgba(255,255,255,0.85)',
+  meta: 'rgba(255,255,255,0.75)',
+  red: '#E5484D', // wicket / red card
+  yellow: '#F5C518', // yellow card
+  chip: 'rgba(255,255,255,0.14)',
+  soon: 'rgba(255,255,255,0.12)',
+  track: 'rgba(255,255,255,0.18)',
   border: 'rgba(255,255,255,0.08)',
   shadow: 'rgba(0,0,0,0.45)',
-  dot: 'rgba(255,255,255,0.2)',
-  skyTop: '#0C1424',
-  skyBottom: '#142038',
-  pitchTop: '#1F5A30',
-  pitchBottom: '#0F2A16',
-  stand: '#0E1729',
-  light: '#FFFFFF',
-  overlay: '#0B1120', // rgba(11,17,32) — opacity set per gradient stop
-  chip: 'rgba(255,255,255,0.12)',
-  panel: 'rgba(11,17,32,0.6)',
-  panelBorder: 'rgba(212,255,0,0.28)',
+  dot: 'rgba(255,255,255,0.25)',
+  skyBottom: '#142038', // skeleton fill
+  overlay: '#080E20', // rgba(8,14,32): photo overlay, opacity set per gradient stop
 } as const;
 
 /** Join-a-tournament flow tokens (locked brand hues + alphas). */
