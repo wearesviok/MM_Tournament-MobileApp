@@ -63,7 +63,7 @@ export function HomeScreen() {
   const upcoming = useMemo<Tournament[]>(() => (feed.status === 'success' ? feed.data.upcomingTournaments.filter((x) => !sport || x.sport === sport) : []), [feed, sport]);
   const clubs = useMemo<Group[]>(() => (groups.status === 'success' ? groups.data.filter((g) => !sport || g.sport === sport) : []), [groups, sport]);
 
-  const cardW = (width - PAD * 2 - 12) / 2;
+  const cardW = (width - PAD * 2 - 16) / 2;
   const tileW = sportTileWidth(width);
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
@@ -399,7 +399,8 @@ const styles = StyleSheet.create({
     padding: PAD,
     paddingTop: 18,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  // 16 pt gap: room for the neumorphic cards' soft shadows.
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   section: { marginTop: 22 },
   carousel: { marginBottom: 22 },
   // Carousels bleed to the screen edges but keep the 14 pt gutter as content padding.

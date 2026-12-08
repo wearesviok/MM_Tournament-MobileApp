@@ -189,6 +189,10 @@ export const lv = {
   dot: 'rgba(255,255,255,0.25)',
   skyBottom: '#142038', // skeleton fill
   overlay: '#080E20', // rgba(8,14,32): photo overlay, opacity set per gradient stop
+  // Neumorphic surfaces on lv.bg: light from the top-left, dark shade to the bottom-right.
+  neuRaised: '-6px -6px 16px rgba(255,255,255,0.085), 8px 8px 20px rgba(0,0,0,0.7)',
+  neuRaisedSm: '-3px -3px 7px rgba(255,255,255,0.09), 4px 4px 9px rgba(0,0,0,0.7)',
+  neuInset: 'inset 3px 3px 6px rgba(0,0,0,0.7), inset -2px -2px 5px rgba(255,255,255,0.09)',
 } as const;
 
 /** Join-a-tournament flow tokens (locked brand hues + alphas). */

@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
-import { memo, useState, type ComponentProps } from 'react';
+import { memo, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { colors, fontFamily, jt, shadow } from '@/theme';
+import { colors, fontFamily, jt, lv } from '@/theme';
 import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
@@ -12,9 +11,10 @@ import { Text } from './Text';
 export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
 
 /**
- * Owner's card design: navy card with a soft blue glow, the hero picture
- * blending in on the right, lime icon, white bold italic title + lime bar,
- * subtitle, then a lime pill and a separate round lime arrow.
+ * Neumorphic card: same navy as the page, raised by a soft light shadow
+ * (top-left) and a dark one (bottom-right). Lime icon in an inset well, white
+ * bold italic title + lime bar, subtitle, the picture softly on the right,
+ * then a lime pill and a raised round arrow button.
  * `h` = picture height as a share of the card (from the design);
  * `aspect` = the picture's width / height. Pictures: transparent PNG cut-outs in assets/images/cards.
  */
@@ -66,7 +66,6 @@ export const ActionCard = memo(function ActionCard({
   const pill = metaValue ? [metaPrefix, metaValue, metaLabel].filter(Boolean).join(' ') : '';
   const imgH = Math.round(ACTION_CARD_H * look.h);
   const imgW = Math.min(width, Math.round(imgH * look.aspect));
-  const [id] = useState(() => `ac${Math.random().toString(36).slice(2, 8)}`);
 
   return (
     <PressableScale
@@ -77,24 +76,16 @@ export const ActionCard = memo(function ActionCard({
       accessibilityHint={hint}
       style={[styles.card, { width }]}
     >
-      {/* Navy base + soft blue glow toward the lower right. */}
-      <Svg width={width} height={ACTION_CARD_H} style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <RadialGradient id={`${id}g`} cx="78%" cy="72%" rx="75%" ry="65%">
-            <Stop offset="0" stopColor={jt.navyGlow} stopOpacity={1} />
-            <Stop offset="1" stopColor={jt.navyGlow} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width={width} height={ACTION_CARD_H} fill={`url(#${id}g)`} />
-      </Svg>
 
       {/* Transparent cut-out, bottom-right, straight on the card (no box, no fade). */}
-      <View style={[styles.art, { width: imgW, height: imgH, opacity: ART_OPACITY }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Image source={look.image} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="right bottom" transition={0} />
+      <View style={styles.artClip} pointerEvents="none">
+        <View style={[styles.art, { width: imgW, height: imgH, opacity: ART_OPACITY }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Image source={look.image} style={StyleSheet.absoluteFill} contentFit="contain" contentPosition="right bottom" transition={0} />
+        </View>
       </View>
 
       <View style={styles.icon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <MaterialCommunityIcons name={look.icon} size={26} color={jt.lime} />
+        <MaterialCommunityIcons name={look.icon} size={20} color={jt.lime} />
       </View>
       <Text variant="actionTitle" color="onBlue" numberOfLines={2} style={[styles.title, { fontFamily: fontFamily.bodyBlackItalic }]} maxFontSizeMultiplier={MAXF}>
         {title}
@@ -117,7 +108,7 @@ export const ActionCard = memo(function ActionCard({
           </View>
         ) : null}
         <View style={[styles.arrow, narrow && styles.arrowNarrow]}>
-          <Ionicons name="arrow-forward" size={narrow ? 15 : 17} color={colors.onLime} />
+          <Ionicons name="arrow-forward" size={narrow ? 15 : 17} color={jt.lime} />
         </View>
       </View>
     </PressableScale>
@@ -129,23 +120,21 @@ const styles = StyleSheet.create({
     height: ACTION_CARD_H,
     borderRadius: 24,
     padding: PAD,
-    overflow: 'hidden',
-    backgroundColor: jt.blue,
-    borderWidth: 1,
-    borderColor: jt.edgeSoft,
-    borderTopColor: jt.edgeLight, // light on the top edge = raised card
-    boxShadow: shadow.projected,
+    backgroundColor: lv.bg,
+    boxShadow: lv.neuRaised,
   },
+  // Picture clipped to the card's rounded corners (the card itself can't clip, or its shadow would be cut).
+  artClip: { ...StyleSheet.absoluteFill, borderRadius: 24, overflow: 'hidden' },
   art: { position: 'absolute', right: 0, bottom: 0 },
-  icon: { height: 28, justifyContent: 'center', alignSelf: 'flex-start', zIndex: 2 },
-  title: { fontSize: 20, lineHeight: 22, marginTop: 8, maxWidth: '96%', textShadowColor: colors.blueDeep, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
+  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: lv.bg, boxShadow: lv.neuInset, zIndex: 2 },
+  title: { fontSize: 20, lineHeight: 22, marginTop: 8, maxWidth: '96%', textShadowColor: lv.bg, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
   bar: { width: 26, height: 4, borderRadius: 2, backgroundColor: jt.lime, marginTop: 7, zIndex: 2 },
-  desc: { marginTop: 7, maxWidth: '56%', fontSize: 12.5, lineHeight: 16, color: colors.onBlue, textShadowColor: colors.blueDeep, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
+  desc: { marginTop: 7, maxWidth: '56%', fontSize: 12.5, lineHeight: 16, color: colors.onBlue, textShadowColor: lv.bg, textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 }, zIndex: 2 },
   footer: { zIndex: 3, position: 'absolute', left: PAD, bottom: PAD, right: PAD - 4, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  pill: { flexShrink: 1, height: BTN, borderRadius: BTN / 2, backgroundColor: jt.lime, paddingHorizontal: 12, justifyContent: 'center', boxShadow: `0px 4px 12px ${jt.shadow16}` },
+  pill: { flexShrink: 1, height: BTN, borderRadius: BTN / 2, backgroundColor: jt.lime, paddingHorizontal: 12, justifyContent: 'center', boxShadow: lv.neuRaisedSm },
   pillText: { fontSize: 13.5, lineHeight: 16 },
   pillNarrow: { paddingHorizontal: 9 },
   pillTextNarrow: { fontSize: 11.5, lineHeight: 14 },
   arrowNarrow: { width: 30, height: 30, borderRadius: 15 },
-  arrow: { width: BTN, height: BTN, borderRadius: BTN / 2, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 12px ${jt.shadow16}` },
+  arrow: { width: BTN, height: BTN, borderRadius: BTN / 2, backgroundColor: lv.bg, alignItems: 'center', justifyContent: 'center', boxShadow: lv.neuRaisedSm },
 });
