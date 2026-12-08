@@ -184,6 +184,9 @@ export const lv = {
   stand: '#0E1729',
   light: '#FFFFFF',
   overlay: '#0B1120', // rgba(11,17,32) — opacity set per gradient stop
+  chip: 'rgba(255,255,255,0.12)',
+  panel: 'rgba(11,17,32,0.6)',
+  panelBorder: 'rgba(212,255,0,0.28)',
 } as const;
 
 /** Join-a-tournament flow tokens (locked brand hues + alphas). */

@@ -19,7 +19,8 @@ import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
 
-export const LIVE_CARD_H = 346;
+/** Live card height (346 in the spec + room for the live details row and bar). */
+export const LIVE_CARD_H = 396;
 const MAXF = 1.2;
 
 /** Small pulsing dot (static under Reduce Motion). */
@@ -125,10 +126,105 @@ function StadiumBackdrop({ w, h, id }: { w: number; h: number; id: string }) {
   );
 }
 
+/** One ball of "this over": 4 white, 6 lime, W red, others subtle. */
+function Ball({ b }: { b: string }) {
+  const w = b.toUpperCase() === 'W';
+  const bg = b === '6' ? lv.lime : b === '4' ? lv.text : w ? colors.live : lv.chip;
+  const fg = b === '6' || b === '4' ? lv.bg : lv.text;
+  return (
+    <View style={[styles.ball, { backgroundColor: bg }]}>
+      <Text variant="v2SmallBold" style={[styles.ballText, { color: fg }]} maxFontSizeMultiplier={1}>
+        {b}
+      </Text>
+    </View>
+  );
+}
+
+/** Thin lime / white split bar with labels (win probability, possession). */
+function SplitBar({ left, right, pct, label }: { left: Team; right: Team; pct: number; label: string }) {
+  return (
+    <View style={styles.split} accessibilityLabel={`${label}: ${left.shortName} ${pct}%, ${right.shortName} ${100 - pct}%`}>
+      <View style={styles.splitHead}>
+        <Text variant="v2SmallBold" style={styles.splitPct} maxFontSizeMultiplier={1}>
+          {left.shortName} {pct}%
+        </Text>
+        <Text variant="v2Small" style={styles.splitLabel} maxFontSizeMultiplier={1}>
+          {label}
+        </Text>
+        <Text variant="v2SmallBold" style={styles.splitPct} maxFontSizeMultiplier={1}>
+          {100 - pct}% {right.shortName}
+        </Text>
+      </View>
+      <View style={styles.splitBar}>
+        <View style={[styles.splitL, { flex: pct }]} />
+        <View style={styles.splitGap} />
+        <View style={[styles.splitR, { flex: 100 - pct }]} />
+      </View>
+    </View>
+  );
+}
+
+/** Sport-specific detail line under the top row. */
+function LiveDetails({ match, home, away }: { match: Match; home: Team; away: Team }) {
+  const sc = match.score;
+  if (sc.kind === 'cricket') {
+    const active = match.live?.activeSide ?? (sc.away ? 'away' : 'home');
+    const bat = sc[active];
+    const balls = bat ? (() => {
+      const [o, x] = bat.overs.split('.').map(Number);
+      return (o ?? 0) * 6 + (x ?? 0);
+    })() : 0;
+    const crr = bat && balls ? (bat.runs / (balls / 6)).toFixed(2) : undefined;
+    const rates = [crr && `CRR ${crr}`, match.live?.secondaryStatus].filter(Boolean).join('  ·  ');
+    return (
+      <View style={styles.details}>
+        <Text variant="v2SmallBold" style={styles.detailText} numberOfLines={1} maxFontSizeMultiplier={1}>
+          {rates}
+        </Text>
+        {!!match.live?.thisOver?.length && (
+          <View style={styles.balls} accessibilityLabel={`This over: ${match.live.thisOver.join(', ')}`}>
+            {match.live.thisOver.slice(-6).map((b, i) => (
+              <Ball key={i} b={b} />
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  }
+  if (sc.kind === 'goals') {
+    const goal = match.events.filter((e) => e.type === 'goal').sort((x, y) => (parseInt(y.minute, 10) || 0) - (parseInt(x.minute, 10) || 0))[0];
+    if (!goal) return null;
+    return (
+      <View style={styles.details}>
+        <Text variant="v2SmallBold" style={styles.detailText} numberOfLines={1} maxFontSizeMultiplier={1}>
+          ⚽ {goal.minute} {goal.player ?? goal.text}
+          {goal.side ? ` · ${goal.side === 'home' ? home.shortName : away.shortName}` : ''}
+        </Text>
+      </View>
+    );
+  }
+  // Racket sports: earlier games, e.g. "G1 21–18".
+  const done = sc.home.slice(0, -1).map((h, i) => `G${i + 1} ${h}–${sc.away[i] ?? 0}`);
+  if (!done.length) return null;
+  return (
+    <View style={styles.details}>
+      {done.map((g) => (
+        <View key={g} style={styles.gameChip}>
+          <Text variant="v2SmallBold" style={styles.detailText} maxFontSizeMultiplier={1}>
+            {g}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
- * Live match card on a night stadium: "LIVE · G2" pill + competition on top;
- * stage, the two sides with big scores (leader in lime) and the venue at the
- * bottom. The whole card opens Match Centre; public for guests.
+ * Live match card on a night stadium: "LIVE · G2" pill + competition on top,
+ * then the live detail line (run rates + this over / last goal / earlier
+ * games); at the bottom the stage + key status, the two sides with big scores
+ * in a lime-edged panel (leader glows lime), the win-probability / possession
+ * bar and the venue. The whole card opens Match Centre; public for guests.
  */
 export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress }: { match: Match; width: number; onPress: (id: string) => void }) {
   const { t } = useT();
@@ -142,61 +238,80 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
   const h = sideValue(match, 'home');
   const a = sideValue(match, 'away');
   const lead: Side | undefined = h.n === a.n ? undefined : h.n > a.n ? 'home' : 'away';
+  const active = match.live?.activeSide;
+  const keyStatus = match.score.kind === 'sets' ? (match.live?.secondaryStatus ?? match.live?.keyStatus) : match.live?.keyStatus;
+  const bar = match.live?.statPercentHome;
+  const barLabel = match.score.kind === 'cricket' ? 'Win probability' : match.score.kind === 'goals' ? 'Possession' : undefined;
   const longest = Math.max(h.text.length, a.text.length);
-  // 64 pt for short scores ("14"); smaller for long cricket scores so they fit.
   const narrow = width < 340;
+  // 64 pt for short scores ("14"); smaller for long cricket scores so they fit.
   const scoreSize = longest <= 2 ? 64 : longest <= 3 ? 54 : narrow ? 34 : 40;
   // Long cricket scores ("168/6") leave less room, so names step down a little.
   const nameStyle = longest >= 4 ? (narrow ? styles.lvNameSm : styles.lvNameMd) : undefined;
   const rawId = useId();
   const id = `st${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
+  const scoreText = (side: Side, v: string) => (
+    <Text style={[styles.lvScore, { fontSize: scoreSize, color: lead === side ? lv.lime : lv.text }, lead === side && styles.lvScoreGlow]} maxFontSizeMultiplier={1}>
+      {v}
+    </Text>
+  );
   return (
     <PressableScale
       onPress={() => onPress(match.id)}
       pressedScale={0.98}
       accessibilityRole="button"
-      accessibilityLabel={`${pill}. ${competition}. ${match.stage ?? ''}. ${scoreSummary(match, home, away)}. ${venue ?? ''}`}
+      accessibilityLabel={`${pill}. ${competition}. ${match.stage ?? ''}. ${scoreSummary(match, home, away)}. ${keyStatus ?? ''}. ${venue ?? ''}`}
       accessibilityHint={t('home.matchCentre')}
       style={[styles.lvCard, { width }]}
     >
       <StadiumBackdrop w={width} h={LIVE_CARD_H} id={id} />
       <View style={styles.lvContent}>
-        <View style={styles.lvTop}>
-          <View style={styles.lvPill}>
-            <View style={styles.lvDot} />
-            <Text variant="v2BodyBold" style={styles.lvPillText} numberOfLines={1} maxFontSizeMultiplier={1}>
-              {pill}
+        <View>
+          <View style={styles.lvTop}>
+            <View style={styles.lvPill}>
+              <View style={styles.lvDot} />
+              <Text variant="v2BodyBold" style={styles.lvPillText} numberOfLines={1} maxFontSizeMultiplier={1}>
+                {pill}
+              </Text>
+            </View>
+            <Text variant="v2BodyBold" style={styles.lvComp} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+              {competition}
             </Text>
           </View>
-          <Text variant="v2BodyBold" style={styles.lvComp} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-            {competition}
-          </Text>
+          <LiveDetails match={match} home={home} away={away} />
         </View>
 
         <View>
-          {!!match.stage && (
-            <Text variant="v2BodyBold" style={styles.lvStage} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-              {match.stage.toUpperCase()}
-            </Text>
-          )}
+          <View style={styles.lvStageRow}>
+            {!!match.stage && (
+              <Text variant="v2BodyBold" style={styles.lvStage} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                {match.stage.toUpperCase()}
+              </Text>
+            )}
+            {!!keyStatus && (
+              <Text variant="v2BodyBold" style={styles.lvKey} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                {keyStatus}
+              </Text>
+            )}
+          </View>
           <View style={styles.lvRow}>
             <View style={styles.lvNames}>
-              <Text variant="v2BodyBold" style={[styles.lvName, nameStyle]} numberOfLines={1} maxFontSizeMultiplier={1.05}>
-                {home.name}
-              </Text>
-              <Text variant="v2BodyBold" style={[styles.lvName, nameStyle]} numberOfLines={1} maxFontSizeMultiplier={1.05}>
-                {away.name}
-              </Text>
+              {(['home', 'away'] as const).map((side) => (
+                <View key={side} style={styles.lvNameRow}>
+                  <Text variant="v2BodyBold" style={[styles.lvName, nameStyle]} numberOfLines={1} maxFontSizeMultiplier={1.05}>
+                    {(side === 'home' ? home : away).name}
+                  </Text>
+                  {active === side && <View style={styles.lvActive} accessibilityLabel={match.score.kind === 'cricket' ? 'batting' : match.score.kind === 'sets' ? 'serving' : 'attacking'} />}
+                </View>
+              ))}
             </View>
+            {/* Score panel: dark glass with a thin lime edge so the numbers stand out. */}
             <View style={styles.lvScores}>
-              <Text style={[styles.lvScore, { fontSize: scoreSize, color: lead === 'home' ? lv.lime : lv.text }]} maxFontSizeMultiplier={1}>
-                {h.text}
-              </Text>
-              <Text style={[styles.lvScore, { fontSize: scoreSize, color: lead === 'away' ? lv.lime : lv.text }]} maxFontSizeMultiplier={1}>
-                {a.text}
-              </Text>
+              {scoreText('home', h.text)}
+              {scoreText('away', a.text)}
             </View>
           </View>
+          {bar !== undefined && barLabel && <SplitBar left={home} right={away} pct={bar} label={barLabel} />}
           {!!venue && (
             <View style={styles.lvVenueRow}>
               <Text variant="v2Body" style={styles.lvVenue} numberOfLines={1} maxFontSizeMultiplier={1.1}>
@@ -360,15 +475,34 @@ const styles = StyleSheet.create({
   lvDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: lv.lime, boxShadow: `0px 0px 8px ${lv.limeGlow}` },
   lvPillText: { color: lv.lime, fontSize: 15, lineHeight: 18 },
   lvComp: { color: lv.comp, fontSize: 15, lineHeight: 18, fontFamily: fontFamily.bodySemiBold, flexShrink: 1, textAlign: 'right' },
-  lvStage: { color: lv.meta, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, fontFamily: fontFamily.bodySemiBold },
+  lvStage: { color: lv.meta, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, fontFamily: fontFamily.bodySemiBold, flexShrink: 0 },
+  lvStageRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2 },
+  lvKey: { color: lv.lime, fontSize: 14, lineHeight: 18, marginLeft: 'auto', flexShrink: 1 },
+  lvNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lvActive: { width: 7, height: 7, borderRadius: 4, backgroundColor: lv.lime },
+  lvScoreGlow: { textShadowColor: lv.limeGlow, textShadowRadius: 14, textShadowOffset: { width: 0, height: 0 } },
+  details: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  detailText: { color: lv.comp, fontSize: 12.5, lineHeight: 16, flexShrink: 1 },
+  balls: { flexDirection: 'row', gap: 4, marginLeft: 'auto' },
+  ball: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  ballText: { fontSize: 10, lineHeight: 12 },
+  gameChip: { height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: lv.chip },
+  split: { marginTop: 10 },
+  splitHead: { flexDirection: 'row', alignItems: 'center' },
+  splitPct: { color: lv.text, fontSize: 11, lineHeight: 14 },
+  splitLabel: { color: lv.meta, flex: 1, textAlign: 'center', fontSize: 10.5, lineHeight: 14 },
+  splitBar: { flexDirection: 'row', height: 4, borderRadius: 2, overflow: 'hidden', marginTop: 4 },
+  splitGap: { width: 2 },
+  splitL: { backgroundColor: lv.lime },
+  splitR: { backgroundColor: lv.text },
   lvRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
   lvNames: { flex: 1, minWidth: 0 },
   lvName: { color: lv.text, fontSize: 25, lineHeight: 32 },
   lvNameMd: { fontSize: 21, lineHeight: 28 },
   lvNameSm: { fontSize: 18, lineHeight: 26 },
-  lvScores: { alignItems: 'flex-end' },
+  lvScores: { alignItems: 'flex-end', backgroundColor: lv.panel, borderWidth: 1, borderColor: lv.panelBorder, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 4 },
   lvScore: { fontFamily: fontFamily.bodyBlack, lineHeight: 60, letterSpacing: -1.5, textAlign: 'right' },
-  lvVenueRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 14 },
+  lvVenueRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 12 },
   lvVenue: { color: lv.meta, fontSize: 15, lineHeight: 20, flexShrink: 1 },
   flex: { flex: 1 },
   card: {
@@ -434,18 +568,10 @@ const styles = StyleSheet.create({
   cOvers: { fontSize: 11, minWidth: 34 },
   overRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   rates: { flex: 1, fontSize: 11 },
-  balls: { flexDirection: 'row', gap: 3 },
-  ball: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   ball6: { backgroundColor: colors.lime },
   ball4: { backgroundColor: colors.surface },
   ballW: { backgroundColor: colors.live },
   ballDot: { backgroundColor: colors.onBlueFaint },
-  ballText: { fontSize: 9.5, lineHeight: 11 },
-  splitHead: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-  splitPct: { fontSize: 10.5 },
-  splitLabel: { flex: 1, textAlign: 'center', fontSize: 10 },
-  splitBar: { flexDirection: 'row', height: 5, borderRadius: 3, overflow: 'hidden', marginTop: 3 },
-  splitGap: { width: 2 },
   fRow: { flexDirection: 'row', alignItems: 'center' },
   fSide: { flex: 1, alignItems: 'center', gap: 4 },
   fName: { fontSize: 12.5, lineHeight: 15 },
@@ -462,8 +588,6 @@ const styles = StyleSheet.create({
   mc: { fontSize: 12.5 },
   footWhite: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, marginHorizontal: -16, marginBottom: -16, marginTop: 8, paddingHorizontal: 16, height: 46 },
   mcPill: { height: 30, borderRadius: 15, backgroundColor: colors.lime, paddingHorizontal: 12, justifyContent: 'center' },
-  splitL: { backgroundColor: colors.lime },
-  splitR: { backgroundColor: colors.surface },
   bottom: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 },
   cta: { height: 44, borderRadius: 22, backgroundColor: colors.lime, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center' },
   ctaText: { fontSize: 15 },
