@@ -222,7 +222,8 @@ const styles = StyleSheet.create({
   foot: { zIndex: 2 },
   title: { fontFamily: fontFamily.bodyBlackItalic, ...shadow },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: GAP, marginTop: 2 },
-  desc: { flex: 1, minWidth: 0, color: lv.cardSub },
+  // Pinned to the top of the row so it sits right under the title on every card (the badge stays centred in the row).
+  desc: { flex: 1, minWidth: 0, alignSelf: 'flex-start', color: lv.cardSub },
   badgeWrap: { width: BADGE, height: BADGE },
   badgeRing: { top: (BADGE - BADGE_RING) / 2, left: (BADGE - BADGE_RING) / 2 },
   badge: {
