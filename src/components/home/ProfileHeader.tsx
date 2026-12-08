@@ -1,8 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { GlowRing } from '@/components/ui/GlowRing';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
@@ -88,7 +86,7 @@ function RoundButton({ icon, label, dot, onPress, onLight }: { icon: 'search' | 
   // with a white icon and a slowly rotating lime ring around its outer edge.
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.hit}>
-      {onLight && <GlowRing />}
+      {onLight && <GlowRing size={RING} style={styles.ring} />}
       <View style={[styles.round, onLight && styles.roundLight]}>
         <Ionicons name={icon} size={20} color={colors.onBlue} />
         {dot && <View style={[styles.dot, onLight && styles.dotLight]} />}
@@ -98,41 +96,6 @@ function RoundButton({ icon, label, dot, onPress, onLight }: { icon: 'search' | 
 }
 
 const RING = 50; // 3 pt outside the 44 pt circle (the two buttons sit 6 pt apart, so rings never touch)
-const RING_STROKE = 1.5;
-const RING_SPIN_MS = 5000;
-
-/**
- * Thin lime ring around a header button: a faint full track plus a bright arc that
- * fades along its length, turning once every 5 s. Only the ring rotates (the icon
- * stays still); it ignores touches and takes no layout space. Static under Reduce Motion.
- */
-function GlowRing() {
-  const id = `ring${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const reduced = useReducedMotion();
-  const turn = useSharedValue(0);
-  useEffect(() => {
-    if (reduced) return;
-    turn.value = withRepeat(withTiming(360, { duration: RING_SPIN_MS, easing: Easing.linear }), -1, false);
-    return () => cancelAnimation(turn);
-  }, [reduced, turn]);
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
-  const r = (RING - RING_STROKE) / 2;
-  return (
-    <Animated.View pointerEvents="none" style={[styles.ring, spin]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg width={RING} height={RING}>
-        <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={colors.lime} stopOpacity={1} />
-            <Stop offset="0.55" stopColor={colors.lime} stopOpacity={0.15} />
-            <Stop offset="1" stopColor={colors.lime} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Circle cx={RING / 2} cy={RING / 2} r={r} stroke={colors.lime} strokeOpacity={0.3} strokeWidth={RING_STROKE} fill="none" />
-        <Circle cx={RING / 2} cy={RING / 2} r={r} stroke={`url(#${id})`} strokeWidth={RING_STROKE + 0.5} fill="none" />
-      </Svg>
-    </Animated.View>
-  );
-}
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 6 },
@@ -145,15 +108,7 @@ const styles = StyleSheet.create({
   hit: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.onBlueFaint, alignItems: 'center', justifyContent: 'center' },
   roundLight: { backgroundColor: colors.blue },
-  ring: {
-    position: 'absolute',
-    top: (touch.min - RING) / 2,
-    left: (touch.min - RING) / 2,
-    width: RING,
-    height: RING,
-    borderRadius: RING / 2,
-    boxShadow: `0px 0px 10px ${colors.limeShadow}`,
-  },
+  ring: { top: (touch.min - RING) / 2, left: (touch.min - RING) / 2 },
   dotLight: { backgroundColor: colors.live },
   dot: { position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime },
 });

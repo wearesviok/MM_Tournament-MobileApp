@@ -3,6 +3,7 @@ import { memo, useId, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, G, Image as SvgImage, LinearGradient, Mask, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { colors, fontFamily, lv } from '@/theme';
+import { GlowRing } from './GlowRing';
 import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
@@ -31,6 +32,7 @@ const R = 24;
 const BORDER = 1.5;
 const PAD = 12;
 const BADGE = 30;
+const BADGE_RING = BADGE + 6;
 const GAP = 6; // clear space kept between the picture and any text
 /** Width of the longest subtitle ("Fixtures, teams, scores") per point of font size, Barlow Regular, with a little slack. */
 const SUB_EM = 10.4;
@@ -187,8 +189,12 @@ export const ActionCard = memo(function ActionCard({
           <Text variant="v2Body" numberOfLines={m.subLines} style={[styles.desc, { fontSize: m.subSize, lineHeight: m.subLH }]} maxFontSizeMultiplier={1}>
             {description}
           </Text>
-          <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <MaterialCommunityIcons name={look.icon} size={16} color={colors.lime} />
+          {/* Badge with a slowly rotating 2 pt lime ring 3 pt outside it (the icon stays still). */}
+          <View style={styles.badgeWrap}>
+            <GlowRing size={BADGE_RING} stroke={2} soft style={styles.badgeRing} />
+            <View style={styles.badge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <MaterialCommunityIcons name={look.icon} size={16} color={colors.lime} />
+            </View>
           </View>
         </View>
       </View>
@@ -217,6 +223,8 @@ const styles = StyleSheet.create({
   title: { fontFamily: fontFamily.bodyBlackItalic, ...shadow },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: GAP, marginTop: 2 },
   desc: { flex: 1, minWidth: 0, color: lv.cardSub },
+  badgeWrap: { width: BADGE, height: BADGE },
+  badgeRing: { top: (BADGE - BADGE_RING) / 2, left: (BADGE - BADGE_RING) / 2 },
   badge: {
     width: BADGE,
     height: BADGE,

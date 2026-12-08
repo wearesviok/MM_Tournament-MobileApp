@@ -17,6 +17,7 @@ export { Skeleton, SkeletonGroup } from './Skeleton';
 export { EmptyState } from './EmptyState';
 export { PreviewBanner } from './PreviewBanner';
 export { PressableScale } from './Pressable';
+export { GlowRing } from './GlowRing';
 export { SportIcon } from './SportIcon';
 export { TeamCrest } from './TeamCrest';
 export { SectionHeader } from './SectionHeader';

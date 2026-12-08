@@ -154,6 +154,7 @@ export const colors = {
   shadowDock: 'rgba(10,26,74,0.12)',
   overlayBlue: 'rgba(10,26,74,0.55)',
   limeShadow: 'rgba(215,255,0,0.45)',
+  limeShadowSoft: 'rgba(215,255,0,0.22)', // subtle glow for rings on navy cards
   panelBlue: 'rgba(10,42,143,0.82)',
   skeleton: palette.blue50,
   skeletonHighlight: palette.navy50,
@@ -202,7 +203,7 @@ export const lv = {
   cardBorder: 'rgba(200,214,240,0.22)',
   cardSub: 'rgba(255,255,255,0.72)',
   badgeBorder: 'rgba(255,255,255,0.14)',
-  badgeGlow: 'inset 2px 2px 5px rgba(0,0,0,0.6), inset -1px -1px 3px rgba(255,255,255,0.10), 0px 0px 12px rgba(212,255,0,0.28)',
+  badgeGlow: 'inset 2px 2px 5px rgba(0,0,0,0.6), inset -1px -1px 3px rgba(255,255,255,0.10)', // outer glow now comes from the rotating GlowRing
 } as const;
 
 /** Join-a-tournament flow tokens (locked brand hues + alphas). */
