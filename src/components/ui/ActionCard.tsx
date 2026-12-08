@@ -51,7 +51,7 @@ function metrics(width: number) {
   const subLines = fit >= 10 ? 1 : Math.min(3, Math.ceil((SUB_EM * 11 * 1.15) / avail));
   const subSize = subLines === 1 ? Math.min(11.5, Math.floor(fit * 10) / 10) : 11;
   const subLH = Math.round(subSize * 1.35);
-  const footH = titleSize + 2 + 2 + Math.max(BADGE, subLines * subLH);
+  const footH = titleSize + 2 + Math.max(BADGE, subLines * subLH);
   return { titleSize, subSize, subLH, subLines, footH, statSize: width >= 145 ? 24 : 21 };
 }
 
@@ -180,7 +180,7 @@ export const ActionCard = memo(function ActionCard({
 
       {/* Title (same spot on every card), then subtitle + badge in a fixed-height row. */}
       <View style={styles.foot}>
-        <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, { fontSize: m.titleSize, lineHeight: m.titleSize + 2 }]} maxFontSizeMultiplier={1}>
+        <Text variant="actionTitle" color="onBlue" numberOfLines={1} style={[styles.title, { fontSize: m.titleSize, lineHeight: m.titleSize }]} maxFontSizeMultiplier={1}>
           {title}
         </Text>
         <View style={[styles.subRow, { height: Math.max(BADGE, m.subLines * m.subLH) }]}>

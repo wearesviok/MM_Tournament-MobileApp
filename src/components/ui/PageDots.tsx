@@ -3,8 +3,8 @@ import { colors, lv } from '@/theme';
 
 /**
  * v2 dots: active 20×6 pill, inactive 6×6 dots. Max 5.
- * Light screens: lime active pill with a thin navy outline (plain lime on white is
- * ~1.2:1 and would vanish; the outline keeps it visible while staying on-brand).
+ * Light screens: plain lime active pill (owner choice, Dec 2026; low contrast on
+ * white, so its 22 pt length is what sets it apart from the 6 pt dots).
  * Dark screens (`onDark`): lime active pill, white-25% dots.
  */
 export function PageDots({
@@ -33,7 +33,7 @@ export function PageDots({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.blueFaint },
-  on: { width: 22, height: 8, borderRadius: 4, backgroundColor: colors.lime, borderWidth: 1.5, borderColor: colors.blue },
+  on: { width: 22, height: 8, borderRadius: 4, backgroundColor: colors.lime },
   dotDark: { backgroundColor: lv.dot },
   onDark: { width: 20, backgroundColor: lv.lime },
 });

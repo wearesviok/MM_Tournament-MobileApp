@@ -410,7 +410,8 @@ const styles = StyleSheet.create({
     paddingTop: 18,
   },
   // 16 pt gap: room for the neumorphic cards' soft shadows.
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  // marginTop: sits a little lower under the live carousel dots (owner request, Dec 2026).
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 10 },
   section: { marginTop: 22 },
   carousel: { marginBottom: 22 },
   // Carousels bleed to the screen edges but keep the 14 pt gutter as content padding.
