@@ -58,12 +58,15 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, wid
               {t(`sports.${tr.sport}`)}
             </Text>
           </View>
-          <View style={styles.statusPill}>
-            <View style={styles.dot} />
-            <Text variant="v2SmallBold" color="onBlue" numberOfLines={1} style={styles.caps} maxFontSizeMultiplier={1.1}>
-              {statusText.toUpperCase()}
-            </Text>
-          </View>
+          {/* Narrow cards (~320 pt phones): the status already reads in the eyebrow, so the pill is dropped rather than cut off. */}
+          {width >= 280 && (
+            <View style={styles.statusPill}>
+              <View style={styles.dot} />
+              <Text variant="v2SmallBold" color="onBlue" numberOfLines={1} style={[styles.caps, styles.flexShrink]} maxFontSizeMultiplier={1.1}>
+                {statusText.toUpperCase()}
+              </Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.flex} />
@@ -148,6 +151,8 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   sportChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.lime, borderRadius: 99, paddingHorizontal: 12, height: 32 },
   statusPill: {
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

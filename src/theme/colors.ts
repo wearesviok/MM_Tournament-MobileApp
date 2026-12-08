@@ -196,6 +196,12 @@ export const lv = {
   neuRaised: '-6px -6px 16px rgba(255,255,255,0.085), 8px 8px 20px rgba(0,0,0,0.7)',
   neuRaisedSm: '-3px -3px 7px rgba(255,255,255,0.09), 4px 4px 9px rgba(0,0,0,0.7)',
   neuInset: 'inset 3px 3px 6px rgba(0,0,0,0.7), inset -2px -2px 5px rgba(255,255,255,0.09)',
+  // Home action cards (owner spec, Dec 2026): navy gradient fill, thin light border, lime-glow icon badge.
+  cardTop: '#0E1C3E',
+  cardBottom: '#0A1428',
+  cardBorder: 'rgba(200,214,240,0.22)',
+  cardSub: 'rgba(255,255,255,0.72)',
+  badgeGlow: 'inset 2px 2px 5px rgba(0,0,0,0.6), inset -1px -1px 3px rgba(255,255,255,0.10), 0px 0px 12px rgba(212,255,0,0.28)',
 } as const;
 
 /** Join-a-tournament flow tokens (locked brand hues + alphas). */
