@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { ActionCard } from '@/components/ui/ActionCard';
@@ -45,7 +46,7 @@ export function HomeScreen() {
   const { requireAuth } = useLoginGate();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
-  const { width } = useWindowDimensions();
+  const { width, height: screenH } = useWindowDimensions();
   const toast = useToast();
 
   const [sport, setSport] = useState<Sport | null>(null);
@@ -107,7 +108,17 @@ export function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      {/* Page background: white fading to a faint cool white. */}
+      <Svg width={width} height={screenH} style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <LinearGradient id="homeBg" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={lv.pageTop} />
+            <Stop offset="1" stopColor={lv.pageBottom} />
+          </LinearGradient>
+        </Defs>
+        <Rect width={width} height={screenH} fill="url(#homeBg)" />
+      </Svg>
       <ScrollView
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabSpace }}
@@ -120,7 +131,7 @@ export function HomeScreen() {
               stats.reload();
               groups.reload();
             }}
-            tintColor={lv.lime}
+            tintColor={colors.blue}
           />
         }
       >
@@ -135,6 +146,7 @@ export function HomeScreen() {
             onLocation={() => setAreaOpen(true)}
             onSearch={() => router.push('/search')}
             onNotifications={() => router.push('/notifications')}
+            onLight
           />
         </View>
 
@@ -207,11 +219,10 @@ export function HomeScreen() {
 
           {/* 5 · Explore sports */}
           <View style={styles.section}>
-            <SectionHeader onDark title={t('home.exploreSports')} link={t('home.view40')} onLink={() => router.push('/sports')} />
+            <SectionHeader title={t('home.exploreSports')} link={t('home.view40')} onLink={() => router.push('/sports')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.tiles]}>
               {TILE_SPORTS.map((sp) => (
                 <SportTile
-                  onDark
                   key={sp}
                   kind="sport"
                   width={tileW}
@@ -222,14 +233,14 @@ export function HomeScreen() {
                   onPress={toggleSport}
                 />
               ))}
-              <SportTile onDark kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
+              <SportTile kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
             </ScrollView>
           </View>
 
           {/* 6 · Upcoming tournaments */}
           <View style={styles.section}>
-            <SectionHeader onDark title={t('home.upcoming')} link={t('home.viewAll')} onLink={() => router.navigate('/(tabs)/tournaments')} />
-            <Text variant="v2Meta" color="onBlueSoft" style={styles.subhead} numberOfLines={1}>
+            <SectionHeader title={t('home.upcoming')} link={t('home.viewAll')} onLink={() => router.navigate('/(tabs)/tournaments')} />
+            <Text variant="v2Meta" color="muted" style={styles.subhead} numberOfLines={1}>
               {t('home.swipeToExplore')}
             </Text>
             {feed.status === 'loading' ? (
@@ -259,12 +270,12 @@ export function HomeScreen() {
                   contentContainerStyle={styles.bleedContent}
                 />
                 <View style={styles.dots}>
-                  <PageDots count={upcoming.length} active={tourPage} onDark />
+                  <PageDots count={upcoming.length} active={tourPage} />
                 </View>
               </>
             ) : (
               <View style={styles.empty}>
-                <Text variant="v2Name" color="onBlue" align="center" numberOfLines={2}>
+                <Text variant="v2Name" color="ink" align="center" numberOfLines={2}>
                   {t('home.emptyTournaments', { area })}
                 </Text>
                 <Button label={t('home.organiseOne')} size="sm" onPress={organise} style={styles.center} />
@@ -275,7 +286,7 @@ export function HomeScreen() {
           {/* 7 · Clubs & communities (reference: "Find your sports community") */}
           <View style={styles.section}>
             <View style={styles.communityHead}>
-              <Text variant="liveTitle" color="onBlue" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
+              <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
                 {t('home.clubs')}
               </Text>
               <PressableScale
@@ -285,12 +296,12 @@ export function HomeScreen() {
                 style={styles.viewAll}
                 hitSlop={4}
               >
-                <Text variant="v2BodyBold" color="lime" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                <Text variant="v2BodyBold" color="blue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {t('home.viewAll')} ›
                 </Text>
               </PressableScale>
             </View>
-            <Text variant="v2Body" color="onBlueSoft" numberOfLines={2} style={styles.communitySub}>
+            <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
               {t('home.clubsSub')}
             </Text>
             {groups.status === 'loading' ? (
@@ -319,7 +330,7 @@ export function HomeScreen() {
                   contentContainerStyle={styles.bleedContent}
                 />
                 <View style={styles.dots}>
-                  <PageDots count={communities.length} active={clubPage} onDark />
+                  <PageDots count={communities.length} active={clubPage} />
                 </View>
               </>
             ) : (
@@ -376,12 +387,12 @@ function RetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
   const { t } = useT();
   return (
     <View style={styles.retry} accessibilityRole="alert">
-      <Ionicons name="alert-circle-outline" size={18} color={colors.lime} />
-      <Text variant="v2Body" color="onBlue" style={styles.flex} numberOfLines={2}>
+      <Ionicons name="alert-circle-outline" size={18} color={colors.live} />
+      <Text variant="v2Body" color="ink" style={styles.flex} numberOfLines={2}>
         {label}
       </Text>
       <PressableScale onPress={onRetry} accessibilityRole="button" style={styles.retryBtn} hitSlop={4}>
-        <Text variant="v2BodyBold" color="lime" numberOfLines={1}>
+        <Text variant="v2BodyBold" color="blue" numberOfLines={1}>
           {t('common.retry')}
         </Text>
       </PressableScale>
@@ -391,7 +402,7 @@ function RetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
 
 const styles = StyleSheet.create({
   // One flat background colour for the whole screen.
-  root: { flex: 1, backgroundColor: lv.bg },
+  root: { flex: 1, backgroundColor: lv.pageTop },
   flex: { flex: 1, minWidth: 0 },
   center: { alignSelf: 'center' },
   sheet: {

@@ -112,7 +112,7 @@ export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: Liv
         accessibilityLabel="Live tournaments"
       />
       <View style={styles.dots}>
-        <PageDots count={count} active={page} max={8} onDark />
+        <PageDots count={count} active={page} max={8} />
       </View>
     </View>
   );
@@ -124,7 +124,7 @@ function Gap() {
 
 const styles = StyleSheet.create({
   // Vertical room so the cards' neumorphic shadows aren't clipped by the list.
-  content: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 26 },
-  skel: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 26 },
-  dots: { marginTop: -10 },
+  content: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 40 },
+  skel: { paddingHorizontal: SIDE, paddingTop: 14, paddingBottom: 40 },
+  dots: { marginTop: -24 },
 });

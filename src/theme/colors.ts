@@ -167,6 +167,9 @@ export type ColorToken = keyof typeof colors;
  * (owner's spec, Dec 2026). Accent lime here is #D4FF00 as specified.
  */
 export const lv = {
+  // Home page: white fading to a faint cool white (linear, top → bottom).
+  pageTop: '#FFFFFF',
+  pageBottom: '#EEF2F8',
   bg: '#0A1228', // deep navy: Home background + card surface behind the photo
   lime: '#D4FF00',
   lime16: 'rgba(212,255,0,0.16)',

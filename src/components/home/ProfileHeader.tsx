@@ -18,6 +18,7 @@ export function ProfileHeader({
   onLocation,
   onSearch,
   onNotifications,
+  onLight,
 }: {
   name: string;
   isGuest: boolean;
@@ -27,6 +28,8 @@ export function ProfileHeader({
   onLocation: () => void;
   onSearch: () => void;
   onNotifications: () => void;
+  /** Dark text and icons for light pages (Home on white). */
+  onLight?: boolean;
 }) {
   const { t } = useT();
   return (
@@ -48,33 +51,39 @@ export function ProfileHeader({
         </View>
       </PressableScale>
       <View style={styles.col}>
-        <Text variant="v2Hello" color="onBlue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          <Text variant="v2Hello" color="lime">
+        <Text variant="v2Hello" color={onLight ? 'ink' : 'onBlue'} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          <Text variant="v2Hello" color={onLight ? 'blue' : 'lime'}>
             {t('home.hello')}
           </Text>{' '}
           {name}
         </Text>
         <PressableScale onPress={onLocation} accessibilityRole="button" accessibilityLabel={t('home.changeArea', { area })} hitSlop={10} style={styles.loc}>
-          <Ionicons name="location-sharp" size={14} color={colors.onBlueSoft} />
-          <Text variant="v2Body" color="onBlueSoft" numberOfLines={1} style={styles.locText} maxFontSizeMultiplier={1.3}>
+          <Ionicons name="location-sharp" size={14} color={onLight ? colors.muted : colors.onBlueSoft} />
+          <Text variant="v2Body" color={onLight ? 'muted' : 'onBlueSoft'} numberOfLines={1} style={styles.locText} maxFontSizeMultiplier={1.3}>
             {area}, {t('home.city')}
           </Text>
-          <Ionicons name="chevron-down" size={14} color={colors.lime} />
+          <Ionicons name="chevron-down" size={14} color={onLight ? colors.blue : colors.lime} />
         </PressableScale>
       </View>
-      <RoundButton icon="search" label={t('home.search')} onPress={onSearch} />
-      <RoundButton icon="notifications-outline" label={unread ? t('home.notificationsUnread', { n: unread }) : t('home.notifications')} dot={unread > 0} onPress={onNotifications} />
+      <RoundButton icon="search" label={t('home.search')} onPress={onSearch} onLight={onLight} />
+      <RoundButton
+        icon="notifications-outline"
+        label={unread ? t('home.notificationsUnread', { n: unread }) : t('home.notifications')}
+        dot={unread > 0}
+        onPress={onNotifications}
+        onLight={onLight}
+      />
     </View>
   );
 }
 
-function RoundButton({ icon, label, dot, onPress }: { icon: 'search' | 'notifications-outline'; label: string; dot?: boolean; onPress: () => void }) {
+function RoundButton({ icon, label, dot, onPress, onLight }: { icon: 'search' | 'notifications-outline'; label: string; dot?: boolean; onPress: () => void; onLight?: boolean }) {
   // 36 pt visual circle inside a 44 pt touch target.
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.hit}>
-      <View style={styles.round}>
-        <Ionicons name={icon} size={20} color={colors.onBlue} />
-        {dot && <View style={styles.dot} />}
+      <View style={[styles.round, onLight && styles.roundLight]}>
+        <Ionicons name={icon} size={20} color={onLight ? colors.ink : colors.onBlue} />
+        {dot && <View style={[styles.dot, onLight && styles.dotLight]} />}
       </View>
     </PressableScale>
   );
@@ -90,5 +99,7 @@ const styles = StyleSheet.create({
   locText: { fontSize: 13, flexShrink: 1 },
   hit: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.onBlueFaint, alignItems: 'center', justifyContent: 'center' },
+  roundLight: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  dotLight: { backgroundColor: colors.live },
   dot: { position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime },
 });
