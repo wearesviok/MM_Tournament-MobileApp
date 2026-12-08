@@ -2,10 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated from 'react-native-reanimated';
 import { useTabBarSpace } from '@/components/ui/TabBar';
+import { useSelectAnim } from '@/components/ui/useSelectAnim';
 import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, T } from '@/screens/onboarding/kit';
 import { listTournaments, type JoinTournamentItem, type ListParams, type ListResult } from '@/services/tournaments';
@@ -16,23 +18,22 @@ import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { fontFamily, jt } from '@/theme';
 import { nextRange, presetRange } from './format';
-import {
-  FeaturedCard,
-  featuredClosesIn,
-  FiltersSheet,
-  ListSkeleton,
-  SectionRow,
-  select,
-  SortSheet,
-  sortLabel,
-  TournamentRow,
-} from './parts';
+import { FeaturedCard, featuredClosesIn, FiltersSheet, ListSkeleton, SectionRow, select, SortSheet, sortLabel, TournamentRow } from './parts';
 
 const CHIP_SPORTS = ['cricket', 'football', 'badminton', 'kabaddi', 'pickleball', 'volleyball', 'basketball', 'table-tennis', 'futsal'];
 const PAGE = 20;
 const FEAT_GAP = 12;
 
 type Row = JoinTournamentItem;
+
+/** Tournament filters share the Home sport tiles' selection look: Neon Lime fill + Deep Navy text when on, fading in over 200 ms. */
+const LIME_ON = { bg: jt.lime, border: jt.lime };
+const CHIP_OFF = { bg: jt.white, border: jt.line };
+const QUICK_OFF = { bg: jt.white, border: jt.dash };
+function SelectPill({ on, off, style, children }: { on: boolean; off: { bg: string; border: string }; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const anim = useSelectAnim(on, off, LIME_ON, 1.04);
+  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
+}
 type Sheet = null | 'filters' | 'sort' | 'area';
 
 function useDebounced<V>(v: V, ms: number) {
@@ -178,176 +179,172 @@ export function TournamentListScreen() {
         <T size={32} w={900} color={jt.white} lh={33} style={styles.title} accessibilityRole="header">
           Tournaments
         </T>
-
       </View>
 
       {/* ── cool sheet ── */}
       <View style={styles.sheet}>
         <>
-            {!!upcoming?.length && <UpNext list={upcoming} onPress={() => router.push({ pathname: '/my-tournaments', params: { sub: 'upcoming' } })} />}
-            <View
-              style={styles.searchRow}
-              onLayout={(e) => {
-                searchY.current = blueH.current - 28 + e.nativeEvent.layout.y;
-              }}
-            >
-              <View style={styles.search}>
-                <Ionicons name="search" size={19} color={jt.mute} />
-                <TextInput
-                  ref={searchRef}
-                  value={qText}
-                  onChangeText={setQText}
-                  placeholder="Search tournaments"
-                  placeholderTextColor={jt.mute}
-                  returnKeyType="search"
-                  autoCorrect={false}
-                  accessibilityLabel="Search tournaments"
-                  style={styles.searchInput}
-                />
-                {!!qText && (
-                  <Pressable onPress={() => setQText('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
-                    <Ionicons name="close-circle" size={18} color={jt.mute} />
-                  </Pressable>
-                )}
-              </View>
-              <Pressable onPress={() => setSheet('filters')} accessibilityRole="button" accessibilityLabel="Filters" style={styles.filterBtn}>
-                <MaterialCommunityIcons name="tune-variant" size={22} color={jt.lime} />
-              </Pressable>
+          {!!upcoming?.length && <UpNext list={upcoming} onPress={() => router.push({ pathname: '/my-tournaments', params: { sub: 'upcoming' } })} />}
+          <View
+            style={styles.searchRow}
+            onLayout={(e) => {
+              searchY.current = blueH.current - 28 + e.nativeEvent.layout.y;
+            }}
+          >
+            <View style={styles.search}>
+              <Ionicons name="search" size={19} color={jt.mute} />
+              <TextInput
+                ref={searchRef}
+                value={qText}
+                onChangeText={setQText}
+                placeholder="Search tournaments"
+                placeholderTextColor={jt.mute}
+                returnKeyType="search"
+                autoCorrect={false}
+                accessibilityLabel="Search tournaments"
+                style={styles.searchInput}
+              />
+              {!!qText && (
+                <Pressable onPress={() => setQText('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+                  <Ionicons name="close-circle" size={18} color={jt.mute} />
+                </Pressable>
+              )}
             </View>
+            <Pressable onPress={() => setSheet('filters')} accessibilityRole="button" accessibilityLabel="Filters" style={styles.filterBtn}>
+              <MaterialCommunityIcons name="tune-variant" size={22} color={jt.lime} />
+            </Pressable>
+          </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips} accessibilityRole="tablist">
-              {[undefined, ...chipSports].map((id) => {
-                const on = j.sport === id;
-                const sp = id ? catalogById(id) : undefined;
-                return (
-                  <Pressable
-                    key={id ?? 'all'}
-                    onPress={() => {
-                      select();
-                      j.setSport(id);
-                    }}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: on }}
-                    accessibilityLabel={sp?.name ?? 'All sports'}
-                    style={[styles.chip, on && styles.chipOn]}
-                  >
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips} accessibilityRole="tablist">
+            {[undefined, ...chipSports].map((id) => {
+              const on = j.sport === id;
+              const sp = id ? catalogById(id) : undefined;
+              return (
+                <Pressable
+                  key={id ?? 'all'}
+                  onPress={() => {
+                    select();
+                    j.setSport(id);
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={sp?.name ?? 'All sports'}
+                >
+                  <SelectPill on={on} off={CHIP_OFF} style={styles.chip}>
                     <View style={[styles.chipIcon, on && styles.chipIconOn]}>
-                      {sp ? <CatalogGlyph icon={sp.icon} size={15} color={jt.ink} /> : <MaterialCommunityIcons name="view-grid-outline" size={14} color={jt.ink} />}
+                      {sp ? <CatalogGlyph icon={sp.icon} size={15} color={jt.blue} /> : <MaterialCommunityIcons name="view-grid-outline" size={14} color={jt.blue} />}
                     </View>
-                    <T size={13.5} w={700} color={on ? jt.white : jt.ink} numberOfLines={1}>
+                    <T size={13.5} w={on ? 800 : 700} color={jt.blue} numberOfLines={1}>
                       {sp?.name ?? 'All'}
                     </T>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+                  </SelectPill>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
 
-            <View style={styles.quick}>
-              {(
-                [
-                  ['solo', 'Solo entry'],
-                  ['beginner', 'Beginner friendly'],
-                  ['prize20k', 'Prize ₹20k+'],
-                ] as const
-              ).map(([k, label]) => {
-                const on = !!j.filters[k];
-                return (
-                  <Pressable
-                    key={k}
-                    onPress={() => setFilter(k)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: on }}
-                    style={[styles.quickPill, on && styles.quickOn]}
-                  >
-                    <T size={12.5} w={700} color={on ? jt.ink : jt.mute} numberOfLines={1}>
+          <View style={styles.quick}>
+            {(
+              [
+                ['solo', 'Solo entry'],
+                ['beginner', 'Beginner friendly'],
+                ['prize20k', 'Prize ₹20k+'],
+              ] as const
+            ).map(([k, label]) => {
+              const on = !!j.filters[k];
+              return (
+                <Pressable key={k} onPress={() => setFilter(k)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+                  <SelectPill on={on} off={QUICK_OFF} style={[styles.quickPill, !on && styles.quickDash]}>
+                    <T size={12.5} w={on ? 800 : 700} color={jt.blue} numberOfLines={1}>
                       {label}
                     </T>
-                  </Pressable>
-                );
-              })}
-            </View>
+                  </SelectPill>
+                </Pressable>
+              );
+            })}
+          </View>
 
-            {featured && (
-              <View style={styles.block}>
-                <SectionRow
-                  title="Featured"
-                  right={
-                    <T size={12.5} w={700} color={jt.blue}>
-                      Closes in {featuredClosesIn(featured)}
-                    </T>
-                  }
-                />
-                {featuredList.length === 1 ? (
-                  <FeaturedCard t={featured} onPress={open} registered={j.registeredIds.has(featured.id)} />
-                ) : (
-                  <>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      snapToInterval={featW + FEAT_GAP}
-                      decelerationRate="fast"
-                      disableIntervalMomentum
-                      contentContainerStyle={styles.featRow}
-                      onScroll={(e) => {
-                        const i = Math.round(e.nativeEvent.contentOffset.x / (featW + FEAT_GAP));
-                        if (i !== featIdx) setFeatIdx(Math.max(0, Math.min(featuredList.length - 1, i)));
-                      }}
-                      scrollEventThrottle={32}
-                    >
-                      {featuredList.map((t) => (
-                        <FeaturedCard key={t.id} t={t} width={featW} onPress={open} registered={j.registeredIds.has(t.id)} />
-                      ))}
-                    </ScrollView>
-                    <View style={styles.dots}>
-                      <PageDots count={featuredList.length} active={featIdx} />
-                    </View>
-                  </>
-                )}
-              </View>
-            )}
-
+          {featured && (
             <View style={styles.block}>
               <SectionRow
-                title={featured ? 'More tournaments' : 'Tournaments'}
+                title="Featured"
                 right={
-                  <Pressable onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel(j.sort)}. Change`} hitSlop={10}>
-                    <T size={12.5} w={700} color={jt.mute}>
-                      Sort:{' '}
-                      <T size={12.5} w={900} color={jt.deep}>
-                        {sortLabel(j.sort)}
-                      </T>
-                    </T>
-                  </Pressable>
+                  <T size={12.5} w={700} color={jt.blue}>
+                    Closes in {featuredClosesIn(featured)}
+                  </T>
                 }
               />
+              {featuredList.length === 1 ? (
+                <FeaturedCard t={featured} onPress={open} registered={j.registeredIds.has(featured.id)} />
+              ) : (
+                <>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    snapToInterval={featW + FEAT_GAP}
+                    decelerationRate="fast"
+                    disableIntervalMomentum
+                    contentContainerStyle={styles.featRow}
+                    onScroll={(e) => {
+                      const i = Math.round(e.nativeEvent.contentOffset.x / (featW + FEAT_GAP));
+                      if (i !== featIdx) setFeatIdx(Math.max(0, Math.min(featuredList.length - 1, i)));
+                    }}
+                    scrollEventThrottle={32}
+                  >
+                    {featuredList.map((t) => (
+                      <FeaturedCard key={t.id} t={t} width={featW} onPress={open} registered={j.registeredIds.has(t.id)} />
+                    ))}
+                  </ScrollView>
+                  <View style={styles.dots}>
+                    <PageDots count={featuredList.length} active={featIdx} />
+                  </View>
+                </>
+              )}
             </View>
-            {status === 'loading' && <ListSkeleton />}
-            {status === 'error' && (
-              <View style={styles.msgCard}>
-                <T size={15} w={800} color={jt.ink}>
-                  {"Couldn't load tournaments."}
-                </T>
-                <Pressable onPress={() => load('retry')} accessibilityRole="button" style={styles.msgBtn}>
-                  <T size={14} w={900} color={jt.lime}>
-                    Try again
+          )}
+
+          <View style={styles.block}>
+            <SectionRow
+              title={featured ? 'More tournaments' : 'Tournaments'}
+              right={
+                <Pressable onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel(j.sort)}. Change`} hitSlop={10}>
+                  <T size={12.5} w={700} color={jt.mute}>
+                    Sort:{' '}
+                    <T size={12.5} w={900} color={jt.deep}>
+                      {sortLabel(j.sort)}
+                    </T>
                   </T>
                 </Pressable>
-              </View>
-            )}
-            {status === 'ready' && listItems.length === 0 && !featured && (
-              <View style={styles.msgCard}>
-                <T size={15} w={800} color={jt.ink} lh={21}>
-                  No tournaments match. Try a bigger range, another date or sport.
+              }
+            />
+          </View>
+          {status === 'loading' && <ListSkeleton />}
+          {status === 'error' && (
+            <View style={styles.msgCard}>
+              <T size={15} w={800} color={jt.ink}>
+                {"Couldn't load tournaments."}
+              </T>
+              <Pressable onPress={() => load('retry')} accessibilityRole="button" style={styles.msgBtn}>
+                <T size={14} w={900} color={jt.lime}>
+                  Try again
                 </T>
-                {next && (
-                  <Pressable onPress={() => j.setRange(next)} accessibilityRole="button" style={styles.msgBtn}>
-                    <T size={14} w={900} color={jt.lime}>
-                      Increase range to {next} km
-                    </T>
-                  </Pressable>
-                )}
-              </View>
-            )}
+              </Pressable>
+            </View>
+          )}
+          {status === 'ready' && listItems.length === 0 && !featured && (
+            <View style={styles.msgCard}>
+              <T size={15} w={800} color={jt.ink} lh={21}>
+                No tournaments match. Try a bigger range, another date or sport.
+              </T>
+              {next && (
+                <Pressable onPress={() => j.setRange(next)} accessibilityRole="button" style={styles.msgBtn}>
+                  <T size={14} w={900} color={jt.lime}>
+                    Increase range to {next} km
+                  </T>
+                </Pressable>
+              )}
+            </View>
+          )}
         </>
       </View>
     </View>
@@ -371,7 +368,6 @@ export function TournamentListScreen() {
         showsVerticalScrollIndicator={false}
         style={styles.list}
       />
-
 
       <SortSheet
         visible={sheet === 'sort'}
@@ -453,7 +449,6 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
     paddingRight: 14,
   },
-  chipOn: { backgroundColor: jt.ink, borderColor: jt.ink },
   chipIcon: {
     width: 26,
     height: 26,
@@ -462,7 +457,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipIconOn: { backgroundColor: jt.lime },
+  chipIconOn: { backgroundColor: jt.white },
   quick: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -474,12 +469,10 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: jt.dash,
     paddingHorizontal: 12,
     justifyContent: 'center',
   },
-  quickOn: { backgroundColor: jt.paleLime, borderColor: jt.paleLime },
+  quickDash: { borderStyle: 'dashed' },
   block: { marginTop: 22 },
   featRow: { paddingHorizontal: 20, gap: FEAT_GAP },
   dots: { marginTop: 12 },

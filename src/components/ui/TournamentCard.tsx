@@ -90,10 +90,10 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, wid
 
         <View style={styles.panel}>
           <View style={styles.stat}>
-            <Text variant="v2SmallBold" color="onBlueSoft" style={styles.caps} maxFontSizeMultiplier={1.1}>
+            <Text variant="v2SmallBold" color="blue" style={styles.caps} maxFontSizeMultiplier={1.1}>
               {t('home.entry').toUpperCase()}
             </Text>
-            <Text variant="v2Section" color="onBlue" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+            <Text variant="v2Section" color="blue" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
               {entry}
             </Text>
           </View>
@@ -101,10 +101,10 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, wid
             <>
               <View style={styles.divider} />
               <View style={styles.stat}>
-                <Text variant="v2SmallBold" color="onBlueSoft" style={styles.caps} maxFontSizeMultiplier={1.1}>
+                <Text variant="v2SmallBold" color="blue" style={styles.caps} maxFontSizeMultiplier={1.1}>
                   {t('home.prize').toUpperCase()}
                 </Text>
-                <Text variant="v2Section" color="onBlue" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+                <Text variant="v2Section" color="blue" numberOfLines={1} maxFontSizeMultiplier={MAXF}>
                   {prize}
                 </Text>
               </View>
@@ -176,11 +176,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 18,
-    backgroundColor: colors.panelBlue,
+    // White panel (owner spec): navy Entry/Prize text stands out against the dark photo.
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.onBlueFaint,
+    borderColor: colors.line,
   },
   stat: { gap: 2 },
-  divider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.onBlueFaint },
-  spots: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.onBlueFaint, borderRadius: 99, paddingHorizontal: 10, height: 30 },
+  divider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.line },
+  // Spots stay distinct: Deep Navy pill with lime icon + count.
+  spots: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 10, height: 30 },
 });
