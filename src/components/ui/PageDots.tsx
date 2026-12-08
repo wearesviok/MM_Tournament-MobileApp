@@ -1,7 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 import { colors, lv } from '@/theme';
 
-/** v2 dots: active 20×6 lime pill, inactive 6×6 blue at 25%. Max 5. */
+/**
+ * v2 dots: active 20×6 pill, inactive 6×6 dots. Max 5.
+ * Light screens: navy active pill (lime on white is ~1.2:1, invisible).
+ * Dark screens (`onDark`): lime active pill, white-25% dots.
+ */
 export function PageDots({ count, active, max = 5, onDark }: { count: number; active: number; max?: number; /** Dark screens: white-20% dots, #D4FF00 active pill. */ onDark?: boolean }) {
   const n = Math.min(count, max);
   if (n <= 1) return null;
@@ -18,7 +22,7 @@ export function PageDots({ count, active, max = 5, onDark }: { count: number; ac
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.blueFaint },
-  on: { width: 20, backgroundColor: colors.lime },
+  on: { width: 20, backgroundColor: colors.blue },
   dotDark: { backgroundColor: lv.dot },
   onDark: { width: 20, backgroundColor: lv.lime },
 });

@@ -9,6 +9,9 @@ import { colors, touch } from '@/theme';
  * Hero profile header: ringed avatar · "Hello Guest" + location · Search and
  * Notifications (lime unread dot). No logo text.
  */
+/** Grows the 18 pt area row to a 44 pt touch target. */
+const AREA_HIT = { top: 13, bottom: 13, left: 8, right: 8 };
+
 export function ProfileHeader({
   name,
   isGuest,
@@ -57,7 +60,7 @@ export function ProfileHeader({
           </Text>{' '}
           {name}
         </Text>
-        <PressableScale onPress={onLocation} accessibilityRole="button" accessibilityLabel={t('home.changeArea', { area })} hitSlop={10} style={styles.loc}>
+        <PressableScale onPress={onLocation} accessibilityRole="button" accessibilityLabel={t('home.changeArea', { area })} hitSlop={AREA_HIT} style={styles.loc}>
           <Ionicons name="location-sharp" size={14} color={onLight ? colors.muted : colors.onBlueSoft} />
           <Text variant="v2Body" color={onLight ? 'muted' : 'onBlueSoft'} numberOfLines={1} style={styles.locText} maxFontSizeMultiplier={1.3}>
             {area}, {t('home.city')}
