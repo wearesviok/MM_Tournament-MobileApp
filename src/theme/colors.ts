@@ -147,6 +147,11 @@ export const colors = {
   shadowBlue: 'rgba(10,42,143,0.25)',
   outlineOnDark: 'rgba(255,255,255,0.40)',
   shadowSoft: 'rgba(10,26,74,0.08)',
+  /** Community card: soft natural lift, neumorphic icon well on white, frosted chip on photos. */
+  clubShadow: '0px 10px 24px rgba(7,27,73,0.08), 0px 2px 6px rgba(7,27,73,0.05)',
+  neuLight: '-3px -3px 6px rgba(255,255,255,0.95), 3px 3px 8px rgba(7,27,73,0.12)',
+  glassLime: 'rgba(215,255,0,0.88)',
+  glassLimeTint: 'rgba(238,255,176,0.72)',
   /** Split dock glass (white only — no new hues). */
   glassOverlay: 'rgba(255,255,255,0.72)',
   glassSolid: 'rgba(255,255,255,0.94)',

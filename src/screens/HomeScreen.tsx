@@ -68,7 +68,8 @@ export function HomeScreen() {
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
   // Community cards: ~68% of the screen so the next card clearly peeks.
-  const clubW = Math.round(width * 0.68);
+  // Community cards: ~78% of the screen (max 340) so names and the next-session row fit on 320 pt phones while the next card still peeks.
+  const clubW = Math.min(340, Math.round(width * 0.78));
   const st = stats.status === 'success' ? stats.data : undefined;
   const unread = !isGuest ? (st?.unreadNotifications ?? 0) : 0;
   const firstName = isGuest ? t('home.guestName') : (user?.name.split(' ')[0] ?? '');
@@ -327,9 +328,9 @@ export function HomeScreen() {
                   scrollEventThrottle={32}
                   ItemSeparatorComponent={TourGap}
                   style={styles.bleed}
-                  contentContainerStyle={styles.bleedContent}
+                  contentContainerStyle={[styles.bleedContent, styles.clubList]}
                 />
-                <View style={styles.dots}>
+                <View style={styles.clubDots}>
                   <PageDots count={communities.length} active={clubPage} />
                 </View>
               </>
@@ -418,6 +419,9 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -PAD },
   bleedContent: { paddingHorizontal: PAD },
   dots: { marginTop: 10 },
+  // Community carousel: room inside the list for the card shadow, then the dots in normal flow below it (never over a card).
+  clubList: { paddingTop: 4, paddingBottom: 20 },
+  clubDots: { marginTop: 0 },
   subhead: { marginTop: -10, marginBottom: 10 },
   communityHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   viewAll: { minHeight: touch.min, justifyContent: 'center', paddingLeft: 8 },

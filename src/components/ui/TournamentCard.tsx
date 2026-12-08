@@ -40,6 +40,8 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, wid
   const entry = tr.entryFee === 0 ? t('home.free') : formatINR(tr.entryFee);
   const prize = prizeAmount(tr);
   const spots = `${tr.slotsFilled}/${tr.slotsTotal}`;
+  // ~320 pt phones: tighter panel so Entry, Prize and the spots pill all fit inside the white panel.
+  const narrow = width < 300;
   return (
     <PressableScale
       onPress={() => onPress(tr.id)}
@@ -88,7 +90,7 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, wid
           </Text>
         </View>
 
-        <View style={styles.panel}>
+        <View style={[styles.panel, narrow && styles.panelNarrow]}>
           <View style={styles.stat}>
             <Text variant="v2SmallBold" color="blue" style={styles.caps} maxFontSizeMultiplier={1.1}>
               {t('home.entry').toUpperCase()}
@@ -112,7 +114,7 @@ export const TournamentCard = memo(function TournamentCard({ tournament: tr, wid
           )}
           <View style={styles.flex} />
           <View style={styles.spots}>
-            <Ionicons name="people" size={14} color={colors.lime} />
+            {!narrow && <Ionicons name="people" size={14} color={colors.lime} />}
             <Text variant="v2BodyBold" color="lime" numberOfLines={1} maxFontSizeMultiplier={1.1}>
               {spots}
             </Text>
@@ -181,8 +183,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
+  panelNarrow: { gap: 8, paddingHorizontal: 12 },
   stat: { gap: 2 },
   divider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.line },
   // Spots stay distinct: Deep Navy pill with lime icon + count.
-  spots: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 10, height: 30 },
+  spots: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.blue, borderRadius: 99, paddingHorizontal: 10, height: 30 },
 });
