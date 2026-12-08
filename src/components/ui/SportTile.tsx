@@ -12,8 +12,8 @@ export const SPORT_TILE = { gap: 10 } as const;
 export const sportTileWidth = (screenW: number) => Math.max(66, Math.floor((screenW - 14 - 5 * SPORT_TILE.gap) / 5.3));
 
 type Props =
-  | { kind: 'sport'; width: number; sport: Sport; label: string; selected: boolean; hint: string; onPress: (s: Sport) => void }
-  | { kind: 'more'; width: number; label: string; hint: string; onPress: () => void };
+  | { kind: 'sport'; width: number; sport: Sport; label: string; selected: boolean; hint: string; onPress: (s: Sport) => void; onDark?: boolean }
+  | { kind: 'more'; width: number; label: string; hint: string; onPress: () => void; onDark?: boolean };
 
 /**
  * Explore sports item (reference design): rounded-square light box with a
@@ -40,7 +40,7 @@ export const SportTile = memo(function SportTile(p: Props) {
           <Ionicons name="ellipsis-horizontal" size={26} color={colors.ink} />
         )}
       </View>
-      <Text variant="v2BodyBold" color={selected ? 'blue' : 'ink'} align="center" numberOfLines={1} style={styles.label} maxFontSizeMultiplier={1.2}>
+      <Text variant="v2BodyBold" color={p.onDark ? (selected ? 'lime' : 'onBlue') : selected ? 'blue' : 'ink'} align="center" numberOfLines={1} style={styles.label} maxFontSizeMultiplier={1.2}>
         {p.label}
       </Text>
     </PressableScale>

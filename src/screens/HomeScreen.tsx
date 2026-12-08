@@ -16,7 +16,6 @@ import {
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
-import { HeroBanner } from '@/components/home/HeroBanner';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { ActionCard } from '@/components/ui/ActionCard';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -35,7 +34,7 @@ import { useT } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
-import { colors, radius, spacing, touch } from '@/theme';
+import { colors, lv, radius, spacing, touch } from '@/theme';
 import { formatINR } from '@/utils/format';
 
 /** "25+" for big counts, exact below 25. */
@@ -47,7 +46,7 @@ const stageWeight = (stage?: string) => {
 const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${Math.floor(n / 5) * 5}+` : String(n));
 
 const PAD = 14;
-const SHEET_OVERLAP = 24;
+const LIVE_SIDE = 20;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 const TILE_SPORTS: Sport[] = ['cricket', 'football', 'badminton', 'pickleball', 'basketball', 'cycling'];
 
@@ -84,11 +83,10 @@ export function HomeScreen() {
   );
   const clubs = useMemo<Group[]>(() => (groups.status === 'success' ? groups.data.filter((g) => !sport || g.sport === sport) : []), [groups, sport]);
 
-  // Mockup: ~360 pt hero (header, 4-line headline, tagline) incl. the 24 pt sheet overlap.
-  const heroH = insets.top + 360;
   const cardW = (width - PAD * 2 - 12) / 2;
   const tileW = sportTileWidth(width);
-  const liveW = width - PAD * 2;
+  // Live carousel card: full content width with 20 pt on each side.
+  const liveW = width - LIVE_SIDE * 2;
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
   // Community cards: ~68% of the screen so the next card clearly peeks.
@@ -193,29 +191,25 @@ export function HomeScreen() {
               stats.reload();
               groups.reload();
             }}
-            tintColor={colors.blue}
+            tintColor={lv.lime}
           />
         }
       >
-        {/* ===== 2 · HERO ===== */}
-        <HeroBanner
-          height={heroH}
-          topInset={insets.top}
-          header={
-            <ProfileHeader
-              name={firstName}
-              isGuest={isGuest}
-              area={area}
-              unread={unread}
-              onAvatar={() => (isGuest ? requireAuth('account', () => router.navigate('/(tabs)/passport')) : router.navigate('/(tabs)/passport'))}
-              onLocation={() => setAreaOpen(true)}
-              onSearch={() => router.push('/search')}
-              onNotifications={() => router.push('/notifications')}
-            />
-          }
-        />
+        {/* Header (the old hero headline, tagline and athlete arch are gone). */}
+        <View style={{ paddingTop: insets.top + 12 }}>
+          <ProfileHeader
+            name={firstName}
+            isGuest={isGuest}
+            area={area}
+            unread={unread}
+            onAvatar={() => (isGuest ? requireAuth('account', () => router.navigate('/(tabs)/passport')) : router.navigate('/(tabs)/passport'))}
+            onLocation={() => setAreaOpen(true)}
+            onSearch={() => router.push('/search')}
+            onNotifications={() => router.push('/notifications')}
+          />
+        </View>
 
-        {/* ===== Cool White sheet ===== */}
+        {/* ===== Content on the solid background ===== */}
         <View style={styles.sheet}>
           {/* 3 · Live + promos carousel (no heading): live matches mixed with upcoming
               tournaments and sponsored ads. Hidden when there's nothing to show. */}
@@ -250,11 +244,11 @@ export function HomeScreen() {
                 scrollEventThrottle={32}
                 ItemSeparatorComponent={Gap}
                 style={styles.bleed}
-                contentContainerStyle={[styles.bleedContent, styles.carouselPad]}
+                contentContainerStyle={[styles.liveContent, styles.carouselPad]}
                 accessibilityLabel="Live matches and featured"
               />
               <View style={styles.carouselDots}>
-                <PageDots count={slides.length} active={page} max={8} />
+                <PageDots count={slides.length} active={page} max={8} onDark />
               </View>
             </View>
           ) : null}
@@ -310,10 +304,11 @@ export function HomeScreen() {
 
           {/* 5 · Explore sports */}
           <View style={styles.section}>
-            <SectionHeader title={t('home.exploreSports')} link={t('home.view40')} onLink={() => router.push('/sports')} />
+            <SectionHeader onDark title={t('home.exploreSports')} link={t('home.view40')} onLink={() => router.push('/sports')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.tiles]}>
               {TILE_SPORTS.map((sp) => (
                 <SportTile
+                  onDark
                   key={sp}
                   kind="sport"
                   width={tileW}
@@ -324,14 +319,14 @@ export function HomeScreen() {
                   onPress={toggleSport}
                 />
               ))}
-              <SportTile kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
+              <SportTile onDark kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
             </ScrollView>
           </View>
 
           {/* 6 · Upcoming tournaments */}
           <View style={styles.section}>
-            <SectionHeader title={t('home.upcoming')} link={t('home.viewAll')} onLink={() => router.navigate('/(tabs)/tournaments')} />
-            <Text variant="v2Meta" color="muted" style={styles.subhead} numberOfLines={1}>
+            <SectionHeader onDark title={t('home.upcoming')} link={t('home.viewAll')} onLink={() => router.navigate('/(tabs)/tournaments')} />
+            <Text variant="v2Meta" color="onBlueSoft" style={styles.subhead} numberOfLines={1}>
               {t('home.swipeToExplore')}
             </Text>
             {feed.status === 'loading' ? (
@@ -361,12 +356,12 @@ export function HomeScreen() {
                   contentContainerStyle={styles.bleedContent}
                 />
                 <View style={styles.dots}>
-                  <PageDots count={upcoming.length} active={tourPage} />
+                  <PageDots count={upcoming.length} active={tourPage} onDark />
                 </View>
               </>
             ) : (
               <View style={styles.empty}>
-                <Text variant="v2Name" color="ink" align="center" numberOfLines={2}>
+                <Text variant="v2Name" color="onBlue" align="center" numberOfLines={2}>
                   {t('home.emptyTournaments', { area })}
                 </Text>
                 <Button label={t('home.organiseOne')} size="sm" onPress={organise} style={styles.center} />
@@ -377,16 +372,16 @@ export function HomeScreen() {
           {/* 7 · Clubs & communities (reference: "Find your sports community") */}
           <View style={styles.section}>
             <View style={styles.communityHead}>
-              <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
+              <Text variant="liveTitle" color="onBlue" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
                 {t('home.clubs')}
               </Text>
               <PressableScale onPress={() => router.push('/groups')} accessibilityRole="link" accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`} style={styles.viewAll} hitSlop={4}>
-                <Text variant="v2BodyBold" color="blue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                <Text variant="v2BodyBold" color="lime" numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {t('home.viewAll')} ›
                 </Text>
               </PressableScale>
             </View>
-            <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
+            <Text variant="v2Body" color="onBlueSoft" numberOfLines={2} style={styles.communitySub}>
               {t('home.clubsSub')}
             </Text>
             {groups.status === 'loading' ? (
@@ -415,7 +410,7 @@ export function HomeScreen() {
                   contentContainerStyle={styles.bleedContent}
                 />
                 <View style={styles.dots}>
-                  <PageDots count={communities.length} active={clubPage} />
+                  <PageDots count={communities.length} active={clubPage} onDark />
                 </View>
               </>
             ) : (
@@ -474,12 +469,12 @@ function RetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
   const { t } = useT();
   return (
     <View style={styles.retry} accessibilityRole="alert">
-      <Ionicons name="alert-circle-outline" size={18} color={colors.blue} />
-      <Text variant="v2Body" color="ink" style={styles.flex} numberOfLines={2}>
+      <Ionicons name="alert-circle-outline" size={18} color={colors.lime} />
+      <Text variant="v2Body" color="onBlue" style={styles.flex} numberOfLines={2}>
         {label}
       </Text>
       <PressableScale onPress={onRetry} accessibilityRole="button" style={styles.retryBtn} hitSlop={4}>
-        <Text variant="v2BodyBold" color="blue" numberOfLines={1}>
+        <Text variant="v2BodyBold" color="lime" numberOfLines={1}>
           {t('common.retry')}
         </Text>
       </PressableScale>
@@ -488,14 +483,11 @@ function RetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.surface },
+  // One flat background colour for the whole screen.
+  root: { flex: 1, backgroundColor: lv.bg },
   flex: { flex: 1, minWidth: 0 },
   center: { alignSelf: 'center' },
   sheet: {
-    marginTop: -SHEET_OVERLAP,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
     padding: PAD,
     paddingTop: 18,
   },
@@ -507,6 +499,7 @@ const styles = StyleSheet.create({
   // Carousels bleed to the screen edges but keep the 14 pt gutter as content padding.
   bleed: { marginHorizontal: -PAD },
   bleedContent: { paddingHorizontal: PAD },
+  liveContent: { paddingHorizontal: LIVE_SIDE },
   dots: { marginTop: 10 },
   carouselDots: { marginTop: -26 },
   subhead: { marginTop: -10, marginBottom: 10 },

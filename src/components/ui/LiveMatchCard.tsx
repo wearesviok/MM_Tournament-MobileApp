@@ -1,7 +1,8 @@
-import { memo, useEffect } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { memo, useEffect, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Defs, Ellipse, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -11,17 +12,14 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { data, tournamentById, type HomePromo, type Match, type Team } from '@/data';
+import { data, groundById, tournamentById, type HomePromo, type Match, type Team } from '@/data';
 import { useT } from '@/i18n';
-import { colors, fontFamily, jt, shadow } from '@/theme';
-import { PhotoBackdrop, SPORT_PHOTO } from './PhotoBackdrop';
-import { SportIcon } from './SportIcon';
-import { TeamCrest } from './TeamCrest';
+import { colors, fontFamily, jt, lv, shadow } from '@/theme';
 import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
 
-export const LIVE_CARD_H = 236;
+export const LIVE_CARD_H = 346;
 const MAXF = 1.2;
 
 /** Small pulsing dot (static under Reduce Motion). */
@@ -39,252 +37,30 @@ export function LiveDot({ size = 7, color = colors.lime }: { size?: number; colo
 
 type Side = 'home' | 'away';
 
-const ballsOf = (overs: string) => {
-  const [o, b] = overs.split('.').map(Number);
-  return (o ?? 0) * 6 + (b ?? 0);
-};
 const oversLabel = (overs: string) => (overs.endsWith('.0') ? overs.slice(0, -2) : overs);
 
-/** Live "LIVE" badge: red pill, pulsing white dot (like a broadcast score bug). */
-function LiveBadge({ label }: { label: string }) {
-  return (
-    <View style={styles.liveBadge}>
-      <LiveDot size={6} color={colors.surface} />
-      <Text variant="v2SmallBold" color="onBlue" style={styles.liveBadgeText} maxFontSizeMultiplier={1}>
-        {label.toUpperCase()}
-      </Text>
-    </View>
-  );
-}
-
-/** Two-colour split bar (win probability / possession). */
-function SplitBar({ left, right, pct, label }: { left: Team; right: Team; pct: number; label: string }) {
-  return (
-    <View accessibilityLabel={`${label}: ${left.shortName} ${pct}%, ${right.shortName} ${100 - pct}%`}>
-      <View style={styles.splitHead}>
-        <Text variant="v2SmallBold" color="onBlue" style={styles.splitPct} maxFontSizeMultiplier={1}>
-          {left.shortName} {pct}%
-        </Text>
-        <Text variant="v2Small" color="onBlueSoft" style={styles.splitLabel} maxFontSizeMultiplier={1}>
-          {label}
-        </Text>
-        <Text variant="v2SmallBold" color="onBlue" style={styles.splitPct} maxFontSizeMultiplier={1}>
-          {100 - pct}% {right.shortName}
-        </Text>
-      </View>
-      <View style={styles.splitBar}>
-        <View style={[styles.splitL, { flex: pct }]} />
-        <View style={styles.splitGap} />
-        <View style={[styles.splitR, { flex: 100 - pct }]} />
-      </View>
-    </View>
-  );
-}
-
-/** One ball of "this over": 4 white, 6 lime, W red, others subtle. */
-function Ball({ b }: { b: string }) {
-  const tone = b === '6' ? styles.ball6 : b === '4' ? styles.ball4 : b.toUpperCase() === 'W' ? styles.ballW : styles.ballDot;
-  const fg = b === '6' || b === '4' ? 'ink' : 'onBlue';
-  return (
-    <View style={[styles.ball, tone]}>
-      <Text variant="v2SmallBold" color={fg} style={styles.ballText} maxFontSizeMultiplier={1}>
-        {b}
-      </Text>
-    </View>
-  );
-}
-
-function CricketBoard({ match, home, away }: { match: Match; home: Team; away: Team }) {
-  const sc = match.score.kind === 'cricket' ? match.score : undefined;
-  if (!sc) return null;
-  const active = match.live?.activeSide ?? (sc.away ? 'away' : 'home');
-  const row = (team: Team, side: Side) => {
+/** Each side's big number: cricket runs/wickets, football goals, racket sports the current game. */
+function sideValue(match: Match, side: Side): { text: string; n: number } {
+  const sc = match.score;
+  if (sc.kind === 'cricket') {
     const inn = sc[side];
-    const on = side === active;
-    return (
-      <View style={[styles.cRow, !on && styles.dim]}>
-        <TeamCrest team={team} size={26} />
-        <Text variant="v2BodyBold" color="onBlue" numberOfLines={1} style={styles.cName} maxFontSizeMultiplier={MAXF}>
-          {team.name}
-        </Text>
-        {on && <View style={styles.batDot} accessibilityLabel="batting" />}
-        <Text variant="v2Digit" color={on ? 'lime' : 'onBlue'} style={styles.cScore} maxFontSizeMultiplier={1}>
-          {inn ? `${inn.runs}/${inn.wickets}` : 'Yet to bat'}
-        </Text>
-        {inn && (
-          <Text variant="v2Small" color="onBlueSoft" style={styles.cOvers} maxFontSizeMultiplier={1}>
-            ({oversLabel(inn.overs)})
-          </Text>
-        )}
-      </View>
-    );
-  };
-  const bat = sc[active];
-  const crr = bat && ballsOf(bat.overs) ? (bat.runs / (ballsOf(bat.overs) / 6)).toFixed(2) : undefined;
-  const rates = [crr && `CRR ${crr}`, match.live?.secondaryStatus].filter(Boolean).join('  ·  ');
-  return (
-    <>
-      {row(home, 'home')}
-      {row(away, 'away')}
-      <View style={styles.overRow}>
-        <Text variant="v2Small" color="onBlueSoft" numberOfLines={1} style={styles.rates} maxFontSizeMultiplier={1}>
-          {rates}
-        </Text>
-        {!!match.live?.thisOver?.length && (
-          <View style={styles.balls} accessibilityLabel={`This over: ${match.live.thisOver.join(', ')}`}>
-            {match.live.thisOver.slice(-6).map((b, i) => (
-              <Ball key={i} b={b} />
-            ))}
-          </View>
-        )}
-      </View>
-      {match.live?.statPercentHome !== undefined && <SplitBar left={home} right={away} pct={match.live.statPercentHome} label="Win probability" />}
-    </>
-  );
+    return inn ? { text: `${inn.runs}/${inn.wickets}`, n: inn.runs } : { text: '–', n: -1 };
+  }
+  if (sc.kind === 'goals') return { text: String(sc[side]), n: sc[side] };
+  const g = sc[side].at(-1) ?? 0;
+  return { text: String(g), n: g };
 }
 
-function FootballBoard({ match, home, away }: { match: Match; home: Team; away: Team }) {
-  const sc = match.score.kind === 'goals' ? match.score : undefined;
-  if (!sc) return null;
-  // Latest goal by match minute (events may be stored in either order).
-  const goal = match.events.filter((e) => e.type === 'goal').sort((x, y) => (parseInt(y.minute, 10) || 0) - (parseInt(x.minute, 10) || 0))[0];
-  const side = (team: Team) => (
-    <View style={styles.fSide}>
-      <TeamCrest team={team} size={34} />
-      <Text variant="v2BodyBold" color="onBlue" numberOfLines={1} align="center" style={styles.fName} maxFontSizeMultiplier={MAXF}>
-        {team.name}
-      </Text>
-    </View>
-  );
-  return (
-    <>
-      <View style={styles.fRow}>
-        {side(home)}
-        <View style={styles.fMid}>
-          <Text variant="v2Digit" color="onBlue" style={styles.fScore} maxFontSizeMultiplier={1}>
-            {sc.home} – {sc.away}
-          </Text>
-          {!!match.live?.clock && (
-            <View style={styles.clock}>
-              <Text variant="v2SmallBold" color="lime" style={styles.clockText} maxFontSizeMultiplier={1}>
-                {match.live.clock}
-              </Text>
-            </View>
-          )}
-        </View>
-        {side(away)}
-      </View>
-      {goal && (
-        <Text variant="v2Small" color="onBlueSoft" numberOfLines={1} style={styles.event} maxFontSizeMultiplier={1}>
-          ⚽ {goal.minute} {goal.player ?? goal.text}
-          {goal.side ? ` · ${goal.side === 'home' ? home.shortName : away.shortName}` : ''}
-        </Text>
-      )}
-      {match.live?.statPercentHome !== undefined && <SplitBar left={home} right={away} pct={match.live.statPercentHome} label="Possession" />}
-    </>
-  );
+/** Short live marker for the pill: "G2" (racket sports), "17.3 OV" (cricket), "67'" (football). */
+function liveMarker(match: Match): string | undefined {
+  const sc = match.score;
+  if (sc.kind === 'sets') return `G${Math.max(sc.home.length, sc.away.length)}`;
+  if (sc.kind === 'cricket') {
+    const inn = sc[match.live?.activeSide ?? (sc.away ? 'away' : 'home')];
+    return inn ? `${oversLabel(inn.overs)} OV` : undefined;
+  }
+  return match.live?.clock;
 }
-
-function SetsBoard({ match, home, away }: { match: Match; home: Team; away: Team }) {
-  const sc = match.score.kind === 'sets' ? match.score : undefined;
-  if (!sc) return null;
-  const n = Math.max(sc.home.length, sc.away.length);
-  const row = (team: Team, side: Side) => {
-    const games = sc[side];
-    const other = sc[side === 'home' ? 'away' : 'home'];
-    const cur = games.at(-1) ?? 0;
-    const serving = match.live?.activeSide === side;
-    return (
-      <View style={styles.cRow}>
-        <TeamCrest team={team} size={26} />
-        <Text variant="v2BodyBold" color="onBlue" numberOfLines={1} style={styles.cName} maxFontSizeMultiplier={MAXF}>
-          {team.name}
-        </Text>
-        {serving && <View style={styles.batDot} accessibilityLabel="serving" />}
-        {games.slice(0, -1).map((g, i) => (
-          <Text key={i} variant="v2BodyBold" color={g > (other[i] ?? 0) ? 'onBlue' : 'onBlueSoft'} style={styles.prevGame} maxFontSizeMultiplier={1}>
-            {g}
-          </Text>
-        ))}
-        <View style={[styles.curGame, cur >= (other.at(-1) ?? 0) && styles.curGameLead]}>
-          <Text variant="v2Digit" color={cur >= (other.at(-1) ?? 0) ? 'ink' : 'onBlue'} style={styles.curGameText} maxFontSizeMultiplier={1}>
-            {cur}
-          </Text>
-        </View>
-      </View>
-    );
-  };
-  return (
-    <>
-      {row(home, 'home')}
-      {row(away, 'away')}
-      <Text variant="v2Small" color="onBlueSoft" numberOfLines={1} style={styles.event} maxFontSizeMultiplier={1}>
-        Game {n}
-        {match.live?.secondaryStatus ? `  ·  ${match.live.secondaryStatus}` : ''}
-      </Text>
-    </>
-  );
-}
-
-/**
- * Live scoreboard card, styled like a broadcast score bug: red LIVE badge,
- * stage + tournament, sport-specific board (cricket innings + run rates +
- * this over + win probability; football centre score + clock + last goal +
- * possession; racket sports previous games + current game), and the key status
- * with "Match centre". The whole card opens Match Centre; public for guests.
- */
-export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress }: { match: Match; width: number; onPress: (id: string) => void }) {
-  const { t } = useT();
-  const home = data.getTeam(match.homeTeamId);
-  const away = data.getTeam(match.awayTeamId);
-  const tr = match.tournamentId ? tournamentById(match.tournamentId) : undefined;
-  const event = [match.stage, tr?.shortName ?? tr?.name].filter(Boolean).join(' · ');
-  const status = match.live?.keyStatus ?? match.statusText;
-  const summary = scoreSummary(match, home, away);
-  return (
-    <PressableScale
-      onPress={() => onPress(match.id)}
-      pressedScale={0.98}
-      accessibilityRole="button"
-      accessibilityLabel={`${t('common.live')}. ${event}. ${summary}. ${status}`}
-      accessibilityHint={t('home.matchCentre')}
-      style={[styles.card, styles.liveCard, { width }]}
-    >
-      <PhotoBackdrop photo={SPORT_PHOTO[match.sport]} stops={[0.88, 0.92, 0.97]} leftShade={0.2} tint={colors.blue} />
-      <View style={styles.content}>
-        <View style={styles.head}>
-          <LiveBadge label={t('common.live')} />
-          <Text variant="v2SmallBold" color="onBlueSoft" numberOfLines={1} style={styles.event2} maxFontSizeMultiplier={1.1}>
-            {event}
-          </Text>
-          <SportIcon sport={match.sport} size={16} color="lime" />
-        </View>
-
-        <View style={styles.board}>
-          {match.score.kind === 'cricket' ? (
-            <CricketBoard match={match} home={home} away={away} />
-          ) : match.score.kind === 'goals' ? (
-            <FootballBoard match={match} home={home} away={away} />
-          ) : (
-            <SetsBoard match={match} home={home} away={away} />
-          )}
-        </View>
-
-        {/* White footer strip: key status in navy + lime Match centre pill. */}
-        <View style={styles.footWhite}>
-          <Text variant="v2BodyBold" color="blue" numberOfLines={1} style={styles.status} maxFontSizeMultiplier={MAXF}>
-            {status}
-          </Text>
-          <View style={styles.mcPill}>
-            <Text variant="v2SmallBold" color="onLime" style={styles.mc} maxFontSizeMultiplier={1.1}>
-              {t('home.matchCentre')} ›
-            </Text>
-          </View>
-        </View>
-      </View>
-    </PressableScale>
-  );
-});
 
 /** Plain-language score for screen readers. */
 function scoreSummary(match: Match, home: Team, away: Team): string {
@@ -296,6 +72,144 @@ function scoreSummary(match: Match, home: Team, away: Team): string {
   if (sc.kind === 'goals') return `${home.name} ${sc.home}, ${away.name} ${sc.away}${match.live?.clock ? `, ${match.live.clock}` : ''}`;
   return `${home.name} ${sc.home.join(', ')}. ${away.name} ${sc.away.join(', ')}`;
 }
+
+/**
+ * Night-time stadium drawn with gradients: sky, two floodlight glows ~33% down
+ * near the edges, a dark stand, the pitch from the middle down with faint grass
+ * stripes and a small goal on the horizon, then the readability overlay
+ * (0.7 → clear by 24% → clear to 46% → 0.55 at 62% → 0.94 at the bottom).
+ */
+function StadiumBackdrop({ w, h, id }: { w: number; h: number; id: string }) {
+  const horizon = h * 0.5;
+  const stripes = 12;
+  return (
+    <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <LinearGradient id={`${id}sky`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={lv.skyTop} />
+          <Stop offset="1" stopColor={lv.skyBottom} />
+        </LinearGradient>
+        <LinearGradient id={`${id}pitch`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={lv.pitchTop} />
+          <Stop offset="1" stopColor={lv.pitchBottom} />
+        </LinearGradient>
+        <RadialGradient id={`${id}glow`} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={lv.light} stopOpacity={0.95} />
+          <Stop offset="0.18" stopColor={lv.light} stopOpacity={0.55} />
+          <Stop offset="1" stopColor={lv.light} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id={`${id}shade`} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={lv.overlay} stopOpacity={0.7} />
+          <Stop offset="0.24" stopColor={lv.overlay} stopOpacity={0} />
+          <Stop offset="0.46" stopColor={lv.overlay} stopOpacity={0} />
+          <Stop offset="0.62" stopColor={lv.overlay} stopOpacity={0.55} />
+          <Stop offset="1" stopColor={lv.overlay} stopOpacity={0.94} />
+        </LinearGradient>
+      </Defs>
+      <Rect width={w} height={h} fill={`url(#${id}sky)`} />
+      {/* stand under the lights */}
+      <Rect y={h * 0.38} width={w} height={horizon - h * 0.38} fill={lv.stand} />
+      {/* floodlight glows near the left and right edges, ~33% down */}
+      <Ellipse cx={w * 0.08} cy={h * 0.33} rx={w * 0.26} ry={h * 0.2} fill={`url(#${id}glow)`} />
+      <Ellipse cx={w * 0.92} cy={h * 0.33} rx={w * 0.26} ry={h * 0.2} fill={`url(#${id}glow)`} />
+      {/* pitch with faint vertical grass stripes */}
+      <Rect y={horizon} width={w} height={h - horizon} fill={`url(#${id}pitch)`} />
+      {Array.from({ length: stripes }, (_, i) =>
+        i % 2 ? <Rect key={i} x={(w / stripes) * i} y={horizon} width={w / stripes} height={h - horizon} fill={lv.light} opacity={0.035} /> : null,
+      )}
+      <Line x1={0} y1={horizon} x2={w} y2={horizon} stroke={lv.light} strokeOpacity={0.25} strokeWidth={1} />
+      {/* small goal outline in the centre of the horizon */}
+      <Path d={`M${w / 2 - 26} ${horizon} V${horizon - 16} H${w / 2 + 26} V${horizon}`} stroke={lv.light} strokeOpacity={0.6} strokeWidth={1.5} fill="none" />
+      <Rect width={w} height={h} fill={`url(#${id}shade)`} />
+    </Svg>
+  );
+}
+
+/**
+ * Live match card on a night stadium: "LIVE · G2" pill + competition on top;
+ * stage, the two sides with big scores (leader in lime) and the venue at the
+ * bottom. The whole card opens Match Centre; public for guests.
+ */
+export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress }: { match: Match; width: number; onPress: (id: string) => void }) {
+  const { t } = useT();
+  const home = data.getTeam(match.homeTeamId);
+  const away = data.getTeam(match.awayTeamId);
+  const tr = match.tournamentId ? tournamentById(match.tournamentId) : undefined;
+  const competition = tr?.shortName ?? tr?.name ?? '';
+  const venue = groundById(match.groundId)?.name;
+  const marker = liveMarker(match);
+  const pill = [t('common.live').toUpperCase(), marker].filter(Boolean).join(' · ');
+  const h = sideValue(match, 'home');
+  const a = sideValue(match, 'away');
+  const lead: Side | undefined = h.n === a.n ? undefined : h.n > a.n ? 'home' : 'away';
+  const longest = Math.max(h.text.length, a.text.length);
+  // 64 pt for short scores ("14"); smaller for long cricket scores so they fit.
+  const narrow = width < 340;
+  const scoreSize = longest <= 2 ? 64 : longest <= 3 ? 54 : narrow ? 34 : 40;
+  // Long cricket scores ("168/6") leave less room, so names step down a little.
+  const nameStyle = longest >= 4 ? (narrow ? styles.lvNameSm : styles.lvNameMd) : undefined;
+  const rawId = useId();
+  const id = `st${rawId.replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <PressableScale
+      onPress={() => onPress(match.id)}
+      pressedScale={0.98}
+      accessibilityRole="button"
+      accessibilityLabel={`${pill}. ${competition}. ${match.stage ?? ''}. ${scoreSummary(match, home, away)}. ${venue ?? ''}`}
+      accessibilityHint={t('home.matchCentre')}
+      style={[styles.lvCard, { width }]}
+    >
+      <StadiumBackdrop w={width} h={LIVE_CARD_H} id={id} />
+      <View style={styles.lvContent}>
+        <View style={styles.lvTop}>
+          <View style={styles.lvPill}>
+            <View style={styles.lvDot} />
+            <Text variant="v2BodyBold" style={styles.lvPillText} numberOfLines={1} maxFontSizeMultiplier={1}>
+              {pill}
+            </Text>
+          </View>
+          <Text variant="v2BodyBold" style={styles.lvComp} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+            {competition}
+          </Text>
+        </View>
+
+        <View>
+          {!!match.stage && (
+            <Text variant="v2BodyBold" style={styles.lvStage} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+              {match.stage.toUpperCase()}
+            </Text>
+          )}
+          <View style={styles.lvRow}>
+            <View style={styles.lvNames}>
+              <Text variant="v2BodyBold" style={[styles.lvName, nameStyle]} numberOfLines={1} maxFontSizeMultiplier={1.05}>
+                {home.name}
+              </Text>
+              <Text variant="v2BodyBold" style={[styles.lvName, nameStyle]} numberOfLines={1} maxFontSizeMultiplier={1.05}>
+                {away.name}
+              </Text>
+            </View>
+            <View style={styles.lvScores}>
+              <Text style={[styles.lvScore, { fontSize: scoreSize, color: lead === 'home' ? lv.lime : lv.text }]} maxFontSizeMultiplier={1}>
+                {h.text}
+              </Text>
+              <Text style={[styles.lvScore, { fontSize: scoreSize, color: lead === 'away' ? lv.lime : lv.text }]} maxFontSizeMultiplier={1}>
+                {a.text}
+              </Text>
+            </View>
+          </View>
+          {!!venue && (
+            <View style={styles.lvVenueRow}>
+              <Text variant="v2Body" style={styles.lvVenue} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                {venue}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={lv.lime} />
+            </View>
+          )}
+        </View>
+      </View>
+    </PressableScale>
+  );
+});
 
 const PROMO_PHOTO: Record<HomePromo['photo'], number> = {
   trophy: require('../../../assets/images/cards/trophy.png') as number,
@@ -412,17 +326,16 @@ export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { pr
 /** Loading placeholder: same size and shape as the scoreboard card. */
 export function LiveCardSkeleton({ width }: { width: number }) {
   return (
-    <SkeletonGroup style={[styles.card, styles.skel, { width }]}>
-      <View style={styles.content}>
-        <Skeleton tone="navy" width={170} height={22} r={6} />
-        <View style={styles.board}>
-          <Skeleton tone="navy" width="100%" height={30} r={8} />
-          <Skeleton tone="navy" width="100%" height={30} r={8} />
-          <Skeleton tone="navy" width="70%" height={14} />
-          <Skeleton tone="navy" width="100%" height={20} r={4} />
+    <SkeletonGroup style={[styles.lvCard, styles.lvSkel, { width }]}>
+      <View style={styles.lvContent}>
+        <View style={styles.lvTop}>
+          <Skeleton tone="navy" width={110} height={36} r={18} />
+          <Skeleton tone="navy" width={100} height={14} />
         </View>
-        <View style={styles.foot}>
-          <Skeleton tone="navy" width="55%" height={14} />
+        <View>
+          <Skeleton tone="navy" width={90} height={12} />
+          <Skeleton tone="navy" width="70%" height={64} r={10} style={styles.lvSkelGap} />
+          <Skeleton tone="navy" width={140} height={14} style={styles.lvSkelGap} />
         </View>
       </View>
     </SkeletonGroup>
@@ -430,6 +343,33 @@ export function LiveCardSkeleton({ width }: { width: number }) {
 }
 
 const styles = StyleSheet.create({
+  lvCard: {
+    height: LIVE_CARD_H,
+    borderRadius: 28,
+    overflow: 'hidden',
+    backgroundColor: lv.bg,
+    borderWidth: 1,
+    borderColor: lv.border,
+    boxShadow: `0px 18px 40px ${lv.shadow}`,
+  },
+  lvSkel: { backgroundColor: lv.skyBottom },
+  lvSkelGap: { marginTop: 10 },
+  lvContent: { flex: 1, padding: 20, justifyContent: 'space-between' },
+  lvTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  lvPill: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, borderRadius: 18, backgroundColor: lv.lime16, paddingHorizontal: 14, flexShrink: 0 },
+  lvDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: lv.lime, boxShadow: `0px 0px 8px ${lv.limeGlow}` },
+  lvPillText: { color: lv.lime, fontSize: 15, lineHeight: 18 },
+  lvComp: { color: lv.comp, fontSize: 15, lineHeight: 18, fontFamily: fontFamily.bodySemiBold, flexShrink: 1, textAlign: 'right' },
+  lvStage: { color: lv.meta, fontSize: 14, lineHeight: 18, letterSpacing: 0.56, fontFamily: fontFamily.bodySemiBold },
+  lvRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  lvNames: { flex: 1, minWidth: 0 },
+  lvName: { color: lv.text, fontSize: 25, lineHeight: 32 },
+  lvNameMd: { fontSize: 21, lineHeight: 28 },
+  lvNameSm: { fontSize: 18, lineHeight: 26 },
+  lvScores: { alignItems: 'flex-end' },
+  lvScore: { fontFamily: fontFamily.bodyBlack, lineHeight: 60, letterSpacing: -1.5, textAlign: 'right' },
+  lvVenueRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 14 },
+  lvVenue: { color: lv.meta, fontSize: 15, lineHeight: 20, flexShrink: 1 },
   flex: { flex: 1 },
   card: {
     height: LIVE_CARD_H,

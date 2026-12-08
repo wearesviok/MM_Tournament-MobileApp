@@ -162,6 +162,30 @@ export const colors = {
 
 export type ColorToken = keyof typeof colors;
 
+/**
+ * Home on a solid deep blue-black background + the night-stadium live card
+ * (owner's spec, Dec 2026). Accent lime here is #D4FF00 as specified.
+ */
+export const lv = {
+  bg: '#0B1120',
+  lime: '#D4FF00',
+  lime16: 'rgba(212,255,0,0.16)',
+  limeGlow: 'rgba(212,255,0,0.55)',
+  text: '#F4F6FA',
+  comp: '#D0D5E0',
+  meta: '#B7BFD3',
+  border: 'rgba(255,255,255,0.08)',
+  shadow: 'rgba(0,0,0,0.45)',
+  dot: 'rgba(255,255,255,0.2)',
+  skyTop: '#0C1424',
+  skyBottom: '#142038',
+  pitchTop: '#1F5A30',
+  pitchBottom: '#0F2A16',
+  stand: '#0E1729',
+  light: '#FFFFFF',
+  overlay: '#0B1120', // rgba(11,17,32) — opacity set per gradient stop
+} as const;
+
 /** Join-a-tournament flow tokens (locked brand hues + alphas). */
 export const jt = {
   blue: palette.blue600,
