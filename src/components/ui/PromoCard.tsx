@@ -51,88 +51,90 @@ export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { pr
       accessibilityLabel={a11y}
       style={[styles.card, { width, height: h, backgroundColor: c.bg }]}
     >
-      {/* Photo on the right, slanted left edge in the creative's background colour. */}
-      <View style={[styles.adPhoto, { width: photoW }]} pointerEvents="none">
-        <Image source={PROMO_PHOTO[promo.photo]} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
-      </View>
-      <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Polygon points={`0,0 ${width - photoW + cut},0 ${width - photoW},${h} 0,${h}`} fill={c.bg} />
-      </Svg>
-
-      {promo.badge && (
-        <View style={[styles.badge, { backgroundColor: c.badgeBg ?? c.accent }]} pointerEvents="none">
-          <Text variant="v2SmallBold" style={[styles.badgeText, { color: c.badgeFg ?? c.accentFg }]} numberOfLines={2} maxFontSizeMultiplier={1}>
-            {promo.badge.replace(' ', '\n')}
-          </Text>
+      <View style={styles.clip}>
+        {/* Photo on the right, slanted left edge in the creative's background colour. */}
+        <View style={[styles.adPhoto, { width: photoW }]} pointerEvents="none">
+          <Image source={PROMO_PHOTO[promo.photo]} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
         </View>
-      )}
+        <Svg width={width} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Polygon points={`0,0 ${width - photoW + cut},0 ${width - photoW},${h} 0,${h}`} fill={c.bg} />
+        </Svg>
 
-      {promo.kind === 'event' && promo.date && (
-        <View style={[styles.dateBlock, styles.dateStamp, { backgroundColor: c.accent }]} pointerEvents="none">
-          <Text variant="v2BodyBold" style={[styles.dateDay, { color: c.accentFg }]} maxFontSizeMultiplier={1}>
-            {promo.date.day}
-          </Text>
-          <Text variant="v2SmallBold" style={[styles.dateMonth, { color: c.accentFg }]} maxFontSizeMultiplier={1}>
-            {promo.date.month}
-          </Text>
-        </View>
-      )}
+        {promo.badge && (
+          <View style={[styles.badge, { backgroundColor: c.badgeBg ?? c.accent }]} pointerEvents="none">
+            <Text variant="v2SmallBold" style={[styles.badgeText, { color: c.badgeFg ?? c.accentFg }]} numberOfLines={2} maxFontSizeMultiplier={1}>
+              {promo.badge.replace(' ', '\n')}
+            </Text>
+          </View>
+        )}
 
-      <View style={[styles.adBody, { width: width - photoW + 8 }]}>
-        <View style={styles.adHead}>
-          <Text variant="v2SmallBold" numberOfLines={1} style={[styles.brand, { color: c.fg }]} maxFontSizeMultiplier={1}>
-            {promo.brand}
+        {promo.kind === 'event' && promo.date && (
+          <View style={[styles.dateBlock, styles.dateStamp, { backgroundColor: c.accent }]} pointerEvents="none">
+            <Text variant="v2BodyBold" style={[styles.dateDay, { color: c.accentFg }]} maxFontSizeMultiplier={1}>
+              {promo.date.day}
+            </Text>
+            <Text variant="v2SmallBold" style={[styles.dateMonth, { color: c.accentFg }]} maxFontSizeMultiplier={1}>
+              {promo.date.month}
+            </Text>
+          </View>
+        )}
+
+        <View style={[styles.adBody, { width: width - photoW + 8 }]}>
+          <View style={styles.adHead}>
+            <Text variant="v2SmallBold" numberOfLines={1} style={[styles.brand, { color: c.fg }]} maxFontSizeMultiplier={1}>
+              {promo.brand}
+            </Text>
+            {promo.sponsored && (
+              <View style={[styles.adChip, { borderColor: c.fg }]}>
+                <Text variant="v2SmallBold" style={[styles.adChipText, { color: c.fg }]} maxFontSizeMultiplier={1}>
+                  Ad
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <Text variant="v2BodyBold" numberOfLines={2} style={[styles.adTitle, width < 345 && styles.adTitleNarrow, { color: c.fg }]} maxFontSizeMultiplier={MAXF}>
+            {promo.title}
           </Text>
-          {promo.sponsored && (
-            <View style={[styles.adChip, { borderColor: c.fg }]}>
-              <Text variant="v2SmallBold" style={[styles.adChipText, { color: c.fg }]} maxFontSizeMultiplier={1}>
-                Ad
+          <Text variant="v2Body" numberOfLines={1} style={[styles.adSub, { color: c.fg }]} maxFontSizeMultiplier={MAXF}>
+            {promo.subtitle}
+          </Text>
+
+          <View style={styles.flex} />
+          {promo.kind === 'product' && promo.price && (
+            <View style={styles.priceRow}>
+              <Text variant="v2BodyBold" style={[styles.price, { color: c.fg }]} maxFontSizeMultiplier={1}>
+                {promo.price}
+                {!!promo.unit && (
+                  <Text variant="v2BodyBold" style={[styles.unit, { color: c.fg }]}>
+                    {promo.unit}
+                  </Text>
+                )}
+              </Text>
+              {promo.was && (
+                <Text variant="v2Small" style={[styles.was, { color: c.fg }]} maxFontSizeMultiplier={1}>
+                  {promo.was}
+                </Text>
+              )}
+            </View>
+          )}
+          {promo.kind === 'offer' && promo.code && (
+            <View style={[styles.code, { borderColor: c.accent }]}>
+              <Text variant="v2SmallBold" style={[styles.codeText, { color: c.accent }]} numberOfLines={1} maxFontSizeMultiplier={1}>
+                CODE {promo.code}
               </Text>
             </View>
           )}
-        </View>
-
-        <Text variant="v2BodyBold" numberOfLines={2} style={[styles.adTitle, width < 345 && styles.adTitleNarrow, { color: c.fg }]} maxFontSizeMultiplier={MAXF}>
-          {promo.title}
-        </Text>
-        <Text variant="v2Body" numberOfLines={1} style={[styles.adSub, { color: c.fg }]} maxFontSizeMultiplier={MAXF}>
-          {promo.subtitle}
-        </Text>
-
-        <View style={styles.flex} />
-        {promo.kind === 'product' && promo.price && (
-          <View style={styles.priceRow}>
-            <Text variant="v2BodyBold" style={[styles.price, { color: c.fg }]} maxFontSizeMultiplier={1}>
-              {promo.price}
-              {!!promo.unit && (
-                <Text variant="v2BodyBold" style={[styles.unit, { color: c.fg }]}>
-                  {promo.unit}
-                </Text>
-              )}
+          {promo.kind === 'event' && promo.fact && (
+            <Text variant="v2BodyBold" numberOfLines={1} style={[styles.fact, { color: c.accent }]} maxFontSizeMultiplier={MAXF}>
+              {promo.fact}
             </Text>
-            {promo.was && (
-              <Text variant="v2Small" style={[styles.was, { color: c.fg }]} maxFontSizeMultiplier={1}>
-                {promo.was}
-              </Text>
-            )}
-          </View>
-        )}
-        {promo.kind === 'offer' && promo.code && (
-          <View style={[styles.code, { borderColor: c.accent }]}>
-            <Text variant="v2SmallBold" style={[styles.codeText, { color: c.accent }]} numberOfLines={1} maxFontSizeMultiplier={1}>
-              CODE {promo.code}
+          )}
+          <View style={[styles.adCta, { backgroundColor: c.accent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text variant="v2BodyBold" style={[styles.adCtaText, { color: c.accentFg }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+              {promo.cta} →
             </Text>
           </View>
-        )}
-        {promo.kind === 'event' && promo.fact && (
-          <Text variant="v2BodyBold" numberOfLines={1} style={[styles.fact, { color: c.accent }]} maxFontSizeMultiplier={MAXF}>
-            {promo.fact}
-          </Text>
-        )}
-        <View style={[styles.adCta, { backgroundColor: c.accent }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text variant="v2BodyBold" style={[styles.adCtaText, { color: c.accentFg }]} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-            {promo.cta} →
-          </Text>
         </View>
       </View>
     </PressableScale>
@@ -141,7 +143,9 @@ export const PromoCard = memo(function PromoCard({ promo, width, onPress }: { pr
 
 const styles = StyleSheet.create({
   // Same frame as a live card: radius 26, hairline border, no drop shadow.
-  card: { borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: lv.border },
+  // Same neumorphic frame as the live cards (shadow on the outer view, clipping on the inner one).
+  card: { borderRadius: 26, boxShadow: lv.neuRaised },
+  clip: { flex: 1, borderRadius: 26, overflow: 'hidden' },
   flex: { flex: 1 },
   adPhoto: { position: 'absolute', right: 0, top: 0, bottom: 0 },
   adBody: { flex: 1, padding: 16 },

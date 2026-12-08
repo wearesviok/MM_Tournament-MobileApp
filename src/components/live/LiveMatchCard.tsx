@@ -220,59 +220,62 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
       accessibilityHint={t('home.matchCentre')}
       style={[styles.card, { width, height: h }]}
     >
-      <Backdrop sport={m.sport} w={width} h={h} />
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <View style={[styles.badge, m.status !== 'live' && styles.badgeOff]}>
-            {m.status === 'live' && <View style={styles.badgeDot} />}
-            <Text variant="v2BodyBold" style={[styles.badgeText, m.status !== 'live' && styles.badgeTextOff]} numberOfLines={1} maxFontSizeMultiplier={1}>
-              {badge}
+      {/* Clip layer: rounds the photo; the outer card keeps its neumorphic shadow unclipped. */}
+      <View style={styles.clip}>
+        <Backdrop sport={m.sport} w={width} h={h} />
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <View style={[styles.badge, m.status !== 'live' && styles.badgeOff]}>
+              {m.status === 'live' && <View style={styles.badgeDot} />}
+              <Text variant="v2BodyBold" style={[styles.badgeText, m.status !== 'live' && styles.badgeTextOff]} numberOfLines={1} maxFontSizeMultiplier={1}>
+                {badge}
+              </Text>
+            </View>
+            <Text variant="v2BodyBold" style={styles.tournament} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+              {m.tournamentName}
             </Text>
           </View>
-          <Text variant="v2BodyBold" style={styles.tournament} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
-            {m.tournamentName}
-          </Text>
-        </View>
 
-        <View style={styles.subHeader}>
-          <Text variant="v2SmallBold" style={styles.rates} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
-            {m.rates ?? ''}
-          </Text>
-          {m.recentEvents.length > 0 && (
-            <View style={styles.chips}>
-              {m.recentEvents.map((e, i) => (
-                <EventChip key={i} e={e} />
-              ))}
+          <View style={styles.subHeader}>
+            <Text variant="v2SmallBold" style={styles.rates} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+              {m.rates ?? ''}
+            </Text>
+            {m.recentEvents.length > 0 && (
+              <View style={styles.chips}>
+                {m.recentEvents.map((e, i) => (
+                  <EventChip key={i} e={e} />
+                ))}
+              </View>
+            )}
+          </View>
+
+          {/* Photo window: nothing here so the venue shows through. */}
+          <View style={styles.flex} />
+
+          <ScoreModule m={m} />
+
+          <View style={styles.strip}>
+            {!!m.stage && (
+              <Text variant="v2SmallBold" style={styles.stage} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+                {m.stage.toUpperCase()}
+              </Text>
+            )}
+            {!!m.situation && (
+              <Text variant="v2BodyBold" style={styles.situation} numberOfLines={2} maxFontSizeMultiplier={MAXF}>
+                {m.situation}
+              </Text>
+            )}
+          </View>
+
+          {!!m.venue && (
+            <View style={styles.venueRow}>
+              <Text variant="v2Body" style={styles.venue} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
+                {m.venue}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={lv.lime} />
             </View>
           )}
         </View>
-
-        {/* Photo window: nothing here so the venue shows through. */}
-        <View style={styles.flex} />
-
-        <ScoreModule m={m} />
-
-        <View style={styles.strip}>
-          {!!m.stage && (
-            <Text variant="v2SmallBold" style={styles.stage} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
-              {m.stage.toUpperCase()}
-            </Text>
-          )}
-          {!!m.situation && (
-            <Text variant="v2BodyBold" style={styles.situation} numberOfLines={2} maxFontSizeMultiplier={MAXF}>
-              {m.situation}
-            </Text>
-          )}
-        </View>
-
-        {!!m.venue && (
-          <View style={styles.venueRow}>
-            <Text variant="v2Body" style={styles.venue} numberOfLines={1} maxFontSizeMultiplier={MAXF}>
-              {m.venue}
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color={lv.lime} />
-          </View>
-        )}
       </View>
     </PressableScale>
   );
@@ -281,7 +284,7 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
 /** Loading placeholder: same frame as the live card. */
 export function LiveCardSkeleton({ width }: { width: number }) {
   return (
-    <SkeletonGroup style={[styles.card, styles.skel, { width, height: liveCardHeight(width) }]}>
+    <SkeletonGroup style={[styles.card, styles.clip, styles.skel, { width, height: liveCardHeight(width) }]}>
       <View style={styles.content}>
         <View style={styles.header}>
           <Skeleton tone="navy" width={120} height={30} r={15} />
@@ -300,7 +303,9 @@ export function LiveCardSkeleton({ width }: { width: number }) {
 const shade = { textShadowColor: lv.overlay, textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } };
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 26, overflow: 'hidden', backgroundColor: lv.bg, borderWidth: 1, borderColor: lv.border },
+  // Neumorphic: raised from the navy page by a soft light (top-left) and dark (bottom-right) shadow.
+  card: { borderRadius: 26, backgroundColor: lv.bg, boxShadow: lv.neuRaised },
+  clip: { flex: 1, borderRadius: 26, overflow: 'hidden' },
   skel: { backgroundColor: lv.skyBottom },
   skelGap: { marginTop: 10 },
   content: { flex: 1, padding: 18 },
