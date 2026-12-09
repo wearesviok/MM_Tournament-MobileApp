@@ -145,11 +145,11 @@ export function BackButton({ onPress }: { onPress?: () => void }) {
   );
 }
 
-/** Two 4 pt segments; `filled` of them lime. */
-export function Progress({ filled }: { filled: 1 | 2 }) {
+/** Three 4 pt segments (About you · Sports · Athlete); `filled` of them lime. */
+export function Progress({ filled }: { filled: 1 | 2 | 3 }) {
   return (
-    <View style={styles.progress} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 2, now: filled }}>
-      {[0, 1].map((i) => (
+    <View style={styles.progress} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 3, now: filled }}>
+      {[0, 1, 2].map((i) => (
         <View key={i} style={[styles.seg, { backgroundColor: i < filled ? ob.lime : ob.white20 }]} />
       ))}
     </View>

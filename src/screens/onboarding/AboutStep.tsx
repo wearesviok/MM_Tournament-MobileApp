@@ -45,7 +45,7 @@ export function AboutStep() {
       header={
         <View style={styles.head}>
           <BackButton />
-          <Kicker>YOUR PROFILE · 1 OF 2</Kicker>
+          <Kicker>YOUR PROFILE · 1 OF 3</Kicker>
           <Progress filled={1} />
         </View>
       }

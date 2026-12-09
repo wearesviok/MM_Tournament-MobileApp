@@ -139,6 +139,14 @@ export function HomeScreen() {
   const lastAutoAt = useRef(0);
   const reduced = useReducedMotion();
   const slideCount = slides.length;
+  // The hero athlete only animates while Home is the visible screen.
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
   useFocusEffect(
     useCallback(() => {
       if (slideCount < 2 || userTookOver) return;
@@ -202,6 +210,7 @@ export function HomeScreen() {
         <HeroBanner
           height={heroH}
           topInset={insets.top}
+          active={focused}
           header={
             <ProfileHeader
               name={firstName}

@@ -4,7 +4,7 @@ import { Toast } from '@/screens/onboarding/kit';
 import { OnboardingProvider } from '@/state/onboarding';
 import { ob } from '@/theme';
 
-/** Onboarding stack: Welcome → Phone → OTP → About you → Sports → Done. Every screen is Maidaan Blue. */
+/** Onboarding stack: Welcome → Phone → OTP → About you → Sports → Athlete → Done. Every screen is Maidaan Blue. */
 export default function OnboardingLayout() {
   return (
     <OnboardingProvider>

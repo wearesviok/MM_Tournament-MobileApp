@@ -61,7 +61,7 @@ function SportTileOb({ sport, level, width, onPress }: { sport: CatalogSport; le
   );
 }
 
-/** Profile 2 of 2: search + filter 55 sports, pick up to 5, each with a skill level. */
+/** Profile 2 of 3: search + filter 55 sports, pick up to 5, each with a skill level. */
 export function SportsStep() {
   const { width } = useWindowDimensions();
   const ob_ = useOnboarding();
@@ -109,7 +109,7 @@ export function SportsStep() {
     try {
       const profile = { phone: ob_.phone || undefined, name: ob_.name.trim(), dob: ob_.dob, gender: ob_.gender ?? 'other', sports };
       completeProfile(await saveProfile(profile));
-      router.push('/onboarding/done');
+      router.push('/onboarding/athlete');
     } catch (e) {
       showToast(authErrorMessage(e));
     } finally {
@@ -122,7 +122,7 @@ export function SportsStep() {
       header={
         <View style={styles.head}>
           <BackButton />
-          <Kicker>YOUR PROFILE · 2 OF 2</Kicker>
+          <Kicker>YOUR PROFILE · 2 OF 3</Kicker>
           <Progress filled={2} />
         </View>
       }
