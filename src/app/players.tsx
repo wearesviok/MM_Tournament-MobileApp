@@ -1,5 +1,5 @@
 import { PlaceholderScreen } from '@/screens/PlaceholderScreen';
 
 export default function Route() {
-  return <PlaceholderScreen title="Find players" back />;
+  return <PlaceholderScreen title="Squad" back />;
 }
