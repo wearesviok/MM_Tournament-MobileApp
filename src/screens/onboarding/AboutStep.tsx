@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { type GestureResponderEvent, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import type { Dob, Gender } from '@/services/auth';
 import { ageFromDob, useOnboarding } from '@/state/onboarding';
 import { fontFamily, ob } from '@/theme';
@@ -50,6 +50,15 @@ export function AboutStep() {
     setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, dobY - 24), animated: true }), 120);
   };
 
+  // Tap anywhere outside a field closes the keyboard. In a desktop browser the click on a
+  // field also reaches this wrapper, so ignore clicks that land on an input — otherwise
+  // the field would lose focus the moment it gets it and typing would go nowhere.
+  const onTapAway = (e: GestureResponderEvent) => {
+    if (Platform.OS === 'web' && (e.target as unknown as { tagName?: string } | null)?.tagName === 'INPUT') return;
+    if (focus === 'name' && nameOk) closeAndReveal();
+    else Keyboard.dismiss();
+  };
+
   const setDob = (patch: Partial<Dob>) => set({ dob: { ...dob, ...patch } });
   const num = (v: string, n: number) => v.replace(/\D/g, '').slice(0, n);
   const f = (id: string) => ({ onFocus: () => setFocus(id), onBlur: () => setFocus((c) => (c === id ? null : c)), focused: focus === id });
@@ -67,7 +76,7 @@ export function AboutStep() {
       footer={<CtaRow label="Next" onPress={() => router.push('/onboarding/sports')} disabled={!canNext} />}
     >
       {/* Tap anywhere outside a field: keyboard closes. */}
-      <Pressable onPress={() => (focus === 'name' && nameOk ? closeAndReveal() : Keyboard.dismiss())} accessible={false} style={styles.tapAway}>
+      <Pressable onPress={onTapAway} accessible={false} style={styles.tapAway}>
         <Title>{'Tell us\nabout you'}</Title>
         <Sub>This goes on your sports passport</Sub>
 
