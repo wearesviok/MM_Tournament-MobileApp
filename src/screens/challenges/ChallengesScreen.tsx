@@ -371,13 +371,6 @@ export function ChallengesScreen() {
           <T size={34} w={800} color={ch.text} accessibilityRole="header" style={styles.pageTitle}>
             Challenge
           </T>
-          {h?.isSample && (
-            <View style={styles.sample}>
-              <T size={11} w={700} color={ch.muted}>
-                Sample
-              </T>
-            </View>
-          )}
         </View>
         <View style={styles.searchRow}>
           <View style={styles.search}>
@@ -495,7 +488,6 @@ const styles = StyleSheet.create({
   page: { paddingHorizontal: PAD },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
   pageTitle: { fontFamily: fontFamily.bodyHeavyItalic, lineHeight: 40 },
-  sample: { borderWidth: 1, borderColor: ch.border, backgroundColor: ch.card, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
   searchRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
   search: {
     flex: 1,
