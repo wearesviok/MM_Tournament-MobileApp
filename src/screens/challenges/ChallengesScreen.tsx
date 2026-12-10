@@ -369,7 +369,7 @@ export function ChallengesScreen() {
         {/* 2 · Title + search */}
         <View style={styles.titleRow}>
           <T size={34} w={800} color={ch.text} accessibilityRole="header" style={styles.pageTitle}>
-            Challenges
+            Challenge
           </T>
           {h?.isSample && (
             <View style={styles.sample}>
