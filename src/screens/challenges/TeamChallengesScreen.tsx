@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { Easing, interpolate, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useEffect, useMemo, useState } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -27,6 +27,8 @@ import {
   type TeamStatus,
 } from '@/services/teamChallenges';
 import { useJoin } from '@/state/join';
+import { useSession } from '@/state/session';
+import { useToast } from '@/state/toast';
 import { ch, fontFamily } from '@/theme';
 import { ChangeBtn, Chip, Heavy, Label, OppBadge } from './ChallengeSheet';
 import { fmtTime, suggestSlots } from './logic';
@@ -66,22 +68,6 @@ const SEASON: { v: RankFilters['season']; label: string }[] = [
 ];
 type Panel = 'dist' | 'season' | 'level' | 'all' | null;
 
-/** Small in-sheet toast (the app toast sits under this modal). */
-function useSheetToast() {
-  const [msg, setMsg] = useState<{ text: string; undo?: () => void } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const show = (text: string, undo?: () => void) => {
-    if (timer.current) clearTimeout(timer.current);
-    setMsg({ text, undo });
-    timer.current = setTimeout(() => setMsg(null), undo ? 5000 : 1800);
-  };
-  const hide = () => {
-    if (timer.current) clearTimeout(timer.current);
-    setMsg(null);
-  };
-  return { msg, show, hide };
-}
-
 function StatusPill({ s }: { s: TeamStatus }) {
   const st = STATUS[s];
   return (
@@ -105,71 +91,21 @@ function FilterChip({ label, on, open, onPress }: { label: string; on: boolean; 
 }
 
 /**
- * Team challenges: opens as a sheet over Challenges and becomes a full page when
- * pulled up (or when the handle is tapped). My challenges (10 latest, scroll inside
- * the card) and Top teams ranked by challenge points for a sport. Challenge on a
- * team → prefilled popup → Send (2 taps), with Undo in a toast.
+ * Team challenge page (pushed on the stack from the Challenge page's "Team" card).
+ * My challenges (10 latest, scroll inside the card) and Top teams ranked by
+ * challenge points for a sport. Challenge on a team → prefilled popup → Send
+ * (2 taps), with Undo in the toast.
  */
-export function TeamChallengesSheet({ visible, onClose, defaultSport }: { visible: boolean; onClose: () => void; defaultSport: string }) {
-  const { height: H, width } = useWindowDimensions();
+export function TeamChallengesScreen() {
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { centre } = useJoin();
-  const HALF = Math.round(H * 0.08) + insets.top;
+  const { user } = useSession();
+  const appToast = useToast();
+  const defaultSport = user?.skills?.[0]?.sport ?? 'cricket';
   // Small phones (~320 pt): ranked rows drop the crest so team names stay readable.
   const narrow = width < 360;
-  const y = useSharedValue(H);
-  const [mounted, setMounted] = useState(visible);
-  const [full, setFull] = useState(false);
-  if (visible && !mounted) setMounted(true);
-
-  const ease = Easing.out(Easing.cubic);
-  useEffect(() => {
-    if (visible) {
-      y.set(withTiming(HALF, { duration: 320, easing: ease }));
-    } else if (mounted) {
-      y.value = withTiming(H, { duration: 240 }, (done) => {
-        if (done) runOnJS(setMounted)(false);
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
-  // Back to sheet height on reopen.
-  const [wasVisible, setWasVisible] = useState(visible);
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (visible) setFull(false);
-  }
-
-  const snap = (to: 'full' | 'half' | 'close') => {
-    'worklet';
-    if (to === 'close') {
-      runOnJS(onClose)();
-      return;
-    }
-    y.set(withTiming(to === 'full' ? 0 : HALF, { duration: 260, easing: ease }));
-    runOnJS(setFull)(to === 'full');
-  };
-  const start = useSharedValue(0);
-  const pan = Gesture.Pan()
-    .onStart(() => {
-      start.value = y.value;
-    })
-    .onUpdate((e) => {
-      y.set(Math.max(0, start.value + e.translationY));
-    })
-    .onEnd((e) => {
-      if (e.velocityY < -600 || y.value < HALF / 2) snap('full');
-      else if (e.velocityY > 900 || y.value > HALF + 140) snap('close');
-      else snap('half');
-    });
-
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: y.value }],
-    borderTopLeftRadius: interpolate(y.value, [0, HALF], [0, 28], 'clamp'),
-    borderTopRightRadius: interpolate(y.value, [0, HALF], [0, 28], 'clamp'),
-  }));
-  const headPad = useAnimatedStyle(() => ({ paddingTop: interpolate(y.value, [0, HALF], [insets.top, 0], 'clamp') }));
-  const overlayStyle = useAnimatedStyle(() => ({ opacity: interpolate(y.value, [HALF, H], [1, 0], 'clamp') }));
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/challenges'));
 
   // ── data ──
   const [sport, setSport] = useState(defaultSport);
@@ -180,10 +116,8 @@ export function TeamChallengesSheet({ visible, onClose, defaultSport }: { visibl
   const [mine, setMine] = useState<{ rows: TeamChallengeRow[]; total: number } | null>(null);
   const [ranked, setRanked] = useState<RankedTeamRow[] | null>(null);
   const [target, setTarget] = useState<RankedTeamRow | null>(null);
-  const toast = useSheetToast();
 
   useEffect(() => {
-    if (!visible) return;
     let alive = true;
     myTeamFor(defaultSport).then(async (t) => {
       if (!alive) return;
@@ -193,9 +127,8 @@ export function TeamChallengesSheet({ visible, onClose, defaultSport }: { visibl
     return () => {
       alive = false;
     };
-  }, [visible, defaultSport]);
+  }, [defaultSport]);
   useEffect(() => {
-    if (!visible) return;
     let alive = true;
     setRanked(null); // eslint-disable-line react-hooks/set-state-in-effect -- show the skeleton while the new sport loads
     Promise.all([topTeams(sport, filters, centre), myTeamFor(sport)]).then(([r, t]) => {
@@ -206,20 +139,22 @@ export function TeamChallengesSheet({ visible, onClose, defaultSport }: { visibl
     return () => {
       alive = false;
     };
-  }, [visible, sport, filters, centre]);
+  }, [sport, filters, centre]);
 
   const sportsRow = useMemo(() => [defaultSport, ...RANKED_SPORTS.filter((s) => s !== defaultSport)], [defaultSport]);
 
   const onSent = (row: TeamChallengeRow) => {
     setMine((m) => (m ? { rows: [row, ...m.rows].slice(0, 10), total: m.total + 1 } : m));
-    toast.show(`Challenge sent to ${row.opponent.short}`, async () => {
-      await undoTeamChallenge(row.id);
-      if (homeTeam) setMine(await myTeamChallenges(homeTeam.id)); // back to the 10 latest
+    appToast.show(`Challenge sent to ${row.opponent.short}`, {
+      label: 'Undo',
+      onPress: async () => {
+        await undoTeamChallenge(row.id);
+        if (homeTeam) setMine(await myTeamChallenges(homeTeam.id)); // back to the 10 latest
+      },
     });
   };
 
   const seeAll = () => {
-    onClose();
     router.push({ pathname: '/my-challenges', params: { sub: 'history' } });
   };
 
@@ -244,237 +179,188 @@ export function TeamChallengesSheet({ visible, onClose, defaultSport }: { visibl
     </View>
   );
 
-  if (!mounted) return null;
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <GestureHandlerRootView style={styles.fill}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ch.overlay }, overlayStyle]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close team challenges" />
-        </Animated.View>
+    <View style={styles.root}>
+      <StatusBar style="dark" />
+      <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
+        <View style={styles.titleRow}>
+          <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back to Challenges" style={styles.back} hitSlop={4}>
+            <Ionicons name="arrow-back" size={24} color={ch.text} />
+          </Pressable>
+          <View style={styles.flex}>
+            <Heavy size={28} accessibilityRole="header" numberOfLines={1}>
+              Team challenge
+            </Heavy>
+            <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+              Your team · {homeTeam?.name ?? '—'}
+            </T>
+          </View>
+        </View>
+      </View>
 
-        <Animated.View style={[styles.sheet, { height: H }, sheetStyle]} accessibilityViewIsModal>
-          {/* Header: drag to full page / down to close */}
-          <GestureDetector gesture={pan}>
-            <Animated.View style={[styles.header, headPad]}>
-              <Pressable
-                onPress={() => (full ? snap('half') : snap('full'))}
-                accessibilityRole="button"
-                accessibilityLabel={full ? 'Shrink to a sheet' : 'Expand to full page'}
-                style={styles.handleHit}
-              >
-                <View style={styles.handle} />
-              </Pressable>
-              <View style={styles.titleRow}>
-                <Heavy size={30} accessibilityRole="header" style={styles.flex} numberOfLines={1}>
-                  Team challenges
-                </Heavy>
-                <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-                  <Ionicons name="close" size={24} color={ch.text} />
-                </Pressable>
-              </View>
-              <T size={15} w={600} color={ch.muted} numberOfLines={1}>
-                Your team · {homeTeam?.name ?? '—'}
-              </T>
-            </Animated.View>
-          </GestureDetector>
-
-          <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: HALF + insets.bottom + 32 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-            {/* My challenges */}
-            <View style={styles.section}>
-              <View style={styles.sectionRow}>
-                <Heavy size={22} accessibilityRole="header" style={styles.flex}>
-                  My challenges
-                </Heavy>
-                {!!mine?.total && (
-                  <Pressable onPress={seeAll} accessibilityRole="link" accessibilityLabel={`See all ${mine.total} team challenges`} hitSlop={10} style={styles.link}>
-                    <T size={14} w={800} color={ch.text}>
-                      See all {mine.total} ›
-                    </T>
-                  </Pressable>
-                )}
-              </View>
-              {mine === null ? (
-                <View style={[styles.card, { height: LIST_H, padding: 14, gap: 14 }]}>
-                  {[0, 1, 2].map((i) => (
-                    <Skeleton key={i} width={width - PAD * 2 - 28} height={40} r={8} />
-                  ))}
-                </View>
-              ) : mine.rows.length === 0 ? (
-                <View style={[styles.card, styles.empty]}>
-                  <T size={14} w={600} color={ch.muted} align="center">
-                    {homeTeam ? 'No team challenges yet. Challenge a team below.' : 'Join or create a team to play team challenges.'}
-                  </T>
-                </View>
-              ) : (
-                <>
-                  <MyChallengesList rows={mine.rows} />
-                  <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
-                    Showing {mine.rows.length} latest · scroll for more ·{' '}
-                    <T size={12} w={800} color={ch.text} onPress={seeAll} accessibilityRole="link" style={styles.underline}>
-                      See all
-                    </T>{' '}
-                    for every challenge
-                  </T>
-                </>
-              )}
-            </View>
-
-            {/* Top teams */}
-            <View style={styles.section}>
-              <View style={styles.sectionRow}>
-                <Heavy size={22} accessibilityRole="header" style={styles.flex}>
-                  Top teams
-                </Heavy>
-                <Pressable
-                  onPress={() => setPanel((p) => (p === 'all' ? null : 'all'))}
-                  accessibilityRole="button"
-                  accessibilityLabel="Ranking filters"
-                  accessibilityState={{ expanded: panel === 'all' }}
-                  style={styles.filterBtn}
-                >
-                  <Ionicons name="options-outline" size={20} color={ch.lime} />
-                </Pressable>
-              </View>
-
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.sportRow}>
-                {sportsRow.map((s) => {
-                  const on = s === sport;
-                  return (
-                    <Pressable
-                      key={s}
-                      onPress={() => setSport(s)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: on }}
-                      style={[styles.sportChip, on && styles.sportChipOn]}
-                    >
-                      <T size={14} w={800} color={on ? ch.white : ch.text}>
-                        {sportName(s)}
-                      </T>
-                      {s === defaultSport && (
-                        <View style={styles.yours}>
-                          <T size={9.5} w={800} color={ch.navy} em={0.08} maxFontSizeMultiplier={1}>
-                            YOURS
-                          </T>
-                        </View>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.sportRow}>
-                <FilterChip
-                  label={DIST.find((d) => d.v === filters.withinKm)!.label}
-                  on={filters.withinKm !== DEFAULT_FILTERS.withinKm}
-                  open={panel === 'dist'}
-                  onPress={() => setPanel((p) => (p === 'dist' ? null : 'dist'))}
-                />
-                <FilterChip
-                  label={SEASON.find((d) => d.v === filters.season)!.label}
-                  on={filters.season !== 'season'}
-                  open={panel === 'season'}
-                  onPress={() => setPanel((p) => (p === 'season' ? null : 'season'))}
-                />
-                <FilterChip label={levelLabel} on={!!filters.level} open={panel === 'level'} onPress={() => setPanel((p) => (p === 'level' ? null : 'level'))} />
-              </ScrollView>
-              {panel && <View style={styles.panel}>{panel === 'all' ? (['dist', 'season', 'level'] as const).map(panelRow) : panelRow(panel)}</View>}
-
-              <T size={13} w={600} color={ch.muted} style={styles.rankNote}>
-                Highest challenge points first · {sportName(sport)}
-              </T>
-              {ranked !== null && !sportTeam && (
-                <T size={13} w={600} color={ch.muted} style={styles.rankNote}>
-                  You don&apos;t have a {sportName(sport)} team yet. Join or create one to challenge these teams.
+      <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+        {/* My challenges */}
+        <View style={styles.section}>
+          <View style={styles.sectionRow}>
+            <Heavy size={22} accessibilityRole="header" style={styles.flex}>
+              My challenges
+            </Heavy>
+            {!!mine?.total && (
+              <Pressable onPress={seeAll} accessibilityRole="link" accessibilityLabel={`See all ${mine.total} team challenges`} hitSlop={10} style={styles.link}>
+                <T size={14} w={800} color={ch.text}>
+                  See all {mine.total} ›
                 </T>
-              )}
+              </Pressable>
+            )}
+          </View>
+          {mine === null ? (
+            <View style={[styles.card, { height: LIST_H, padding: 14, gap: 14 }]}>
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} width={width - PAD * 2 - 28} height={40} r={8} />
+              ))}
+            </View>
+          ) : mine.rows.length === 0 ? (
+            <View style={[styles.card, styles.empty]}>
+              <T size={14} w={600} color={ch.muted} align="center">
+                {homeTeam ? 'No team challenges yet. Challenge a team below.' : 'Join or create a team to play team challenges.'}
+              </T>
+            </View>
+          ) : (
+            <>
+              <MyChallengesList rows={mine.rows} />
+              <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
+                Showing {mine.rows.length} latest · scroll for more ·{' '}
+                <T size={12} w={800} color={ch.text} onPress={seeAll} accessibilityRole="link" style={styles.underline}>
+                  See all
+                </T>{' '}
+                for every challenge
+              </T>
+            </>
+          )}
+        </View>
 
-              <View style={styles.card}>
-                {ranked === null ? (
-                  [0, 1, 2, 3].map((i) => (
-                    <View key={i} style={[styles.rankRow, i > 0 && styles.divider]}>
-                      <Skeleton width={width - PAD * 2 - 28} height={40} r={8} />
+        {/* Top teams */}
+        <View style={styles.section}>
+          <View style={styles.sectionRow}>
+            <Heavy size={22} accessibilityRole="header" style={styles.flex}>
+              Top teams
+            </Heavy>
+            <Pressable
+              onPress={() => setPanel((p) => (p === 'all' ? null : 'all'))}
+              accessibilityRole="button"
+              accessibilityLabel="Ranking filters"
+              accessibilityState={{ expanded: panel === 'all' }}
+              style={styles.filterBtn}
+            >
+              <Ionicons name="options-outline" size={20} color={ch.lime} />
+            </Pressable>
+          </View>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.sportRow}>
+            {sportsRow.map((s) => {
+              const on = s === sport;
+              return (
+                <Pressable key={s} onPress={() => setSport(s)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.sportChip, on && styles.sportChipOn]}>
+                  <T size={14} w={800} color={on ? ch.white : ch.text}>
+                    {sportName(s)}
+                  </T>
+                  {s === defaultSport && (
+                    <View style={styles.yours}>
+                      <T size={9.5} w={800} color={ch.navy} em={0.08} maxFontSizeMultiplier={1}>
+                        YOURS
+                      </T>
                     </View>
-                  ))
-                ) : ranked.length === 0 ? (
-                  <View style={styles.empty}>
-                    <T size={14} w={600} color={ch.muted} align="center">
-                      No teams match these filters. Try a wider distance.
+                  )}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.sportRow}>
+            <FilterChip
+              label={DIST.find((d) => d.v === filters.withinKm)!.label}
+              on={filters.withinKm !== DEFAULT_FILTERS.withinKm}
+              open={panel === 'dist'}
+              onPress={() => setPanel((p) => (p === 'dist' ? null : 'dist'))}
+            />
+            <FilterChip
+              label={SEASON.find((d) => d.v === filters.season)!.label}
+              on={filters.season !== 'season'}
+              open={panel === 'season'}
+              onPress={() => setPanel((p) => (p === 'season' ? null : 'season'))}
+            />
+            <FilterChip label={levelLabel} on={!!filters.level} open={panel === 'level'} onPress={() => setPanel((p) => (p === 'level' ? null : 'level'))} />
+          </ScrollView>
+          {panel && <View style={styles.panel}>{panel === 'all' ? (['dist', 'season', 'level'] as const).map(panelRow) : panelRow(panel)}</View>}
+
+          <T size={13} w={600} color={ch.muted} style={styles.rankNote}>
+            Highest challenge points first · {sportName(sport)}
+          </T>
+          {ranked !== null && !sportTeam && (
+            <T size={13} w={600} color={ch.muted} style={styles.rankNote}>
+              You don&apos;t have a {sportName(sport)} team yet. Join or create one to challenge these teams.
+            </T>
+          )}
+
+          <View style={styles.card}>
+            {ranked === null ? (
+              [0, 1, 2, 3].map((i) => (
+                <View key={i} style={[styles.rankRow, i > 0 && styles.divider]}>
+                  <Skeleton width={width - PAD * 2 - 28} height={40} r={8} />
+                </View>
+              ))
+            ) : ranked.length === 0 ? (
+              <View style={styles.empty}>
+                <T size={14} w={600} color={ch.muted} align="center">
+                  No teams match these filters. Try a wider distance.
+                </T>
+              </View>
+            ) : (
+              ranked.map((r, i) => (
+                <View key={r.id} style={[styles.rankRow, i > 0 && styles.divider]}>
+                  <T size={18} w={800} color={r.rank <= 3 ? ch.text : ch.muted} style={styles.rank} accessibilityLabel={`Rank ${r.rank}`}>
+                    {r.rank}
+                  </T>
+                  {!narrow && <OppBadge o={{ name: r.name, initials: r.initials, kind: 'team' }} size={40} />}
+                  <View style={styles.flex}>
+                    <T size={15} w={700} color={ch.text} numberOfLines={2}>
+                      {r.name}
+                    </T>
+                    <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+                      {n(r.points)} pts · {r.w} W · {r.l} L
                     </T>
                   </View>
-                ) : (
-                  ranked.map((r, i) => (
-                    <View key={r.id} style={[styles.rankRow, i > 0 && styles.divider]}>
-                      <T size={18} w={800} color={r.rank <= 3 ? ch.text : ch.muted} style={styles.rank} accessibilityLabel={`Rank ${r.rank}`}>
-                        {r.rank}
+                  {r.mine ? (
+                    <View style={styles.yourTeam}>
+                      <T size={12} w={800} color={ch.navy}>
+                        Your team
                       </T>
-                      {!narrow && <OppBadge o={{ name: r.name, initials: r.initials, kind: 'team' }} size={40} />}
-                      <View style={styles.flex}>
-                        <T size={15} w={700} color={ch.text} numberOfLines={2}>
-                          {r.name}
-                        </T>
-                        <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-                          {n(r.points)} pts · {r.w} W · {r.l} L
-                        </T>
-                      </View>
-                      {r.mine ? (
-                        <View style={styles.yourTeam}>
-                          <T size={12} w={800} color={ch.navy}>
-                            Your team
-                          </T>
-                        </View>
-                      ) : sportTeam ? (
-                        <Pressable onPress={() => setTarget(r)} accessibilityRole="button" accessibilityLabel={`Challenge ${r.name}`} style={styles.challengeBtn}>
-                          <T size={13} w={800} color={ch.white}>
-                            Challenge
-                          </T>
-                        </Pressable>
-                      ) : null}
                     </View>
-                  ))
-                )}
-              </View>
-            </View>
-          </ScrollView>
-        </Animated.View>
-
-        <ChallengePopup
-          target={target}
-          sport={sport}
-          myTeam={sportTeam}
-          onClose={() => setTarget(null)}
-          onSent={(row) => {
-            setTarget(null);
-            onSent(row);
-          }}
-        />
-
-        {toast.msg && (
-          <View style={[styles.toastWrap, { top: insets.top + 10 }]} pointerEvents="box-none" accessibilityLiveRegion="polite">
-            <View style={styles.toast}>
-              <T size={14} w={800} color={ch.lime} style={styles.toastText} numberOfLines={2}>
-                {toast.msg.text}
-              </T>
-              {toast.msg.undo && (
-                <Pressable
-                  onPress={() => {
-                    const u = toast.msg?.undo;
-                    toast.hide();
-                    u?.();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Undo"
-                  style={styles.undo}
-                >
-                  <T size={14} w={800} color={ch.navy}>
-                    Undo
-                  </T>
-                </Pressable>
-              )}
-            </View>
+                  ) : sportTeam ? (
+                    <Pressable onPress={() => setTarget(r)} accessibilityRole="button" accessibilityLabel={`Challenge ${r.name}`} style={styles.challengeBtn}>
+                      <T size={13} w={800} color={ch.white}>
+                        Challenge
+                      </T>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ))
+            )}
           </View>
-        )}
-      </GestureHandlerRootView>
-    </Modal>
+        </View>
+      </ScrollView>
+
+      <ChallengePopup
+        target={target}
+        sport={sport}
+        myTeam={sportTeam}
+        onClose={() => setTarget(null)}
+        onSent={(row) => {
+          setTarget(null);
+          onSent(row);
+        }}
+      />
+    </View>
   );
 }
 
@@ -650,13 +536,11 @@ function ChallengePopup({
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  root: { flex: 1, backgroundColor: ch.page },
   flex: { flex: 1, minWidth: 0 },
-  sheet: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: ch.page, overflow: 'hidden', maxWidth: 640, alignSelf: 'center', width: '100%' },
-  header: { backgroundColor: ch.header, paddingHorizontal: PAD, paddingBottom: 16, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, boxShadow: ch.shadow },
-  handleHit: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 24 },
-  handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: ch.scrollbar },
+  header: { backgroundColor: ch.header, paddingHorizontal: PAD, paddingBottom: 18, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, boxShadow: ch.shadow, zIndex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  back: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
   close: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: 24, paddingHorizontal: PAD },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12, minHeight: 40 },
@@ -716,9 +600,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   sending: { opacity: 0.6 },
-  // in-sheet toast
-  toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 100 },
-  toast: { backgroundColor: ch.navy, borderRadius: 22, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 18, paddingRight: 6, maxWidth: '90%' },
-  toastText: { flexShrink: 1 },
-  undo: { minHeight: 36, minWidth: 64, paddingHorizontal: 14, borderRadius: 18, backgroundColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
 });
