@@ -15,7 +15,7 @@
     "android": {
       "package": "in.meramaidaan.app",
       "adaptiveIcon": {
-        "backgroundColor": "#071B49",
+        "backgroundColor": "#0B1633",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

@@ -149,119 +149,119 @@ let DB: JoinTournament[] = [
     venue: { name: 'Maidaan Turf', area: 'Kakkanad', lat: 10.0125, lng: 76.3512 }, format: 'T10 · Knockout', entryMode: 'team',
     squadMin: 8, squadMax: 11, fee: 2500, feeUnit: 'team', slotsTotal: 16, slotsFilled: 11, prizePool: 50000, prizeSplit: [25000, 15000, 10000],
     level: 'Open', registrationClosesAt: closes(2, 14), featured: true, rules: RULES.cricket,
-    registeredPreview: P(['KS', '#071B49'], ['IX', '#0A2A8F'], ['TR', '#5A6688'], ['EB', '#0A1A4A']),
+    registeredPreview: P(['KS', '#0B1633'], ['IX', '#0B1633'], ['TR', '#5A6688'], ['EB', '#0A1A4A']),
   },
   {
     id: 'shuttle-hub-open', name: 'Shuttle Hub Open', sport: 'badminton', organiser: { name: 'Shuttle Hub', verified: true },
     startDate: iso(8), startTime: '08:00', reportMinutesBefore: 30, venue: { name: 'Shuttle Hub', area: 'Kakkanad', lat: 10.023, lng: 76.33 },
     format: 'Singles & Doubles', entryMode: 'both', squadMin: 1, squadMax: 2, fee: 500, feeUnit: 'player', slotsTotal: 48, slotsFilled: 31,
     prizePool: 20000, prizeSplit: [10000, 6000, 4000], level: 'All levels', registrationClosesAt: closes(6), featured: false, rules: RULES.racket,
-    registeredPreview: P(['AM', '#071B49'], ['RK', '#0A2A8F'], ['SN', '#5A6688']),
+    registeredPreview: P(['AM', '#0B1633'], ['RK', '#0B1633'], ['SN', '#5A6688']),
   },
   {
     id: 'tr-infopark-5s', name: 'InfoPark Corporate 5s', sport: 'football', organiser: { name: 'InfoPark Sports Council', verified: true },
     startDate: iso(6), startTime: '18:30', reportMinutesBefore: 30, venue: { name: 'InfoPark Arena Turf', area: 'Kakkanad', lat: 10.0105, lng: 76.364 },
     format: '5-a-side · League + KO', entryMode: 'team', squadMin: 5, squadMax: 8, fee: 3000, feeUnit: 'team', slotsTotal: 12, slotsFilled: 10,
     prizePool: 30000, prizeSplit: [15000, 10000, 5000], level: 'Intermediate+', registrationClosesAt: closes(4), featured: true, rules: RULES.football,
-    registeredPreview: P(['UST', '#071B49'], ['TCS', '#0A2A8F'], ['IBS', '#0A1A4A']),
+    registeredPreview: P(['UST', '#0B1633'], ['TCS', '#0B1633'], ['IBS', '#0A1A4A']),
   },
   {
     id: 'kabaddi-night', name: 'Kakkanad Kabaddi Night', sport: 'kabaddi', organiser: { name: 'Thrikkakara Youth Club', verified: false },
     startDate: iso(0), startTime: '19:00', reportMinutesBefore: 30, venue: { name: 'Municipal Court', area: 'Kakkanad', lat: 10.019, lng: 76.346 },
     format: 'Knockout', entryMode: 'team', squadMin: 7, squadMax: 10, fee: 1000, feeUnit: 'team', slotsTotal: 8, slotsFilled: 7,
     prizePool: 15000, prizeSplit: [8000, 5000, 2000], level: 'Open', registrationClosesAt: closes(0, 6), featured: false, rules: RULES.general,
-    registeredPreview: P(['TY', '#071B49'], ['KR', '#0A2A8F']),
+    registeredPreview: P(['TY', '#0B1633'], ['KR', '#0B1633']),
   },
   {
     id: 'chittethukara-sixes', name: 'Chittethukara Box Cricket Sixes', sport: 'cricket', organiser: { name: 'Box Cricket Kochi', verified: true },
     startDate: iso(0), startTime: '17:00', reportMinutesBefore: 30, venue: { name: 'Box Arena', area: 'Chittethukara', lat: 10.016, lng: 76.356 },
     format: '6-a-side · 5 overs', entryMode: 'team', squadMin: 6, squadMax: 8, fee: 1200, feeUnit: 'team', slotsTotal: 12, slotsFilled: 6,
     prizePool: 10000, prizeSplit: [6000, 3000, 1000], level: 'Beginner friendly', registrationClosesAt: closes(0, 4), featured: false, rules: RULES.cricket,
-    registeredPreview: P(['BX', '#071B49'], ['CK', '#0A2A8F']),
+    registeredPreview: P(['BX', '#0B1633'], ['CK', '#0B1633']),
   },
   {
     id: 'kalamassery-pickle', name: 'Kalamassery Pickleball Mixer', sport: 'pickleball', organiser: { name: 'Pickle Kochi', verified: true },
     startDate: iso(3), startTime: '06:30', reportMinutesBefore: 20, venue: { name: 'HMT Courts', area: 'Kalamassery', lat: 10.053, lng: 76.325 },
     format: 'Doubles · Round robin', entryMode: 'both', squadMin: 1, squadMax: 2, fee: 400, feeUnit: 'player', slotsTotal: 32, slotsFilled: 20,
     prizePool: 8000, prizeSplit: [4000, 2500, 1500], level: 'Beginner friendly', registrationClosesAt: closes(2), featured: false, rules: RULES.racket,
-    registeredPreview: P(['PK', '#071B49'], ['AL', '#0A2A8F']),
+    registeredPreview: P(['PK', '#0B1633'], ['AL', '#0B1633']),
   },
   {
     id: 'tr-edappally-badminton-open', name: 'Edappally Badminton Open', sport: 'badminton', organiser: { name: 'Edappally Smash Courts', verified: true },
     startDate: iso(3), endDate: iso(4), startTime: '07:30', reportMinutesBefore: 30, venue: { name: 'Edappally Smash Courts', area: 'Edappally', lat: 10.0273, lng: 76.3087 },
     format: 'Singles · Knockout', entryMode: 'solo', squadMin: 1, squadMax: 1, fee: 600, feeUnit: 'player', slotsTotal: 64, slotsFilled: 62,
     prizePool: 25000, prizeSplit: [12000, 8000, 5000], level: 'Intermediate+', registrationClosesAt: closes(1, 8), featured: true, rules: RULES.racket,
-    registeredPreview: P(['VS', '#071B49'], ['NJ', '#0A2A8F'], ['AR', '#5A6688']),
+    registeredPreview: P(['VS', '#0B1633'], ['NJ', '#0B1633'], ['AR', '#5A6688']),
   },
   {
     id: 'palarivattom-3x3', name: 'Palarivattom 3x3 Hoops', sport: 'basketball', organiser: { name: 'Palarivattom Sports Complex', verified: true },
     startDate: iso(5), startTime: '16:00', reportMinutesBefore: 30, venue: { name: 'Palarivattom Sports Complex', area: 'Palarivattom', lat: 10.001, lng: 76.306 },
     format: '3x3 · Pools + KO', entryMode: 'team', squadMin: 3, squadMax: 4, fee: 800, feeUnit: 'team', slotsTotal: 16, slotsFilled: 9,
     prizePool: 12000, prizeSplit: [6000, 4000, 2000], level: 'Open', registrationClosesAt: closes(4), featured: false, rules: RULES.general,
-    registeredPreview: P(['PH', '#071B49'], ['DK', '#0A2A8F']),
+    registeredPreview: P(['PH', '#0B1633'], ['DK', '#0B1633']),
   },
   {
     id: 'kaloor-volley', name: 'Kaloor Monsoon Volley Cup', sport: 'volleyball', organiser: { name: 'Kaloor Sports Club', verified: false },
     startDate: iso(11), startTime: '15:00', reportMinutesBefore: 30, venue: { name: 'Kaloor Community Ground', area: 'Kaloor', lat: 9.997, lng: 76.299 },
     format: '6-a-side · Knockout', entryMode: 'team', squadMin: 6, squadMax: 9, fee: 1500, feeUnit: 'team', slotsTotal: 12, slotsFilled: 4,
     prizePool: 20000, prizeSplit: [10000, 6000, 4000], level: 'Open', registrationClosesAt: closes(9), featured: false, rules: RULES.general,
-    registeredPreview: P(['KS', '#071B49']),
+    registeredPreview: P(['KS', '#0B1633']),
   },
   {
     id: 'tr-pickleball-beginners', name: 'Kakkanad Pickleball Starter Series', sport: 'pickleball', organiser: { name: 'Pickle Kochi', verified: true },
     startDate: iso(9), startTime: '07:00', reportMinutesBefore: 20, venue: { name: 'Rajagiri Courts', area: 'Kakkanad', lat: 10.0285, lng: 76.3465 },
     format: 'Doubles · Ladder', entryMode: 'both', squadMin: 1, squadMax: 2, fee: 300, feeUnit: 'player', slotsTotal: 24, slotsFilled: 8,
     prizePool: 5000, prizeSplit: [2500, 1500, 1000], level: 'Beginner friendly', registrationClosesAt: closes(7), featured: false, rules: RULES.racket,
-    registeredPreview: P(['RJ', '#071B49'], ['MT', '#0A2A8F']),
+    registeredPreview: P(['RJ', '#0B1633'], ['MT', '#0B1633']),
   },
   {
     id: 'vyttila-hub-t20', name: 'Vyttila Hub T20 Bash', sport: 'cricket', organiser: { name: 'Vyttila Cricket Club', verified: true },
     startDate: iso(13), endDate: iso(14), startTime: '06:30', reportMinutesBefore: 30, venue: { name: 'Vyttila Hub Ground', area: 'Vyttila', lat: 9.968, lng: 76.318 },
     format: 'T20 · League + KO', entryMode: 'team', squadMin: 11, squadMax: 15, fee: 5000, feeUnit: 'team', slotsTotal: 8, slotsFilled: 3,
     prizePool: 75000, prizeSplit: [40000, 25000, 10000], level: 'Intermediate+', registrationClosesAt: closes(10), featured: false, rules: RULES.cricket,
-    registeredPreview: P(['VC', '#071B49'], ['MS', '#0A2A8F']),
+    registeredPreview: P(['VC', '#0B1633'], ['MS', '#0B1633']),
   },
   {
     id: 'tr-u14-summer-cricket', name: 'Ernakulam U-14 Cricket Camp Cup', sport: 'cricket', organiser: { name: 'Hill Palace Cricket Academy', verified: true },
     startDate: iso(10), startTime: '07:00', reportMinutesBefore: 45, venue: { name: 'Hill Palace Cricket Ground', area: 'Thrippunithura', lat: 9.953, lng: 76.364 },
     format: 'T15 · League', entryMode: 'team', squadMin: 11, squadMax: 14, fee: 2000, feeUnit: 'team', slotsTotal: 10, slotsFilled: 6,
     prizePool: 20000, prizeSplit: [10000, 6000, 4000], level: 'Beginner friendly', registrationClosesAt: closes(8), featured: false, rules: RULES.cricket,
-    registeredPreview: P(['HP', '#071B49'], ['TA', '#0A2A8F']),
+    registeredPreview: P(['HP', '#0B1633'], ['TA', '#0B1633']),
   },
   {
     id: 'aluva-football', name: 'Aluva Riverside Sevens', sport: 'football', organiser: { name: 'Aluva FC', verified: false },
     startDate: iso(16), startTime: '16:30', reportMinutesBefore: 30, venue: { name: 'Aluva Municipal Stadium', area: 'Aluva', lat: 10.1076, lng: 76.3516 },
     format: '7-a-side · Knockout', entryMode: 'team', squadMin: 7, squadMax: 10, fee: 2000, feeUnit: 'team', slotsTotal: 16, slotsFilled: 5,
     prizePool: 25000, prizeSplit: [12000, 8000, 5000], level: 'Open', registrationClosesAt: closes(14), featured: false, rules: RULES.football,
-    registeredPreview: P(['AF', '#071B49']),
+    registeredPreview: P(['AF', '#0B1633']),
   },
   {
     id: 'panampilly-tt', name: 'Panampilly Table Tennis Classic', sport: 'table-tennis', organiser: { name: 'Panampilly Club', verified: true },
     startDate: iso(7), startTime: '09:00', reportMinutesBefore: 20, venue: { name: 'Panampilly Club', area: 'Panampilly Nagar', lat: 9.96, lng: 76.294 },
     format: 'Singles · Groups + KO', entryMode: 'solo', squadMin: 1, squadMax: 1, fee: 350, feeUnit: 'player', slotsTotal: 32, slotsFilled: 18,
     prizePool: 6000, prizeSplit: [3000, 2000, 1000], level: 'All levels', registrationClosesAt: closes(5), featured: false, rules: RULES.racket,
-    registeredPreview: P(['PC', '#071B49']),
+    registeredPreview: P(['PC', '#0B1633']),
   },
   {
     id: 'tr-fortkochi-heritage-cup', name: 'Fort Kochi Heritage Sevens', sport: 'football', organiser: { name: 'Fort Kochi Sports Association', verified: true },
     startDate: iso(14), startTime: '16:00', reportMinutesBefore: 30, venue: { name: 'Parade Ground', area: 'Fort Kochi', lat: 9.9658, lng: 76.2421 },
     format: '7-a-side · League + KO', entryMode: 'team', squadMin: 7, squadMax: 10, fee: 2500, feeUnit: 'team', slotsTotal: 12, slotsFilled: 7,
     prizePool: 40000, prizeSplit: [20000, 12000, 8000], level: 'Open', registrationClosesAt: closes(11), featured: false, rules: RULES.football,
-    registeredPreview: P(['FK', '#071B49'], ['MT', '#0A2A8F']),
+    registeredPreview: P(['FK', '#0B1633'], ['MT', '#0B1633']),
   },
   {
     id: 'thevara-full', name: 'Thevara Night Futsal', sport: 'futsal', organiser: { name: 'Thevara Futsal', verified: false },
     startDate: iso(4), startTime: '20:00', reportMinutesBefore: 30, venue: { name: 'Thevara Futsal Arena', area: 'Thevara', lat: 9.937, lng: 76.296 },
     format: '5-a-side · Knockout', entryMode: 'team', squadMin: 5, squadMax: 7, fee: 1800, feeUnit: 'team', slotsTotal: 8, slotsFilled: 8,
     prizePool: 10000, prizeSplit: [6000, 3000, 1000], level: 'Open', registrationClosesAt: closes(3), featured: false, rules: RULES.football,
-    registeredPreview: P(['TF', '#071B49']),
+    registeredPreview: P(['TF', '#0B1633']),
   },
 ];
 
 const MY_TEAMS: MyTeam[] = [
-  { id: 'team-strikers', name: 'Kakkanad Strikers', initials: 'KS', color: '#071B49', sport: 'cricket', players: 11 },
-  { id: 'team-infopark-xi', name: 'InfoPark XI', initials: 'IX', color: '#0A2A8F', sport: 'cricket', players: 6 },
-  { id: 'team-vyttila-fc', name: 'Vyttila FC', initials: 'VF', color: '#071B49', sport: 'football', players: 4 },
+  { id: 'team-strikers', name: 'Kakkanad Strikers', initials: 'KS', color: '#0B1633', sport: 'cricket', players: 11 },
+  { id: 'team-infopark-xi', name: 'InfoPark XI', initials: 'IX', color: '#0B1633', sport: 'cricket', players: 6 },
+  { id: 'team-vyttila-fc', name: 'Vyttila FC', initials: 'VF', color: '#0B1633', sport: 'football', players: 4 },
 ];
 const PARTNERS: Partner[] = [
   { id: 'p-anjali', name: 'Anjali Nair', initials: 'AN', phoneMasked: '+91 98•• ••21 09' },
@@ -354,7 +354,7 @@ export async function getMyTeams(sport: string): Promise<MyTeam[]> {
 export async function createTeam(input: { name: string; sport: string }): Promise<MyTeam & { inviteLink: string }> {
   await wait(300);
   const initials = input.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'MT';
-  const team: MyTeam = { id: `team-${Date.now()}`, name: input.name.trim(), initials, color: '#071B49', sport: input.sport, players: 1 };
+  const team: MyTeam = { id: `team-${Date.now()}`, name: input.name.trim(), initials, color: '#0B1633', sport: input.sport, players: 1 };
   MY_TEAMS.push(team);
   return { ...team, inviteLink: `https://meramaidaan.app/t/${team.id}` };
 }

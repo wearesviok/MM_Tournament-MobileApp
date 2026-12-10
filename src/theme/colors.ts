@@ -6,7 +6,7 @@
  * Lime is NEVER used for text on white (contrast ~1.1:1). Lime text only on navy.
  */
 export const palette = {
-  navy900: '#071B49', // brand Dark Navy
+  navy900: '#0B1633', // brand Deep Navy (was #071B49; owner spec Dec 2026: one navy app-wide)
   navy800: '#0C2459',
   navy700: '#13306D',
   navy600: '#22407F',
@@ -36,8 +36,8 @@ export const palette = {
   fillingFg: '#633806',
   red500: '#E24B4A',
   // Home v2 brand system
-  blue600: '#071B49', // primary brand colour: Dark Navy (replaced Maidaan cobalt #1240D6, Dec 2026)
-  blue800: '#0A2A8F', // Deep Blue
+  blue600: '#0B1633', // primary brand colour: Deep Navy (was #071B49, before that cobalt #1240D6)
+  blue800: '#0B1633', // was Deep Blue #0A2A8F; now the same Deep Navy (owner spec, Dec 2026)
   navyLaunch: '#0B1633', // loading (splash) + onboarding background (owner spec, Dec 2026)
   sportAccent: '#5B6B8C', // secondary blue-grey for sport icon accents (4.9:1 on white)
   blue50: '#E8EDFB', // Blue Tint
@@ -46,7 +46,7 @@ export const palette = {
   slateBlue500: '#5A6688', // Muted (5.8:1 on white)
   line200: '#E3E8F5', // Line
   sample300: '#C6CEE6', // Sample tag border
-  blue500: '#0066E8', // Dock blue (owner-specified)
+  blue500: '#0B1633', // dock (was #0066E8; now Deep Navy)
   paleLime: '#EEFFB0', // onboarding: Beginner level, icon circles
   fastRed: '#D23A1E', // 'Filling fast' text (join tournament spec)
   fastRedBar: '#FF5A3C', // 'Filling fast' bar
@@ -127,7 +127,7 @@ export const colors = {
   warning: palette.amber600,
   warningTint: palette.amber50,
 
-  scrim: 'rgba(7,27,73,0.48)',
+  scrim: 'rgba(11,22,51,0.48)',
 
   /* ---- Home v2 (approved): Maidaan Blue + Neon Lime + White, shades/opacities only ---- */
   blue: palette.blue600,
@@ -142,16 +142,16 @@ export const colors = {
   onBlue: palette.white,
   onBlueSoft: 'rgba(255,255,255,0.88)',
   onBlueFaint: 'rgba(255,255,255,0.14)',
-  blueFaint: 'rgba(7,27,73,0.25)',
+  blueFaint: 'rgba(11,22,51,0.25)',
   limeBorder: 'rgba(215,255,0,0.35)',
   limeSoft: 'rgba(215,255,0,0.60)',
   sampleBorder: palette.sample300,
-  shadowBlue: 'rgba(10,42,143,0.25)',
+  shadowBlue: 'rgba(11,22,51,0.25)',
   outlineOnDark: 'rgba(255,255,255,0.40)',
   shadowSoft: 'rgba(10,26,74,0.08)',
   /** Community card: soft natural lift, neumorphic icon well on white, frosted chip on photos. */
-  clubShadow: '0px 10px 24px rgba(7,27,73,0.08), 0px 2px 6px rgba(7,27,73,0.05)',
-  neuLight: '-3px -3px 6px rgba(255,255,255,0.95), 3px 3px 8px rgba(7,27,73,0.12)',
+  clubShadow: '0px 10px 24px rgba(11,22,51,0.08), 0px 2px 6px rgba(11,22,51,0.05)',
+  neuLight: '-3px -3px 6px rgba(255,255,255,0.95), 3px 3px 8px rgba(11,22,51,0.12)',
   glassLime: 'rgba(215,255,0,0.88)',
   /** Earn More Rewards: per-activity icon accents (on navy) + glass card surface. */
   /** Community bubbles: Deep Navy #0B1633, its lifted gradient top, soft flowing curves. */
@@ -171,7 +171,7 @@ export const colors = {
   overlayBlue: 'rgba(10,26,74,0.55)',
   limeShadow: 'rgba(215,255,0,0.45)',
   limeShadowSoft: 'rgba(215,255,0,0.35)', // glow for the action-card icon rings (owner spec: 0 0 12px @ 35%)
-  panelBlue: 'rgba(10,42,143,0.82)',
+  panelBlue: 'rgba(11,22,51,0.82)',
   skeleton: palette.blue50,
   skeletonHighlight: palette.navy50,
   transparent: 'transparent',
@@ -264,8 +264,8 @@ export const jt = {
   lime10: 'rgba(215,255,0,0.10)',
   lime35: 'rgba(215,255,0,0.35)',
   lime40: 'rgba(215,255,0,0.40)',
-  blue7: 'rgba(7,27,73,0.07)',
-  blue25: 'rgba(7,27,73,0.25)',
+  blue7: 'rgba(11,22,51,0.07)',
+  blue25: 'rgba(11,22,51,0.25)',
   shadow6: 'rgba(10,26,74,0.06)',
   shadow16: 'rgba(10,26,74,0.16)',
   scrim: 'rgba(10,26,74,0.50)',
@@ -313,7 +313,7 @@ export const ob = {
   lime14: 'rgba(215,255,0,0.14)',
   lime40: 'rgba(215,255,0,0.40)',
   lime60: 'rgba(215,255,0,0.60)',
-  deep55: 'rgba(10,42,143,0.55)',
+  deep55: 'rgba(11,22,51,0.55)',
   scrim: 'rgba(10,26,74,0.50)',
   chipShadow: 'rgba(0,0,0,0.18)',
   google: { blue: palette.googleBlue, red: palette.googleRed, yellow: palette.googleYellow, green: palette.googleGreen },
@@ -328,7 +328,7 @@ export const ch = {
   page: '#F3F5FA',
   header: palette.white,
   card: palette.white,
-  navy: '#0A1433',
+  navy: palette.navyLaunch, // Deep Navy #0B1633 (was #0A1433)
   navyRaised: '#16224A',
   text: '#0B1C46',
   lime: '#D8F53A',

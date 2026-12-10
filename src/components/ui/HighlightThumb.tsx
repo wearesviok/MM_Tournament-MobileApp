@@ -56,7 +56,7 @@ export function HighlightThumb({ clip, onPress, width = 148 }: { clip: Highlight
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg },
-  shade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(7,27,73,0.35)' },
+  shade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,22,51,0.35)' },
   tag: {
     position: 'absolute',
     top: spacing.sm,

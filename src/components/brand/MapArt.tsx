@@ -31,6 +31,6 @@ export const MapArt = memo(function MapArt({ seed = 0, style }: { seed?: number;
 const styles = StyleSheet.create({
   wrap: { overflow: 'hidden', backgroundColor: '#EEF2F8', alignItems: 'center', justifyContent: 'center' },
   pin: { position: 'absolute', alignItems: 'center' },
-  pinDot: { width: 8, height: 3, borderRadius: 2, backgroundColor: 'rgba(7,27,73,0.25)', marginTop: -2 },
+  pinDot: { width: 8, height: 3, borderRadius: 2, backgroundColor: 'rgba(11,22,51,0.25)', marginTop: -2 },
 });
 
