@@ -356,7 +356,7 @@ export async function createTeam(input: { name: string; sport: string }): Promis
   const initials = input.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || 'MT';
   const team: MyTeam = { id: `team-${Date.now()}`, name: input.name.trim(), initials, color: '#071B49', sport: input.sport, players: 1 };
   MY_TEAMS.push(team);
-  return { ...team, inviteLink: `https://meramaidaan.app/t/${team.id}` };
+  return { ...team, inviteLink: `https://meramaidaan.com/t/${team.id}` };
 }
 
 /** TODO(api): GET /players/search?q (public profiles only). */

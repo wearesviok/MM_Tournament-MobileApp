@@ -92,7 +92,7 @@ export function RegisteredScreen() {
   };
   const share = () =>
     Share.share({
-      message: `I'm in! ${t.name}\n${dateSpan(t)} · report by ${reportBy(t)}\n${t.venue.name}, ${t.venue.area}\nRegistration ${reg.registrationId}\nJoin on Mera Maidaan: https://meramaidaan.app/t/${t.id}`,
+      message: `I'm in! ${t.name}\n${dateSpan(t)} · report by ${reportBy(t)}\n${t.venue.name}, ${t.venue.area}\nRegistration ${reg.registrationId}\nJoin on Mera Maidaan: https://meramaidaan.com/t/${t.id}`,
     }).catch(() => {});
 
   // Tournaments → My Tournaments › Upcoming (stack reset so Back can't return to payment).

@@ -133,7 +133,7 @@ export function MyTournamentsScreen() {
             <View style={styles.inviteRow}>
               <Pressable
                 onPress={() => {
-                  const msg = encodeURIComponent(`Join ${invite.teamName} for ${invite.tournament.name} on Mera Maidaan: https://meramaidaan.app/r/${invite.registrationId}`);
+                  const msg = encodeURIComponent(`Join ${invite.teamName} for ${invite.tournament.name} on Mera Maidaan: https://meramaidaan.com/r/${invite.registrationId}`);
                   Linking.openURL(`whatsapp://send?text=${msg}`).catch(() => Linking.openURL(`https://wa.me/?text=${msg}`));
                 }}
                 accessibilityRole="button"
@@ -146,7 +146,7 @@ export function MyTournamentsScreen() {
               </Pressable>
               <Pressable
                 onPress={async () => {
-                  await Clipboard.setStringAsync(`https://meramaidaan.app/r/${invite.registrationId}`);
+                  await Clipboard.setStringAsync(`https://meramaidaan.com/r/${invite.registrationId}`);
                   toast.show('Invite link copied');
                 }}
                 accessibilityRole="button"
