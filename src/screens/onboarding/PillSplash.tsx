@@ -78,7 +78,6 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
   const logo = useSharedValue(0);
   const tagline = useSharedValue(0);
   const rise = useSharedValue(0); // 0 = below screen, 1 = in place
-  const hint = useSharedValue(0);
   const nudge = useSharedValue(0);
   const drag = useSharedValue(0);
   const open = useSharedValue(0);
@@ -89,18 +88,20 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
       logo.value = withTiming(1, { duration: 300 });
       tagline.value = withDelay(200, withTiming(1, { duration: 300 }));
       rise.value = withDelay(300, withTiming(1, { duration: 300 }));
-      hint.value = withDelay(600, withTiming(1, { duration: 300 }));
       return;
     }
     logo.value = withDelay(150, withTiming(1, { duration: 800, easing: Easing.out(Easing.back(1.6)) }));
     tagline.value = withDelay(700, withTiming(1, { duration: 500 }));
     rise.value = withDelay(950, withSpring(1, { duration: 850, dampingRatio: 0.62 }));
-    hint.value = withDelay(1700, withTiming(1, { duration: 400 }));
     nudge.value = withDelay(
       2200,
-      withRepeat(withSequence(withTiming(-8, { duration: 800, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 800, easing: Easing.inOut(Easing.quad) })), -1, false),
+      withRepeat(
+        withSequence(withTiming(-8, { duration: 800, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 800, easing: Easing.inOut(Easing.quad) })),
+        -1,
+        false,
+      ),
     );
-  }, [reduced, logo, tagline, rise, hint, nudge]);
+  }, [reduced, logo, tagline, rise, nudge]);
 
   const doOpen = useCallback(() => {
     if (fired.get()) return;
@@ -134,9 +135,6 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
 
   const logoStyle = useAnimatedStyle(() => ({ opacity: logo.value * (1 - open.value), transform: [{ scale: 0.85 + 0.15 * logo.value }] }));
   const taglineStyle = useAnimatedStyle(() => ({ opacity: tagline.value * (1 - open.value) }));
-  const hintStyle = useAnimatedStyle(() => ({
-    opacity: hint.value * (1 - open.value) * interpolate(drag.value, [0, 60], [1, 0], 'clamp'),
-  }));
   const pillStyle = useAnimatedStyle(() => {
     const h0 = PILL_H + drag.value;
     return {
@@ -165,12 +163,6 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
           </T>
         </Animated.View>
       </View>
-
-      <Animated.View style={[styles.hint, { bottom: PILL_H + 18 }, hintStyle]} pointerEvents="none">
-        <T size={11} w={800} em={0.28} color={ob.white70}>
-          SWIPE UP TO START
-        </T>
-      </Animated.View>
 
       <GestureDetector gesture={pan}>
         <Animated.View
@@ -214,7 +206,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ob.blue, alignItems: 'center', overflow: 'hidden' },
   center: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   tagline: { marginTop: 18 },
-  hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   pill: { position: 'absolute', bottom: 0, alignSelf: 'center', overflow: 'hidden', alignItems: 'center' },
   circle: { position: 'absolute', top: 8, width: CIRCLE, height: CIRCLE, borderRadius: CIRCLE / 2, backgroundColor: ob.lime },
   circlePress: { flex: 1, alignItems: 'center', justifyContent: 'center' },
