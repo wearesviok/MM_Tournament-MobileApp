@@ -10,10 +10,10 @@
     "backgroundColor": "#0B1633",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "in.meramaidaan.app"
+      "bundleIdentifier": "com.meramaidaan.app"
     },
     "android": {
-      "package": "in.meramaidaan.app",
+      "package": "com.meramaidaan.app",
       "adaptiveIcon": {
         "backgroundColor": "#071B49",
         "foregroundImage": "./assets/android-icon-foreground.png",
