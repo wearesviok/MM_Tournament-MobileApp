@@ -15,29 +15,31 @@ import { Text } from './Text';
 
 type IconKind = 'home' | 'trophy' | 'swords' | 'play' | 'users' | 'badge';
 
-/** Five tabs in the main pill (Home → Tournament → Challenge → Highlights → Players); Profile is the round button on the right. */
+/**
+ * Four tabs in the main pill (Home → Tournament → Challenge → Highlights); Profile is the round
+ * button on the right. Players (the `teams` route) is no longer in the dock but stays a working page.
+ */
 export const TABS: Record<string, { label: TKey; icon: IconKind }> = {
   index: { label: 'tabs.home', icon: 'home' },
   tournaments: { label: 'tabs.tournament', icon: 'trophy' },
   challenges: { label: 'tabs.challenge', icon: 'swords' },
   highlights: { label: 'tabs.highlights', icon: 'play' },
-  teams: { label: 'tabs.players', icon: 'users' },
 };
 const PASSPORT = 'passport';
 
 /** Height of the pill and the Passport circle. */
 export const DOCK_HEIGHT = 64;
-// Five tabs + the Profile circle: spacing and icons scaled down slightly from the 4-tab dock.
-const GAP = 8; // pill ↔ circle
-const PILL_PAD = 5;
+// Four tabs + the Profile circle.
+const GAP = 10; // pill ↔ circle
+const PILL_PAD = 7;
 const CAPSULE_H = 48;
-const CAP_PAD = 12;
-const CAP_PAD_MIN = 9;
-const ICON = 25;
-const ICON_ACTIVE = 22;
-const LABEL_GAP = 5;
-const MIN_TAB = 44; // minimum touch target per tab (44 wide × 62 tall)
-const MAX_TAB = 54;
+const CAP_PAD = 14;
+const CAP_PAD_MIN = 12;
+const ICON = 27;
+const ICON_ACTIVE = 24;
+const LABEL_GAP = 6;
+const MIN_TAB = 48; // minimum touch target per tab
+const MAX_TAB = 58;
 const DURATION = 220;
 const EASE = Easing.out(Easing.cubic);
 
