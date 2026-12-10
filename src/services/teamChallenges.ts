@@ -8,28 +8,30 @@ import { haversineKm, type LatLng } from './tournaments';
  *   GET  /me/teams                               → the player's teams (one per sport)
  *   GET  /teams/:id/challenges?limit=10           → latest team challenges + total
  *   GET  /rankings/teams?sport&withinKm&season&level&lat&lng
- *   POST /teams/:id/challenges { opponentId, date, time, groundId }   · DELETE (undo)
+ *   POST /teams/:id/challenges { opponentId, date, time, groundId }   · POST /challenges/:id/withdraw
  *
  * Challenge points come only from VERIFIED results: a team challenge counts for
  * points and the Sports Passport after BOTH captains sign off the result.
  */
 
-export type TeamStatus = 'waiting' | 'upcoming' | 'won' | 'lost' | 'draw';
-export type MyTeamInfo = { id: string; name: string; short: string; initials: string; sport: string };
+/** Three statuses only: Pending (waiting for the opponent) · Accepted · Withdrawn (by you or by them). */
+export type TeamStatus = 'pending' | 'accepted' | 'withdrawn';
+/** `role`: only a captain or admin can remove their team's Pending challenge. */
+export type MyTeamInfo = { id: string; name: string; short: string; initials: string; sport: string; role: 'captain' | 'admin' | 'member' };
 export type TeamChallengeRow = {
   id: string;
   opponent: { id: string; name: string; short: string; initials: string };
   sport: string;
   status: TeamStatus;
-  date: string; // yyyy-mm-dd
+  date: string; // yyyy-mm-dd (match day)
   time: string; // "07:00"
   groundId: string;
-  /** Past only, e.g. "Won by 22 runs". */
-  result?: string;
-  /** Past only: challenge points gained / lost (after both captains signed off). */
-  points?: number;
-  /** Set on challenges sent from the app: they stay at the very top (newest first). */
-  sentAt?: number;
+  /** When it was sent (newest first in lists). */
+  createdAt: number;
+  /** Sent by your team, or received from the opponent (received rows use Accept / Decline, never ✕). */
+  direction: 'sent' | 'received';
+  withdrawnBy?: 'you' | 'team';
+  withdrawnAt?: number;
 };
 export type RankedTeamRow = {
   id: string;
@@ -44,6 +46,8 @@ export type RankedTeamRow = {
   rank: number;
   distanceKm?: number;
   mine: boolean;
+  /** Withdrew more Pending challenges than WITHDRAW_LIMIT allows: shows "Often withdraws". */
+  oftenWithdraws?: boolean;
 };
 export type WithinKm = 5 | 10 | 25 | null;
 export type Season = 'season' | 'all';
@@ -60,8 +64,8 @@ const SAMPLE = __DEV__;
 
 /** The player's team per sport (sample). */
 const MY_TEAMS: Record<string, MyTeamInfo> = {
-  cricket: { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket' },
-  football: { id: 'team-vyttila-fc', name: 'Vyttila FC', short: 'Vyttila FC', initials: 'VF', sport: 'football' },
+  cricket: { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket', role: 'captain' },
+  football: { id: 'team-vyttila-fc', name: 'Vyttila FC', short: 'Vyttila FC', initials: 'VF', sport: 'football', role: 'member' },
 };
 
 const opp = (id: string, name: string, short: string, initials: string) => ({ id, name, short, initials });
@@ -72,22 +76,72 @@ const WARRIORS = opp('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WC');
 const TUSKERS = opp('xt-trp-tuskers', 'Thrippunithura Tuskers', 'Tuskers', 'TT');
 const PANTHERS = opp('xt-aluva-panthers', 'Aluva Panthers', 'Panthers', 'AP');
 
-/** Kakkanad Strikers' team challenges (14 in total; the page shows the latest 10). */
+const ago = (days: number) => Date.now() - days * DAY;
+/** Kakkanad Strikers' team challenges (15 in total; the page shows the latest 10). */
 let HISTORY: TeamChallengeRow[] = [
-  { id: 'tc-1', opponent: KNIGHTS, sport: 'cricket', status: 'upcoming', date: iso(3), time: '16:30', groundId: 'kaloor' },
-  { id: 'tc-2', opponent: WARRIORS, sport: 'cricket', status: 'waiting', date: iso(6), time: '07:00', groundId: 'vyttila' },
-  { id: 'tc-3', opponent: TECHIES, sport: 'cricket', status: 'won', date: iso(-3), time: '07:00', groundId: 'maidaan', result: 'Won by 22 runs', points: 24 },
-  { id: 'tc-4', opponent: EAGLES, sport: 'cricket', status: 'lost', date: iso(-10), time: '07:00', groundId: 'vyttila', result: 'Lost by 5 wickets', points: -12 },
-  { id: 'tc-5', opponent: TUSKERS, sport: 'cricket', status: 'won', date: iso(-17), time: '16:00', groundId: 'kaloor', result: 'Won by 56 runs', points: 18 },
-  { id: 'tc-6', opponent: PANTHERS, sport: 'cricket', status: 'draw', date: iso(-24), time: '07:00', groundId: 'palari', result: 'Tied on 132', points: 4 },
-  { id: 'tc-7', opponent: KNIGHTS, sport: 'cricket', status: 'won', date: iso(-31), time: '07:00', groundId: 'kaloor', result: 'Won by 3 wickets', points: 20 },
-  { id: 'tc-8', opponent: WARRIORS, sport: 'cricket', status: 'lost', date: iso(-38), time: '16:30', groundId: 'vyttila', result: 'Lost by 14 runs', points: -10 },
-  { id: 'tc-9', opponent: EAGLES, sport: 'cricket', status: 'lost', date: iso(-45), time: '07:00', groundId: 'edappally', result: 'Lost by 31 runs', points: -14 },
-  { id: 'tc-10', opponent: TECHIES, sport: 'cricket', status: 'won', date: iso(-52), time: '07:00', groundId: 'maidaan', result: 'Won by 7 wickets', points: 22 },
-  { id: 'tc-11', opponent: TUSKERS, sport: 'cricket', status: 'won', date: iso(-59), time: '16:00', groundId: 'kaloor', result: 'Won by 40 runs', points: 16 },
-  { id: 'tc-12', opponent: PANTHERS, sport: 'cricket', status: 'lost', date: iso(-66), time: '07:00', groundId: 'palari', result: 'Lost by 2 wickets', points: -8 },
-  { id: 'tc-13', opponent: KNIGHTS, sport: 'cricket', status: 'won', date: iso(-73), time: '07:00', groundId: 'kaloor', result: 'Won by 9 runs', points: 14 },
-  { id: 'tc-14', opponent: WARRIORS, sport: 'cricket', status: 'draw', date: iso(-80), time: '16:30', groundId: 'vyttila', result: 'No result (rain)', points: 0 },
+  { id: 'tc-r1', opponent: EAGLES, sport: 'cricket', status: 'pending', direction: 'received', date: iso(8), time: '16:00', groundId: 'vyttila', createdAt: ago(0.5) },
+  { id: 'tc-1', opponent: KNIGHTS, sport: 'cricket', status: 'pending', direction: 'sent', date: iso(6), time: '07:00', groundId: 'kaloor', createdAt: ago(0.2) },
+  { id: 'tc-2', opponent: WARRIORS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(3), time: '16:30', groundId: 'vyttila', createdAt: ago(1) },
+  {
+    id: 'tc-3',
+    opponent: TUSKERS,
+    sport: 'cricket',
+    direction: 'sent',
+    status: 'withdrawn',
+    withdrawnBy: 'team',
+    withdrawnAt: ago(1.5),
+    date: iso(4),
+    time: '07:00',
+    groundId: 'palari',
+    createdAt: ago(2),
+  },
+  { id: 'tc-4', opponent: TECHIES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-3), time: '07:00', groundId: 'maidaan', createdAt: ago(9) },
+  { id: 'tc-5', opponent: EAGLES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-10), time: '07:00', groundId: 'vyttila', createdAt: ago(15) },
+  {
+    id: 'tc-6',
+    opponent: PANTHERS,
+    sport: 'cricket',
+    direction: 'sent',
+    status: 'withdrawn',
+    withdrawnBy: 'you',
+    withdrawnAt: ago(17),
+    date: iso(-14),
+    time: '07:00',
+    groundId: 'palari',
+    createdAt: ago(18),
+  },
+  { id: 'tc-7', opponent: TUSKERS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-17), time: '16:00', groundId: 'kaloor', createdAt: ago(22) },
+  { id: 'tc-8', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-31), time: '07:00', groundId: 'kaloor', createdAt: ago(36) },
+  {
+    id: 'tc-9',
+    opponent: WARRIORS,
+    sport: 'cricket',
+    direction: 'sent',
+    status: 'withdrawn',
+    withdrawnBy: 'team',
+    withdrawnAt: ago(40),
+    date: iso(-38),
+    time: '16:30',
+    groundId: 'vyttila',
+    createdAt: ago(42),
+  },
+  { id: 'tc-10', opponent: EAGLES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-45), time: '07:00', groundId: 'kaloor', createdAt: ago(50) },
+  { id: 'tc-11', opponent: TECHIES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-52), time: '07:00', groundId: 'maidaan', createdAt: ago(57) },
+  { id: 'tc-12', opponent: TUSKERS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-59), time: '16:00', groundId: 'kaloor', createdAt: ago(64) },
+  {
+    id: 'tc-13',
+    opponent: PANTHERS,
+    sport: 'cricket',
+    direction: 'sent',
+    status: 'withdrawn',
+    withdrawnBy: 'you',
+    withdrawnAt: ago(70),
+    date: iso(-66),
+    time: '07:00',
+    groundId: 'palari',
+    createdAt: ago(71),
+  },
+  { id: 'tc-14', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-73), time: '07:00', groundId: 'kaloor', createdAt: ago(78) },
 ];
 
 type Seed = Omit<RankedTeamRow, 'rank' | 'distanceKm' | 'mine' | 'sport'> & { lat: number; lng: number; allPoints: number };
@@ -181,49 +235,173 @@ export async function myTeamFor(sport: string): Promise<MyTeamInfo | undefined> 
   return SAMPLE ? MY_TEAMS[sport] : undefined;
 }
 
-/** Just-sent first (newest first), then upcoming / waiting (soonest first), then past results (newest first). */
+/** Newest first (by when it was sent). */
 export function orderChallenges(rows: TeamChallengeRow[]): TeamChallengeRow[] {
-  const ahead = rows.filter((r) => r.status === 'waiting' || r.status === 'upcoming').sort((a, b) => (b.sentAt ?? 0) - (a.sentAt ?? 0) || a.date.localeCompare(b.date));
-  const past = rows.filter((r) => r.status !== 'waiting' && r.status !== 'upcoming').sort((a, b) => b.date.localeCompare(a.date));
-  return [...ahead, ...past];
+  return [...rows].sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** The latest `limit` team challenges + the total (for "See all {total}"). */
-export async function myTeamChallenges(teamId: string, limit = 10): Promise<{ rows: TeamChallengeRow[]; total: number }> {
+/** The latest `limit` team challenges (all when omitted) + the total (for "See all {total}"). */
+export async function myTeamChallenges(teamId: string, limit?: number): Promise<{ rows: TeamChallengeRow[]; total: number }> {
   await wait();
   if (!SAMPLE || teamId !== 'team-strikers') return { rows: [], total: 0 };
   const all = orderChallenges(HISTORY);
-  return { rows: all.slice(0, limit), total: all.length };
+  return { rows: limit ? all.slice(0, limit) : all, total: all.length };
 }
 
 export async function topTeams(sport: string, f: RankFilters, centre?: LatLng): Promise<RankedTeamRow[]> {
   await wait(350);
   if (!SAMPLE) return [];
-  return rankTeams(RANKING[sport] ?? [], sport, f, centre, MY_TEAMS[sport]?.id);
+  return rankTeams(RANKING[sport] ?? [], sport, f, centre, MY_TEAMS[sport]?.id).map((r) => ({ ...r, oftenWithdraws: teamOftenWithdraws(r.id) }));
 }
 
-/** Last ground used against this opponent (else the team's last ground, else Vyttila Hub). */
-export function lastGroundFor(opponentId: string): string {
-  return HISTORY.find((h) => h.opponent.id === opponentId)?.groundId ?? HISTORY[0]?.groundId ?? 'vyttila';
-}
 export const groundById = (id: string) => GROUNDS.find((g) => g.id === id) ?? GROUNDS[0]!;
 
-/** Sends a team challenge; it shows at the top of My challenges as "Waiting". */
+/** Sends a team challenge: saved straight away as Pending (also listed under Profile → My challenges). */
 export async function sendTeamChallenge(input: { opponent: RankedTeamRow; sport: string; date: string; time: string; groundId: string }): Promise<TeamChallengeRow> {
-  await wait(200);
+  await wait(250);
   const row: TeamChallengeRow = {
     id: `tc-${Date.now()}`,
     opponent: { id: input.opponent.id, name: input.opponent.name, short: input.opponent.short, initials: input.opponent.initials },
     sport: input.sport,
-    status: 'waiting',
+    status: 'pending',
+    direction: 'sent',
     date: input.date,
     time: input.time,
     groundId: input.groundId,
-    sentAt: Date.now(),
+    createdAt: Date.now(),
   };
   HISTORY = [row, ...HISTORY];
   return row;
 }
-export async function undoTeamChallenge(id: string): Promise<void> {
-  HISTORY = HISTORY.filter((h) => h.id !== id);
+
+/** Only a Pending challenge your team sent, and only by its captain or admin. Accepted needs a "Request to cancel" flow (not built). */
+export const canRemove = (row: TeamChallengeRow, team?: MyTeamInfo) => row.status === 'pending' && row.direction === 'sent' && (team?.role === 'captain' || team?.role === 'admin');
+
+export type RemoveResult = { ok: true; row: TeamChallengeRow; notice: string } | { ok: false; reason: 'accepted' | 'withdrawn'; row: TeamChallengeRow };
+const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const hhmm = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${((h! + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h! < 12 ? 'AM' : 'PM'}`;
+};
+/** The opponent's notification: "Kakkanad Strikers withdrew their challenge for Sat 12 Dec · 7:00 AM". */
+export function withdrawNotice(teamName: string, row: Pick<TeamChallengeRow, 'date' | 'time'>) {
+  const [y, m, d] = row.date.split('-').map(Number);
+  const day = new Date(y!, m! - 1, d!);
+  return `${teamName} withdrew their challenge for ${DOW3[day.getDay()]} ${d} ${MON3[m! - 1]} · ${hhmm(row.time)}`;
 }
+
+/**
+ * Remove (= withdraw) a Pending challenge. The record is kept as Withdrawn (history), the
+ * held ground booking is released and the opponent is told. If the opponent accepted (or it
+ * was withdrawn) first, the server's first action wins and this returns ok: false.
+ * TODO(api): POST /challenges/:id/withdraw → 409 { status } when already accepted / withdrawn;
+ *            the server releases the ground hold and sends the opponent `notice`.
+ */
+export async function removeTeamChallenge(id: string, team: MyTeamInfo): Promise<RemoveResult | undefined> {
+  await wait(200);
+  const row = HISTORY.find((h) => h.id === id);
+  if (!row) return undefined;
+  if (row.status !== 'pending') return { ok: false, reason: row.status, row };
+  const next: TeamChallengeRow = { ...row, status: 'withdrawn', withdrawnBy: 'you', withdrawnAt: Date.now() };
+  HISTORY = HISTORY.map((h) => (h.id === id ? next : h));
+  logWithdrawal(team.id, next.withdrawnAt!);
+  return { ok: true, row: next, notice: withdrawNotice(team.name, row) };
+}
+
+// ── Integrity: teams that often withdraw ─────────────────────────────────
+/** More than `count` withdrawn Pending challenges in `days` days → "Often withdraws". Change here. */
+export const WITHDRAW_LIMIT = { count: 5, days: 30 };
+/** teamId → withdrawal times. TODO(api): the server counts these. Sample: Aluva Panthers withdrew 6 times this month. */
+const WITHDRAWALS: Record<string, number[]> = SAMPLE ? { 'xt-aluva-panthers': [1, 3, 6, 9, 14, 21].map(ago) } : {};
+function logWithdrawal(teamId: string, at: number) {
+  WITHDRAWALS[teamId] = [...(WITHDRAWALS[teamId] ?? []), at];
+}
+export function oftenWithdraws(times: number[] = [], now = Date.now(), limit = WITHDRAW_LIMIT) {
+  return times.filter((t) => now - t <= limit.days * DAY).length > limit.count;
+}
+export const teamOftenWithdraws = (teamId: string) => oftenWithdraws(WITHDRAWALS[teamId]);
+
+// ── When: both teams' usual availability ───────────────────────────────────
+/** A weekly slot a team usually plays: day of week (0 = Sun) + "HH:MM". */
+export type Usual = { dow: number; time: string };
+const USUAL: Record<string, Usual[]> = {
+  'team-strikers': [
+    { dow: 6, time: '07:00' },
+    { dow: 0, time: '07:00' },
+    { dow: 3, time: '19:00' },
+    { dow: 0, time: '16:00' },
+  ],
+  'xt-edp-eagles': [
+    { dow: 0, time: '07:00' },
+    { dow: 6, time: '16:00' },
+    { dow: 4, time: '19:00' },
+  ],
+  'xt-infopark-xi': [
+    { dow: 6, time: '07:00' },
+    { dow: 3, time: '19:00' },
+  ],
+  'xt-kochi-knights': [
+    { dow: 0, time: '16:00' },
+    { dow: 6, time: '07:00' },
+  ],
+};
+const WEEKEND_MORNINGS: Usual[] = [
+  { dow: 6, time: '07:00' },
+  { dow: 0, time: '07:00' },
+];
+export const usualFor = (teamId?: string): Usual[] => (teamId && USUAL[teamId]) || WEEKEND_MORNINGS;
+
+export type WhenSlot = { date: string; time: string; best: boolean };
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/**
+ * BEST = the soonest slot (from tomorrow, next 14 days) both teams usually play;
+ * then up to 2 alternatives: later common slots first, else the opponent's usual
+ * slots, else ours. No duplicates.
+ */
+export function suggestTeamSlots(mine: Usual[], theirs: Usual[], now = new Date()): WhenSlot[] {
+  const days = Array.from({ length: 14 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + i));
+  const at = (list: Usual[]) =>
+    days
+      .flatMap((d) => list.filter((u) => u.dow === d.getDay()).map((u) => ({ date: ymd(d), time: u.time })))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  const key = (u: Usual) => `${u.dow}@${u.time}`;
+  const theirKeys = new Set(theirs.map(key));
+  const common = at(mine.filter((u) => theirKeys.has(key(u))));
+  const pool = [...common, ...at(theirs), ...at(mine)];
+  const out: WhenSlot[] = [];
+  for (const s of pool) {
+    if (out.some((o) => o.date === s.date && o.time === s.time)) continue;
+    out.push({ ...s, best: out.length === 0 && common.length > 0 });
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+// ── Ground: free grounds / turfs at the chosen time ───────────────────────
+export type GroundOption = { id: string; name: string; kind: 'Ground' | 'Turf'; area: string; distanceKm?: number; rating: number; free: boolean };
+const GROUND_META: Record<string, { kind: 'Ground' | 'Turf'; rating: number; sports: string[] }> = {
+  maidaan: { kind: 'Turf', rating: 4.7, sports: ['cricket', 'football'] },
+  infopark: { kind: 'Turf', rating: 4.5, sports: ['cricket', 'football'] },
+  vyttila: { kind: 'Ground', rating: 4.4, sports: ['cricket', 'football'] },
+  kaloor: { kind: 'Ground', rating: 4.2, sports: ['cricket', 'football', 'kabaddi'] },
+  palari: { kind: 'Ground', rating: 4.0, sports: ['cricket', 'football', 'basketball', 'volleyball'] },
+  kabaddi: { kind: 'Ground', rating: 3.9, sports: ['kabaddi', 'volleyball'] },
+};
+/** Sample bookings: a stable pseudo-random ~1 in 3 slots is taken. TODO(api): GET /grounds/availability?date&time&sport. */
+function isBooked(groundId: string, date: string, time: string) {
+  let h = 7;
+  for (const c of `${groundId}|${date}|${time}`) h = (h * 31 + c.charCodeAt(0)) % 9973;
+  return h % 3 === 0;
+}
+/** Grounds for the sport, nearest first (ties: better rated), with availability at date + time. */
+export function groundsAt(sport: string, date: string, time: string, centre?: LatLng): GroundOption[] {
+  return GROUNDS.filter((g) => GROUND_META[g.id]?.sports.includes(sport) ?? false)
+    .map((g) => {
+      const m = GROUND_META[g.id]!;
+      return { id: g.id, name: g.name, kind: m.kind, area: g.area, rating: m.rating, distanceKm: centre ? haversineKm(centre, g) : undefined, free: !isBooked(g.id, date, time) };
+    })
+    .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || b.rating - a.rating);
+}
+/** Auto pick: the nearest free one (the list is already nearest / best-rated first). */
+export const autoGround = (options: GroundOption[]) => options.find((o) => o.free);

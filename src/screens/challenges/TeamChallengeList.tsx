@@ -1,0 +1,305 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { T } from '@/screens/onboarding/kit';
+import { canRemove, groundById, myTeamChallenges, myTeamFor, removeTeamChallenge, type MyTeamInfo, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
+import { useToast } from '@/state/toast';
+import { ch } from '@/theme';
+import { Heavy, OppBadge } from './ChallengeSheet';
+import { fmtTime } from './logic';
+import { sportName } from './parts';
+
+export const ROW_H = 76;
+/** The boxed list fits exactly 3 rows; the rest scroll inside it. */
+export const LIST_H = ROW_H * 3;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const parse = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y!, m! - 1, d!);
+};
+/** "Sat 12 Dec" (withDay) or "12 Dec". */
+export const shortDate = (iso: string, withDay = false) => {
+  const d = parse(iso);
+  return `${withDay ? `${DOW[d.getDay()]} ` : ''}${d.getDate()} ${MONTHS[d.getMonth()]}`;
+};
+const dayOf = (ts: number) => {
+  const d = new Date(ts);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+};
+
+export const STATUS: Record<TeamStatus, { label: string; bg: string; fg: string }> = {
+  pending: { label: 'Pending', bg: ch.waitingBg, fg: ch.waitingFg },
+  accepted: { label: 'Accepted', bg: ch.wonBg, fg: ch.wonFg },
+  withdrawn: { label: 'Withdrawn', bg: ch.drawBg, fg: ch.drawFg },
+};
+
+export function StatusPill({ s }: { s: TeamStatus }) {
+  const st = STATUS[s];
+  return (
+    <View style={[styles.pill, { backgroundColor: st.bg }]}>
+      <T size={12} w={800} color={st.fg} maxFontSizeMultiplier={1.2}>
+        {st.label}
+      </T>
+    </View>
+  );
+}
+
+/** The three statuses, shown as a key above the list. */
+export function StatusKey() {
+  return (
+    <View style={styles.key} accessibilityLabel="Status key: Pending, waiting for the opponent; Accepted; Withdrawn, by you or the other team">
+      {(Object.keys(STATUS) as TeamStatus[]).map((s) => (
+        <StatusPill key={s} s={s} />
+      ))}
+    </View>
+  );
+}
+
+/** A 3 px-stroke ✕ drawn with two bars (icon fonts can't set the stroke). */
+function XMark({ size = 14, color }: { size?: number; color: string }) {
+  const bar = { position: 'absolute' as const, width: size, height: 3, borderRadius: 1.5, backgroundColor: color };
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[bar, { transform: [{ rotate: '45deg' }] }]} />
+      <View style={[bar, { transform: [{ rotate: '-45deg' }] }]} />
+    </View>
+  );
+}
+
+const details = (r: TeamChallengeRow) => `${sportName(r.sport)} · ${shortDate(r.date, true)} · ${fmtTime(r.time)} · ${groundById(r.groundId).name}`;
+
+/** "Remove this challenge?" — centred dialog; overlay tap and back = No. */
+function RemoveDialog({ row, busy, onNo, onYes }: { row: TeamChallengeRow | null; busy: boolean; onNo: () => void; onYes: () => void }) {
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
+  // Move focus into the dialog (web: the card; native: screen-reader focus).
+  useEffect(() => {
+    if (!row) return;
+    const id = setTimeout(() => {
+      const el = cardRef.current as unknown as { focus?: () => void } | null;
+      if (Platform.OS === 'web') el?.focus?.();
+      else {
+        const h = findNodeHandle(cardRef.current);
+        if (h) AccessibilityInfo.setAccessibilityFocus(h);
+      }
+    }, 50);
+    return () => clearTimeout(id);
+  }, [row]);
+  return (
+    <Modal visible={!!row} transparent animationType="fade" onRequestClose={onNo} statusBarTranslucent>
+      <View style={styles.dlgRoot}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onNo} accessibilityLabel="Close" accessible={false} />
+        {row && (
+          <View ref={cardRef} role="dialog" aria-modal aria-label="Remove this challenge?" tabIndex={-1} accessibilityViewIsModal style={styles.dlgCard}>
+            <View style={styles.bin}>
+              <Ionicons name="trash-outline" size={28} color={ch.red} />
+            </View>
+            <Heavy size={24} accessibilityRole="header" style={styles.dlgTitle}>
+              Remove this challenge?
+            </Heavy>
+            <T size={15} w={500} color={ch.muted} align="center">
+              Do you want to remove your challenge to{' '}
+              <T size={15} w={800} color={ch.text}>
+                {row.opponent.name}
+              </T>
+              ?
+            </T>
+            <T size={13} w={500} color={ch.muted} align="center" style={styles.dlgLine}>
+              {details(row)}
+            </T>
+            <T size={13} w={500} color={ch.muted} align="center">
+              They&apos;ll be told it&apos;s withdrawn.
+            </T>
+            <View style={styles.dlgBtns}>
+              <Pressable onPress={onNo} accessibilityRole="button" style={[styles.dlgBtn, { backgroundColor: ch.grey }]}>
+                <T size={16} w={800} color={ch.text}>
+                  No
+                </T>
+              </Pressable>
+              <Pressable
+                onPress={onYes}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityState={{ busy }}
+                style={[styles.dlgBtn, { backgroundColor: ch.red }, busy && styles.busy]}
+              >
+                <T size={16} w={800} color={ch.white}>
+                  Yes, remove
+                </T>
+              </Pressable>
+            </View>
+          </View>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * The player's team challenges + ✕ remove (confirm dialog). Shared by the Team challenge
+ * page (10 latest) and Profile → My challenges (all). Render `dialog` once on the screen.
+ */
+export function useTeamChallengeList(sport: string, limit?: number) {
+  const toast = useToast();
+  const [team, setTeam] = useState<MyTeamInfo | undefined>();
+  const [data, setData] = useState<{ rows: TeamChallengeRow[]; total: number } | null>(null);
+  /** Removed on this visit: their row says "just now". */
+  const [justNow, setJustNow] = useState<Set<string>>(new Set());
+  const [asking, setAsking] = useState<TeamChallengeRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [n, setN] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    myTeamFor(sport).then(async (t) => {
+      if (!alive) return;
+      setTeam(t);
+      const d = t ? await myTeamChallenges(t.id, limit) : { rows: [], total: 0 };
+      if (alive) setData(d);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [sport, limit, n]);
+
+  const swap = (row: TeamChallengeRow) => setData((d) => (d ? { ...d, rows: d.rows.map((r) => (r.id === row.id ? row : r)) } : d));
+  const confirm = async () => {
+    if (!asking || !team) return;
+    setBusy(true);
+    const res = await removeTeamChallenge(asking.id, team);
+    setBusy(false);
+    setAsking(null);
+    if (!res) return;
+    swap(res.row);
+    if (res.ok) setJustNow((u) => new Set(u).add(res.row.id));
+    else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge was already withdrawn');
+  };
+  const prepend = useCallback(
+    (row: TeamChallengeRow) => setData((d) => (d ? { rows: [row, ...d.rows.filter((r) => r.id !== row.id)].slice(0, limit ?? Infinity), total: d.total + 1 } : d)),
+    [limit],
+  );
+  const dialog = <RemoveDialog row={asking} busy={busy} onNo={() => setAsking(null)} onYes={confirm} />;
+  return { team, data, justNow, askRemove: setAsking, dialog, prepend, reload: () => setN((x) => x + 1) };
+}
+
+function Row({
+  r,
+  first,
+  highlight,
+  removable,
+  justNow,
+  onRemove,
+}: {
+  r: TeamChallengeRow;
+  first: boolean;
+  highlight: boolean;
+  removable: boolean;
+  justNow: boolean;
+  onRemove: (r: TeamChallengeRow) => void;
+}) {
+  const when = justNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : '';
+  const detail = r.status === 'withdrawn' ? (r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`) : details(r);
+  return (
+    <View style={[styles.row, !first && styles.divider, highlight && styles.highlight]}>
+      <OppBadge o={{ name: r.opponent.name, initials: r.opponent.initials, kind: 'team' }} size={40} />
+      <View style={styles.flex}>
+        <T size={15} w={700} color={ch.text} numberOfLines={1}>
+          vs {r.opponent.name}
+        </T>
+        <T size={12.5} w={500} color={ch.muted} numberOfLines={2}>
+          {r.direction === 'received' && r.status !== 'withdrawn' ? 'Received · ' : ''}
+          {detail}
+        </T>
+      </View>
+      <StatusPill s={r.status} />
+      {removable && (
+        <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge to ${r.opponent.name}`} hitSlop={6} style={styles.x}>
+          <XMark color={ch.danger} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Team challenge rows in a white card. `boxed`: the card is exactly 3 rows tall and
+ * scrolls inside with a thin grey scrollbar; otherwise it grows with its rows.
+ */
+export function TeamChallengeList({
+  rows,
+  boxed,
+  highlightId,
+  team,
+  justNow,
+  onRemove,
+  scrollTopKey,
+}: {
+  rows: TeamChallengeRow[];
+  boxed?: boolean;
+  highlightId?: string;
+  team?: MyTeamInfo;
+  justNow: Set<string>;
+  onRemove: (r: TeamChallengeRow) => void;
+  /** Change it to scroll the boxed list back to the top (e.g. after sending). */
+  scrollTopKey?: string;
+}) {
+  const sy = useSharedValue(0);
+  const ref = useAnimatedRef<Animated.ScrollView>();
+  const [contentH, setContentH] = useState(LIST_H);
+  const track = LIST_H - 16;
+  const thumb = Math.max(28, track * Math.min(1, LIST_H / contentH));
+  const max = Math.max(1, contentH - LIST_H);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    sy.value = e.contentOffset.y;
+  });
+  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (Math.min(max, Math.max(0, sy.value)) / max) * (track - thumb) }] }));
+  useEffect(() => {
+    if (scrollTopKey) ref.current?.scrollTo({ y: 0, animated: true });
+  }, [scrollTopKey, ref]);
+
+  const body = rows.map((r, i) => (
+    <Row key={r.id} r={r} first={i === 0} highlight={r.id === highlightId} removable={canRemove(r, team)} justNow={justNow.has(r.id)} onRemove={onRemove} />
+  ));
+  if (!boxed) return <View style={styles.card}>{body}</View>;
+  return (
+    <View style={[styles.card, { height: LIST_H }]}>
+      <Animated.ScrollView
+        ref={ref}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={(_, h) => setContentH(h)}
+      >
+        {body}
+      </Animated.ScrollView>
+      {contentH > LIST_H + 1 && (
+        <View style={styles.track} pointerEvents="none">
+          <Animated.View style={[styles.thumb, { height: thumb }, thumbStyle]} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  card: { backgroundColor: ch.card, borderRadius: 16, borderWidth: 1, borderColor: ch.border, overflow: 'hidden' },
+  row: { minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 18, paddingVertical: 8 },
+  divider: { borderTopWidth: 1, borderTopColor: ch.border },
+  highlight: { backgroundColor: ch.newRow },
+  x: { width: 32, height: 32, borderRadius: 16, backgroundColor: ch.redTint, alignItems: 'center', justifyContent: 'center' },
+  dlgRoot: { flex: 1, backgroundColor: ch.overlay, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  dlgCard: { width: '100%', maxWidth: 360, backgroundColor: ch.white, borderRadius: 24, padding: 22, alignItems: 'center' },
+  bin: { width: 60, height: 60, borderRadius: 30, backgroundColor: ch.redTint, alignItems: 'center', justifyContent: 'center' },
+  dlgTitle: { marginTop: 14, marginBottom: 8, textAlign: 'center' },
+  dlgLine: { marginTop: 10, marginBottom: 2 },
+  dlgBtns: { flexDirection: 'row', gap: 10, marginTop: 20, alignSelf: 'stretch' },
+  dlgBtn: { flex: 1, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  busy: { opacity: 0.6 },
+  pill: { borderRadius: 14, paddingHorizontal: 10, minHeight: 26, justifyContent: 'center' },
+  key: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
+  track: { position: 'absolute', right: 4, top: 8, bottom: 8, width: 6, borderRadius: 3 },
+  thumb: { width: 6, borderRadius: 3, backgroundColor: ch.scrollbar },
+});

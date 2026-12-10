@@ -1,61 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { T } from '@/screens/onboarding/kit';
-import { GROUNDS } from '@/services/challenges';
-import {
-  DEFAULT_FILTERS,
-  groundById,
-  lastGroundFor,
-  myTeamChallenges,
-  myTeamFor,
-  RANKED_SPORTS,
-  sendTeamChallenge,
-  topTeams,
-  undoTeamChallenge,
-  type MyTeamInfo,
-  type RankedTeamRow,
-  type RankFilters,
-  type TeamChallengeRow,
-  type TeamStatus,
-} from '@/services/teamChallenges';
+import { DEFAULT_FILTERS, myTeamFor, RANKED_SPORTS, topTeams, type MyTeamInfo, type RankedTeamRow, type RankFilters, type TeamChallengeRow } from '@/services/teamChallenges';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
-import { useToast } from '@/state/toast';
 import { ch, fontFamily } from '@/theme';
-import { ChangeBtn, Chip, Heavy, Label, OppBadge } from './ChallengeSheet';
-import { fmtTime, suggestSlots } from './logic';
+import { Chip, Heavy, Label, OppBadge } from './ChallengeSheet';
 import { sportName } from './parts';
+import { LIST_H, StatusKey, TeamChallengeList, useTeamChallengeList } from './TeamChallengeList';
+import { TeamChallengePopup } from './TeamChallengePopup';
 
 const PAD = 18;
 const ROW_H = 68;
-const LIST_H = ROW_H * 3;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const parse = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y!, m! - 1, d!);
-};
-const shortDate = (iso: string, withDay = false) => {
-  const d = parse(iso);
-  return `${withDay ? `${DOW[d.getDay()]} ` : ''}${d.getDate()} ${MONTHS[d.getMonth()]}`;
-};
 const n = (x: number) => x.toLocaleString('en-IN');
 
-const STATUS: Record<TeamStatus, { label: string; bg: string; fg: string }> = {
-  waiting: { label: 'Waiting', bg: ch.waitingBg, fg: ch.waitingFg },
-  upcoming: { label: 'Upcoming', bg: ch.navy, fg: ch.lime },
-  won: { label: 'Won', bg: ch.wonBg, fg: ch.wonFg },
-  lost: { label: 'Lost', bg: ch.lostBg, fg: ch.lostFg },
-  draw: { label: 'Draw', bg: ch.drawBg, fg: ch.drawFg },
-};
 const DIST: { v: RankFilters['withinKm']; label: string }[] = [
   { v: 5, label: 'Within 5 km' },
   { v: 10, label: 'Within 10 km' },
@@ -67,17 +31,6 @@ const SEASON: { v: RankFilters['season']; label: string }[] = [
   { v: 'all', label: 'All time' },
 ];
 type Panel = 'dist' | 'season' | 'level' | 'all' | null;
-
-function StatusPill({ s }: { s: TeamStatus }) {
-  const st = STATUS[s];
-  return (
-    <View style={[styles.pill, { backgroundColor: st.bg }]}>
-      <T size={12} w={800} color={st.fg} maxFontSizeMultiplier={1.2}>
-        {st.label}
-      </T>
-    </View>
-  );
-}
 
 function FilterChip({ label, on, open, onPress }: { label: string; on: boolean; open?: boolean; onPress: () => void }) {
   return (
@@ -93,15 +46,14 @@ function FilterChip({ label, on, open, onPress }: { label: string; on: boolean; 
 /**
  * Team challenge page (pushed on the stack from the Challenge page's "Team" card).
  * My challenges (10 latest, scroll inside the card) and Top teams ranked by
- * challenge points for a sport. Challenge on a team → prefilled popup → Send
- * (2 taps), with Undo in the toast.
+ * challenge points for a sport. Challenge on a team → popup (best time + a free
+ * ground pre-picked) → Send → success, saved to My challenges as Pending.
  */
 export function TeamChallengesScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { centre } = useJoin();
   const { user } = useSession();
-  const appToast = useToast();
   const defaultSport = user?.skills?.[0]?.sport ?? 'cricket';
   // Small phones (~320 pt): ranked rows drop the crest so team names stay readable.
   const narrow = width < 360;
@@ -111,23 +63,14 @@ export function TeamChallengesScreen() {
   const [sport, setSport] = useState(defaultSport);
   const [filters, setFilters] = useState<RankFilters>(DEFAULT_FILTERS);
   const [panel, setPanel] = useState<Panel>(null);
-  const [homeTeam, setHomeTeam] = useState<MyTeamInfo | undefined>();
   const [sportTeam, setSportTeam] = useState<MyTeamInfo | undefined>();
-  const [mine, setMine] = useState<{ rows: TeamChallengeRow[]; total: number } | null>(null);
+  const { team: homeTeam, data: mine, justNow, askRemove, dialog, prepend } = useTeamChallengeList(defaultSport, 10);
+  const [newId, setNewId] = useState<string | undefined>();
+  const pageRef = useRef<ScrollViewInstance>(null);
+  const mineY = useRef(0);
   const [ranked, setRanked] = useState<RankedTeamRow[] | null>(null);
   const [target, setTarget] = useState<RankedTeamRow | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    myTeamFor(defaultSport).then(async (t) => {
-      if (!alive) return;
-      setHomeTeam(t);
-      setMine(t ? await myTeamChallenges(t.id) : { rows: [], total: 0 });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [defaultSport]);
   useEffect(() => {
     let alive = true;
     setRanked(null); // eslint-disable-line react-hooks/set-state-in-effect -- show the skeleton while the new sport loads
@@ -144,19 +87,14 @@ export function TeamChallengesScreen() {
   const sportsRow = useMemo(() => [defaultSport, ...RANKED_SPORTS.filter((s) => s !== defaultSport)], [defaultSport]);
 
   const onSent = (row: TeamChallengeRow) => {
-    setMine((m) => (m ? { rows: [row, ...m.rows].slice(0, 10), total: m.total + 1 } : m));
-    appToast.show(`Challenge sent to ${row.opponent.short}`, {
-      label: 'Undo',
-      onPress: async () => {
-        await undoTeamChallenge(row.id);
-        if (homeTeam) setMine(await myTeamChallenges(homeTeam.id)); // back to the 10 latest
-      },
-    });
+    prepend(row); // saved straight away: top of My challenges as Pending
+    setNewId(row.id);
   };
-
-  const seeAll = () => {
-    router.push({ pathname: '/my-challenges', params: { sub: 'history' } });
+  const viewMine = () => {
+    setTarget(null);
+    pageRef.current?.scrollTo({ y: Math.max(0, mineY.current - 8), animated: true });
   };
+  const seeAll = () => router.push({ pathname: '/my-challenges', params: { sub: 'team' } });
 
   const levelLabel = filters.level ? SKILL_LEVELS.find((l) => l.id === filters.level)!.label : 'Any level';
   const panelRow = (which: Exclude<Panel, null | 'all'>) => (
@@ -198,9 +136,9 @@ export function TeamChallengesScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+      <ScrollView ref={pageRef} style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
         {/* My challenges */}
-        <View style={styles.section}>
+        <View style={styles.section} onLayout={(e) => (mineY.current = e.nativeEvent.layout.y)}>
           <View style={styles.sectionRow}>
             <Heavy size={22} accessibilityRole="header" style={styles.flex}>
               My challenges
@@ -227,7 +165,8 @@ export function TeamChallengesScreen() {
             </View>
           ) : (
             <>
-              <MyChallengesList rows={mine.rows} />
+              <StatusKey />
+              <TeamChallengeList rows={mine.rows} boxed highlightId={newId} scrollTopKey={newId} team={homeTeam} justNow={justNow} onRemove={askRemove} />
               <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
                 Showing {mine.rows.length} latest · scroll for more ·{' '}
                 <T size={12} w={800} color={ch.text} onPress={seeAll} accessibilityRole="link" style={styles.underline}>
@@ -329,6 +268,11 @@ export function TeamChallengesScreen() {
                     <T size={13} w={500} color={ch.muted} numberOfLines={1}>
                       {n(r.points)} pts · {r.w} W · {r.l} L
                     </T>
+                    {r.oftenWithdraws && (
+                      <T size={12} w={700} color={ch.danger} numberOfLines={1}>
+                        Often withdraws
+                      </T>
+                    )}
                   </View>
                   {r.mine ? (
                     <View style={styles.yourTeam}>
@@ -350,188 +294,9 @@ export function TeamChallengesScreen() {
         </View>
       </ScrollView>
 
-      <ChallengePopup
-        target={target}
-        sport={sport}
-        myTeam={sportTeam}
-        onClose={() => setTarget(null)}
-        onSent={(row) => {
-          setTarget(null);
-          onSent(row);
-        }}
-      />
+      <TeamChallengePopup target={target} sport={sport} myTeam={sportTeam} centre={centre} onClose={() => setTarget(null)} onSent={onSent} onView={viewMine} />
+      {dialog}
     </View>
-  );
-}
-
-/** 10 latest, 3 rows visible; the rest scroll inside the card with a thin custom scrollbar. */
-function MyChallengesList({ rows }: { rows: TeamChallengeRow[] }) {
-  const sy = useSharedValue(0);
-  const [contentH, setContentH] = useState(LIST_H);
-  const track = LIST_H - 16;
-  const thumb = Math.max(28, track * Math.min(1, LIST_H / contentH));
-  const max = Math.max(1, contentH - LIST_H);
-  const onScroll = useAnimatedScrollHandler((e) => {
-    sy.value = e.contentOffset.y;
-  });
-  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (Math.min(max, Math.max(0, sy.value)) / max) * (track - thumb) }] }));
-
-  return (
-    <View style={[styles.card, { height: LIST_H }]}>
-      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} nestedScrollEnabled showsVerticalScrollIndicator={false} onContentSizeChange={(_, h) => setContentH(h)}>
-        {rows.map((r, i) => {
-          const ahead = r.status === 'waiting' || r.status === 'upcoming';
-          const detail = ahead
-            ? `${sportName(r.sport)} · ${shortDate(r.date, true)} · ${fmtTime(r.time)} · ${groundById(r.groundId).name}`
-            : `${r.result ?? ''} · ${shortDate(r.date)} · ${r.points !== undefined ? `${r.points > 0 ? '+' : ''}${r.points} pts` : ''}`;
-          return (
-            <View key={r.id} style={[styles.myRow, i > 0 && styles.divider]}>
-              <OppBadge o={{ name: r.opponent.name, initials: r.opponent.initials, kind: 'team' }} size={40} />
-              <View style={styles.flex}>
-                <T size={15} w={700} color={ch.text} numberOfLines={1}>
-                  vs {r.opponent.name}
-                </T>
-                <T size={12.5} w={500} color={ch.muted} numberOfLines={1}>
-                  {detail}
-                </T>
-              </View>
-              <StatusPill s={r.status} />
-            </View>
-          );
-        })}
-      </Animated.ScrollView>
-      {contentH > LIST_H + 1 && (
-        <View style={styles.track} pointerEvents="none">
-          <Animated.View style={[styles.thumb, { height: thumb }, thumbStyle]} />
-        </View>
-      )}
-    </View>
-  );
-}
-
-/** Bottom sheet over Team challenges, prefilled for the tapped team: best slot pre-selected, last ground. */
-function ChallengePopup({
-  target,
-  sport,
-  myTeam,
-  onClose,
-  onSent,
-}: {
-  target: RankedTeamRow | null;
-  sport: string;
-  myTeam?: MyTeamInfo;
-  onClose: () => void;
-  onSent: (row: TeamChallengeRow) => void;
-}) {
-  const [slot, setSlot] = useState(0);
-  const [groundId, setGroundId] = useState('vyttila');
-  const [pickGround, setPickGround] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [seen, setSeen] = useState<RankedTeamRow | null>(null);
-  // The popup keeps showing the last team while it slides away.
-  const [shown, setShown] = useState<RankedTeamRow | null>(null);
-  if (target !== seen) {
-    setSeen(target);
-    if (target) {
-      setShown(target);
-      setSlot(0);
-      setGroundId(lastGroundFor(target.id));
-      setPickGround(false);
-      setSending(false);
-    }
-  }
-  const slots = useMemo(() => suggestSlots(new Date()), []);
-  const g = groundById(groundId);
-  const t = shown;
-
-  const send = async () => {
-    if (!t) return;
-    const s = slots[slot] ?? slots[0]!;
-    setSending(true);
-    const row = await sendTeamChallenge({ opponent: t, sport, date: s.date, time: s.time, groundId });
-    onSent(row);
-  };
-
-  return (
-    <BottomSheet visible={!!target} onClose={onClose} hideClose scrimColor={ch.overlay} accessibilityLabel={t ? `Challenge ${t.name}` : 'Challenge'}>
-      {t && (
-        <View>
-          <View style={styles.popHead}>
-            <OppBadge o={{ name: t.name, initials: t.initials, kind: 'team' }} size={56} />
-            <View style={styles.flex}>
-              <T size={22} w={800} color={ch.text} numberOfLines={2} accessibilityRole="header" style={styles.popName}>
-                {t.name}
-              </T>
-              <T size={13} w={600} color={ch.muted} numberOfLines={2}>
-                #{t.rank} in {sportName(sport)} · {n(t.points)} pts · {t.w}–{t.l}
-              </T>
-            </View>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-              <Ionicons name="close" size={24} color={ch.text} />
-            </Pressable>
-          </View>
-
-          <View style={styles.vs}>
-            <T size={14} w={800} color={ch.text} numberOfLines={1} style={styles.vsSide} align="right">
-              {myTeam?.short ?? 'Your team'}
-            </T>
-            <T size={13} w={800} color={ch.muted} em={0.1}>
-              VS
-            </T>
-            <T size={14} w={800} color={ch.text} numberOfLines={1} style={styles.vsSide}>
-              {t.short}
-            </T>
-          </View>
-
-          <Label>When</Label>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            {slots.map((s, i) => (
-              <Chip key={s.date} label={s.label} sub={s.suggested ? 'Best' : undefined} on={slot === i} onPress={() => setSlot(i)} />
-            ))}
-          </ScrollView>
-
-          <Label>Ground</Label>
-          <View style={styles.groundRow}>
-            <View style={styles.pin}>
-              <Ionicons name="location-outline" size={22} color={ch.text} />
-            </View>
-            <View style={styles.flex}>
-              <T size={18} w={800} color={ch.text} numberOfLines={1}>
-                {g.name}
-              </T>
-              <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-                {g.area}
-                {groundId === lastGroundFor(t.id) ? ' · last used' : ''}
-              </T>
-            </View>
-            <ChangeBtn onPress={() => setPickGround((x) => !x)} label="Change ground" open={pickGround} />
-          </View>
-          {pickGround && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {GROUNDS.map((gr) => (
-                <Chip
-                  key={gr.id}
-                  label={gr.name}
-                  sub={gr.area}
-                  on={gr.id === groundId}
-                  onPress={() => {
-                    setGroundId(gr.id);
-                    setPickGround(false);
-                  }}
-                />
-              ))}
-            </ScrollView>
-          )}
-
-          <Pressable onPress={send} disabled={sending} accessibilityRole="button" accessibilityState={{ busy: sending }} style={[styles.send, sending && styles.sending]}>
-            <T size={17} w={800} color={ch.navy} numberOfLines={1}>
-              Send challenge to {t.short}
-            </T>
-            <Ionicons name="paper-plane-outline" size={20} color={ch.navy} />
-          </Pressable>
-        </View>
-      )}
-    </BottomSheet>
   );
 }
 
@@ -541,17 +306,12 @@ const styles = StyleSheet.create({
   header: { backgroundColor: ch.header, paddingHorizontal: PAD, paddingBottom: 18, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, boxShadow: ch.shadow, zIndex: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
-  close: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: 24, paddingHorizontal: PAD },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12, minHeight: 40 },
   link: { minHeight: 44, justifyContent: 'center' },
   card: { backgroundColor: ch.card, borderRadius: 16, borderWidth: 1, borderColor: ch.border, overflow: 'hidden' },
   empty: { padding: 20 },
-  myRow: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 14, paddingRight: 18 },
   divider: { borderTopWidth: 1, borderTopColor: ch.border },
-  pill: { borderRadius: 14, paddingHorizontal: 10, minHeight: 26, justifyContent: 'center' },
-  track: { position: 'absolute', right: 4, top: 8, bottom: 8, width: 6, borderRadius: 3 },
-  thumb: { width: 6, borderRadius: 3, backgroundColor: ch.scrollbar },
   note: { marginTop: 10 },
   underline: { textDecorationLine: 'underline' },
   filterBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
@@ -580,24 +340,4 @@ const styles = StyleSheet.create({
   rank: { width: 24, textAlign: 'center', fontFamily: fontFamily.bodyHeavyItalic },
   yourTeam: { backgroundColor: ch.lime, borderRadius: 18, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
   challengeBtn: { backgroundColor: ch.navy, borderRadius: 18, paddingHorizontal: 16, minHeight: 36, justifyContent: 'center' },
-  // popup
-  popHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  popName: { lineHeight: 26 },
-  vs: { marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: ch.grey, borderRadius: 14, minHeight: 48, paddingHorizontal: 16 },
-  vsSide: { flex: 1, minWidth: 0 },
-  chips: { gap: 8, paddingTop: 2, paddingRight: 8 },
-  groundRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
-  pin: { width: 52, height: 52, borderRadius: 26, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
-  send: {
-    marginTop: 18,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: ch.lime,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-  },
-  sending: { opacity: 0.6 },
 });

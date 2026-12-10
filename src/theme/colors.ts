@@ -355,4 +355,10 @@ export const ch = {
   lostFg: '#9B1C24',
   drawBg: '#ECEFF5',
   drawFg: '#3B4766',
+  /** Newly sent challenge row highlight. */
+  newRow: '#F7FDD9',
+  /** ✕ icon / red text on the red tint (same red as the Lost pill text, 8.4:1 on white). */
+  danger: '#9B1C24',
+  red: '#C8323B', // "Yes, remove"
+  redTint: '#FDE7E8', // ✕ button + bin circle
 } as const;

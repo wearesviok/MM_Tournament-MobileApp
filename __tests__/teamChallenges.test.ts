@@ -1,8 +1,22 @@
 /// <reference types="jest" />
-import { orderChallenges, rankTeams, DEFAULT_FILTERS, type TeamChallengeRow } from '@/services/teamChallenges';
+import {
+  autoGround,
+  DEFAULT_FILTERS,
+  groundsAt,
+  orderChallenges,
+  rankTeams,
+  suggestTeamSlots,
+  canRemove,
+  oftenWithdraws,
+  removeTeamChallenge,
+  usualFor,
+  withdrawNotice,
+  WITHDRAW_LIMIT,
+  type TeamChallengeRow,
+} from '@/services/teamChallenges';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
-const row = (id: string, status: TeamChallengeRow['status'], date: string, sentAt?: number): TeamChallengeRow => ({
+const row = (id: string, status: TeamChallengeRow['status'], date: string, createdAt: number): TeamChallengeRow => ({
   id,
   opponent: o,
   sport: 'cricket',
@@ -10,7 +24,8 @@ const row = (id: string, status: TeamChallengeRow['status'], date: string, sentA
   date,
   time: '07:00',
   groundId: 'vyttila',
-  sentAt,
+  direction: 'sent',
+  createdAt,
 });
 const seed = (id: string, points: number, allPoints: number, w: number, lat = 10.0159, level: 'beginner' | 'advanced' = 'advanced') => ({
   id,
@@ -28,15 +43,64 @@ const seed = (id: string, points: number, allPoints: number, w: number, lat = 10
 const KAKKANAD = { lat: 10.0159, lng: 76.3419 };
 
 describe('team challenges', () => {
-  it('lists just-sent first, then upcoming soonest, then past newest', () => {
-    const r = orderChallenges([
-      row('past-old', 'won', '2026-11-01'),
-      row('up-late', 'upcoming', '2026-12-20'),
-      row('past-new', 'lost', '2026-12-01'),
-      row('up-soon', 'waiting', '2026-12-12'),
-      row('sent', 'waiting', '2026-12-30', 5),
+  it('lists newest sent first, whatever the status', () => {
+    const r = orderChallenges([row('old', 'accepted', '2026-11-01', 1), row('new', 'pending', '2026-12-30', 3), row('mid', 'withdrawn', '2026-12-12', 2)]);
+    expect(r.map((x) => x.id)).toEqual(['new', 'mid', 'old']);
+  });
+
+  it('suggests BEST = soonest slot both teams usually play, then alternatives', () => {
+    const fri = new Date(2026, 11, 11); // Friday 11 Dec 2026
+    expect(suggestTeamSlots(usualFor('team-strikers'), usualFor('xt-edp-eagles'), fri)).toEqual([
+      { date: '2026-12-13', time: '07:00', best: true },
+      { date: '2026-12-20', time: '07:00', best: false },
+      { date: '2026-12-12', time: '16:00', best: false },
     ]);
-    expect(r.map((x) => x.id)).toEqual(['sent', 'up-soon', 'up-late', 'past-new', 'past-old']);
+    // nothing in common: no BEST, the opponent's usual slots first
+    const none = suggestTeamSlots([{ dow: 6, time: '07:00' }], [{ dow: 4, time: '19:00' }], fri);
+    expect(none.map((x) => [x.date, x.time, x.best])).toEqual([
+      ['2026-12-17', '19:00', false],
+      ['2026-12-24', '19:00', false],
+      ['2026-12-12', '07:00', false],
+    ]);
+  });
+
+  it('auto-picks the nearest free ground for the sport', () => {
+    const KAK = { lat: 10.0159, lng: 76.3419 };
+    const opts = groundsAt('cricket', '2026-12-13', '07:00', KAK);
+    expect(opts.length).toBeGreaterThan(0);
+    const d = opts.map((o) => o.distanceKm!);
+    expect([...d].sort((a, b) => a - b)).toEqual(d);
+    expect(autoGround(opts)).toBe(opts.find((o) => o.free));
+    expect(groundsAt('kabaddi', '2026-12-13', '07:00').every((o) => o.id === 'kaloor' || o.id === 'kabaddi')).toBe(true);
+  });
+
+  it('shows ✕ only on Pending challenges your team sent, for its captain or admin', () => {
+    const team = { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket', role: 'captain' as const };
+    const p = row('p', 'pending', '2026-12-20', 1);
+    expect(canRemove(p, team)).toBe(true);
+    expect(canRemove(p, { ...team, role: 'admin' })).toBe(true);
+    expect(canRemove(p, { ...team, role: 'member' })).toBe(false);
+    expect(canRemove({ ...p, direction: 'received' }, team)).toBe(false);
+    expect(canRemove({ ...p, status: 'accepted' }, team)).toBe(false);
+    expect(canRemove({ ...p, status: 'withdrawn' }, team)).toBe(false);
+  });
+
+  it('remove keeps the record as Withdrawn, tells the opponent, and the first action wins', async () => {
+    const team = { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket', role: 'captain' as const };
+    const res = await removeTeamChallenge('tc-1', team);
+    expect(res).toMatchObject({ ok: true, row: { id: 'tc-1', status: 'withdrawn', withdrawnBy: 'you' } });
+    expect(await removeTeamChallenge('tc-1', team)).toMatchObject({ ok: false, reason: 'withdrawn' });
+    expect(await removeTeamChallenge('tc-2', team)).toMatchObject({ ok: false, reason: 'accepted' });
+    expect(withdrawNotice('Kakkanad Strikers', { date: '2026-12-12', time: '07:00' })).toBe('Kakkanad Strikers withdrew their challenge for Sat 12 Dec · 7:00 AM');
+  });
+
+  it('flags a team that withdraws more than the limit in the window', () => {
+    const now = Date.UTC(2026, 11, 11);
+    const day = 86400000;
+    const times = (k: number, ago = 1) => Array.from({ length: k }, () => now - ago * day);
+    expect(oftenWithdraws(times(WITHDRAW_LIMIT.count), now)).toBe(false);
+    expect(oftenWithdraws(times(WITHDRAW_LIMIT.count + 1), now)).toBe(true);
+    expect(oftenWithdraws(times(WITHDRAW_LIMIT.count + 1, WITHDRAW_LIMIT.days + 1), now)).toBe(false);
   });
 
   it('ranks by season points (ties: more wins), marks my team, numbers ranks', () => {
