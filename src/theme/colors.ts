@@ -370,4 +370,5 @@ export const ch = {
     'xt-trp-tuskers': '#3B4766',
   } as Record<string, string>,
   redTint: '#FDE7E8', // ✕ button + bin circle
+  booked: '#9AA3BC', // booked / disabled ground rows
 } as const;

@@ -174,11 +174,11 @@ const t = (
 /** Ranking seeds per sport: season points, all-time points, record, home ground. */
 const RANKING: Record<string, Seed[]> = {
   cricket: [
-    t('xt-edp-eagles', 'Edappally Eagles', 'Eagles', 'EDE', 'advanced', 1240, 3880, 14, 3, 10.0261, 76.3083),
-    t('xt-infopark-xi', 'InfoPark Techies XI', 'Techies XI', 'TXI', 'advanced', 1180, 3120, 13, 4, 10.0105, 76.364),
-    t('xt-kochi-knights', 'Kochi Knights', 'Knights', 'KNI', 'intermediate', 1105, 3410, 12, 5, 9.9972, 76.2997),
-    t('team-strikers', 'Kakkanad Strikers', 'Strikers', 'KKS', 'intermediate', 1060, 2790, 11, 6, 10.0159, 76.3419),
-    t('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WAR', 'advanced', 990, 3550, 10, 6, 9.9673, 76.3184),
+    t('xt-edp-eagles', 'Edappally Eagles', 'Eagles', 'EDE', 'advanced', 1842, 3880, 18, 3, 10.0261, 76.3083),
+    t('xt-infopark-xi', 'InfoPark Techies XI', 'Techies XI', 'TXI', 'advanced', 1790, 3120, 16, 4, 10.0105, 76.364),
+    t('xt-kochi-knights', 'Kochi Knights', 'Knights', 'KNI', 'intermediate', 1744, 3410, 15, 5, 9.9972, 76.2997),
+    t('team-strikers', 'Kakkanad Strikers', 'Strikers', 'KKS', 'intermediate', 1688, 2790, 12, 6, 10.0159, 76.3419),
+    t('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WAR', 'advanced', 1701, 3550, 13, 6, 9.9673, 76.3184),
   ],
   football: [
     t('xt-blue-waves', 'Kochi Blue Waves FC', 'Blue Waves', 'BW', 'intermediate', 1210, 2930, 13, 3, 10.02, 76.35),
@@ -354,9 +354,8 @@ const USUAL: Record<string, Usual[]> = {
     { dow: 0, time: '16:00' },
   ],
   'xt-edp-eagles': [
-    { dow: 0, time: '07:00' },
-    { dow: 6, time: '16:00' },
-    { dow: 4, time: '19:00' },
+    { dow: 6, time: '07:00' },
+    { dow: 5, time: '19:00' },
   ],
   'xt-infopark-xi': [
     { dow: 6, time: '07:00' },
@@ -376,25 +375,33 @@ export const usualFor = (teamId?: string): Usual[] => (teamId && USUAL[teamId]) 
 export type WhenSlot = { date: string; time: string; best: boolean };
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /**
- * BEST = the soonest slot (from tomorrow, next 14 days) both teams usually play;
- * then up to 2 alternatives: later common slots first, else the opponent's usual
- * slots, else ours. No duplicates.
+ * BEST = the soonest slot (from now, next 14 days) both teams usually play. Then 1–2
+ * alternatives, one per weekly pattern: the opponent's usual times first (soonest
+ * first), topped up with ours. Slots already past today are skipped.
  */
 export function suggestTeamSlots(mine: Usual[], theirs: Usual[], now = new Date()): WhenSlot[] {
-  const days = Array.from({ length: 14 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + i));
+  const days = Array.from({ length: 14 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
   const at = (list: Usual[]) =>
     days
-      .flatMap((d) => list.filter((u) => u.dow === d.getDay()).map((u) => ({ date: ymd(d), time: u.time })))
+      .flatMap((d) =>
+        list
+          .filter((u) => u.dow === d.getDay())
+          .filter((u) => {
+            const [h, m] = u.time.split(':').map(Number);
+            return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime() > now.getTime();
+          })
+          .map((u) => ({ date: ymd(d), time: u.time, key: `${u.dow}@${u.time}` })),
+      )
       .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  const key = (u: Usual) => `${u.dow}@${u.time}`;
-  const theirKeys = new Set(theirs.map(key));
-  const common = at(mine.filter((u) => theirKeys.has(key(u))));
-  const pool = [...common, ...at(theirs), ...at(mine)];
-  const out: WhenSlot[] = [];
-  for (const s of pool) {
-    if (out.some((o) => o.date === s.date && o.time === s.time)) continue;
-    out.push({ ...s, best: out.length === 0 && common.length > 0 });
-    if (out.length === 3) break;
+  const theirKeys = new Set(theirs.map((u) => `${u.dow}@${u.time}`));
+  const best = at(mine.filter((u) => theirKeys.has(`${u.dow}@${u.time}`)))[0];
+  const out: WhenSlot[] = best ? [{ date: best.date, time: best.time, best: true }] : [];
+  const used = new Set(best ? [best.key] : []);
+  for (const s of [...at(theirs), ...at(mine)]) {
+    if (out.length === 3 || (out.length >= 2 && !theirKeys.has(s.key))) break;
+    if (used.has(s.key)) continue;
+    used.add(s.key);
+    out.push({ date: s.date, time: s.time, best: false });
   }
   return out;
 }
@@ -403,12 +410,12 @@ export function suggestTeamSlots(mine: Usual[], theirs: Usual[], now = new Date(
 /** Cycling uses a club ride's start point instead of a ground. */
 export type GroundOption = { id: string; name: string; kind: 'Ground' | 'Turf' | 'Court' | 'Start point'; area: string; distanceKm?: number; rating: number; free: boolean };
 const GROUND_META: Record<string, { kind: GroundOption['kind']; rating: number; sports: string[] }> = {
-  maidaan: { kind: 'Turf', rating: 4.7, sports: ['cricket', 'football'] },
+  maidaan: { kind: 'Turf', rating: 4.7, sports: ['football'] },
   infopark: { kind: 'Turf', rating: 4.5, sports: ['cricket', 'football', 'cycling'] },
   edappally: { kind: 'Turf', rating: 4.5, sports: ['cricket', 'football', 'pickleball'] },
   vyttila: { kind: 'Ground', rating: 4.4, sports: ['cricket', 'football', 'cycling'] },
   kaloor: { kind: 'Ground', rating: 4.2, sports: ['cricket', 'football', 'volleyball', 'cycling'] },
-  palari: { kind: 'Ground', rating: 4.0, sports: ['cricket', 'football', 'volleyball', 'badminton', 'pickleball'] },
+  palari: { kind: 'Ground', rating: 4.0, sports: ['football', 'volleyball', 'badminton', 'pickleball'] },
   kabaddi: { kind: 'Court', rating: 3.9, sports: ['volleyball'] },
   shuttle: { kind: 'Court', rating: 4.6, sports: ['badminton', 'pickleball'] },
 };

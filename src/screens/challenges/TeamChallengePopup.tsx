@@ -18,7 +18,8 @@ const TIMES = ['06:00', '07:00', '08:00', '16:00', '17:00', '18:00', '19:00'];
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const n = (x: number) => x.toLocaleString('en-IN');
 
-type Pick = { k: 'preset'; i: number } | { k: 'custom' };
+type Pick = number | 'custom'; // preset slot index, or the custom date + time
+const dayDate = (iso: string) => shortDate(iso, true).replace(/ \w+$/, ''); // "Sat 12"
 
 /** Small caps label row: Barlow 700 · 13 · 1.2 letter-spacing · muted, with an optional right side. */
 function LabelRow({ label, right }: { label: string; right?: React.ReactNode }) {
@@ -32,17 +33,47 @@ function LabelRow({ label, right }: { label: string; right?: React.ReactNode }) 
   );
 }
 
-function SlotChip({ caption, label, on, onPress, icon, a11y }: { caption?: string; label: string; on: boolean; onPress: () => void; icon?: boolean; a11y: string }) {
+/**
+ * WHEN chip. YOUR PICK and BEST are always navy, alternatives white; the selected one
+ * gets a 3 px ring (lime on navy, navy on white), never a colour change.
+ */
+function SlotChip({
+  caption,
+  captionColor,
+  label,
+  navy,
+  on,
+  onPress,
+  icon,
+  a11y,
+  onLayout,
+}: {
+  caption?: string;
+  captionColor?: string;
+  label: string;
+  navy: boolean;
+  on: boolean;
+  onPress: () => void;
+  icon?: boolean;
+  a11y: string;
+  onLayout: (x: number, w: number) => void;
+}) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={a11y} style={[styles.slot, on && styles.slotOn]}>
-      {caption && (
-        <T size={10} w={800} color={on ? ch.lime : ch.muted} em={0.1} maxFontSizeMultiplier={1.1}>
-          {caption}
-        </T>
-      )}
+    <Pressable
+      onPress={onPress}
+      onLayout={(e) => onLayout(e.nativeEvent.layout.x, e.nativeEvent.layout.width)}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      {...({ 'aria-pressed': on } as object)}
+      accessibilityLabel={a11y}
+      style={[styles.slot, navy ? styles.slotNavy : styles.slotWhite, on && { boxShadow: `0px 0px 0px 3px ${navy ? ch.lime : ch.navy}` }]}
+    >
+      <T size={11} w={700} color={captionColor ?? ch.lime} em={0.09} maxFontSizeMultiplier={1.1}>
+        {caption ?? ' '}
+      </T>
       <View style={styles.slotRow}>
-        {icon && <Ionicons name="calendar-outline" size={16} color={on ? ch.white : ch.text} />}
-        <T size={14} w={700} color={on ? ch.white : ch.text} numberOfLines={1}>
+        {icon && <Ionicons name="calendar-outline" size={16} color={ch.white} />}
+        <T size={15} w={700} color={navy ? ch.white : ch.text} numberOfLines={1}>
           {label}
         </T>
       </View>
@@ -51,9 +82,10 @@ function SlotChip({ caption, label, on, onPress, icon, a11y }: { caption?: strin
 }
 
 /**
- * Challenge popup over the Team challenge page: WHEN (best slot from both teams'
- * usual times, alternatives, or a custom pick), GROUND (auto: the nearest free
- * one at that time), Send → success state in the same sheet.
+ * Challenge popup over the Team challenge page. Opens fully expanded: WHEN (YOUR PICK ·
+ * BEST from both teams' usual times · alternatives, with the date/time picker always
+ * shown), GROUND (auto: the nearest free one at that time, list always shown), Send
+ * pinned at the bottom → success state in the same sheet.
  */
 export function TeamChallengePopup({
   target,
@@ -74,28 +106,26 @@ export function TeamChallengePopup({
   /** "View in My challenges". */
   onView: (row: TeamChallengeRow) => void;
 }) {
-  const { height } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const [shown, setShown] = useState<RankedTeamRow | null>(null);
   const [seen, setSeen] = useState<RankedTeamRow | null>(null);
-  const [pick, setPick] = useState<Pick>({ k: 'preset', i: 0 });
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [custom, setCustom] = useState<{ date?: string; time?: string }>({});
+  const [pick, setPick] = useState<Pick>(0);
+  const [custom, setCustom] = useState<{ date: string; time: string } | null>(null);
   const [userGround, setUserGround] = useState<string | null>(null);
-  const [listOpen, setListOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<TeamChallengeRow | null>(null);
   const whenRef = useRef<ScrollViewInstance>(null);
+  const chipX = useRef<Record<string, { x: number; w: number }>>({});
+  const whenX = useRef(0);
 
   // Fresh form each time the popup opens for a team (it keeps the last team while sliding away).
   if (target !== seen) {
     setSeen(target);
     if (target) {
       setShown(target);
-      setPick({ k: 'preset', i: 0 });
-      setPickerOpen(false);
-      setCustom({});
+      setPick(0);
+      setCustom(null);
       setUserGround(null);
-      setListOpen(false);
       setSending(false);
       setSent(null);
     }
@@ -107,8 +137,7 @@ export function TeamChallengePopup({
     const now = new Date();
     return Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
   }, []);
-  const customDone = !!(custom.date && custom.time);
-  const chosen = pick.k === 'custom' && customDone ? { date: custom.date!, time: custom.time! } : (slots[pick.k === 'preset' ? pick.i : 0] ?? slots[0]);
+  const chosen = pick === 'custom' && custom ? custom : (slots[typeof pick === 'number' ? pick : 0] ?? slots[0]);
 
   // Ground: auto = the nearest free one; the user's choice stays only while it is free at the chosen time.
   const options = useMemo(() => (chosen ? groundsAt(sport, chosen.date, chosen.time, centre) : []), [sport, chosen?.date, chosen?.time, centre]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,14 +145,23 @@ export function TeamChallengePopup({
   if (userGround !== null && !userOk) setUserGround(null); // booked at the new time → back to AUTO
   const ground = userOk ? options.find((o) => o.id === userGround) : autoGround(options);
 
+  // Keep the selected chip fully visible in the sideways row (scroll only when it's cut off).
+  const reveal = (key: string) =>
+    setTimeout(() => {
+      const c = chipX.current[key];
+      if (!c) return;
+      const off = whenX.current;
+      if (c.x < off) whenRef.current?.scrollTo({ x: Math.max(0, c.x - 18), animated: true });
+      else if (c.x + c.w > off + width) whenRef.current?.scrollTo({ x: c.x + c.w - width + 18, animated: true });
+    }, 30);
+  const choose = (p: Pick) => {
+    setPick(p);
+    reveal(String(p));
+  };
+  /** Any date or time tap selects YOUR PICK (the other half comes from the current choice). */
   const setCustomPart = (part: { date?: string; time?: string }) => {
-    const next = { ...custom, ...part };
-    setCustom(next);
-    if (next.date && next.time) {
-      setPick({ k: 'custom' });
-      // The custom chip is last: bring "YOUR PICK" fully into view.
-      setTimeout(() => whenRef.current?.scrollToEnd({ animated: true }), 50);
-    }
+    setCustom({ date: part.date ?? custom?.date ?? chosen?.date ?? ymd(days[0]!), time: part.time ?? custom?.time ?? chosen?.time ?? '07:00' });
+    choose('custom');
   };
 
   const send = async () => {
@@ -135,63 +173,84 @@ export function TeamChallengePopup({
     onSent(row);
   };
 
-  const customLabel = customDone ? `${shortDate(custom.date!, true)} · ${fmtTime(custom.time!)}` : 'Pick date & time';
-  const month = MONTHS_FULL[(custom.date ? new Date(custom.date) : days[0]!).getMonth()];
+  const pickLabel = custom ? `${shortDate(custom.date, true)} · ${fmtTime(custom.time)}` : 'Pick date & time';
+  const month = MONTHS_FULL[(custom && pick === 'custom' ? new Date(custom.date) : days[0]!).getMonth()];
+  const customOn = pick === 'custom';
+  const place = sport === 'cycling' ? 'START POINT' : 'GROUND';
 
   return (
-    <BottomSheet visible={!!target} onClose={onClose} hideClose scrimColor={ch.overlay} accessibilityLabel={t ? (sent ? 'Challenge sent' : `Challenge ${t.name}`) : 'Challenge'}>
+    <BottomSheet
+      visible={!!target}
+      onClose={onClose}
+      hideClose
+      swipeToClose
+      scrimColor={ch.overlay}
+      sheetStyle={[styles.sheet, { maxHeight: height * 0.9 }]}
+      handleStyle={styles.handle}
+      accessibilityLabel={t ? (sent ? 'Challenge sent' : `Challenge ${t.name}`) : 'Challenge'}
+    >
       {t && !sent && (
         <>
-          <ScrollView style={{ maxHeight: height * 0.7 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <ScrollView style={styles.body} contentContainerStyle={styles.bodyIn} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.head}>
               <TeamCrest id={t.id} name={t.name} initials={t.initials} size={56} />
               <View style={styles.flex}>
                 <T size={22} w={800} color={ch.text} numberOfLines={2} accessibilityRole="header" style={styles.name}>
                   {t.name}
                 </T>
-                <T size={12.5} w={600} color={ch.muted} numberOfLines={2}>
-                  #{t.rank} in {sportName(sport)} · {n(t.points)} pts · {t.w} W · {t.l} L
+                <T size={13} w={600} color={ch.muted} numberOfLines={2}>
+                  #{t.rank} in {sportName(sport)} · {n(t.points)}{'\u00A0'}pts · {t.w}{'\u00A0'}W · {t.l}{'\u00A0'}L
                 </T>
               </View>
-              <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
+              <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close challenge" style={styles.close}>
                 <Ionicons name="close" size={24} color={ch.text} />
               </Pressable>
             </View>
 
             {/* WHEN */}
-            <LabelRow
-              label="WHEN"
-              right={
-                <T size={11.5} w={600} color={ch.muted} numberOfLines={1} style={styles.note}>
-                  BEST = both teams usually free
-                </T>
-              }
-            />
-            <ScrollView ref={whenRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="radiogroup">
-              {slots.map((s, i) => (
-                <SlotChip
-                  key={`${s.date}${s.time}`}
-                  caption={s.best ? 'BEST' : undefined}
-                  label={`${shortDate(s.date, true)} · ${fmtTime(s.time)}`}
-                  on={pick.k === 'preset' && pick.i === i}
-                  onPress={() => {
-                    setPick({ k: 'preset', i });
-                    setPickerOpen(false);
-                  }}
-                  a11y={`${s.best ? 'Best: both teams usually free, ' : ''}${shortDate(s.date, true)}, ${fmtTime(s.time)}`}
-                />
-              ))}
-              <SlotChip
-                caption={customDone ? 'YOUR PICK' : 'CUSTOM'}
-                label={customLabel}
-                icon={!customDone}
-                on={pick.k === 'custom' && customDone}
-                onPress={() => setPickerOpen((x) => !x)}
-                a11y={customDone ? `Your pick: ${customLabel}. Change` : 'Pick date and time'}
+            <View>
+              <LabelRow
+                label="WHEN"
+                right={
+                  <T size={12} w={600} color={ch.muted} numberOfLines={1} style={styles.note}>
+                    BEST = both teams usually free
+                  </T>
+                }
               />
-            </ScrollView>
+              <ScrollView
+                ref={whenRef}
+                onScroll={(e) => (whenX.current = e.nativeEvent.contentOffset.x)}
+                scrollEventThrottle={32}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.bleed}
+                contentContainerStyle={styles.chips}
+              >
+                <SlotChip
+                  navy
+                  caption="YOUR PICK"
+                  captionColor={custom ? ch.lime : ch.mutedOnNavy}
+                  label={pickLabel}
+                  icon
+                  on={customOn}
+                  onPress={() => (custom ? choose('custom') : setCustomPart({}))}
+                  a11y={custom ? `Your pick: ${pickLabel}` : 'Your pick: pick date and time below'}
+                  onLayout={(x, w) => (chipX.current.custom = { x, w })}
+                />
+                {slots.map((s, i) => (
+                  <SlotChip
+                    key={`${s.date}${s.time}`}
+                    navy={s.best}
+                    caption={s.best ? 'BEST' : undefined}
+                    label={`${dayDate(s.date)} · ${fmtTime(s.time)}`}
+                    on={pick === i}
+                    onPress={() => choose(i)}
+                    a11y={`${s.best ? 'Best, both teams usually free: ' : ''}${shortDate(s.date, true)}, ${fmtTime(s.time)}`}
+                    onLayout={(x, w) => (chipX.current[String(i)] = { x, w })}
+                  />
+                ))}
+              </ScrollView>
 
-            {pickerOpen && (
               <View style={styles.picker}>
                 <T size={13} w={700} color={ch.muted} style={styles.caps}>
                   DATE · {month}
@@ -199,20 +258,21 @@ export function TeamChallengePopup({
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
                   {days.map((d) => {
                     const id = ymd(d);
-                    const on = custom.date === id;
+                    const on = customOn && custom?.date === id;
                     return (
                       <Pressable
                         key={id}
                         onPress={() => setCustomPart({ date: id })}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: on }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        {...({ 'aria-pressed': on } as object)}
                         accessibilityLabel={shortDate(id, true)}
                         style={[styles.day, on && styles.dayOn]}
                       >
-                        <T size={12} w={700} color={on ? ch.lime : ch.muted}>
+                        <T size={12} w={700} color={on ? ch.white : ch.muted}>
                           {DOW[d.getDay()]}
                         </T>
-                        <T size={18} w={800} color={on ? ch.white : ch.text}>
+                        <T size={20} w={800} color={on ? ch.white : ch.text}>
                           {d.getDate()}
                         </T>
                       </Pressable>
@@ -224,13 +284,14 @@ export function TeamChallengePopup({
                 </T>
                 <View style={styles.wrap}>
                   {TIMES.map((tm) => {
-                    const on = custom.time === tm;
+                    const on = customOn && custom?.time === tm;
                     return (
                       <Pressable
                         key={tm}
                         onPress={() => setCustomPart({ time: tm })}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: on }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: on }}
+                        {...({ 'aria-pressed': on } as object)}
                         style={[styles.time, on && styles.dayOn]}
                       >
                         <T size={14} w={700} color={on ? ch.white : ch.text}>
@@ -241,87 +302,78 @@ export function TeamChallengePopup({
                   })}
                 </View>
               </View>
-            )}
+            </View>
 
             {/* GROUND */}
-            <LabelRow
-              label={sport === 'cycling' ? 'START POINT' : 'GROUND'}
-              right={
-                ground ? (
-                  <View style={styles.badge}>
-                    <T size={10.5} w={800} color={ch.wonFg} em={0.06}>
-                      {userOk ? 'YOUR CHOICE' : 'AUTO · AVAILABLE'}
+            <View>
+              <LabelRow
+                label={place}
+                right={
+                  ground ? (
+                    <View style={styles.badge}>
+                      <T size={11} w={800} color={ch.wonFg} em={0.06}>
+                        {userOk ? 'YOUR CHOICE' : 'AUTO · AVAILABLE'}
+                      </T>
+                    </View>
+                  ) : undefined
+                }
+              />
+              {ground && chosen ? (
+                <View style={styles.groundRow}>
+                  <View style={styles.pin}>
+                    <Ionicons name="location-outline" size={22} color={ch.text} />
+                  </View>
+                  <View style={styles.flex}>
+                    <T size={18} w={800} color={ch.text} numberOfLines={1}>
+                      {ground.name}
+                    </T>
+                    <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+                      {ground.kind} · {ground.area} ·{' '}
+                      <T size={13} w={700} color={ch.wonFg}>
+                        free at {fmtTime(chosen.time)}
+                      </T>
                     </T>
                   </View>
-                ) : undefined
-              }
-            />
-            {ground && chosen ? (
-              <View style={styles.groundRow}>
-                <View style={styles.pin}>
-                  <Ionicons name="location-outline" size={22} color={ch.text} />
                 </View>
-                <View style={styles.flex}>
-                  <T size={18} w={800} color={ch.text} numberOfLines={1}>
-                    {ground.name}
-                  </T>
-                  <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-                    {ground.kind} · {ground.area} ·{' '}
-                    <T size={13} w={700} color={ch.wonFg}>
-                      free at {fmtTime(chosen.time)}
-                    </T>
-                  </T>
+              ) : (
+                <T size={14} w={600} color={ch.danger} style={styles.none}>
+                  Nothing is free at this time. Pick another time.
+                </T>
+              )}
+              {chosen && (
+                <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={`Choose a ${place.toLowerCase()}`}>
+                  {options.map((o, i) => {
+                    const on = o.id === ground?.id;
+                    const fg = o.free ? ch.text : ch.booked;
+                    return (
+                      <Pressable
+                        key={o.id}
+                        disabled={!o.free}
+                        onPress={() => setUserGround(o.id)}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: on, disabled: !o.free }}
+                        accessibilityLabel={`${o.name}, ${o.kind}, ${o.area}${o.distanceKm !== undefined ? `, ${o.distanceKm.toFixed(1)} km` : ''}, ${o.free ? `free at ${fmtTime(chosen.time)}` : 'booked'}`}
+                        style={[styles.gRow, i > 0 && styles.divider]}
+                      >
+                        <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? ch.navy : o.free ? ch.muted : ch.booked} />
+                        <View style={styles.flex}>
+                          <T size={15} w={700} color={fg} numberOfLines={1}>
+                            {o.name}
+                          </T>
+                          <T size={12.5} w={500} color={o.free ? ch.muted : ch.booked} numberOfLines={1}>
+                            {o.kind} · {o.area}
+                            {o.distanceKm !== undefined ? ` · ${o.distanceKm.toFixed(1)} km` : ''}
+                          </T>
+                        </View>
+                        <T size={12.5} w={800} color={o.free ? ch.wonFg : ch.booked}>
+                          {o.free ? `Free at ${fmtTime(chosen.time)}` : 'Booked'}
+                        </T>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-                <Pressable
-                  onPress={() => setListOpen((x) => !x)}
-                  accessibilityRole="button"
-                  accessibilityLabel={listOpen ? 'Done choosing a ground' : 'Change ground'}
-                  accessibilityState={{ expanded: listOpen }}
-                  hitSlop={8}
-                  style={styles.change}
-                >
-                  <T size={14} w={800} color={ch.text} style={styles.underline}>
-                    {listOpen ? 'Done' : 'Change'}
-                  </T>
-                </Pressable>
-              </View>
-            ) : (
-              <T size={14} w={600} color={ch.danger} style={styles.none}>
-                No ground is free at this time. Pick another time.
-              </T>
-            )}
-            {listOpen && chosen && (
-              <View style={styles.list} accessibilityRole="radiogroup">
-                {options.map((o, i) => {
-                  const on = o.id === ground?.id;
-                  return (
-                    <Pressable
-                      key={o.id}
-                      disabled={!o.free}
-                      onPress={() => setUserGround(o.id)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: on, disabled: !o.free }}
-                      accessibilityLabel={`${o.name}, ${o.kind}, ${o.area}${o.distanceKm !== undefined ? `, ${o.distanceKm.toFixed(1)} km` : ''}, ${o.free ? `free at ${fmtTime(chosen.time)}` : 'booked'}`}
-                      style={[styles.gRow, i > 0 && styles.divider, !o.free && styles.booked]}
-                    >
-                      <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? ch.navy : ch.muted} />
-                      <View style={styles.flex}>
-                        <T size={15} w={700} color={ch.text} numberOfLines={1}>
-                          {o.name}
-                        </T>
-                        <T size={12.5} w={500} color={ch.muted} numberOfLines={1}>
-                          {o.kind} · {o.area}
-                          {o.distanceKm !== undefined ? ` · ${o.distanceKm.toFixed(1)} km` : ''}
-                        </T>
-                      </View>
-                      <T size={12.5} w={800} color={o.free ? ch.wonFg : ch.muted}>
-                        {o.free ? `Free at ${fmtTime(chosen.time)}` : 'Booked'}
-                      </T>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
+              )}
+            </View>
           </ScrollView>
 
           <Pressable
@@ -331,7 +383,7 @@ export function TeamChallengePopup({
             accessibilityState={{ busy: sending, disabled: !ground }}
             style={[styles.send, (sending || !ground) && styles.sendOff]}
           >
-            <T size={17} w={800} color={ch.navy} numberOfLines={1}>
+            <T size={18} w={800} color={ch.navy} numberOfLines={1}>
               Send challenge to {t.short}
             </T>
             <Ionicons name="paper-plane-outline" size={20} color={ch.navy} />
@@ -378,36 +430,39 @@ export function TeamChallengePopup({
 }
 
 const styles = StyleSheet.create({
+  sheet: { paddingTop: 10, paddingHorizontal: 18, paddingBottom: 28, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  handle: { width: 44, height: 5, backgroundColor: ch.dash, marginBottom: 10 },
+  body: { flexShrink: 1 },
+  bodyIn: { gap: 14, paddingBottom: 4 },
   flex: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { lineHeight: 26 },
   close: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, marginBottom: 10, minHeight: 22 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, minHeight: 22 },
   caps: { letterSpacing: 1.2 },
   note: { flex: 1, textAlign: 'right' },
-  chips: { gap: 8, paddingRight: 8 },
-  slot: { minHeight: 52, borderRadius: 26, paddingHorizontal: 16, paddingVertical: 6, borderWidth: 1, borderColor: ch.border, backgroundColor: ch.white, justifyContent: 'center' },
-  slotOn: { backgroundColor: ch.navy, borderColor: ch.navy },
+  bleed: { marginHorizontal: -18 },
+  chips: { gap: 10, paddingHorizontal: 18, paddingVertical: 4 },
+  slot: { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 8, justifyContent: 'center' },
+  slotNavy: { backgroundColor: ch.navy },
+  slotWhite: { backgroundColor: ch.white, borderWidth: 1.5, borderColor: ch.border, paddingVertical: 6.5, paddingHorizontal: 14.5 },
   slotRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  picker: { marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: ch.border, backgroundColor: ch.page },
+  picker: { marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: ch.page },
   days: { gap: 8, paddingTop: 8, paddingRight: 8 },
   day: { width: 48, height: 60, borderRadius: 14, backgroundColor: ch.white, borderWidth: 1, borderColor: ch.border, alignItems: 'center', justifyContent: 'center', gap: 2 },
   dayOn: { backgroundColor: ch.navy, borderColor: ch.navy },
   timeLabel: { marginTop: 14 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   time: { minHeight: 40, borderRadius: 20, paddingHorizontal: 14, backgroundColor: ch.white, borderWidth: 1, borderColor: ch.border, justifyContent: 'center' },
-  badge: { marginLeft: 'auto', backgroundColor: ch.wonBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  badge: { marginLeft: 'auto', backgroundColor: ch.wonBg, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
   groundRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   pin: { width: 52, height: 52, borderRadius: 26, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
-  change: { minHeight: 44, minWidth: 56, alignItems: 'flex-end', justifyContent: 'center' },
-  underline: { textDecorationLine: 'underline' },
   none: { paddingVertical: 8 },
   list: { marginTop: 10, borderRadius: 16, borderWidth: 1, borderColor: ch.border, backgroundColor: ch.white, overflow: 'hidden' },
   gRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: 12, paddingVertical: 8 },
   divider: { borderTopWidth: 1, borderTopColor: ch.border },
-  booked: { opacity: 0.5 },
   send: {
-    marginTop: 16,
+    marginTop: 14,
     height: 56,
     borderRadius: 28,
     backgroundColor: ch.lime,

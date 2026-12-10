@@ -54,15 +54,15 @@ describe('team challenges', () => {
   it('suggests BEST = soonest slot both teams usually play, then alternatives', () => {
     const fri = new Date(2026, 11, 11); // Friday 11 Dec 2026
     expect(suggestTeamSlots(usualFor('team-strikers'), usualFor('xt-edp-eagles'), fri)).toEqual([
-      { date: '2026-12-13', time: '07:00', best: true },
-      { date: '2026-12-20', time: '07:00', best: false },
-      { date: '2026-12-12', time: '16:00', best: false },
+      { date: '2026-12-12', time: '07:00', best: true },
+      { date: '2026-12-11', time: '19:00', best: false },
     ]);
-    // nothing in common: no BEST, the opponent's usual slots first
+    // later today is still offered; earlier today is not
+    expect(suggestTeamSlots(usualFor('team-strikers'), usualFor('xt-edp-eagles'), new Date(2026, 11, 11, 20))[1]!.date).toBe('2026-12-18');
+    // nothing in common: no BEST, the opponent's usual slot first, then ours
     const none = suggestTeamSlots([{ dow: 6, time: '07:00' }], [{ dow: 4, time: '19:00' }], fri);
     expect(none.map((x) => [x.date, x.time, x.best])).toEqual([
       ['2026-12-17', '19:00', false],
-      ['2026-12-24', '19:00', false],
       ['2026-12-12', '07:00', false],
     ]);
   });
