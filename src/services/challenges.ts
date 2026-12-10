@@ -643,7 +643,6 @@ export const FITNESS_GOALS: FitnessGoal[] = [
 const SAMPLE = __DEV__;
 let NEEDS: NeedsYouItem[] = [
   { id: 'n-eagles', kind: 'incoming', text: 'Edappally Eagles challenged you', action: 'Accept', opponentId: 'xt-edp-eagles' },
-  { id: 'n-rahul', kind: 'confirm-result', text: 'Confirm loss to Rahul M. 1–2', action: 'Confirm', opponentId: 'p-rahul' },
 ];
 const OPPONENTS: RecentOpponent[] = [
   {
