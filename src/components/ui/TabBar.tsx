@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -12,29 +13,31 @@ import { useSession } from '@/state/session';
 import { colors } from '@/theme';
 import { Text } from './Text';
 
-type IconKind = 'home' | 'trophy' | 'play' | 'users' | 'badge';
+type IconKind = 'home' | 'trophy' | 'swords' | 'play' | 'users' | 'badge';
 
-/** Four tabs in the main pill; Passport is the round button on the right. */
+/** Five tabs in the main pill (Home → Tournament → Challenge → Highlights → Players); Profile is the round button on the right. */
 export const TABS: Record<string, { label: TKey; icon: IconKind }> = {
   index: { label: 'tabs.home', icon: 'home' },
-  tournaments: { label: 'tabs.tournaments', icon: 'trophy' },
+  tournaments: { label: 'tabs.tournament', icon: 'trophy' },
+  challenges: { label: 'tabs.challenge', icon: 'swords' },
   highlights: { label: 'tabs.highlights', icon: 'play' },
-  teams: { label: 'tabs.teams', icon: 'users' },
+  teams: { label: 'tabs.players', icon: 'users' },
 };
 const PASSPORT = 'passport';
 
 /** Height of the pill and the Passport circle. */
 export const DOCK_HEIGHT = 64;
-const GAP = 10; // pill ↔ circle
-const PILL_PAD = 7;
+// Five tabs + the Profile circle: spacing and icons scaled down slightly from the 4-tab dock.
+const GAP = 8; // pill ↔ circle
+const PILL_PAD = 5;
 const CAPSULE_H = 48;
-const CAP_PAD = 14;
-const CAP_PAD_MIN = 12;
-const ICON = 27;
-const ICON_ACTIVE = 24;
-const LABEL_GAP = 6;
-const MIN_TAB = 48; // minimum touch target per tab
-const MAX_TAB = 58;
+const CAP_PAD = 12;
+const CAP_PAD_MIN = 9;
+const ICON = 25;
+const ICON_ACTIVE = 22;
+const LABEL_GAP = 5;
+const MIN_TAB = 44; // minimum touch target per tab (44 wide × 62 tall)
+const MAX_TAB = 54;
 const DURATION = 220;
 const EASE = Easing.out(Easing.cubic);
 
@@ -51,6 +54,8 @@ export function useTabBarSpace(): number {
 
 /** Outline icons, 1.75 stroke on a 24 grid. */
 function DockIcon({ kind, size, color }: { kind: IconKind; size: number; color: string }) {
+  // Challenge: the app's crossed-swords glyph (same as the Home Challenge card).
+  if (kind === 'swords') return <MaterialCommunityIcons name="sword-cross" size={size - 1} color={color} />;
   const p = { stroke: color, strokeWidth: 1.75, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -137,9 +142,9 @@ function usePressScale() {
 }
 
 /**
- * "Split dock": a glass pill with Home / Tournaments / Highlights / Teams
+ * "Split dock": a glass pill with Home / Tournament / Challenge / Highlights / Players
  * (inactive = ink icon only; active = expanding Maidaan Blue capsule with a
- * lime icon + white label) and a separate glass circle for Passport (initials,
+ * lime icon + white label) and a separate glass circle for Profile / Passport (initials,
  * photo or a badge icon for guests). Hides with the keyboard.
  */
 export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
