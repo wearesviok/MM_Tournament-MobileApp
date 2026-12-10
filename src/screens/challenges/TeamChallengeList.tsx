@@ -10,9 +10,11 @@ import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 
-export const ROW_H = 64;
-/** The boxed list fits exactly 3 rows; the rest scroll inside it. */
-export const LIST_H = ROW_H * 3;
+/** One challenge card (40 px crest + 2 × 12 px padding + borders, rounded up). */
+export const ROW_H = 68;
+const CARD_GAP = 8;
+/** The boxed list grows with its cards up to 3 tall (≈ 222 px); more scroll inside it. */
+export const LIST_H = ROW_H * 3 + CARD_GAP * 2;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const parse = (iso: string) => {
@@ -205,7 +207,6 @@ export function useTeamChallengeList(sport: string, limit?: number) {
 
 function Row({
   r,
-  first,
   highlight,
   removable,
   justNow,
@@ -213,7 +214,6 @@ function Row({
   narrow,
 }: {
   r: TeamChallengeRow;
-  first: boolean;
   highlight: boolean;
   removable: boolean;
   justNow: boolean;
@@ -223,23 +223,25 @@ function Row({
   const when = justNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : '';
   const detail = r.status === 'withdrawn' ? (r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`) : details(r);
   return (
-    <View style={[styles.row, !first && styles.divider, highlight && styles.highlight]}>
+    <View style={[styles.row, highlight && r.status === 'pending' && styles.highlight]}>
       {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} />}
       <View style={styles.flex}>
         <T size={15} w={700} color={ch.text} numberOfLines={1}>
           vs {r.opponent.name}
         </T>
-        <T size={12.5} w={500} color={ch.muted} numberOfLines={1}>
+        <T size={13} w={500} color={ch.muted} numberOfLines={1}>
           {r.direction === 'received' && r.status !== 'withdrawn' ? 'Received · ' : ''}
           {detail}
         </T>
       </View>
-      <StatusPill s={r.status} />
-      {removable && (
-        <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge to ${r.opponent.name}`} hitSlop={6} style={styles.x}>
-          <XMark color={ch.danger} />
-        </Pressable>
-      )}
+      <View style={styles.side}>
+        <StatusPill s={r.status} />
+        {removable && (
+          <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge to ${r.opponent.name}`} hitSlop={6} style={styles.x}>
+            <XMark color={ch.danger} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -270,9 +272,11 @@ export function TeamChallengeList({
   const narrow = useWindowDimensions().width < 360;
   const sy = useSharedValue(0);
   const ref = useAnimatedRef<Animated.ScrollView>();
-  const [contentH, setContentH] = useState(LIST_H);
-  const track = LIST_H - 16;
-  const thumb = Math.max(28, track * Math.min(1, LIST_H / contentH));
+  const [contentH, setContentH] = useState(0);
+  const scrolls = contentH > LIST_H + 1;
+  const viewH = Math.min(contentH || LIST_H, LIST_H);
+  const track = viewH - 8;
+  const thumb = Math.max(28, track * Math.min(1, LIST_H / Math.max(1, contentH)));
   const max = Math.max(1, contentH - LIST_H);
   const onScroll = useAnimatedScrollHandler((e) => {
     sy.value = e.contentOffset.y;
@@ -282,24 +286,27 @@ export function TeamChallengeList({
     if (scrollTopKey) ref.current?.scrollTo({ y: 0, animated: true });
   }, [scrollTopKey, ref]);
 
-  const body = rows.map((r, i) => (
-    <Row key={r.id} r={r} first={i === 0} highlight={r.id === highlightId} removable={canRemove(r, team)} justNow={justNow.has(r.id)} onRemove={onRemove} narrow={narrow} />
+  const body = rows.map((r) => (
+    <Row key={r.id} r={r} highlight={r.id === highlightId} removable={canRemove(r, team)} justNow={justNow.has(r.id)} onRemove={onRemove} narrow={narrow} />
   ));
-  if (!boxed) return <View style={styles.card}>{body}</View>;
+  if (!boxed) return <View style={styles.cards}>{body}</View>;
+  // Height fits the cards (1 card = 1 card tall), capped at 3; the rest scroll with a thin grey bar.
   return (
-    <View style={[styles.card, { height: LIST_H }]}>
+    <View style={{ maxHeight: LIST_H }}>
       <Animated.ScrollView
         ref={ref}
         onScroll={onScroll}
         scrollEventThrottle={16}
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
+        style={{ maxHeight: LIST_H }}
+        contentContainerStyle={[styles.cards, scrolls && styles.barRoom]}
         onContentSizeChange={(_, h) => setContentH(h)}
       >
         {body}
       </Animated.ScrollView>
-      {contentH > LIST_H + 1 && (
-        <View style={styles.track} pointerEvents="none">
+      {scrolls && (
+        <View style={[styles.track, { height: track }]} pointerEvents="none">
           <Animated.View style={[styles.thumb, { height: thumb }, thumbStyle]} />
         </View>
       )}
@@ -309,9 +316,20 @@ export function TeamChallengeList({
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  card: { backgroundColor: ch.card, borderRadius: 16, borderWidth: 1, borderColor: ch.border, overflow: 'hidden' },
-  row: { minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 18, paddingVertical: 6 },
-  divider: { borderTopWidth: 1, borderTopColor: ch.border },
+  cards: { gap: CARD_GAP },
+  barRoom: { paddingRight: 12 },
+  row: {
+    minHeight: ROW_H,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    backgroundColor: ch.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: ch.border,
+  },
+  side: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   highlight: { backgroundColor: ch.newRow },
   crest: { alignItems: 'center', justifyContent: 'center' },
   x: { width: 32, height: 32, borderRadius: 16, backgroundColor: ch.redTint, alignItems: 'center', justifyContent: 'center' },
@@ -325,6 +343,6 @@ const styles = StyleSheet.create({
   busy: { opacity: 0.6 },
   pill: { borderRadius: 14, paddingHorizontal: 10, minHeight: 26, justifyContent: 'center' },
   key: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
-  track: { position: 'absolute', right: 4, top: 8, bottom: 8, width: 6, borderRadius: 3 },
+  track: { position: 'absolute', right: 0, top: 4, width: 6, borderRadius: 3 },
   thumb: { width: 6, borderRadius: 3, backgroundColor: ch.scrollbar },
 });

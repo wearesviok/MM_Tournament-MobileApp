@@ -14,7 +14,7 @@ import { useSession } from '@/state/session';
 import { ch, fontFamily } from '@/theme';
 import { Chip, Heavy, Label } from './ChallengeSheet';
 import { sportName } from './parts';
-import { LIST_H, StatusKey, TeamChallengeList, TeamCrest, useTeamChallengeList } from './TeamChallengeList';
+import { ROW_H as CARD_H, StatusKey, TeamChallengeList, TeamCrest, useTeamChallengeList } from './TeamChallengeList';
 import { TeamChallengePopup } from './TeamChallengePopup';
 
 const PAD = 18;
@@ -63,7 +63,9 @@ export function TeamChallengesScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/challenges'));
 
   // ── data ──
-  const [sport, setSport] = useState(defaultSport);
+  // Follows the interest sport (the profile may load after the first render) until the player picks one.
+  const [picked, setSport] = useState<string | null>(null);
+  const sport = picked ?? defaultSport;
   const [filters, setFilters] = useState<RankFilters>(DEFAULT_FILTERS);
   const [panel, setPanel] = useState<Panel>(null);
   const [sportTeam, setSportTeam] = useState<MyTeamInfo | undefined>();
@@ -155,23 +157,21 @@ export function TeamChallengesScreen() {
             )}
           </View>
           {mine === null ? (
-            <View style={[styles.card, { height: LIST_H, padding: 14, gap: 14 }]}>
+            <View style={styles.skeletons}>
               {[0, 1, 2].map((i) => (
-                <Skeleton key={i} width={width - PAD * 2 - 28} height={40} r={8} />
+                <Skeleton key={i} width={width - PAD * 2} height={CARD_H} r={16} />
               ))}
             </View>
           ) : mine.rows.length === 0 ? (
-            <View style={[styles.card, styles.empty]}>
-              <T size={14} w={600} color={ch.muted} align="center">
-                {homeTeam ? 'No team challenges yet. Challenge a team below.' : 'Join or create a team to play team challenges.'}
-              </T>
-            </View>
+            <T size={14} w={600} color={ch.muted}>
+              {homeTeam ? 'No team challenges yet. Challenge a team below.' : 'Join or create a team to play team challenges.'}
+            </T>
           ) : (
             <>
               <StatusKey canRemove={homeTeam?.role === 'captain' || homeTeam?.role === 'admin'} />
               <TeamChallengeList rows={mine.rows} boxed highlightId={newId} scrollTopKey={newId} team={homeTeam} justNow={justNow} onRemove={askRemove} />
               <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
-                Showing {mine.rows.length} latest · scroll for more · also in your profile
+                Showing {mine.rows.length} latest{mine.rows.length > 3 ? ' · scroll for more' : ''} · also in your profile
               </T>
             </>
           )}
@@ -321,6 +321,7 @@ const styles = StyleSheet.create({
   empty: { padding: 20 },
   divider: { borderTopWidth: 1, borderTopColor: ch.border },
   note: { marginTop: 10 },
+  skeletons: { gap: 8 },
   underline: { textDecorationLine: 'underline' },
   filterBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
   bleed: { marginHorizontal: -PAD },
