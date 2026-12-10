@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { T } from '@/screens/onboarding/kit';
@@ -84,6 +84,7 @@ export function TeamChallengePopup({
   const [listOpen, setListOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<TeamChallengeRow | null>(null);
+  const whenRef = useRef<ScrollViewInstance>(null);
 
   // Fresh form each time the popup opens for a team (it keeps the last team while sliding away).
   if (target !== seen) {
@@ -118,7 +119,11 @@ export function TeamChallengePopup({
   const setCustomPart = (part: { date?: string; time?: string }) => {
     const next = { ...custom, ...part };
     setCustom(next);
-    if (next.date && next.time) setPick({ k: 'custom' });
+    if (next.date && next.time) {
+      setPick({ k: 'custom' });
+      // The custom chip is last: bring "YOUR PICK" fully into view.
+      setTimeout(() => whenRef.current?.scrollToEnd({ animated: true }), 50);
+    }
   };
 
   const send = async () => {
@@ -139,9 +144,9 @@ export function TeamChallengePopup({
         <>
           <ScrollView style={{ maxHeight: height * 0.7 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.head}>
-              <TeamCrest id={t.id} name={t.name} initials={t.initials} size={48} />
+              <TeamCrest id={t.id} name={t.name} initials={t.initials} size={56} />
               <View style={styles.flex}>
-                <T size={20} w={800} color={ch.text} numberOfLines={2} accessibilityRole="header" style={styles.name}>
+                <T size={22} w={800} color={ch.text} numberOfLines={2} accessibilityRole="header" style={styles.name}>
                   {t.name}
                 </T>
                 <T size={12.5} w={600} color={ch.muted} numberOfLines={2}>
@@ -162,7 +167,7 @@ export function TeamChallengePopup({
                 </T>
               }
             />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="radiogroup">
+            <ScrollView ref={whenRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="radiogroup">
               {slots.map((s, i) => (
                 <SlotChip
                   key={`${s.date}${s.time}`}
@@ -375,7 +380,7 @@ export function TeamChallengePopup({
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { lineHeight: 24 },
+  name: { lineHeight: 26 },
   close: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, marginBottom: 10, minHeight: 22 },
   caps: { letterSpacing: 1.2 },

@@ -269,9 +269,15 @@ export async function topTeams(sport: string, f: RankFilters, centre?: LatLng): 
   return rankTeams(RANKING[sport] ?? [], sport, f, centre, MY_TEAMS[sport]?.id).map((r) => ({ ...r, oftenWithdraws: teamOftenWithdraws(r.id) }));
 }
 
-export const groundById = (id: string) => GROUNDS.find((g) => g.id === id) ?? GROUNDS[0]!;
+/** Team challenge venue names (sample, owner spec) where they differ from the shared venue list. */
+const TEAM_GROUND_NAMES: Record<string, string> = { kaloor: 'Kaloor Stadium Nets', infopark: 'Infopark Turf', edappally: 'Edappally Box Arena' };
+export const groundById = (id: string) => {
+  const g = GROUNDS.find((x) => x.id === id) ?? GROUNDS[0]!;
+  return { ...g, name: TEAM_GROUND_NAMES[g.id] ?? g.name };
+};
 
-/** Sends a team challenge: saved straight away as Pending (also listed under Profile → My challenges). */
+/** Sends a team challenge: saved straight away as Pending (also listed under Profile → My challenges).
+ *  TODO(api): the server notifies the opponent's captain (Accept / Decline). */
 export async function sendTeamChallenge(input: { opponent: RankedTeamRow; sport: string; date: string; time: string; groundId: string }): Promise<TeamChallengeRow> {
   await wait(250);
   const row: TeamChallengeRow = {
@@ -399,12 +405,12 @@ export type GroundOption = { id: string; name: string; kind: 'Ground' | 'Turf' |
 const GROUND_META: Record<string, { kind: GroundOption['kind']; rating: number; sports: string[] }> = {
   maidaan: { kind: 'Turf', rating: 4.7, sports: ['cricket', 'football'] },
   infopark: { kind: 'Turf', rating: 4.5, sports: ['cricket', 'football', 'cycling'] },
+  edappally: { kind: 'Turf', rating: 4.5, sports: ['cricket', 'football', 'pickleball'] },
   vyttila: { kind: 'Ground', rating: 4.4, sports: ['cricket', 'football', 'cycling'] },
   kaloor: { kind: 'Ground', rating: 4.2, sports: ['cricket', 'football', 'volleyball', 'cycling'] },
   palari: { kind: 'Ground', rating: 4.0, sports: ['cricket', 'football', 'volleyball', 'badminton', 'pickleball'] },
   kabaddi: { kind: 'Court', rating: 3.9, sports: ['volleyball'] },
   shuttle: { kind: 'Court', rating: 4.6, sports: ['badminton', 'pickleball'] },
-  edappally: { kind: 'Court', rating: 4.5, sports: ['badminton', 'pickleball'] },
 };
 /** Sample bookings: a stable pseudo-random ~1 in 3 slots is taken. TODO(api): GET /grounds/availability?date&time&sport. */
 function isBooked(groundId: string, date: string, time: string) {
@@ -419,7 +425,7 @@ export function groundsAt(sport: string, date: string, time: string, centre?: La
       const m = GROUND_META[g.id]!;
       return {
         id: g.id,
-        name: g.name,
+        name: TEAM_GROUND_NAMES[g.id] ?? g.name,
         kind: sport === 'cycling' ? ('Start point' as const) : m.kind,
         area: g.area,
         rating: m.rating,
