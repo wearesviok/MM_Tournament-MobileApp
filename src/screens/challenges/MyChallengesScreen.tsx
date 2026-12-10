@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
 import { listChallenges, myActive, myHistory, opponentStates, type Challenge, type OpponentState } from '@/services/challenges';
+import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
@@ -27,7 +28,7 @@ export function MyChallengesScreen() {
   const toast = useToast();
   const { version } = useJoin();
   const [sub, setSub] = useState<Sub>(params.sub === 'history' || params.sub === 'active' ? params.sub : 'team');
-  const team = useTeamChallengeList(user?.skills?.[0]?.sport ?? 'cricket');
+  const team = useTeamChallengeList(interestSport(user?.skills?.map((k) => k.sport) ?? []) ?? TEAM_CHALLENGE_SPORT_IDS[0]!);
   const [data, setData] = useState<{ active: Challenge[]; history: Challenge[]; all: Challenge[]; opp: Record<string, OpponentState> } | null | 'error'>(null);
   const [n, setN] = useState(0);
 
@@ -99,7 +100,7 @@ export function MyChallengesScreen() {
             />
           ) : (
             <View style={styles.teamWrap}>
-              <StatusKey />
+              <StatusKey canRemove={team.team?.role === 'captain' || team.team?.role === 'admin'} />
               <TeamChallengeList rows={team.data.rows} team={team.team} justNow={team.justNow} onRemove={team.askRemove} />
             </View>
           )

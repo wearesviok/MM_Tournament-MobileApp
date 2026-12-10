@@ -1,16 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { T } from '@/screens/onboarding/kit';
 import { canRemove, groundById, myTeamChallenges, myTeamFor, removeTeamChallenge, type MyTeamInfo, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
 import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
-import { Heavy, OppBadge } from './ChallengeSheet';
+import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 
-export const ROW_H = 76;
+export const ROW_H = 64;
 /** The boxed list fits exactly 3 rows; the rest scroll inside it. */
 export const LIST_H = ROW_H * 3;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -35,24 +35,44 @@ export const STATUS: Record<TeamStatus, { label: string; bg: string; fg: string 
   withdrawn: { label: 'Withdrawn', bg: ch.drawBg, fg: ch.drawFg },
 };
 
-export function StatusPill({ s }: { s: TeamStatus }) {
+export function StatusPill({ s, label }: { s: TeamStatus; label?: string }) {
   const st = STATUS[s];
   return (
     <View style={[styles.pill, { backgroundColor: st.bg }]}>
       <T size={12} w={800} color={st.fg} maxFontSizeMultiplier={1.2}>
-        {st.label}
+        {label ?? st.label}
       </T>
     </View>
   );
 }
 
-/** The three statuses, shown as a key above the list. */
-export function StatusKey() {
+/** The three statuses, shown as a key above the list ("Pending · tap ✕ to remove" for a captain / admin). */
+export function StatusKey({ canRemove: removable }: { canRemove?: boolean }) {
   return (
-    <View style={styles.key} accessibilityLabel="Status key: Pending, waiting for the opponent; Accepted; Withdrawn, by you or the other team">
+    <View
+      style={styles.key}
+      accessibilityLabel={`Status key: Pending, waiting for the opponent${removable ? ', tap the cross to remove' : ''}; Accepted; Withdrawn, by you or the other team`}
+    >
       {(Object.keys(STATUS) as TeamStatus[]).map((s) => (
-        <StatusPill key={s} s={s} />
+        <StatusPill key={s} s={s} label={s === 'pending' && removable ? 'Pending · tap ✕ to remove' : undefined} />
       ))}
+    </View>
+  );
+}
+
+/** Team crest: the team's colour with white initials (navy + lime when it has none). */
+export function TeamCrest({ id, name, initials, size = 40 }: { id: string; name: string; initials: string; size?: number }) {
+  const bg = ch.crest[id];
+  return (
+    <View
+      style={[styles.crest, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg ?? ch.navy }]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`${name} (team)`}
+    >
+      <T size={size * (initials.length > 2 ? 0.28 : 0.32)} w={800} color={bg ? ch.white : ch.lime} maxFontSizeMultiplier={1}>
+        {initials}
+      </T>
     </View>
   );
 }
@@ -190,6 +210,7 @@ function Row({
   removable,
   justNow,
   onRemove,
+  narrow,
 }: {
   r: TeamChallengeRow;
   first: boolean;
@@ -197,17 +218,18 @@ function Row({
   removable: boolean;
   justNow: boolean;
   onRemove: (r: TeamChallengeRow) => void;
+  narrow: boolean;
 }) {
   const when = justNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : '';
   const detail = r.status === 'withdrawn' ? (r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`) : details(r);
   return (
     <View style={[styles.row, !first && styles.divider, highlight && styles.highlight]}>
-      <OppBadge o={{ name: r.opponent.name, initials: r.opponent.initials, kind: 'team' }} size={40} />
+      {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} />}
       <View style={styles.flex}>
         <T size={15} w={700} color={ch.text} numberOfLines={1}>
           vs {r.opponent.name}
         </T>
-        <T size={12.5} w={500} color={ch.muted} numberOfLines={2}>
+        <T size={12.5} w={500} color={ch.muted} numberOfLines={1}>
           {r.direction === 'received' && r.status !== 'withdrawn' ? 'Received · ' : ''}
           {detail}
         </T>
@@ -244,6 +266,8 @@ export function TeamChallengeList({
   /** Change it to scroll the boxed list back to the top (e.g. after sending). */
   scrollTopKey?: string;
 }) {
+  // Small phones (~320 pt): drop the crest so the opponent's name stays readable.
+  const narrow = useWindowDimensions().width < 360;
   const sy = useSharedValue(0);
   const ref = useAnimatedRef<Animated.ScrollView>();
   const [contentH, setContentH] = useState(LIST_H);
@@ -259,7 +283,7 @@ export function TeamChallengeList({
   }, [scrollTopKey, ref]);
 
   const body = rows.map((r, i) => (
-    <Row key={r.id} r={r} first={i === 0} highlight={r.id === highlightId} removable={canRemove(r, team)} justNow={justNow.has(r.id)} onRemove={onRemove} />
+    <Row key={r.id} r={r} first={i === 0} highlight={r.id === highlightId} removable={canRemove(r, team)} justNow={justNow.has(r.id)} onRemove={onRemove} narrow={narrow} />
   ));
   if (!boxed) return <View style={styles.card}>{body}</View>;
   return (
@@ -286,9 +310,10 @@ export function TeamChallengeList({
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   card: { backgroundColor: ch.card, borderRadius: 16, borderWidth: 1, borderColor: ch.border, overflow: 'hidden' },
-  row: { minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 18, paddingVertical: 8 },
+  row: { minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 18, paddingVertical: 6 },
   divider: { borderTopWidth: 1, borderTopColor: ch.border },
   highlight: { backgroundColor: ch.newRow },
+  crest: { alignItems: 'center', justifyContent: 'center' },
   x: { width: 32, height: 32, borderRadius: 16, backgroundColor: ch.redTint, alignItems: 'center', justifyContent: 'center' },
   dlgRoot: { flex: 1, backgroundColor: ch.overlay, alignItems: 'center', justifyContent: 'center', padding: 24 },
   dlgCard: { width: '100%', maxWidth: 360, backgroundColor: ch.white, borderRadius: 24, padding: 22, alignItems: 'center' },

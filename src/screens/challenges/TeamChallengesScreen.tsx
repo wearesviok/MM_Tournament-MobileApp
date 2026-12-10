@@ -8,12 +8,13 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { T } from '@/screens/onboarding/kit';
 import { DEFAULT_FILTERS, myTeamFor, RANKED_SPORTS, topTeams, type MyTeamInfo, type RankedTeamRow, type RankFilters, type TeamChallengeRow } from '@/services/teamChallenges';
+import { interestSport, sportFilterOrder, TEAM_CHALLENGE_SPORT_IDS, teamUnit } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch, fontFamily } from '@/theme';
-import { Chip, Heavy, Label, OppBadge } from './ChallengeSheet';
+import { Chip, Heavy, Label } from './ChallengeSheet';
 import { sportName } from './parts';
-import { LIST_H, StatusKey, TeamChallengeList, useTeamChallengeList } from './TeamChallengeList';
+import { LIST_H, StatusKey, TeamChallengeList, TeamCrest, useTeamChallengeList } from './TeamChallengeList';
 import { TeamChallengePopup } from './TeamChallengePopup';
 
 const PAD = 18;
@@ -54,7 +55,9 @@ export function TeamChallengesScreen() {
   const insets = useSafeAreaInsets();
   const { centre } = useJoin();
   const { user } = useSession();
-  const defaultSport = user?.skills?.[0]?.sport ?? 'cricket';
+  // Phase-one sports only: the player's interest sport first (selected), else Cricket.
+  const interest = interestSport(user?.skills?.map((k) => k.sport) ?? []);
+  const defaultSport: string = interest ?? TEAM_CHALLENGE_SPORT_IDS[0]!;
   // Small phones (~320 pt): ranked rows drop the crest so team names stay readable.
   const narrow = width < 360;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/challenges'));
@@ -84,7 +87,7 @@ export function TeamChallengesScreen() {
     };
   }, [sport, filters, centre]);
 
-  const sportsRow = useMemo(() => [defaultSport, ...RANKED_SPORTS.filter((s) => s !== defaultSport)], [defaultSport]);
+  const sportsRow = useMemo(() => sportFilterOrder(interest).filter((s) => RANKED_SPORTS.includes(s)), [interest]);
 
   const onSent = (row: TeamChallengeRow) => {
     prepend(row); // saved straight away: top of My challenges as Pending
@@ -165,14 +168,10 @@ export function TeamChallengesScreen() {
             </View>
           ) : (
             <>
-              <StatusKey />
+              <StatusKey canRemove={homeTeam?.role === 'captain' || homeTeam?.role === 'admin'} />
               <TeamChallengeList rows={mine.rows} boxed highlightId={newId} scrollTopKey={newId} team={homeTeam} justNow={justNow} onRemove={askRemove} />
               <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
-                Showing {mine.rows.length} latest · scroll for more ·{' '}
-                <T size={12} w={800} color={ch.text} onPress={seeAll} accessibilityRole="link" style={styles.underline}>
-                  See all
-                </T>{' '}
-                for every challenge
+                Showing {mine.rows.length} latest · scroll for more · also in your profile
               </T>
             </>
           )}
@@ -199,13 +198,22 @@ export function TeamChallengesScreen() {
             {sportsRow.map((s) => {
               const on = s === sport;
               return (
-                <Pressable key={s} onPress={() => setSport(s)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.sportChip, on && styles.sportChipOn]}>
-                  <T size={14} w={800} color={on ? ch.white : ch.text}>
+                <Pressable
+                  key={s}
+                  onPress={() => {
+                    setTarget(null);
+                    setSport(s);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  style={[styles.sportChip, on && styles.sportChipOn]}
+                >
+                  <T size={14} w={700} color={on ? ch.white : ch.text}>
                     {sportName(s)}
                   </T>
-                  {s === defaultSport && (
+                  {s === interest && (
                     <View style={styles.yours}>
-                      <T size={9.5} w={800} color={ch.navy} em={0.08} maxFontSizeMultiplier={1}>
+                      <T size={10} w={700} color={ch.navy} em={0.08} maxFontSizeMultiplier={1}>
                         YOURS
                       </T>
                     </View>
@@ -237,7 +245,7 @@ export function TeamChallengesScreen() {
           </T>
           {ranked !== null && !sportTeam && (
             <T size={13} w={600} color={ch.muted} style={styles.rankNote}>
-              You don&apos;t have a {sportName(sport)} team yet. Join or create one to challenge these teams.
+              You don&apos;t have a {sportName(sport)} {teamUnit(sport)} yet. Join or create one to send challenges.
             </T>
           )}
 
@@ -260,7 +268,7 @@ export function TeamChallengesScreen() {
                   <T size={18} w={800} color={r.rank <= 3 ? ch.text : ch.muted} style={styles.rank} accessibilityLabel={`Rank ${r.rank}`}>
                     {r.rank}
                   </T>
-                  {!narrow && <OppBadge o={{ name: r.name, initials: r.initials, kind: 'team' }} size={40} />}
+                  {!narrow && <TeamCrest id={r.id} name={r.name} initials={r.initials} />}
                   <View style={styles.flex}>
                     <T size={15} w={700} color={ch.text} numberOfLines={2}>
                       {r.name}
@@ -318,14 +326,14 @@ const styles = StyleSheet.create({
   bleed: { marginHorizontal: -PAD },
   sportRow: { paddingHorizontal: PAD, gap: 8, paddingBottom: 10 },
   sportChip: {
-    minHeight: 40,
+    height: 40,
     borderRadius: 20,
     paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: ch.card,
-    borderWidth: 1,
+    backgroundColor: ch.white,
+    borderWidth: 1.5,
     borderColor: ch.border,
   },
   sportChipOn: { backgroundColor: ch.navy, borderColor: ch.navy },

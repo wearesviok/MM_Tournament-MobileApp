@@ -13,7 +13,10 @@ import {
   withdrawNotice,
   WITHDRAW_LIMIT,
   type TeamChallengeRow,
+  RANKED_SPORTS,
+  topTeams,
 } from '@/services/teamChallenges';
+import { interestSport, sportFilterOrder } from '@/config/challengeSports';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
 const row = (id: string, status: TeamChallengeRow['status'], date: string, createdAt: number): TeamChallengeRow => ({
@@ -118,5 +121,19 @@ describe('team challenges', () => {
     expect(rankTeams(teams, 'cricket', { ...DEFAULT_FILTERS, season: 'all', withinKm: null }, KAKKANAD, 'mine')[0]!.id).toBe('far');
     expect(rankTeams(teams, 'cricket', DEFAULT_FILTERS, KAKKANAD, 'mine').map((x) => x.id)).toEqual(['near', 'mine']);
     expect(rankTeams(teams, 'cricket', { ...DEFAULT_FILTERS, withinKm: null, level: 'advanced' }, KAKKANAD, 'mine').map((x) => x.id)).toEqual(['far', 'near', 'mine']);
+  });
+
+  it('phase one: six sports only, interest sport first, 5 sample teams each', async () => {
+    expect(RANKED_SPORTS).toEqual(['cricket', 'football', 'volleyball', 'badminton', 'pickleball', 'cycling']);
+    expect(sportFilterOrder('badminton')).toEqual(['badminton', 'cricket', 'football', 'volleyball', 'pickleball', 'cycling']);
+    expect(sportFilterOrder('kabaddi')[0]).toBe('cricket');
+    expect(interestSport(['kabaddi', 'cycling'])).toBe('cycling');
+    for (const s of RANKED_SPORTS) {
+      const r = await topTeams(s, { ...DEFAULT_FILTERS, withinKm: null });
+      expect(r).toHaveLength(5);
+      expect(r.map((x) => x.points)).toEqual([...r.map((x) => x.points)].sort((a, b) => b - a));
+      expect(groundsAt(s, '2026-12-13', '07:00').length).toBeGreaterThan(0);
+    }
+    expect(groundsAt('cycling', '2026-12-13', '07:00')[0]!.kind).toBe('Start point');
   });
 });

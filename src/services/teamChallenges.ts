@@ -1,4 +1,5 @@
 import type { SkillLevel } from '@/components/ui/SkillLevel';
+import { TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { GROUNDS } from './challenges';
 import { haversineKm, type LatLng } from './tournaments';
 
@@ -64,17 +65,17 @@ const SAMPLE = __DEV__;
 
 /** The player's team per sport (sample). */
 const MY_TEAMS: Record<string, MyTeamInfo> = {
-  cricket: { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket', role: 'captain' },
+  cricket: { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KKS', sport: 'cricket', role: 'captain' },
   football: { id: 'team-vyttila-fc', name: 'Vyttila FC', short: 'Vyttila FC', initials: 'VF', sport: 'football', role: 'member' },
 };
 
 const opp = (id: string, name: string, short: string, initials: string) => ({ id, name, short, initials });
-const EAGLES = opp('xt-edp-eagles', 'Edappally Eagles', 'Eagles', 'EE');
-const TECHIES = opp('xt-infopark-xi', 'InfoPark Techies XI', 'Techies XI', 'IT');
-const KNIGHTS = opp('xt-kochi-knights', 'Kochi Knights', 'Knights', 'KK');
-const WARRIORS = opp('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WC');
-const TUSKERS = opp('xt-trp-tuskers', 'Thrippunithura Tuskers', 'Tuskers', 'TT');
-const PANTHERS = opp('xt-aluva-panthers', 'Aluva Panthers', 'Panthers', 'AP');
+const EAGLES = opp('xt-edp-eagles', 'Edappally Eagles', 'Eagles', 'EDE');
+const TECHIES = opp('xt-infopark-xi', 'InfoPark Techies XI', 'Techies XI', 'TXI');
+const KNIGHTS = opp('xt-kochi-knights', 'Kochi Knights', 'Knights', 'KNI');
+const WARRIORS = opp('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WAR');
+const TUSKERS = opp('xt-trp-tuskers', 'Thrippunithura Tuskers', 'Tuskers', 'TUS');
+const PANTHERS = opp('xt-aluva-panthers', 'Aluva Panthers', 'Panthers', 'PAN');
 
 const ago = (days: number) => Date.now() - days * DAY;
 /** Kakkanad Strikers' team challenges (15 in total; the page shows the latest 10). */
@@ -173,14 +174,11 @@ const t = (
 /** Ranking seeds per sport: season points, all-time points, record, home ground. */
 const RANKING: Record<string, Seed[]> = {
   cricket: [
-    t('xt-edp-eagles', 'Edappally Eagles', 'Eagles', 'EE', 'advanced', 1240, 3880, 14, 3, 10.0261, 76.3083),
-    t('xt-infopark-xi', 'InfoPark Techies XI', 'Techies XI', 'IT', 'advanced', 1180, 3120, 13, 4, 10.0105, 76.364),
-    t('xt-kochi-knights', 'Kochi Knights', 'Knights', 'KK', 'intermediate', 1105, 3410, 12, 5, 9.9972, 76.2997),
-    t('team-strikers', 'Kakkanad Strikers', 'Strikers', 'KS', 'intermediate', 1060, 2790, 11, 6, 10.0159, 76.3419),
-    t('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WC', 'advanced', 990, 3550, 10, 6, 9.9673, 76.3184),
-    t('xt-aluva-panthers', 'Aluva Panthers', 'Panthers', 'AP', 'intermediate', 930, 2210, 9, 7, 10.1076, 76.3516),
-    t('xt-trp-tuskers', 'Thrippunithura Tuskers', 'Tuskers', 'TT', 'beginner', 860, 1980, 8, 8, 9.9439, 76.3482),
-    t('xt-fort-mariners', 'Fort Kochi Mariners', 'Mariners', 'FM', 'beginner', 790, 2650, 6, 9, 9.9658, 76.2421),
+    t('xt-edp-eagles', 'Edappally Eagles', 'Eagles', 'EDE', 'advanced', 1240, 3880, 14, 3, 10.0261, 76.3083),
+    t('xt-infopark-xi', 'InfoPark Techies XI', 'Techies XI', 'TXI', 'advanced', 1180, 3120, 13, 4, 10.0105, 76.364),
+    t('xt-kochi-knights', 'Kochi Knights', 'Knights', 'KNI', 'intermediate', 1105, 3410, 12, 5, 9.9972, 76.2997),
+    t('team-strikers', 'Kakkanad Strikers', 'Strikers', 'KKS', 'intermediate', 1060, 2790, 11, 6, 10.0159, 76.3419),
+    t('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WAR', 'advanced', 990, 3550, 10, 6, 9.9673, 76.3184),
   ],
   football: [
     t('xt-blue-waves', 'Kochi Blue Waves FC', 'Blue Waves', 'BW', 'intermediate', 1210, 2930, 13, 3, 10.02, 76.35),
@@ -192,19 +190,36 @@ const RANKING: Record<string, Seed[]> = {
   volleyball: [
     t('xt-fk-spikers', 'Fort Kochi Beach Spikers', 'Spikers', 'FS', 'advanced', 1130, 3020, 12, 2, 9.9658, 76.2421),
     t('xt-kkd-smash', 'Kakkanad Smash VC', 'Smash VC', 'SV', 'intermediate', 1010, 2210, 10, 5, 10.0159, 76.3419),
+    t('xt-kaloor-volley', 'Kaloor Volley Club', 'Kaloor VC', 'KV', 'advanced', 960, 2640, 9, 5, 9.9972, 76.2997),
     t('xt-vyt-blockers', 'Vyttila Blockers', 'Blockers', 'VB', 'beginner', 880, 1490, 8, 7, 9.9673, 76.3184),
+    t('xt-edp-setters', 'Edappally Setters', 'Setters', 'ES', 'intermediate', 820, 1720, 7, 7, 10.0261, 76.3083),
   ],
-  kabaddi: [
-    t('xt-raiders', 'Thrikkakara Raiders', 'Raiders', 'TR', 'intermediate', 1090, 2760, 11, 4, 10.019, 76.346),
-    t('xt-kaloor-lions', 'Kaloor Lions', 'Lions', 'KL', 'advanced', 1040, 3300, 10, 4, 9.9972, 76.2997),
-    t('xt-aluva-bulls', 'Aluva Bulls', 'Bulls', 'AB', 'beginner', 820, 1600, 7, 8, 10.1076, 76.3516),
+  // Badminton / Pickleball: a "team" is a doubles pair or a club.
+  badminton: [
+    t('xt-smash-bros', 'Smash Brothers', 'Smash Bros', 'SB', 'advanced', 1160, 3240, 15, 3, 10.023, 76.33),
+    t('xt-kdv-doubles', 'Kadavanthra Doubles', 'Kadavanthra', 'KD', 'advanced', 1090, 2980, 13, 4, 9.9667, 76.2995),
+    t('xt-shuttle-club', 'Shuttle Hub Club', 'Shuttle Hub', 'SH', 'intermediate', 1010, 2400, 12, 5, 10.023, 76.33),
+    t('xt-edp-feathers', 'Edappally Feathers', 'Feathers', 'EF', 'intermediate', 940, 2100, 10, 6, 10.0273, 76.3087),
+    t('xt-palari-pair', 'Anu & Riya (Palarivattom)', 'Anu & Riya', 'AR', 'beginner', 860, 1500, 9, 7, 10.001, 76.306),
   ],
-  basketball: [
-    t('xt-hoops', 'Palarivattom Hoops', 'Hoops', 'PH', 'beginner', 940, 1810, 9, 5, 10.001, 76.306),
-    t('xt-kaloor-dunk', 'Kaloor Dunk Squad', 'Dunk Squad', 'DS', 'intermediate', 900, 2050, 8, 6, 9.9972, 76.2997),
+  pickleball: [
+    t('xt-dink-masters', 'Dink Masters', 'Dink Masters', 'DM', 'advanced', 1120, 2310, 14, 3, 10.0273, 76.3087),
+    t('xt-kitchen-club', 'Kochi Kitchen Club', 'Kitchen Club', 'KC', 'intermediate', 1050, 2050, 12, 4, 9.9822, 76.2756),
+    t('xt-paddle-pals', 'Paddle Pals Kakkanad', 'Paddle Pals', 'PP', 'intermediate', 980, 1840, 11, 5, 10.0159, 76.3419),
+    t('xt-third-shot', 'Third Shot Drop', 'Third Shot', 'TS', 'beginner', 900, 1460, 9, 6, 10.023, 76.33),
+    t('xt-net-ninjas', 'Net Ninjas Vyttila', 'Net Ninjas', 'NN', 'beginner', 840, 1210, 8, 7, 9.9673, 76.3184),
+  ],
+  // Cycling: a "team" is a cycling club.
+  cycling: [
+    t('xt-pedal-kochi', 'Pedal Kochi', 'Pedal Kochi', 'PK', 'advanced', 1180, 3560, 16, 3, 9.9822, 76.2756),
+    t('xt-hill-riders', 'Hill Riders Club', 'Hill Riders', 'HR', 'advanced', 1100, 3010, 14, 4, 10.0159, 76.3419),
+    t('xt-cochin-cyclists', 'Cochin Cyclists', 'Cochin Cyclists', 'CC', 'intermediate', 1020, 2770, 12, 5, 9.9658, 76.2421),
+    t('xt-infopark-wheels', 'InfoPark Wheels', 'IP Wheels', 'IW', 'intermediate', 950, 1980, 10, 6, 10.0105, 76.364),
+    t('xt-vembanad-spin', 'Vembanad Spin Club', 'Vembanad Spin', 'VS', 'beginner', 870, 1620, 8, 7, 9.9439, 76.3482),
   ],
 };
-export const RANKED_SPORTS = Object.keys(RANKING);
+/** Phase-one sports only (see config/challengeSports). */
+export const RANKED_SPORTS = TEAM_CHALLENGE_SPORT_IDS.filter((id) => RANKING[id]);
 
 /** Season points by default; "all" ranks on all-time points. Ties: more wins, then name. */
 export function rankTeams(seeds: Seed[], sport: string, f: RankFilters, centre: LatLng | undefined, myTeamId: string | undefined): RankedTeamRow[] {
@@ -312,8 +327,8 @@ export async function removeTeamChallenge(id: string, team: MyTeamInfo): Promise
 // ── Integrity: teams that often withdraw ─────────────────────────────────
 /** More than `count` withdrawn Pending challenges in `days` days → "Often withdraws". Change here. */
 export const WITHDRAW_LIMIT = { count: 5, days: 30 };
-/** teamId → withdrawal times. TODO(api): the server counts these. Sample: Aluva Panthers withdrew 6 times this month. */
-const WITHDRAWALS: Record<string, number[]> = SAMPLE ? { 'xt-aluva-panthers': [1, 3, 6, 9, 14, 21].map(ago) } : {};
+/** teamId → withdrawal times. TODO(api): the server counts these. Sample: Warriors CC withdrew 6 times this month. */
+const WITHDRAWALS: Record<string, number[]> = SAMPLE ? { 'xt-warriors-cc': [1, 3, 6, 9, 14, 21].map(ago) } : {};
 function logWithdrawal(teamId: string, at: number) {
   WITHDRAWALS[teamId] = [...(WITHDRAWALS[teamId] ?? []), at];
 }
@@ -379,14 +394,17 @@ export function suggestTeamSlots(mine: Usual[], theirs: Usual[], now = new Date(
 }
 
 // ── Ground: free grounds / turfs at the chosen time ───────────────────────
-export type GroundOption = { id: string; name: string; kind: 'Ground' | 'Turf'; area: string; distanceKm?: number; rating: number; free: boolean };
-const GROUND_META: Record<string, { kind: 'Ground' | 'Turf'; rating: number; sports: string[] }> = {
+/** Cycling uses a club ride's start point instead of a ground. */
+export type GroundOption = { id: string; name: string; kind: 'Ground' | 'Turf' | 'Court' | 'Start point'; area: string; distanceKm?: number; rating: number; free: boolean };
+const GROUND_META: Record<string, { kind: GroundOption['kind']; rating: number; sports: string[] }> = {
   maidaan: { kind: 'Turf', rating: 4.7, sports: ['cricket', 'football'] },
-  infopark: { kind: 'Turf', rating: 4.5, sports: ['cricket', 'football'] },
-  vyttila: { kind: 'Ground', rating: 4.4, sports: ['cricket', 'football'] },
-  kaloor: { kind: 'Ground', rating: 4.2, sports: ['cricket', 'football', 'kabaddi'] },
-  palari: { kind: 'Ground', rating: 4.0, sports: ['cricket', 'football', 'basketball', 'volleyball'] },
-  kabaddi: { kind: 'Ground', rating: 3.9, sports: ['kabaddi', 'volleyball'] },
+  infopark: { kind: 'Turf', rating: 4.5, sports: ['cricket', 'football', 'cycling'] },
+  vyttila: { kind: 'Ground', rating: 4.4, sports: ['cricket', 'football', 'cycling'] },
+  kaloor: { kind: 'Ground', rating: 4.2, sports: ['cricket', 'football', 'volleyball', 'cycling'] },
+  palari: { kind: 'Ground', rating: 4.0, sports: ['cricket', 'football', 'volleyball', 'badminton', 'pickleball'] },
+  kabaddi: { kind: 'Court', rating: 3.9, sports: ['volleyball'] },
+  shuttle: { kind: 'Court', rating: 4.6, sports: ['badminton', 'pickleball'] },
+  edappally: { kind: 'Court', rating: 4.5, sports: ['badminton', 'pickleball'] },
 };
 /** Sample bookings: a stable pseudo-random ~1 in 3 slots is taken. TODO(api): GET /grounds/availability?date&time&sport. */
 function isBooked(groundId: string, date: string, time: string) {
@@ -399,7 +417,15 @@ export function groundsAt(sport: string, date: string, time: string, centre?: La
   return GROUNDS.filter((g) => GROUND_META[g.id]?.sports.includes(sport) ?? false)
     .map((g) => {
       const m = GROUND_META[g.id]!;
-      return { id: g.id, name: g.name, kind: m.kind, area: g.area, rating: m.rating, distanceKm: centre ? haversineKm(centre, g) : undefined, free: !isBooked(g.id, date, time) };
+      return {
+        id: g.id,
+        name: g.name,
+        kind: sport === 'cycling' ? ('Start point' as const) : m.kind,
+        area: g.area,
+        rating: m.rating,
+        distanceKm: centre ? haversineKm(centre, g) : undefined,
+        free: !isBooked(g.id, date, time),
+      };
     })
     .sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0) || b.rating - a.rating);
 }

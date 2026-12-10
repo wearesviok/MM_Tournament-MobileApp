@@ -7,10 +7,10 @@ import { T } from '@/screens/onboarding/kit';
 import { autoGround, groundsAt, sendTeamChallenge, suggestTeamSlots, usualFor, type MyTeamInfo, type RankedTeamRow, type TeamChallengeRow } from '@/services/teamChallenges';
 import type { LatLng } from '@/services/tournaments';
 import { ch, fontFamily } from '@/theme';
-import { Heavy, OppBadge } from './ChallengeSheet';
+import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
-import { shortDate, StatusPill } from './TeamChallengeList';
+import { shortDate, StatusPill, TeamCrest } from './TeamChallengeList';
 
 const MONTHS_FULL = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -104,7 +104,7 @@ export function TeamChallengePopup({
   const slots = useMemo(() => (t ? suggestTeamSlots(usualFor(myTeam?.id), usualFor(t.id)) : []), [t, myTeam]);
   const days = useMemo(() => {
     const now = new Date();
-    return Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + i));
+    return Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
   }, []);
   const customDone = !!(custom.date && custom.time);
   const chosen = pick.k === 'custom' && customDone ? { date: custom.date!, time: custom.time! } : (slots[pick.k === 'preset' ? pick.i : 0] ?? slots[0]);
@@ -139,30 +139,18 @@ export function TeamChallengePopup({
         <>
           <ScrollView style={{ maxHeight: height * 0.7 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.head}>
-              <OppBadge o={{ name: t.name, initials: t.initials, kind: 'team' }} size={56} />
+              <TeamCrest id={t.id} name={t.name} initials={t.initials} size={48} />
               <View style={styles.flex}>
-                <T size={22} w={800} color={ch.text} numberOfLines={2} accessibilityRole="header" style={styles.name}>
+                <T size={20} w={800} color={ch.text} numberOfLines={2} accessibilityRole="header" style={styles.name}>
                   {t.name}
                 </T>
-                <T size={13} w={600} color={ch.muted} numberOfLines={2}>
-                  #{t.rank} in {sportName(sport)} · {n(t.points)} pts · {t.w}–{t.l}
+                <T size={12.5} w={600} color={ch.muted} numberOfLines={2}>
+                  #{t.rank} in {sportName(sport)} · {n(t.points)} pts · {t.w} W · {t.l} L
                 </T>
               </View>
               <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
                 <Ionicons name="close" size={24} color={ch.text} />
               </Pressable>
-            </View>
-
-            <View style={styles.vs}>
-              <T size={14} w={800} color={ch.text} numberOfLines={1} style={styles.flex} align="right">
-                {myTeam?.short ?? 'Your team'}
-              </T>
-              <T size={13} w={800} color={ch.muted} em={0.1}>
-                VS
-              </T>
-              <T size={14} w={800} color={ch.text} numberOfLines={1} style={styles.flex}>
-                {t.short}
-              </T>
             </View>
 
             {/* WHEN */}
@@ -252,7 +240,7 @@ export function TeamChallengePopup({
 
             {/* GROUND */}
             <LabelRow
-              label="GROUND"
+              label={sport === 'cycling' ? 'START POINT' : 'GROUND'}
               right={
                 ground ? (
                   <View style={styles.badge}>
@@ -387,10 +375,9 @@ export function TeamChallengePopup({
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { lineHeight: 26 },
+  name: { lineHeight: 24 },
   close: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
-  vs: { marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: ch.grey, borderRadius: 14, minHeight: 48, paddingHorizontal: 16 },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, marginBottom: 10, minHeight: 22 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, marginBottom: 10, minHeight: 22 },
   caps: { letterSpacing: 1.2 },
   note: { flex: 1, textAlign: 'right' },
   chips: { gap: 8, paddingRight: 8 },
