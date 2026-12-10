@@ -102,3 +102,37 @@ export function queryFromParams(p: Record<string, string | string[] | undefined>
     status: ['open', 'upcoming', 'completed'].includes(status ?? '') ? (status as ChallengeQuery['status']) : undefined,
   };
 }
+
+// ── Challenges hub: prefilled 2-tap challenge sheet ────────────────────────
+export type Slot = { date: string; time: string; label: string; suggested: boolean };
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "07:00" → "7:00 AM". */
+export function fmtTime(t: string): string {
+  const [h = 0, m = 0] = t.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * Four date chips, best suggested slot first: the next weekend day (at least a day
+ * away), then the next three other days in order. Uses the last match's time when
+ * known, else 7:00 AM on weekends and 7:00 PM on weekdays.
+ */
+export function suggestSlots(now = new Date(), time?: string): Slot[] {
+  const days = Array.from({ length: 8 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + i));
+  const weekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+  const mk = (d: Date, suggested: boolean): Slot => {
+    const t = time ?? (weekend(d) ? '07:00' : '19:00');
+    return { date: day(d), time: t, label: `${DOW[d.getDay()]} ${d.getDate()} · ${fmtTime(t)}`, suggested };
+  };
+  const best = days.find(weekend)!;
+  return [
+    mk(best, true),
+    ...days
+      .filter((d) => d !== best)
+      .slice(0, 3)
+      .map((d) => mk(d, false)),
+  ];
+}
+
+export const outcomeLabel = (o: 'win' | 'loss' | 'draw') => (o === 'win' ? 'Won' : o === 'loss' ? 'Lost' : 'Drew');

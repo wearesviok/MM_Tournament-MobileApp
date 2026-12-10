@@ -10,7 +10,7 @@ import { useSession } from '@/state/session';
 import { jt } from '@/theme';
 import { AreaSheet } from './parts';
 
-const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
+export const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 
 /** Avatar: double ring (3 pt blue gap + 3 pt lime); initials when signed in. */
 function Avatar({ initials }: { initials?: string }) {

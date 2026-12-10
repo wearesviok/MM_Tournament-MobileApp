@@ -1,188 +1,393 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { ProfileHeader } from '@/components/home/ProfileHeader';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useTabBarSpace } from '@/components/ui/TabBar';
-import { skillLevel, type SkillLevel } from '@/components/ui/SkillLevel';
-import { SPORTS_CATALOG, type CatalogSport } from '@/data/sportsCatalog';
-import { HelloHeader } from '@/screens/join/HelloHeader';
-import { CatalogGlyph, T } from '@/screens/onboarding/kit';
-import { SkillSheet } from '@/screens/onboarding/SkillSheet';
-import { listChallenges, myHistory, myTeams, opponentStates, teamDirectory, type Challenge, type OpponentState, type RankedTeam } from '@/services/challenges';
+import { data, useAsync } from '@/data';
+import { AREAS } from '@/screens/join/HelloHeader';
+import { AreaSheet } from '@/screens/join/parts';
+import { T } from '@/screens/onboarding/kit';
+import {
+  cancelChallenge,
+  findOpponents,
+  getChallengeHub,
+  listChallenges,
+  releaseOpen,
+  resolveNeed,
+  restoreNeed,
+  sendChallenge,
+  takeOpen,
+  type Challenge,
+  type ChallengeDraft,
+  type NeedsYouItem,
+  type OpenNearby,
+  type RecentOpponent,
+  type SheetType,
+} from '@/services/challenges';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
-import { fontFamily, jt } from '@/theme';
-import { filterChallenges, isSearching, opponentOf, queryFromParams, rankTeams, rematchState, type ChallengeQuery } from './logic';
-import { ChallengeCard, ChallengeFilters, Notice, RecentCard, RowSkeleton, sportName, TeamCard } from './parts';
+import { ch, fontFamily } from '@/theme';
+import { ChallengeSheet, Heavy, OppBadge, type SheetInit } from './ChallengeSheet';
+import { filterChallenges, fmtTime, isSearching, outcomeLabel, queryFromParams, type ChallengeQuery } from './logic';
+import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
-const SETUP_SPORTS = ['cricket', 'football', 'badminton', 'kabaddi', 'basketball', 'volleyball', 'pickleball', 'table-tennis', 'tennis'];
+const PAD = 18;
+const SECTION = 22;
 
-function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void] {
+function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void, (f: (d: T) => T) => void] {
   const [state, setState] = useState<Load<T>>({ status: 'loading' });
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
     fn()
-      .then((data) => alive && setState({ status: 'ready', data }))
+      .then((d) => alive && setState({ status: 'ready', data: d }))
       .catch(() => alive && setState({ status: 'error' }));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, n]);
-  return [
-    state,
-    () => {
-      setState({ status: 'loading' });
-      setN((x) => x + 1);
-    },
-  ];
+  const reload = () => {
+    setState({ status: 'loading' });
+    setN((x) => x + 1);
+  };
+  // Optimistic local edit (Accept / Take it / Undo) without a refetch flash.
+  const patch = (f: (d: T) => T) => setState((s) => (s.status === 'ready' ? { status: 'ready', data: f(s.data) } : s));
+  return [state, reload, patch];
+}
+
+const START: { type: SheetType; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
+  { type: 'team', label: 'Team', icon: 'people-outline' },
+  { type: 'player', label: 'Player', icon: 'person-outline' },
+  { type: 'open', label: 'Open', icon: 'megaphone-outline' },
+  { type: 'fitness', label: 'Fitness', icon: 'fitness-outline' },
+];
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const dayLabel = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y!, m! - 1, d!);
+  const today = new Date();
+  const diff = Math.round((dt.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
+  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : DOW[dt.getDay()]!;
+};
+
+function SectionTitle({ title, right }: { title: string; right?: React.ReactNode }) {
+  return (
+    <View style={styles.sectionRow}>
+      <Heavy size={22} accessibilityRole="header" numberOfLines={2} style={styles.flex}>
+        {title}
+      </Heavy>
+      {right}
+    </View>
+  );
 }
 
 /**
- * Challenges (signed in): search + filters (synced to the URL), Recent
- * Challenges with Rematch, Explore Teams by your sports + skill level, then
- * open challenges. While searching, results replace Recent + Explore.
+ * Challenges (signed in). Every common action is one tap from here; creating or
+ * re-sending a challenge is two (tap → prefilled sheet → Send). Sections: Needs
+ * you · Challenge again · Start a challenge · Open challenges near you. Typing in
+ * search (or a filter other than sport) swaps the sections for results.
  */
 export function ChallengesScreen() {
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
+  const { width } = useWindowDimensions();
   const toast = useToast();
-  const { user, completeProfile } = useSession();
-  const { centre, version } = useJoin();
+  const { user, isGuest } = useSession();
+  const j = useJoin();
   const params = useLocalSearchParams();
   const query = useMemo(() => queryFromParams(params), [params]);
   const [text, setText] = useState(query.q ?? '');
   const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [setup, setSetup] = useState<CatalogSport | null | 'pick'>(null);
+  const [areaOpen, setAreaOpen] = useState(false);
+  const [sheet, setSheet] = useState<SheetInit | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [allOpen, setAllOpen] = useState(false);
+
   const skills = useMemo(() => user?.skills ?? [], [user]);
   const mySports = [...new Set(skills.map((s) => s.sport))];
-  // Sports (from the filter beside search): the player's interests unless they changed it.
-  const selectedSports = query.sports ?? mySports;
+  const selectedSports = query.sports; // undefined = everything (sport filter is opt-in here)
 
   const setQuery = useCallback((q: ChallengeQuery) => {
     router.setParams({ q: q.q || undefined, sports: q.sports ? q.sports.join(',') : undefined, level: q.level, date: q.date === 'any' ? undefined : q.date, status: q.status });
   }, []);
-  // Debounced (300 ms) search text → URL.
   useEffect(() => {
     if ((query.q ?? '') === text) return;
     const t = setTimeout(() => setQuery({ ...query, q: text }), 300);
     return () => clearTimeout(t);
   }, [text, query, setQuery]);
 
-  const [all, reloadAll] = useLoad(listChallenges, [version]);
-  const [recent, reloadRecent] = useLoad(() => Promise.all([myHistory(10), opponentStates()]), [version]);
-  const [teams, reloadTeams] = useLoad(() => Promise.all([teamDirectory(centre), myTeams()]), [centre]);
+  const stats = useAsync(() => data.getHomeStats(j.area), [j.area]);
+  const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
+  const firstName = user?.name.trim().split(/\s+/)[0] ?? '';
+
+  const [hub, reloadHub, patchHub] = useLoad(() => getChallengeHub(j.centre), [j.centre]);
+  const [all, reloadAll] = useLoad(listChallenges, [j.version]);
+  const [extra, setExtra] = useState<RecentOpponent[]>([]);
+  useEffect(() => {
+    findOpponents().then(setExtra);
+  }, []);
 
   const searching = isSearching(query);
-  const allList = all.status === 'ready' ? all.data : [];
-  const results = filterChallenges(allList, query, sportName);
-  const openList = allList.filter((c) => c.status === 'open' && !c.mine && (selectedSports.length === 0 && !query.sports ? true : selectedSports.includes(c.sport)));
-  // Recommended: your sports only, never your own teams, closest skill level first.
-  const ranked = teams.status === 'ready' ? rankTeams(teams.data[0], skills, new Set(teams.data[1].map((m) => m.id)), selectedSports) : [];
-  // Filter sports: your sports first, then every other sport with teams or challenges nearby.
-  const filterSports = [...new Set([...mySports, ...(teams.status === 'ready' ? teams.data[0].map((t) => t.sport) : []), ...allList.map((c) => c.sport)])];
-
+  const results = all.status === 'ready' ? filterChallenges(all.data, query, sportName) : [];
+  const h = hub.status === 'ready' ? hub.data : null;
+  const bySport = <X extends { sport: string }>(xs: X[]) => (selectedSports ? xs.filter((x) => selectedSports.includes(x.sport)) : xs);
+  const needs = h?.needsYou ?? [];
+  const opponents = bySport(h?.opponents ?? []);
+  const openNear = bySport(h?.openNearby ?? []);
+  const lastGroundId = h?.opponents[0]?.last?.groundId ?? 'vyttila';
+  const filterSports = [...new Set([...mySports, ...(h?.opponents ?? []).map((o) => o.sport), ...(h?.openNearby ?? []).map((o) => o.sport)])];
   const filterCount = [query.sports ? 'sports' : undefined, query.level, query.date && query.date !== 'any' ? query.date : undefined, query.status].filter(Boolean).length;
-  const onRematch = useCallback((c: Challenge) => router.push({ pathname: '/challenge/new', params: { rematchOf: c.id } }), []);
-  const onChallengeTeam = useCallback((t: RankedTeam) => router.push({ pathname: '/challenge/new', params: { teamId: t.id } }), []);
-  const onViewTeam = useCallback((t: RankedTeam) => toast.show(`${t.name}: team pages are coming soon`), [toast]); // TODO(teams): team profile route
-  const onOpen = useCallback((c: Challenge) => toast.show(`${c.title}: challenge details are coming soon`), [toast]); // TODO(challenges): challenge detail route
+
+  // ── one-tap actions (optimistic, with Undo in the toast) ──
+  const onNeed = async (n: NeedsYouItem) => {
+    setBusy(n.id);
+    patchHub((d) => ({ ...d, needsYou: d.needsYou.filter((x) => x.id !== n.id) }));
+    await resolveNeed(n.id);
+    setBusy(null);
+    const undo = async () => {
+      await restoreNeed(n);
+      patchHub((d) => ({ ...d, needsYou: [n, ...d.needsYou.filter((x) => x.id !== n.id)] }));
+    };
+    toast.show(n.kind === 'incoming' ? 'Challenge accepted' : 'Result confirmed · goes to both Passports', { label: 'Undo', onPress: undo });
+  };
+  const onTake = async (o: OpenNearby) => {
+    setBusy(o.id);
+    patchHub((d) => ({ ...d, openNearby: d.openNearby.filter((x) => x.id !== o.id), openTotal: d.openTotal - 1 }));
+    await takeOpen(o.id);
+    setBusy(null);
+    toast.show(`You're in · ${o.title}`, {
+      label: 'Undo',
+      onPress: async () => {
+        await releaseOpen(o);
+        reloadHub();
+      },
+    });
+  };
+  const onSend = async (d: ChallengeDraft, opp?: RecentOpponent) => {
+    setSheet(null);
+    const id = await sendChallenge(d);
+    const msg = d.type === 'open' ? 'Open challenge posted' : d.type === 'fitness' ? 'Fitness challenge started' : `Challenge sent to ${opp?.short ?? 'them'}`;
+    toast.show(msg, { label: 'Undo', onPress: () => cancelChallenge(id) });
+  };
+  const onOpenResult = useCallback((c: Challenge) => toast.show(`${c.title}: challenge details are coming soon`), [toast]); // TODO(challenges): detail route
   const clearSearch = () => {
     setText('');
-    router.setParams({ q: undefined, sport: undefined, level: undefined, date: undefined, status: undefined });
+    router.setParams({ q: undefined, sports: undefined, level: undefined, date: undefined, status: undefined });
   };
 
-  const recentSection = (
-    <View style={styles.block}>
-      <View style={styles.sectionRow}>
-        <T size={17} w={900} color={jt.deep} accessibilityRole="header" style={styles.flex}>
-          Recent Challenges
-        </T>
-        <Pressable onPress={() => router.push({ pathname: '/my-challenges', params: { sub: 'history' } })} accessibilityRole="link" hitSlop={10}>
-          <T size={13} w={800} color={jt.blue}>
-            View all ›
+  const startW = (width - PAD * 2 - 8 * 3) / 4;
+  const openW = (width - PAD * 2 - 12) / 2;
+
+  const hubSections = (
+    <>
+      {hub.status === 'error' && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={reloadHub} />}
+
+      {/* 3 · Needs you (hidden at 0) */}
+      {needs.length > 0 && (
+        <View style={styles.section}>
+          <T size={13} w={700} color={ch.muted} accessibilityRole="header" style={styles.needsLabel}>
+            Needs you · {needs.length}
           </T>
-        </Pressable>
-      </View>
-      {recent.status === 'loading' ? (
-        <RowSkeleton horizontal w={236} h={170} />
-      ) : recent.status === 'error' ? (
-        <Notice tone="error" text="Couldn't load your recent challenges." action="Try again" onAction={reloadRecent} />
-      ) : recent.data[0].length === 0 ? (
-        <Notice
-          text="No completed challenges yet. Search for one or explore teams below."
-          action="Search challenges"
-          onAction={() => setQuery({ status: 'open' })}
+          <View style={styles.needsList}>
+            {needs.map((n) => (
+              <View key={n.id} style={styles.needRow}>
+                <View style={styles.needDot} />
+                <T size={14} w={600} color={ch.white} numberOfLines={2} style={styles.flex}>
+                  {n.text}
+                </T>
+                <Pressable
+                  onPress={() => onNeed(n)}
+                  disabled={busy === n.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${n.action}: ${n.text}`}
+                  style={styles.needBtn}
+                  hitSlop={6}
+                >
+                  <T size={13} w={800} color={ch.navy}>
+                    {n.action}
+                  </T>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* 4 · Challenge again */}
+      <View style={styles.section}>
+        <SectionTitle
+          title="Challenge again"
+          right={
+            <T size={13} w={600} color={ch.muted}>
+              Tap to rematch
+            </T>
+          }
         />
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hRow}>
-          {recent.data[0].map((c) => (
-            <RecentCard key={c.id} c={c} opponent={opponentOf(c)} rematch={rematchState(c, allList, recent.data[1] as Record<string, OpponentState>)} onRematch={onRematch} onOpen={onOpen} />
-          ))}
-        </ScrollView>
-      )}
-    </View>
-  );
-
-  const exploreSection = (
-    <View style={styles.block}>
-      <View style={styles.sectionRow}>
-        <T size={17} w={900} color={jt.deep} accessibilityRole="header" style={styles.flex}>
-          Explore Teams
-        </T>
-      </View>
-      {skills.length === 0 ? (
-        <Notice text="Add your sports and skill levels to see teams that match you." action="Complete your profile" onAction={() => setSetup('pick')} />
-      ) : (
-        <>
-          {teams.status === 'loading' ? (
-            <RowSkeleton horizontal w={250} h={190} />
-          ) : teams.status === 'error' ? (
-            <Notice tone="error" text="Couldn't load teams." action="Try again" onAction={reloadTeams} />
-          ) : selectedSports.length === 0 ? (
-            <Notice text="Pick at least one sport in Filters to see teams." action="Use my sports" onAction={() => setQuery({ ...query, sports: undefined })} />
-          ) : ranked.length === 0 ? (
-            <Notice text="No teams in these sports near you yet." />
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hRow}>
-              {ranked.map((t) => (
-                <TeamCard key={t.id} t={t} onChallenge={onChallengeTeam} onView={onViewTeam} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.oppRow}>
+          {hub.status === 'loading'
+            ? [0, 1, 2, 3, 4].map((i) => (
+                <View key={i} style={styles.opp}>
+                  <Skeleton width={56} height={56} r={28} />
+                  <Skeleton width={48} height={10} r={4} />
+                </View>
+              ))
+            : opponents.map((o) => (
+                <Pressable
+                  key={o.id}
+                  onPress={() => setSheet({ type: o.kind, opponent: o })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rematch ${o.name}, ${sportName(o.sport)}, ${o.last ? outcomeLabel(o.last.outcome).toLowerCase() : 'not played yet'}`}
+                  style={styles.opp}
+                >
+                  <OppBadge o={o} />
+                  <T size={13} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
+                    {o.short}
+                  </T>
+                  {o.last && (
+                    <T size={12} w={800} color={o.last.outcome === 'win' ? ch.win : o.last.outcome === 'loss' ? ch.loss : ch.muted}>
+                      {outcomeLabel(o.last.outcome)}
+                    </T>
+                  )}
+                </Pressable>
               ))}
-            </ScrollView>
+          {hub.status !== 'loading' && (
+            <Pressable onPress={() => setSheet({ type: 'team', pickOpponent: true })} accessibilityRole="button" accessibilityLabel="Find a new opponent" style={styles.opp}>
+              <View style={styles.findCircle}>
+                <Ionicons name="add" size={26} color={ch.text} />
+              </View>
+              <T size={13} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
+                Find
+              </T>
+            </Pressable>
           )}
-        </>
-      )}
-    </View>
-  );
+        </ScrollView>
+      </View>
 
-  const rows: Challenge[] = all.status !== 'ready' ? [] : searching ? results : openList;
+      {/* 5 · Start a challenge */}
+      <View style={styles.section}>
+        <SectionTitle title="Start a challenge" />
+        <View style={styles.startRow}>
+          {START.map((s) => (
+            <Pressable
+              key={s.type}
+              onPress={() => setSheet({ type: s.type })}
+              accessibilityRole="button"
+              accessibilityLabel={`Start a ${s.label} challenge`}
+              style={[styles.startCard, { width: startW }]}
+            >
+              <View style={styles.startIcon}>
+                <Ionicons name={s.icon} size={20} color={ch.lime} />
+              </View>
+              <Heavy size={15} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+                {s.label}
+              </Heavy>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      {/* 6 · Open challenges near you */}
+      <View style={styles.section}>
+        <SectionTitle
+          title="Open challenges near you"
+          right={
+            h && h.openTotal > 2 ? (
+              <Pressable
+                onPress={() => setAllOpen((x) => !x)}
+                accessibilityRole="link"
+                accessibilityLabel={allOpen ? 'Show fewer open challenges' : `See all ${h.openTotal} open challenges`}
+                hitSlop={10}
+                style={styles.link}
+              >
+                <T size={14} w={800} color={ch.text}>
+                  {allOpen ? 'Show less' : `See all ${h.openTotal} ›`}
+                </T>
+              </Pressable>
+            ) : undefined
+          }
+        />
+        <View style={styles.openRow}>
+          {hub.status === 'loading'
+            ? [0, 1].map((i) => <Skeleton key={i} width={openW} height={176} r={16} />)
+            : openNear.slice(0, allOpen ? undefined : 2).map((o) => (
+                <View key={o.id} style={[styles.openCard, { width: openW }]}>
+                  <T size={11} w={800} color={ch.lime} em={0.1} upper numberOfLines={1}>
+                    {o.kind === 'team' ? 'Team' : 'Player'}
+                    {o.distanceKm !== undefined ? ` · ${o.distanceKm.toFixed(1)} km` : ''}
+                  </T>
+                  <Heavy size={18} color={ch.white} numberOfLines={2} style={styles.openTitle}>
+                    {o.title}
+                  </Heavy>
+                  <T size={13} w={500} color={ch.mutedOnNavy} numberOfLines={2} style={styles.flex}>
+                    {dayLabel(o.date)} · {fmtTime(o.time)} · {o.place}
+                  </T>
+                  <Pressable
+                    onPress={() => onTake(o)}
+                    disabled={busy === o.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Take it: ${o.title}, ${sportName(o.sport)}`}
+                    style={styles.takeBtn}
+                  >
+                    <T size={14} w={800} color={ch.navy}>
+                      Take it
+                    </T>
+                  </Pressable>
+                </View>
+              ))}
+        </View>
+        {hub.status === 'ready' && openNear.length === 0 && <Notice text="No open challenges near you right now. Post one with Open above." />}
+      </View>
+    </>
+  );
 
   const header = (
     <View>
-      <View style={[styles.blue, { paddingTop: insets.top + 14 }]}>
-        <HelloHeader searchLabel="Search challenges" onSearch={() => searchRef.current?.focus()} />
-        <View style={styles.topRow}>
-          <T size={32} w={900} color={jt.white} accessibilityRole="header">
+      {/* 1 · Header (white), same as Home */}
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <ProfileHeader
+          name={firstName}
+          isGuest={isGuest}
+          area={j.area}
+          unread={unread}
+          onAvatar={() => router.navigate('/(tabs)/passport')}
+          onLocation={() => setAreaOpen(true)}
+          onSearch={() => searchRef.current?.focus()}
+          onNotifications={() => router.push('/notifications')}
+          onLight
+        />
+      </View>
+
+      <View style={styles.page}>
+        {/* 2 · Title + search */}
+        <View style={styles.titleRow}>
+          <T size={34} w={800} color={ch.text} accessibilityRole="header" style={styles.pageTitle}>
             Challenges
           </T>
+          {h?.isSample && (
+            <View style={styles.sample}>
+              <T size={11} w={700} color={ch.muted}>
+                Sample
+              </T>
+            </View>
+          )}
         </View>
         <View style={styles.searchRow}>
           <View style={styles.search}>
-            <Ionicons name="search" size={19} color={jt.mute} />
+            <Ionicons name="search-outline" size={20} color={ch.muted} />
             <TextInput
               ref={searchRef}
               value={text}
               onChangeText={setText}
               placeholder="Search teams, sports, places"
-              placeholderTextColor={jt.mute}
+              placeholderTextColor={ch.muted}
               returnKeyType="search"
               autoCorrect={false}
               accessibilityLabel="Search challenges"
@@ -190,55 +395,46 @@ export function ChallengesScreen() {
             />
             {!!text && (
               <Pressable onPress={() => setText('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search text">
-                <Ionicons name="close-circle" size={18} color={jt.mute} />
+                <Ionicons name="close-circle" size={18} color={ch.muted} />
               </Pressable>
             )}
           </View>
-          <Pressable onPress={() => setFiltersOpen(true)} accessibilityRole="button" accessibilityLabel={filterCount ? `Filters, ${filterCount} on` : 'Filters'} style={styles.filterBtn}>
-            <MaterialCommunityIcons name="tune-variant" size={22} color={jt.ink} />
+          <Pressable
+            onPress={() => setFiltersOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={filterCount ? `Filters, ${filterCount} on` : 'Filters'}
+            style={styles.filterBtn}
+          >
+            <Ionicons name="options-outline" size={24} color={ch.lime} />
             {filterCount > 0 && (
               <View style={styles.fBadge}>
-                <T size={10.5} w={900} color={jt.lime} maxFontSizeMultiplier={1}>
+                <T size={10.5} w={800} color={ch.navy} maxFontSizeMultiplier={1}>
                   {filterCount}
                 </T>
               </View>
             )}
           </Pressable>
         </View>
-      </View>
 
-      <View style={styles.sheet}>
         {searching ? (
-          <View style={styles.block}>
-            <View style={styles.sectionRow}>
-              <T size={17} w={900} color={jt.deep} accessibilityRole="header" style={styles.flex} accessibilityLiveRegion="polite">
-                {all.status === 'ready' ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'Searching…'}
-              </T>
-              <Pressable onPress={clearSearch} accessibilityRole="button" hitSlop={10}>
-                <T size={13} w={800} color={jt.blue}>
-                  Clear search
-                </T>
-              </Pressable>
-            </View>
-            {all.status === 'loading' && <RowSkeleton h={110} />}
+          <View style={styles.section}>
+            <SectionTitle
+              title={all.status === 'ready' ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'Searching…'}
+              right={
+                <Pressable onPress={clearSearch} accessibilityRole="button" hitSlop={10} style={styles.link}>
+                  <T size={14} w={800} color={ch.text}>
+                    Clear
+                  </T>
+                </Pressable>
+              }
+            />
             {all.status === 'error' && <Notice tone="error" text="Couldn't search challenges." action="Try again" onAction={reloadAll} />}
-            {all.status === 'ready' && results.length === 0 && <Notice text="No challenges found. Try another word or fewer filters." action="Reset filters" onAction={clearSearch} />}
+            {all.status === 'ready' && results.length === 0 && (
+              <Notice text="No challenges found. Try another word or fewer filters." action="Reset filters" onAction={clearSearch} />
+            )}
           </View>
         ) : (
-          <>
-            {recentSection}
-            {exploreSection}
-            <View style={styles.block}>
-              <View style={styles.sectionRow}>
-                <T size={17} w={900} color={jt.deep} accessibilityRole="header" style={styles.flex}>
-                  Open challenges
-                </T>
-              </View>
-              {all.status === 'loading' && <RowSkeleton h={110} />}
-              {all.status === 'error' && <Notice tone="error" text="Couldn't load open challenges." action="Try again" onAction={reloadAll} />}
-              {all.status === 'ready' && openList.length === 0 && <Notice text="No open challenges right now." />}
-            </View>
-          </>
+          hubSections
         )}
       </View>
     </View>
@@ -246,75 +442,120 @@ export function ChallengesScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <FlatList
-        data={rows}
+        data={searching ? results : []}
         keyExtractor={(c) => c.id}
-        renderItem={({ item }) => <ChallengeCard c={item} onPress={onOpen} style={styles.rowWrap} />}
+        renderItem={({ item }) => <ChallengeCard c={item} onPress={onOpenResult} style={styles.resultRow} />}
         ListHeaderComponent={header}
         contentContainerStyle={{ paddingBottom: tabSpace }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        style={styles.list}
       />
 
       <ChallengeFilters
         visible={filtersOpen}
         value={query}
         sports={filterSports}
-        selectedSports={selectedSports}
+        selectedSports={selectedSports ?? filterSports}
         onChange={(q) => setQuery({ ...q, q: text })}
         onClose={() => setFiltersOpen(false)}
       />
-
-      {/* Complete profile: pick a sport, then its level (same sheet as onboarding). */}
-      <BottomSheet visible={setup === 'pick'} onClose={() => setSetup(null)} title="Your sports">
-        <View style={styles.pickWrap}>
-          {SETUP_SPORTS.map((id) => {
-            const sp = SPORTS_CATALOG.find((x) => x.id === id)!;
-            return (
-              <Pressable key={id} onPress={() => setSetup(sp)} accessibilityRole="button" style={styles.pick}>
-                <CatalogGlyph icon={sp.icon} size={18} color={jt.ink} />
-                <T size={14} w={800} color={jt.ink}>
-                  {sp.name}
-                </T>
-              </Pressable>
-            );
-          })}
-        </View>
-      </BottomSheet>
-      <SkillSheet
-        sport={setup && setup !== 'pick' ? setup : null}
-        onConfirm={(level: SkillLevel) => {
-          if (user && setup && setup !== 'pick') {
-            completeProfile({ ...user, skills: [...(user.skills ?? []).filter((s) => s.sport !== setup.id), { sport: setup.id, level }] });
-            toast.show(`${setup.name} · ${skillLevel(level).label}`);
-          }
-          setSetup(null);
+      <ChallengeSheet
+        init={sheet}
+        opponents={[...(h?.opponents ?? []), ...extra]}
+        lastGroundId={lastGroundId}
+        defaultSport={mySports[0] ?? 'cricket'}
+        onClose={() => setSheet(null)}
+        onSend={onSend}
+      />
+      <AreaSheet
+        visible={areaOpen}
+        areas={AREAS}
+        value={j.area}
+        usingGps={!!j.gps}
+        onPick={(a) => {
+          j.pickArea(a);
+          setAreaOpen(false);
         }}
-        onRemove={() => setSetup(null)}
-        onClose={() => setSetup(null)}
+        onGps={() => {
+          j.useMyLocation();
+          setAreaOpen(false);
+        }}
+        onClose={() => setAreaOpen(false)}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: jt.blue },
-  list: { flex: 1, backgroundColor: jt.cool },
+  root: { flex: 1, backgroundColor: ch.page },
   flex: { flex: 1, minWidth: 0 },
-  blue: { backgroundColor: jt.blue, paddingHorizontal: 16, paddingBottom: 26 + 28 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
-  searchRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  search: { flex: 1, height: 50, borderRadius: 25, backgroundColor: jt.white, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 },
-  searchInput: { flex: 1, minWidth: 0, fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: jt.ink, outlineWidth: 0, paddingVertical: 8 },
-  filterBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: jt.lime, alignItems: 'center', justifyContent: 'center' },
-  fBadge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: jt.deep, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  sheet: { backgroundColor: jt.cool, borderTopLeftRadius: 30, borderTopRightRadius: 30, marginTop: -28, paddingTop: 4, paddingBottom: 6 },
-  block: { marginTop: 20 },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 12, minHeight: 28 },
-  hRow: { paddingHorizontal: 20, gap: 12, paddingBottom: 6 },
-  rowWrap: { marginHorizontal: 20, marginBottom: 12 },
-  pickWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 },
-  pick: { height: 44, borderRadius: 22, backgroundColor: jt.cool, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14 },
+  header: { backgroundColor: ch.header, paddingBottom: 14 },
+  page: { paddingHorizontal: PAD },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
+  pageTitle: { fontFamily: fontFamily.bodyHeavyItalic, lineHeight: 40 },
+  sample: { borderWidth: 1, borderColor: ch.border, backgroundColor: ch.card, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  searchRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  search: {
+    flex: 1,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: ch.card,
+    borderWidth: 1,
+    borderColor: ch.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  searchInput: { flex: 1, minWidth: 0, fontFamily: fontFamily.bodySemiBold, fontSize: 15, color: ch.text, outlineWidth: 0, paddingVertical: 8 },
+  filterBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
+  fBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: ch.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  section: { marginTop: SECTION },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, minHeight: 30 },
+  link: { minHeight: 44, justifyContent: 'center' },
+  // Needs you
+  needsLabel: { marginBottom: 8 },
+  needsList: { gap: 8 },
+  needRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, backgroundColor: ch.navy, paddingLeft: 14, paddingRight: 8, paddingVertical: 8 },
+  needDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ch.lime },
+  needBtn: { minHeight: 36, minWidth: 76, paddingHorizontal: 14, borderRadius: 18, backgroundColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
+  // Challenge again
+  bleed: { marginHorizontal: -PAD },
+  oppRow: { paddingHorizontal: PAD, gap: 14, paddingBottom: 2 },
+  opp: { width: 64, alignItems: 'center', gap: 4 },
+  oppName: { marginTop: 2, maxWidth: 72, textAlign: 'center' },
+  findCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: ch.dash,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ch.card,
+  },
+  // Start a challenge
+  startRow: { flexDirection: 'row', gap: 8 },
+  startCard: { height: 92, borderRadius: 14, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4 },
+  startIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
+  // Open near you
+  openRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  openCard: { minHeight: 176, borderRadius: 16, backgroundColor: ch.navy, padding: 14, gap: 6 },
+  openTitle: { lineHeight: 21 },
+  takeBtn: { marginTop: 6, height: 40, borderRadius: 20, backgroundColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
+  resultRow: { marginHorizontal: PAD, marginBottom: 12 },
 });

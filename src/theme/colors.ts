@@ -318,3 +318,29 @@ export const ob = {
   chipShadow: 'rgba(0,0,0,0.18)',
   google: { blue: palette.googleBlue, red: palette.googleRed, yellow: palette.googleYellow, green: palette.googleGreen },
 } as const;
+
+/**
+ * Challenges page (owner spec, Dec 2026): light page, navy cards, lime accents.
+ * Text on lime is always `navy`. Contrast: text on page ≥ 7:1, muted 5.0:1,
+ * mutedOnNavy 8.6:1 on navy, win 5.0:1 / loss 5.3:1 on white.
+ */
+export const ch = {
+  page: '#F3F5FA',
+  header: palette.white,
+  card: palette.white,
+  navy: '#0A1433',
+  navyRaised: '#16224A',
+  text: '#0B1C46',
+  lime: '#D8F53A',
+  muted: '#5B6A94',
+  mutedOnNavy: '#A9B3D1',
+  white: palette.white,
+  win: '#2E7D32',
+  loss: '#C8323B',
+  dot: '#E5484D',
+  border: '#E1E6F0',
+  dash: '#B9C3E2',
+  limeLine: 'rgba(216,245,58,0.55)',
+  white12: 'rgba(255,255,255,0.12)',
+  shadow: '0px 6px 16px rgba(10,20,51,0.10)',
+} as const;
