@@ -51,7 +51,22 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mera Maidaan uses your location to show tournaments near you.",
+          "motionUsagePermission": false
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "writeOnlyAccess": true,
+          "writeOnlyCalendarPermission": "Mera Maidaan adds your match times to your calendar.",
+          "calendarPermission": "Mera Maidaan adds your match times to your calendar."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -8,6 +8,9 @@ import { formatMobile, isValidIndianMobile, useOnboarding } from '@/state/onboar
 import { fontFamily, ob } from '@/theme';
 import { BackButton, CtaRow, PressScale, Progress, Screen, Sub, T, Title } from './kit';
 
+/** Google / Apple sign-in are still stubs in services/auth; flip on once they are wired to real providers. */
+const SHOW_SOCIAL_SIGN_IN = false;
+
 /** Multicolour Google "G" (brand mark). */
 function GoogleG() {
   return (
@@ -63,41 +66,45 @@ export function PhoneStep() {
       footer={
         <>
           <CtaRow label="Get OTP" onPress={getOtp} disabled={!valid || busy} />
-          <View style={styles.divider}>
-            <View style={styles.line} />
-            <T size={11} w={800} em={0.32} color={ob.white60}>
-              OR CONTINUE WITH
-            </T>
-            <View style={styles.line} />
-          </View>
-          <View style={styles.socialRow}>
-            <PressScale
-              scale={0.97}
-              onPress={() => social('google')}
-              accessibilityRole="button"
-              accessibilityLabel="Continue with Google"
-              wrapStyle={styles.flex}
-              style={styles.social}
-            >
-              <GoogleG />
-              <T size={15} w={700} color={ob.ink}>
-                Google
-              </T>
-            </PressScale>
-            <PressScale
-              scale={0.97}
-              onPress={() => social('apple')}
-              accessibilityRole="button"
-              accessibilityLabel="Continue with Apple"
-              wrapStyle={styles.flex}
-              style={styles.social}
-            >
-              <Ionicons name="logo-apple" size={22} color={ob.black} />
-              <T size={15} w={700} color={ob.ink}>
-                Apple
-              </T>
-            </PressScale>
-          </View>
+          {SHOW_SOCIAL_SIGN_IN && (
+            <>
+              <View style={styles.divider}>
+                <View style={styles.line} />
+                <T size={11} w={800} em={0.32} color={ob.white60}>
+                  OR CONTINUE WITH
+                </T>
+                <View style={styles.line} />
+              </View>
+              <View style={styles.socialRow}>
+                <PressScale
+                  scale={0.97}
+                  onPress={() => social('google')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue with Google"
+                  wrapStyle={styles.flex}
+                  style={styles.social}
+                >
+                  <GoogleG />
+                  <T size={15} w={700} color={ob.ink}>
+                    Google
+                  </T>
+                </PressScale>
+                <PressScale
+                  scale={0.97}
+                  onPress={() => social('apple')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue with Apple"
+                  wrapStyle={styles.flex}
+                  style={styles.social}
+                >
+                  <Ionicons name="logo-apple" size={22} color={ob.black} />
+                  <T size={15} w={700} color={ob.ink}>
+                    Apple
+                  </T>
+                </PressScale>
+              </View>
+            </>
+          )}
           <T size={11.5} color={ob.white50} align="center" lh={16}>
             By continuing you agree to our Terms and Privacy Policy
           </T>

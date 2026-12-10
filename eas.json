@@ -1,0 +1,34 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.meramaidaan.app/v1",
+        "EXPO_PUBLIC_USERS_API_URL": "https://users.meramaidaan.app/v1",
+        "EXPO_PUBLIC_USE_MOCKS": "0"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.meramaidaan.app/v1",
+        "EXPO_PUBLIC_USERS_API_URL": "https://users.meramaidaan.app/v1",
+        "EXPO_PUBLIC_USE_MOCKS": "0"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
