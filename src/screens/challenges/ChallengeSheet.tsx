@@ -49,7 +49,7 @@ export function OppBadge({ o, size = 56 }: { o: Pick<RecentOpponent, 'name' | 'i
   );
 }
 
-function Chip({ label, on, onPress, sub }: { label: string; on: boolean; onPress: () => void; sub?: string }) {
+export function Chip({ label, on, onPress, sub }: { label: string; on: boolean; onPress: () => void; sub?: string }) {
   return (
     <Pressable
       onPress={onPress}
@@ -70,7 +70,7 @@ function Chip({ label, on, onPress, sub }: { label: string; on: boolean; onPress
   );
 }
 
-function Label({ children }: { children: string }) {
+export function Label({ children }: { children: string }) {
   return (
     <T size={12} w={700} color={ch.muted} em={0.08} upper style={styles.label}>
       {children}
@@ -78,7 +78,7 @@ function Label({ children }: { children: string }) {
   );
 }
 
-function ChangeBtn({ onPress, label, open }: { onPress: () => void; label: string; open: boolean }) {
+export function ChangeBtn({ onPress, label, open }: { onPress: () => void; label: string; open: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} hitSlop={8} style={styles.change}>
       <T size={14} w={800} color={ch.text} style={styles.underline}>

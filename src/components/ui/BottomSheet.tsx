@@ -1,14 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import Animated, {
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { Easing, runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, gutter, motion, radius, shadow, spacing, touch } from '@/theme';
 import { Text } from './Text';
@@ -21,13 +14,15 @@ export type BottomSheetProps = {
   /** Hide the close (×) button, e.g. when the sheet has its own dismiss action. */
   hideClose?: boolean;
   accessibilityLabel?: string;
+  /** Overlay colour (default: the app scrim). */
+  scrimColor?: string;
 };
 
 /**
  * Modal bottom sheet: scrim tap / Android back / × to dismiss.
  * Slides up (fade only under Reduce Motion).
  */
-export function BottomSheet({ visible, onClose, children, title, hideClose, accessibilityLabel }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, children, title, hideClose, accessibilityLabel, scrimColor }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
@@ -47,14 +42,12 @@ export function BottomSheet({ visible, onClose, children, title, hideClose, acce
   }, [visible]);
 
   const scrim = useAnimatedStyle(() => ({ opacity: p.value }));
-  const sheet = useAnimatedStyle(() =>
-    reduced ? { opacity: p.value } : { transform: [{ translateY: (1 - p.value) * 420 }] },
-  );
+  const sheet = useAnimatedStyle(() => (reduced ? { opacity: p.value } : { transform: [{ translateY: (1 - p.value) * 420 }] }));
 
   return (
     <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <View style={styles.root}>
-        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrimColor ? { backgroundColor: scrimColor } : null, scrim]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         </Animated.View>
         <Animated.View

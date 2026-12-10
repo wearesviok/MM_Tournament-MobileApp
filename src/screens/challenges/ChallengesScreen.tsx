@@ -33,6 +33,7 @@ import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ch, fontFamily } from '@/theme';
 import { ChallengeSheet, Heavy, OppBadge, type SheetInit } from './ChallengeSheet';
+import { TeamChallengesSheet } from './TeamChallengesSheet';
 import { filterChallenges, fmtTime, isSearching, outcomeLabel, queryFromParams, type ChallengeQuery } from './logic';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 
@@ -110,6 +111,7 @@ export function ChallengesScreen() {
   const [sheet, setSheet] = useState<SheetInit | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [allOpen, setAllOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
 
   const skills = useMemo(() => user?.skills ?? [], [user]);
   const mySports = [...new Set(skills.map((s) => s.sport))];
@@ -278,7 +280,7 @@ export function ChallengesScreen() {
           {START.map((s) => (
             <Pressable
               key={s.type}
-              onPress={() => setSheet({ type: s.type })}
+              onPress={() => (s.type === 'team' ? setTeamOpen(true) : setSheet({ type: s.type }))}
               accessibilityRole="button"
               accessibilityLabel={`Start a ${s.label} challenge`}
               style={[styles.startCard, { width: startW }]}
@@ -462,6 +464,7 @@ export function ChallengesScreen() {
         onClose={() => setSheet(null)}
         onSend={onSend}
       />
+      <TeamChallengesSheet visible={teamOpen} onClose={() => setTeamOpen(false)} defaultSport={mySports[0] ?? 'cricket'} />
       <AreaSheet
         visible={areaOpen}
         areas={AREAS}

@@ -343,4 +343,16 @@ export const ch = {
   limeLine: 'rgba(216,245,58,0.55)',
   white12: 'rgba(255,255,255,0.12)',
   shadow: '0px 6px 16px rgba(10,20,51,0.10)',
+  /** Team challenges page + popup (owner spec, Dec 2026). */
+  grey: '#ECEFF5',
+  scrollbar: '#C5CCDB',
+  overlay: 'rgba(10,20,51,0.55)',
+  waitingBg: '#FFF4D6',
+  waitingFg: '#7A5300',
+  wonBg: '#E3F4E4',
+  wonFg: '#1E5E22',
+  lostBg: '#FDE7E8',
+  lostFg: '#9B1C24',
+  drawBg: '#ECEFF5',
+  drawFg: '#3B4766',
 } as const;
