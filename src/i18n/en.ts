@@ -83,7 +83,7 @@ export const en = {
     athletePlaceholder: 'Athlete photo\nin Maidaan kit',
     joinTitle: 'Tournaments',
     joinBody: 'Find events near you',
-    challengeTitle: 'Challenge',
+    challengeTitle: 'Challenges',
     challengeBody: 'Friendly vs a team',
     playersTitle: 'Squad',
     playersBody: 'Discover & Connect',
