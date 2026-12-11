@@ -365,7 +365,11 @@ export const ch = {
   xOnNavy: '#FF8A8F', // remove ✕ on a navy row
   rowDivider: '#EEF1F6',
   pressedNavy: '#16224A',
-  neon: '#D7FF00', // brand Neon Lime (My challenges card: counts, Accept, toast)
+  neon: '#D7FF00',
+  /** Lime Accept on a white row: border so it stands out. */
+  neonEdge: '#B8DC00',
+  /** White challenge rows on the Challenges page. */
+  rowShadow: '0px 2px 8px rgba(10,20,51,0.06)', // brand Neon Lime (My challenges card: counts, Accept, toast)
   // Card status colours (primary / tint / text)
   amberMain: '#F59E0B',
   amberTint: '#FEF3C7',

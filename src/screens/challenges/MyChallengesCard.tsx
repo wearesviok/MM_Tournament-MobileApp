@@ -96,7 +96,7 @@ function detailOf(r: TeamChallengeRow, bucket: CardBucket) {
 /**
  * Challenges page → My challenges (replaces "Needs you"): one white card with Category filters
  * (Team · Player · Open · Fitness), Status filters (Pending · Matchday · Upcoming), a "Results need
- * you" banner, deep navy rows (3 visible, then the list scrolls inside) and "View all {total} ›".
+ * you" banner, white rows (amber / blue stripe) (3 visible, then the list scrolls inside) and "View all {total} ›".
  * `focus` (from "View in My challenges"): open that category + status and highlight the card for 2 s.
  */
 export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { category: ChallengeCategory; status: CardBucket; id?: string } }) {
@@ -337,7 +337,7 @@ function Row({
         ? { label: r.status === 'live' ? 'Live' : 'Matchday', bg: ch.blueTint, fg: ch.blueText }
         : { label: 'Accepted', bg: ch.greenTint, fg: ch.greenText };
   const stripe = received ? ch.amberMain : bucket === 'matchday' ? ch.blueMain : null;
-  const shadow = [stripe && `inset 3px 0 0 ${stripe}`, highlight && `0 0 0 3px ${ch.neon}`].filter(Boolean).join(', ');
+  const shadow = [stripe && `inset 3px 0 0 ${stripe}`, ch.rowShadow, highlight && `0 0 0 3px ${ch.neon}`].filter(Boolean).join(', ');
   const detail = detailOf(r, bucket);
   const cut = detail.indexOf(' · ');
   return (
@@ -350,11 +350,11 @@ function Row({
       >
         {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} onNavy />}
         <View style={styles.flex}>
-          <T size={15} w={700} color={ch.white} numberOfLines={1}>
+          <T size={15} w={700} color={ch.text} numberOfLines={1}>
             {titleOf(r)}
           </T>
-          <T size={13} w={500} color={ch.mutedOnNavy} numberOfLines={1}>
-            <T size={13} w={700} color={ch.white}>
+          <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+            <T size={13} w={700} color={ch.text}>
               {detail.slice(0, cut)}
             </T>
             {detail.slice(cut)}
@@ -386,7 +386,7 @@ function Row({
             disabled={busy}
             accessibilityRole="button"
             accessibilityLabel={`Accept: ${titleOf(r)}`}
-            style={[styles.answerBtn, { backgroundColor: ch.neon }, busy && styles.busy]}
+            style={[styles.answerBtn, styles.accept, busy && styles.busy]}
           >
             <T size={14} w={800} color={ch.navy}>
               Accept
@@ -396,7 +396,7 @@ function Row({
       )}
       {removable && (
         <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge with ${r.opponent.name}`} style={styles.x}>
-          <XMark color={ch.xOnNavy} />
+          <XMark color={ch.red} />
         </Pressable>
       )}
     </Animated.View>
@@ -446,13 +446,14 @@ const styles = StyleSheet.create({
   list: { gap: GAP, paddingTop: 12, paddingHorizontal: 3, paddingBottom: 4 },
   bleed: { marginHorizontal: -3 },
   empty: { paddingVertical: 16 },
-  row: { backgroundColor: ch.navy, borderRadius: 14, padding: 12, gap: 10 },
+  row: { backgroundColor: ch.white, borderWidth: 1, borderColor: ch.border, borderRadius: 14, padding: 12, gap: 10 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pill: { borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
   pillRoom: { marginRight: 24 },
   answer: { flexDirection: 'row', gap: 8 },
   answerIndent: { paddingLeft: 52 },
   answerBtn: { flex: 1, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  accept: { backgroundColor: ch.neon, borderWidth: 1.5, borderColor: ch.neonEdge },
   busy: { opacity: 0.5 },
   x: { position: 'absolute', top: 2, right: 2, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   viewAll: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 2, minHeight: 44, paddingVertical: 10, paddingHorizontal: 16 },
