@@ -38,7 +38,8 @@ import { Heavy } from './ChallengeSheet';
 import { DateField } from './DateField';
 import { TONES } from './statusTones';
 import { TypeBadge } from './TypeBadge';
-import { titleOf } from './MyChallengesCard';
+import { DirLine } from './Direction';
+import { isReceived, titleOf } from './MyChallengesCard';
 import { sportName } from './parts';
 import { scoreText, shortDate, TeamCrest } from './TeamChallengeList';
 import { Crest } from './Crest';
@@ -377,7 +378,7 @@ function HistoryRow({ r, today, first, last, narrow }: { r: TeamChallengeRow; to
       <Pressable
         onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: r.id } })}
         accessibilityRole="link"
-        accessibilityLabel={`${titleOf(r)}, ${detail}, ${SHOW[s].label}. Open challenge details`}
+        accessibilityLabel={`${titleOf(r)}, ${s === 'pending' ? `${isReceived(r) ? 'Received, reply needed' : 'Sent by you, waiting'}, ` : ''}${detail}, ${SHOW[s].label}. Open challenge details`}
         style={({ pressed }) => [styles.row, first && styles.rowFirst, last && styles.rowLast, !first && styles.divider, pressed && styles.pressed]}
       >
         {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} />}
@@ -385,9 +386,13 @@ function HistoryRow({ r, today, first, last, narrow }: { r: TeamChallengeRow; to
           <T size={15} w={700} color={ch.text} numberOfLines={1}>
             {titleOf(r)}
           </T>
-          <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-            {detail}
-          </T>
+          {s === 'pending' ? (
+            <DirLine received={isReceived(r)} rest={` · ${detail}`} />
+          ) : (
+            <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+              {detail}
+            </T>
+          )}
         </View>
         <ShowPill s={s} />
         <Ionicons name="chevron-forward" size={18} color={ch.muted} />

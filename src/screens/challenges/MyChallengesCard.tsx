@@ -14,6 +14,7 @@ import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { TONES, WORD_COLOR, type StatusWord } from './statusTones';
+import { DirLine, isReceived, titleOf } from './Direction';
 import { TypeBadge } from './TypeBadge';
 import { placeOf, shortDate, TeamCrest, useTeamChallengeList, XMark } from './TeamChallengeList';
 
@@ -81,12 +82,7 @@ function Glyph({ kind, color }: { kind: 'x' | 'check'; color: string }) {
 
 /** Team names use their short name in the results sheet ("Techies XI"); players their full name ("Rahul M."). */
 const nameIn = (r: TeamChallengeRow) => (r.category === 'team' ? r.opponent.short : r.opponent.name);
-export const isReceived = (r: TeamChallengeRow) => r.status === 'pending' && r.direction === 'received';
-
-export function titleOf(r: TeamChallengeRow) {
-  if (r.title) return r.title;
-  return isReceived(r) ? `${r.opponent.name} challenged you` : `vs ${r.opponent.name}`;
-}
+export { isReceived, titleOf };
 function wordOf(r: TeamChallengeRow, bucket: CardBucket): StatusWord {
   if (bucket === 'pending') return isReceived(r) ? 'Reply needed' : 'Waiting';
   if (bucket === 'matchday') return r.status === 'live' ? 'Live' : 'Today';
@@ -474,12 +470,17 @@ function Card({
             <T size={15} w={700} color={ch.text} numberOfLines={1}>
               {titleOf(r)}
             </T>
-            <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-              <T size={13} w={800} color={WORD_COLOR[word]}>
-                {word}
+            {/* Pending: direction by arrow only (↙ received / ↗ sent by you). */}
+            {bucket === 'pending' ? (
+              <DirLine received={isReceived(r)} rest={detailOf(r, bucket)} />
+            ) : (
+              <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+                <T size={13} w={800} color={WORD_COLOR[word]}>
+                  {word}
+                </T>
+                {detailOf(r, bucket)}
               </T>
-              {detailOf(r, bucket)}
-            </T>
+            )}
           </View>
         </Pressable>
         {/* c) Actions */}

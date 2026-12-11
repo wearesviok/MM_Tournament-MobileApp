@@ -35,6 +35,7 @@ import { ch } from '@/theme';
 import { ShowPill } from './ChallengeHistoryScreen';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
+import { DirLine } from './Direction';
 import { isReceived, titleOf } from './MyChallengesCard';
 import { sportName } from './parts';
 import { ResultSheet, type ResultMode } from './ResultSheets';
@@ -243,7 +244,13 @@ export function ChallengeDetailsScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
-      <Header insets={insets.top} onBack={back} subtitle={`${CAT[row.category]} challenge · ${sportLabel}`} pill={<ShowPill s={show} />} />
+      <Header
+        insets={insets.top}
+        onBack={back}
+        subtitle={`${CAT[row.category]} challenge · ${sportLabel}`}
+        received={show === 'pending' ? isReceived(row) : undefined}
+        pill={<ShowPill s={show} />}
+      />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 140 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {/* Match card */}
         <View style={styles.match}>
@@ -401,7 +408,8 @@ export function ChallengeDetailsScreen() {
   );
 }
 
-function Header({ insets, onBack, subtitle, pill }: { insets: number; onBack: () => void; subtitle: string; pill?: React.ReactNode }) {
+/** `received` (Pending only): subtitle leads with "↙ Reply needed" / "↗ Waiting". */
+function Header({ insets, onBack, subtitle, received, pill }: { insets: number; onBack: () => void; subtitle: string; received?: boolean; pill?: React.ReactNode }) {
   const narrow = useWindowDimensions().width < 360;
   return (
     <View style={[styles.header, { paddingTop: insets + 20 }]}>
@@ -412,9 +420,13 @@ function Header({ insets, onBack, subtitle, pill }: { insets: number; onBack: ()
         <Heavy size={narrow ? 18 : 26} accessibilityRole="header" numberOfLines={1}>
           Challenge details
         </Heavy>
-        <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-          {subtitle}
-        </T>
+        {received === undefined ? (
+          <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+            {subtitle}
+          </T>
+        ) : (
+          <DirLine received={received} rest={` · ${subtitle}`} />
+        )}
       </View>
       {pill}
     </View>

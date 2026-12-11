@@ -24,6 +24,7 @@ import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { Crest } from './Crest';
+import { DirLine, titleOf } from './Direction';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { ResultSheet, type ResultMode } from './ResultSheets';
@@ -120,7 +121,7 @@ export function detailOf(r: TeamChallengeRow, today: string, removedJustNow = fa
   const sc = scoreText(r);
   switch (r.status) {
     case 'pending':
-      return `${r.direction === 'received' ? 'Received · ' : ''}${details(r)}`;
+      return details(r); // direction: arrow + word (DirLine), never text
     case 'accepted': {
       const n = daysUntil(r.date, today);
       return `${details(r)} · in ${n} ${n === 1 ? 'day' : 'days'}`;
@@ -359,11 +360,15 @@ function Row({
       {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} />}
       <View style={styles.flex}>
         <T size={15} w={700} color={ch.text} numberOfLines={1}>
-          vs {r.opponent.name}
+          {titleOf(r)}
         </T>
-        <T size={13} w={500} color={ch.muted} numberOfLines={narrow ? 3 : 2}>
-          {detailOf(r, today, justNow)}
-        </T>
+        {r.status === 'pending' ? (
+          <DirLine received={r.direction === 'received'} rest={` · ${detailOf(r, today, justNow)}`} />
+        ) : (
+          <T size={13} w={500} color={ch.muted} numberOfLines={narrow ? 3 : 2}>
+            {detailOf(r, today, justNow)}
+          </T>
+        )}
       </View>
       {action ? (
         <Pressable
