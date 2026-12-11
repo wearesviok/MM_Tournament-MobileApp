@@ -103,7 +103,7 @@ export function MyChallengesScreen() {
             <View style={styles.teamWrap}>
               {/* Live ones only; closed challenges (withdrawn … forfeit) are in Profile → Challenge history. */}
               <TeamChallengeList
-                rows={team.data.rows.filter((r) => pageBucket(r.status) !== null)}
+                rows={team.data.rows.filter((r) => r.category === 'team' && pageBucket(r.status) !== null)}
                 today={team.data.today}
                 team={team.team}
                 justNow={team.justNow}

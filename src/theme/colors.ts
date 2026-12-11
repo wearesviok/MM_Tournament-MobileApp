@@ -365,6 +365,26 @@ export const ch = {
   xOnNavy: '#FF8A8F', // remove ✕ on a navy row
   rowDivider: '#EEF1F6',
   pressedNavy: '#16224A',
+  neon: '#D7FF00', // brand Neon Lime (My challenges card: counts, Accept, toast)
+  // Card status colours (primary / tint / text)
+  amberMain: '#F59E0B',
+  amberTint: '#FEF3C7',
+  amberText: '#92400E',
+  blueMain: '#2563EB',
+  blueTint: '#DBEAFE',
+  blueText: '#1D4ED8',
+  greenMain: '#16A34A',
+  greenTint: '#DCFCE7',
+  greenText: '#15803D',
+  amberRing: 'rgba(245,158,11,0.45)',
+  blueRing: 'rgba(37,99,235,0.45)',
+  greenRing: 'rgba(22,163,74,0.45)',
+  amberGlow: '0px 4px 12px rgba(245,158,11,0.30)',
+  blueGlow: '0px 4px 12px rgba(37,99,235,0.30)',
+  greenGlow: '0px 4px 12px rgba(21,128,61,0.30)',
+  // "Results need you" banner
+  alertBg: '#FFF1F2',
+  alertBorder: '#FBC4C8',
   /** ✕ icon / red text on the red tint (same red as the Lost pill text, 8.4:1 on white). */
   danger: '#9B1C24',
   red: '#C8323B', // "Yes, remove"

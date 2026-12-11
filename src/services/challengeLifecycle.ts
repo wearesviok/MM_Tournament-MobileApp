@@ -9,7 +9,7 @@ import { lowerWins, matchMins, scoreUnit } from '@/config/challengeSports';
  * Pure functions so the server can run the same rules (TODO(api): server-side scheduler).
  */
 export type TeamStatus =
-  'pending' | 'accepted' | 'match_day' | 'result_pending' | 'awaiting_confirm' | 'disputed' | 'completed' | 'withdrawn' | 'declined' | 'cancelled' | 'expired' | 'forfeit';
+  'pending' | 'accepted' | 'match_day' | 'live' | 'result_pending' | 'awaiting_confirm' | 'disputed' | 'completed' | 'withdrawn' | 'declined' | 'cancelled' | 'expired' | 'forfeit';
 export type Outcome = 'won' | 'lost' | 'draw';
 /** Always from the player's side: `us` = the player's team. */
 export type Score = { us: number; them: number };
@@ -89,6 +89,11 @@ export function advance<R extends LifeRow>(r: R, now = Date.now()): R {
   return cur;
 }
 function step<R extends LifeRow>(r: R, now: number): R {
+  // Fitness: accepted → Live from 00:00 on the start day (ends with the challenge; TODO(api): end + verify).
+  if (r.sport === 'fitness') {
+    if (r.status === 'pending') return now - r.createdAt > LIFECYCLE.pendingExpiryHours * HOUR ? { ...r, status: 'expired', closedAt: now } : r;
+    return r.status === 'accepted' && now >= midnightOf(r) ? { ...r, status: 'live' } : r;
+  }
   const start = matchStart(r);
   const end = start + matchMins(r.sport) * 60000;
   switch (r.status) {
@@ -111,7 +116,7 @@ function step<R extends LifeRow>(r: R, now: number): R {
 export type PageBucket = 'pending' | 'upcoming' | 'results' | 'completed';
 export function pageBucket(s: TeamStatus): PageBucket | null {
   if (s === 'pending') return 'pending';
-  if (s === 'accepted' || s === 'match_day') return 'upcoming';
+  if (s === 'accepted' || s === 'match_day' || s === 'live') return 'upcoming';
   if (s === 'result_pending' || s === 'awaiting_confirm' || s === 'disputed') return 'results';
   if (s === 'completed') return 'completed';
   return null;
@@ -119,9 +124,22 @@ export function pageBucket(s: TeamStatus): PageBucket | null {
 /** Profile → Challenge history filters ("active" = pending / results: shown under All only). */
 export type HistoryBucket = 'upcoming' | 'completed' | 'withdrawn' | 'cancelled' | 'expired' | 'forfeit' | 'active';
 export function historyBucket(s: TeamStatus): HistoryBucket {
-  if (s === 'accepted' || s === 'match_day') return 'upcoming';
+  if (s === 'accepted' || s === 'match_day' || s === 'live') return 'upcoming';
   if (s === 'completed') return 'completed';
   if (s === 'withdrawn' || s === 'declined') return 'withdrawn';
   if (s === 'cancelled' || s === 'expired' || s === 'forfeit') return s;
   return 'active';
+}
+
+/**
+ * Challenges page → My challenges card (owner spec, Dec 2026): Pending · Matchday (today, or a
+ * live fitness challenge) · Upcoming (accepted, a later day). Everything else: History only
+ * (results that need the player show in the "Results need you" banner).
+ */
+export type CardBucket = 'pending' | 'matchday' | 'upcoming';
+export function cardBucket(r: Pick<LifeRow, 'status' | 'date'>, today: string): CardBucket | null {
+  if (r.status === 'pending') return 'pending';
+  if (r.status === 'match_day' || r.status === 'live') return 'matchday';
+  if (r.status === 'accepted') return r.date <= today ? 'matchday' : 'upcoming';
+  return null;
 }

@@ -17,6 +17,9 @@ import { haversineKm, type LatLng } from './tournaments';
  */
 
 export type { TeamStatus } from './challengeLifecycle';
+export type ChallengeCategory = 'team' | 'player' | 'open' | 'fitness';
+/** The player's own id for Player / Open / Fitness challenges. */
+export const ME = 'me';
 /** `role`: only a captain or admin can enter, confirm or dispute a result. */
 export type MyTeamInfo = { id: string; name: string; short: string; initials: string; sport: string; role: 'captain' | 'admin' | 'member' };
 export type TeamChallengeRow = {
@@ -33,9 +36,16 @@ export type TeamChallengeRow = {
   direction: 'sent' | 'received';
   /** The player's team this challenge belongs to. Compare as strings. */
   fromTeamId: string;
-  /** The opponent team (same as `opponent.id`). */
+  /** The opponent (team or player; same as `opponent.id`). */
   toTeamId: string;
-  type: 'team';
+  /** Team · Player · Open · Fitness. Non-team challenges belong to the player (`fromTeamId` = ME). */
+  category: ChallengeCategory;
+  /** Free-text place when it isn't a ground ("With Meera K."). */
+  place?: string;
+  /** Title override ("Your open: U-16 cricket", "Couple: 10K steps a day"). */
+  title?: string;
+  /** Fitness in progress: "Day 4 of 7". */
+  progress?: string;
   withdrawnBy?: 'you' | 'team';
   withdrawnAt?: number;
   /** Result, always from the player's side. */
@@ -97,12 +107,21 @@ const KNIGHTS = opp('xt-kochi-knights', 'Kochi Knights', 'Knights', 'KNI');
 const WARRIORS = opp('xt-warriors-cc', 'Warriors CC', 'Warriors', 'WAR');
 const TUSKERS = opp('xt-trp-tuskers', 'Thrippunithura Tuskers', 'Tuskers', 'TUS');
 const PANTHERS = opp('xt-aluva-panthers', 'Aluva Panthers', 'Panthers', 'PAN');
+const FORT_KOCHI = opp('xt-fort-kochi-cc', 'Fort Kochi CC', 'Fort Kochi', 'FKC');
+const MARINE = opp('xt-marine-utd', 'Marine Drive United', 'Marine Utd', 'MU');
+const ANJALI = opp('p-anjali', 'Anjali N.', 'Anjali', 'AN');
+const JITHIN = opp('p-jithin', 'Jithin T.', 'Jithin', 'JT');
+const RAHUL = opp('p-rahul', 'Rahul M.', 'Rahul', 'RM');
+const MEERA = opp('p-meera', 'Meera K.', 'Meera', 'MK');
+const U16 = opp('open-u16', 'U-16 cricket', 'U-16 cricket', 'U16');
 
 const ago = (days: number) => Date.now() - days * DAY;
 const HOUR = 3600000;
 /** A start time later today (sample "Match day"). */
 const laterToday = () => `${String(Math.min(23, new Date().getHours() + 2)).padStart(2, '0')}:00`;
-type Sample = Omit<TeamChallengeRow, 'fromTeamId' | 'direction' | 'toTeamId' | 'type'> & { direction?: TeamChallengeRow['direction'] };
+/** Sample "Today 4:00 PM" (later today once 4 PM has passed). */
+const todayAt4 = () => (new Date().getHours() < 16 ? '16:00' : laterToday());
+type Sample = Omit<TeamChallengeRow, 'fromTeamId' | 'direction' | 'toTeamId' | 'category'> & Partial<Pick<TeamChallengeRow, 'direction' | 'fromTeamId' | 'category'>>;
 /** A completed (verified by both captains) sample. */
 const played = (r: Sample, us: number, them: number): Sample => {
   const at = matchStart(r) + 5 * HOUR;
@@ -114,26 +133,110 @@ const played = (r: Sample, us: number, them: number): Sample => {
  */
 let HISTORY: TeamChallengeRow[] = (
   [
-    // Pending
-    { id: 'tc-r1', opponent: EAGLES, sport: 'cricket', status: 'pending', direction: 'received', date: iso(8), time: '16:00', groundId: 'vyttila', createdAt: ago(0.5) },
-    { id: 'tc-1', opponent: KNIGHTS, sport: 'cricket', status: 'pending', date: iso(6), time: '07:00', groundId: 'kaloor', createdAt: ago(0.2) },
-    // Upcoming: accepted, and one today (becomes Match day at 00:00)
-    { id: 'tc-2', opponent: WARRIORS, sport: 'cricket', status: 'accepted', date: iso(3), time: '16:30', groundId: 'vyttila', createdAt: ago(1) },
-    { id: 'tc-md', opponent: TECHIES, sport: 'cricket', status: 'accepted', date: iso(0), time: laterToday(), groundId: 'infopark', createdAt: ago(2) },
-    // Results
-    { id: 'tc-rp1', opponent: TUSKERS, sport: 'cricket', status: 'accepted', date: iso(-1), time: '07:00', groundId: 'kaloor', createdAt: ago(4) },
+    // Team · Pending
+    { id: 'tc-r1', opponent: EAGLES, sport: 'cricket', status: 'pending', direction: 'received', date: iso(2), time: '07:00', groundId: 'vyttila', createdAt: ago(0.5) },
+    { id: 'tc-1', opponent: WARRIORS, sport: 'cricket', status: 'pending', date: iso(6), time: '07:00', groundId: 'kaloor', createdAt: ago(0.2) },
+    // Team · Matchday (accepted for today) and Upcoming
+    { id: 'tc-md', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', date: iso(0), time: todayAt4(), groundId: 'kaloor', createdAt: ago(2) },
+    { id: 'tc-2', opponent: FORT_KOCHI, sport: 'cricket', status: 'accepted', date: iso(10), time: '07:00', groundId: 'vyttila', createdAt: ago(1) },
+    // Results that need you: a team score to enter (played yesterday) and a player result to confirm
+    { id: 'tc-rp1', opponent: TECHIES, sport: 'cricket', status: 'accepted', date: iso(-1), time: '07:00', groundId: 'kaloor', createdAt: ago(4) },
     {
       id: 'tc-rp2',
-      opponent: PANTHERS,
-      sport: 'cricket',
+      category: 'player',
+      fromTeamId: ME,
+      opponent: RAHUL,
+      sport: 'badminton',
       status: 'result_pending',
       date: iso(-1),
-      time: '16:00',
-      groundId: 'palari',
+      time: '18:00',
+      groundId: 'shuttle',
       createdAt: ago(5),
-      score: { us: 138, them: 142 },
+      score: { us: 1, them: 2 },
       enteredBy: 'them',
       resultAt: Date.now() - 3 * HOUR,
+    },
+    // Player
+    {
+      id: 'pl-1',
+      category: 'player',
+      fromTeamId: ME,
+      opponent: ANJALI,
+      sport: 'badminton',
+      status: 'pending',
+      date: iso(3),
+      time: '18:00',
+      groundId: 'shuttle',
+      createdAt: ago(0.3),
+    },
+    {
+      id: 'pl-2',
+      category: 'player',
+      fromTeamId: ME,
+      opponent: JITHIN,
+      sport: 'pickleball',
+      status: 'accepted',
+      date: iso(5),
+      time: '06:00',
+      groundId: 'edappally',
+      createdAt: ago(1.5),
+    },
+    // Open
+    {
+      id: 'op-1',
+      category: 'open',
+      fromTeamId: ME,
+      opponent: U16,
+      title: 'Your open: U-16 cricket',
+      sport: 'cricket',
+      status: 'pending',
+      date: iso(7),
+      time: '07:00',
+      groundId: 'vyttila',
+      createdAt: ago(0.7),
+    },
+    {
+      id: 'op-2',
+      category: 'open',
+      fromTeamId: ME,
+      opponent: MARINE,
+      sport: 'football',
+      status: 'accepted',
+      date: iso(4),
+      time: '19:00',
+      groundId: 'maidaan',
+      createdAt: ago(2.2),
+    },
+    // Fitness
+    {
+      id: 'ft-1',
+      category: 'fitness',
+      fromTeamId: ME,
+      direction: 'received',
+      opponent: ANJALI,
+      title: 'Anjali invited you: 50 km week',
+      sport: 'fitness',
+      status: 'pending',
+      date: iso(1),
+      time: '06:00',
+      groundId: 'vyttila',
+      place: 'Run · 7 days',
+      createdAt: ago(0.4),
+    },
+    {
+      id: 'ft-2',
+      category: 'fitness',
+      fromTeamId: ME,
+      opponent: MEERA,
+      title: 'Couple: 10K steps a day',
+      sport: 'fitness',
+      status: 'accepted',
+      date: iso(-3),
+      time: '06:00',
+      groundId: 'vyttila',
+      place: 'With Meera K.',
+      progress: 'Day 4 of 7',
+      createdAt: ago(4),
     },
     {
       id: 'tc-ac',
@@ -224,7 +327,7 @@ let HISTORY: TeamChallengeRow[] = (
       createdAt: ago(71),
     },
   ] satisfies Sample[]
-).map((r) => ({ direction: 'sent' as const, ...r, fromTeamId: 'team-strikers', toTeamId: r.opponent.id, type: 'team' as const }));
+).map((r) => ({ direction: 'sent' as const, category: 'team' as const, fromTeamId: 'team-strikers', ...r, toTeamId: r.opponent.id }));
 
 /** Applies the time-based lifecycle changes (TODO(api): the server's scheduler does this). */
 function tick(now = Date.now()) {
@@ -383,7 +486,7 @@ export async function allMyTeamChallenges(): Promise<TeamChallengeRow[]> {
   await wait();
   if (!SAMPLE) return [];
   tick();
-  const mine = new Set(Object.values(MY_TEAMS).map((t) => String(t.id)));
+  const mine = new Set([ME, ...Object.values(MY_TEAMS).map((t) => String(t.id))]);
   return orderChallenges(HISTORY.filter((r) => mine.has(String(r.fromTeamId))));
 }
 
@@ -419,7 +522,7 @@ export async function sendTeamChallenge(input: {
     direction: 'sent',
     fromTeamId: String(input.fromTeamId),
     toTeamId: input.opponent.id,
-    type: 'team',
+    category: 'team',
     date: input.date,
     time: input.time,
     groundId: input.groundId,
@@ -475,10 +578,10 @@ export async function removeTeamChallenge(id: string, fallbackTeam?: MyTeamInfo)
 export const myTeamById = (id: string): MyTeamInfo | undefined => (SAMPLE ? Object.values(MY_TEAMS).find((t) => String(t.id) === String(id)) : undefined);
 /** The player's role in the team a challenge belongs to. */
 export const roleFor = (fromTeamId: string) => Object.values(MY_TEAMS).find((t) => String(t.id) === String(fromTeamId))?.role ?? 'member';
-/** Only a captain or admin can enter, confirm or dispute a result. */
-export const canManageResult = (row: Pick<TeamChallengeRow, 'fromTeamId'>) => roleFor(row.fromTeamId) !== 'member';
-/** The card waits on the player: a result to enter, or the other captain's result to confirm. */
-export const needsAction = (row: Pick<TeamChallengeRow, 'status' | 'fromTeamId'>) => row.status === 'result_pending' && canManageResult(row);
+/** Team: only a captain or admin can answer, enter, confirm or dispute. Player / Open / Fitness: the player. */
+export const canManageResult = (row: Pick<TeamChallengeRow, 'fromTeamId' | 'category'>) => row.category !== 'team' || roleFor(row.fromTeamId) !== 'member';
+/** A result waits on the player: one to enter, or the other side's to confirm. */
+export const needsAction = (row: Pick<TeamChallengeRow, 'status' | 'fromTeamId' | 'category'>) => row.status === 'result_pending' && canManageResult(row);
 
 export type ResultAction = { ok: true; row: TeamChallengeRow } | { ok: false; reason: 'not-allowed' | 'changed'; row?: TeamChallengeRow };
 async function update(id: string, ok: (r: TeamChallengeRow) => boolean, change: (r: TeamChallengeRow) => TeamChallengeRow): Promise<ResultAction> {

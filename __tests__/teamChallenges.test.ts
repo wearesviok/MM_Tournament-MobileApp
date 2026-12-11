@@ -20,7 +20,7 @@ import {
 } from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder } from '@/config/challengeSports';
 import { confirmResult, disputeResult, enterResult, needsAction, noShowRisk, FORFEIT_LIMIT, allMyTeamChallenges, teamIntegrity } from '@/services/teamChallenges';
-import { advance, historyBucket, LIFECYCLE, marginText, outcomeOf, pageBucket, POINTS } from '@/services/challengeLifecycle';
+import { advance, cardBucket, historyBucket, LIFECYCLE, marginText, outcomeOf, pageBucket, POINTS } from '@/services/challengeLifecycle';
 import { byMonth, challengeHistory } from '@/services/challengeHistory';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
@@ -35,7 +35,7 @@ const row = (id: string, status: TeamChallengeRow['status'], date: string, creat
   direction: 'sent',
   fromTeamId: 'team-strikers',
   toTeamId: 'x',
-  type: 'team',
+  category: 'team',
   createdAt,
 });
 const seed = (id: string, points: number, allPoints: number, w: number, lat = 10.0159, level: 'beginner' | 'advanced' = 'advanced') => ({
@@ -268,6 +268,36 @@ describe('match lifecycle', () => {
     expect(await svc.searchTeams('e')).toEqual([]);
     const all = (await Promise.all(svc.RANKED_SPORTS.map((sp) => svc.topTeams(sp, { ...svc.DEFAULT_FILTERS, withinKm: null })))).flat();
     expect(new Set(all.map((t) => t.code)).size).toBe(new Set(all.map((t) => t.id)).size);
+  });
+
+  it('My challenges card: Pending · Matchday (today or live fitness) · Upcoming; the rest is history', () => {
+    expect(cardBucket({ status: 'pending', date: '2026-12-20' }, '2026-12-11')).toBe('pending');
+    expect(cardBucket({ status: 'accepted', date: '2026-12-11' }, '2026-12-11')).toBe('matchday');
+    expect(cardBucket({ status: 'match_day', date: '2026-12-11' }, '2026-12-11')).toBe('matchday');
+    expect(cardBucket({ status: 'live', date: '2026-12-08' }, '2026-12-11')).toBe('matchday');
+    expect(cardBucket({ status: 'accepted', date: '2026-12-21' }, '2026-12-11')).toBe('upcoming');
+    for (const st of ['result_pending', 'awaiting_confirm', 'completed', 'declined', 'withdrawn'] as const)
+      expect(cardBucket({ status: st, date: '2026-12-11' }, '2026-12-11')).toBeNull();
+  });
+
+  it('fitness: accepted goes live on the start day (no match-length timer)', () => {
+    const f = { ...row('f', 'accepted', '2026-12-08', at(2026, 11, 1)), sport: 'fitness' };
+    expect(advance(f, at(2026, 11, 7, 23)).status).toBe('accepted');
+    expect(advance(f, at(2026, 11, 11, 23)).status).toBe('live');
+  });
+
+  it('every category is in My challenges; player results are managed by the player', async () => {
+    let svc!: typeof import('@/services/teamChallenges');
+    jest.isolateModules(() => {
+      svc = require('@/services/teamChallenges');
+    });
+    const rows = await svc.allMyTeamChallenges();
+    expect(new Set(rows.map((r) => r.category))).toEqual(new Set(['team', 'player', 'open', 'fitness']));
+    expect(rows.find((r) => r.id === 'ft-2')?.status).toBe('live');
+    const rahul = rows.find((r) => r.id === 'tc-rp2')!;
+    expect(rahul).toMatchObject({ category: 'player', fromTeamId: 'me' });
+    expect(needsAction(rahul)).toBe(true);
+    expect(needsAction({ ...rahul, category: 'team', fromTeamId: 'team-vyttila-fc' })).toBe(false); // a team member can't
   });
 
   it('flags no-show risk past the forfeit limit and counts integrity per team', () => {

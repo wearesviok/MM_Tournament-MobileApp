@@ -56,6 +56,7 @@ export const STATUS: Record<TeamStatus, Tone & { label: string }> = {
   pending: { label: 'Pending', ...PENDING },
   accepted: { label: 'Accepted', ...GREEN },
   match_day: { label: 'Match day', bg: ch.lime, fg: ch.navy },
+  live: { label: 'Live', bg: ch.blueTint, fg: ch.blueText },
   result_pending: { label: 'Result due', ...GREY },
   awaiting_confirm: { label: 'Awaiting confirm', ...PENDING },
   disputed: { label: 'Under review', ...GREY },
@@ -107,7 +108,7 @@ export function TeamCrest({ id, name, initials, size = 40, onNavy }: { id: strin
 }
 
 /** A 3 px-stroke ✕ drawn with two bars (icon fonts can't set the stroke). */
-function XMark({ size = 14, color }: { size?: number; color: string }) {
+export function XMark({ size = 14, color }: { size?: number; color: string }) {
   const bar = { position: 'absolute' as const, width: size, height: 3, borderRadius: 1.5, backgroundColor: color };
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -117,14 +118,16 @@ function XMark({ size = 14, color }: { size?: number; color: string }) {
   );
 }
 
-const details = (r: TeamChallengeRow) => `${sportName(r.sport)} · ${shortDate(r.date, true)} · ${fmtTime(r.time)} · ${groundById(r.groundId).name}`;
+/** The place: a ground for matches, free text for fitness / open ("With Anjali N."). */
+export const placeOf = (r: Pick<TeamChallengeRow, 'place' | 'groundId'>) => r.place ?? groundById(r.groundId).name;
+const details = (r: TeamChallengeRow) => `${sportName(r.sport)} · ${shortDate(r.date, true)} · ${fmtTime(r.time)} · ${placeOf(r)}`;
 const DAY = 86400000;
 /** Whole days from `today` (yyyy-mm-dd) to the match date. */
 const daysUntil = (date: string, today: string) => Math.round((parse(date).getTime() - parse(today).getTime()) / DAY);
 const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /** The card's second line, per status (owner spec, Dec 2026). */
 export function detailOf(r: TeamChallengeRow, today: string, removedJustNow = false): string {
-  const ground = groundById(r.groundId).name;
+  const ground = placeOf(r);
   const sc = scoreText(r);
   switch (r.status) {
     case 'pending':
@@ -135,6 +138,8 @@ export function detailOf(r: TeamChallengeRow, today: string, removedJustNow = fa
     }
     case 'match_day':
       return `Today · ${fmtTime(r.time)} · ${ground}`;
+    case 'live':
+      return `Live${r.progress ? ` · ${r.progress}` : ''}`;
     case 'result_pending':
       return r.enteredBy === 'them' ? `Played ${shortDate(r.date)} · They entered ${sc}` : `Played ${shortDate(r.date)} · ${ground}`;
     case 'awaiting_confirm':
@@ -188,7 +193,7 @@ function RemoveDialog({ row, busy, onNo, onYes }: { row: TeamChallengeRow | null
               Remove this challenge?
             </Heavy>
             <T size={15} w={500} color={ch.muted} align="center">
-              Do you want to remove your challenge to{' '}
+              Do you want to remove your challenge with{' '}
               <T size={15} w={800} color={ch.text}>
                 {row.opponent.name}
               </T>
@@ -224,6 +229,9 @@ function RemoveDialog({ row, busy, onNo, onYes }: { row: TeamChallengeRow | null
     </Modal>
   );
 }
+
+const BAR = { bar: true } as const;
+const HISTORY_LINK = { label: 'View in history', onPress: () => router.push('/challenge-history') };
 
 /**
  * The player's team challenges + ✕ remove (confirm dialog) + Enter / Confirm result sheets.
@@ -267,8 +275,8 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
     swap(res.row);
     if (res.ok) {
       setJustNow((u) => new Set(u).add(res.row.id));
-      toast.show('✓ Challenge removed', { label: 'View in history', onPress: () => router.push('/challenge-history') }, { bottom: true, ms: 3000 });
-    } else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge is no longer pending');
+      toast.show('Challenge removed', HISTORY_LINK, BAR);
+    } else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge is no longer pending', undefined, BAR);
   };
   const onAction = useCallback((row: TeamChallengeRow) => setSheet({ mode: row.enteredBy === 'them' ? 'confirm' : 'enter', row }), []);
   const done = (res: Awaited<ReturnType<typeof enterResult>>, ok: (row: TeamChallengeRow) => void) => {
@@ -276,7 +284,7 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
     setSheet(null);
     if (res.row) swap(res.row);
     if (res.ok) ok(res.row);
-    else toast.show(res.reason === 'not-allowed' ? 'Only a captain or admin can do this' : 'This result has already changed');
+    else toast.show(res.reason === 'not-allowed' ? 'Only a captain or admin can do this' : 'This result has already changed', undefined, BAR);
   };
   const sheets = (
     <ResultSheet
@@ -288,20 +296,20 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
       onSend={async (score) => {
         if (!sheet) return;
         setBusy(true);
-        done(await enterResult(sheet.row.id, score), (row) => toast.show(`✓ Result sent to ${row.opponent.short}`));
+        done(await enterResult(sheet.row.id, score), () => toast.show('Result sent · waiting for them', undefined, BAR));
       }}
       onConfirm={async () => {
         if (!sheet) return;
         setBusy(true);
         done(await confirmResult(sheet.row.id), (row) => {
-          toast.show(`✓ Result confirmed · ${row.outcome === 'won' ? 'Won' : row.outcome === 'lost' ? 'Lost' : 'Draw'} ${scoreText(row)}`);
+          toast.show('Result confirmed · saved in History', HISTORY_LINK, BAR);
           opts?.onConfirmed?.(row);
         });
       }}
       onDispute={async (reason) => {
         if (!sheet) return;
         setBusy(true);
-        done(await disputeResult(sheet.row.id, reason), () => toast.show('Result disputed · an admin will review'));
+        done(await disputeResult(sheet.row.id, reason), () => toast.show('Disputed · admin will review', undefined, BAR));
       }}
     />
   );
@@ -311,9 +319,9 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
     const res = await (yes ? acceptTeamChallenge : declineTeamChallenge)(row.id);
     setBusy(false);
     if (res.row) swap(res.row);
-    if (!res.ok) toast.show(res.reason === 'not-allowed' ? 'Only a captain or admin can do this' : 'This challenge has already changed');
-    else if (yes) toast.show(`✓ Accepted · vs ${row.opponent.short} on ${shortDate(row.date, true)}`, undefined, { bottom: true });
-    else toast.show(`Declined · ${row.opponent.short} will be told`, { label: 'View in history', onPress: () => router.push('/challenge-history') }, { bottom: true, ms: 3000 });
+    if (!res.ok) toast.show(res.reason === 'not-allowed' ? 'Only a captain or admin can do this' : 'This challenge has already changed', undefined, BAR);
+    else if (yes) toast.show(`Accepted · moved to ${res.row.status === 'accepted' && res.row.date > ymdOf(new Date()) ? 'Upcoming' : 'Matchday'}`, undefined, BAR);
+    else toast.show('Challenge declined', HISTORY_LINK, BAR);
   };
   const prepend = useCallback(
     (row: TeamChallengeRow) => setData((d) => (d ? { ...d, rows: [row, ...d.rows.filter((r) => r.id !== row.id)].slice(0, limit ?? Infinity), total: d.total + 1 } : d)),
@@ -382,7 +390,7 @@ function Row({
         </View>
       )}
       {removable && (
-        <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge to ${r.opponent.name}`} style={styles.x}>
+        <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge with ${r.opponent.name}`} style={styles.x}>
           <XMark color={ch.fadedRed} />
         </Pressable>
       )}

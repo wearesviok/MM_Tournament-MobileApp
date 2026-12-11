@@ -1,14 +1,16 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, FadeOutDown, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fontFamily, ob } from '@/theme';
+import { ch, fontFamily, ob } from '@/theme';
 import { useFontsReady } from './fontsReady';
 
 /** Optional inline action (e.g. Undo): the toast stays 5 s instead of 1.8 s and becomes tappable. */
 export type ToastAction = { label: string; onPress: () => void };
-/** `bottom`: show above the bottom edge instead of the top; `ms`: how long it stays. */
-export type ToastOptions = { bottom?: boolean; ms?: number };
+/** `bottom`: show above the bottom edge instead of the top; `ms`: how long it stays;
+ *  `bar`: full-width navy bar (18 px from the sides, 24 px from the bottom, lime check, white text, underlined lime link, 3 s). */
+export type ToastOptions = { bottom?: boolean; ms?: number; bar?: boolean };
 type ToastCtx = { show: (msg: string, action?: ToastAction, opts?: ToastOptions) => void };
 const Ctx = createContext<ToastCtx | null>(null);
 
@@ -19,6 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [action, setAction] = useState<ToastAction | null>(null);
   const [bottom, setBottom] = useState(false);
+  const [bar, setBar] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hide = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -30,8 +33,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       if (timer.current) clearTimeout(timer.current);
       setMsg(m);
       setAction(a ?? null);
-      setBottom(!!o?.bottom);
-      timer.current = setTimeout(hide, o?.ms ?? (a ? 5000 : 1800));
+      setBottom(!!o?.bottom || !!o?.bar);
+      setBar(!!o?.bar);
+      timer.current = setTimeout(hide, o?.ms ?? (o?.bar ? 3000 : a ? 5000 : 1800));
     },
     [hide],
   );
@@ -39,7 +43,39 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      {msg && (
+      {msg && bar && (
+        <Animated.View
+          entering={FadeInDown.duration(220)}
+          exiting={FadeOutDown.duration(200)}
+          pointerEvents="box-none"
+          style={[styles.barWrap, { bottom: insets.bottom + 24 }]}
+          accessibilityLiveRegion="polite"
+          role="status"
+        >
+          <View style={styles.bar}>
+            <Ionicons name="checkmark-circle" size={22} color={ch.neon} />
+            <Text style={[styles.barText, fonts ? { fontFamily: fontFamily.bodySemiBold } : { fontWeight: '600' }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+              {msg}
+            </Text>
+            {action && (
+              <Pressable
+                onPress={() => {
+                  hide();
+                  action.onPress();
+                }}
+                accessibilityRole="link"
+                accessibilityLabel={action.label}
+                hitSlop={10}
+              >
+                <Text style={[styles.barLink, fonts ? { fontFamily: fontFamily.bodyBold } : { fontWeight: '700' }]} maxFontSizeMultiplier={1.3}>
+                  {action.label}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        </Animated.View>
+      )}
+      {msg && !bar && (
         <Animated.View
           entering={(bottom ? FadeInDown : FadeInUp).duration(220)}
           exiting={(bottom ? FadeOutDown : FadeOutUp).duration(200)}
@@ -92,4 +128,18 @@ const styles = StyleSheet.create({
   flexText: { flexShrink: 1 },
   action: { minHeight: 36, minWidth: 64, paddingHorizontal: 14, borderRadius: 18, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
   actionText: { color: ob.deep, fontSize: 14 },
+  barWrap: { position: 'absolute', left: 18, right: 18, zIndex: 100 },
+  bar: {
+    backgroundColor: ch.navy,
+    borderRadius: 16,
+    minHeight: 52,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    boxShadow: ch.cardShadow,
+  },
+  barText: { flex: 1, color: ch.white, fontSize: 15 },
+  barLink: { color: ch.neon, fontSize: 14, textDecorationLine: 'underline' },
 });

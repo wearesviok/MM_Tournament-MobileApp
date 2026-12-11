@@ -4,19 +4,19 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { scoreUnit } from '@/config/challengeSports';
 import { T } from '@/screens/onboarding/kit';
 import { marginText, outcomeOf, type Score } from '@/services/challengeLifecycle';
-import { DISPUTE_REASON_MAX, groundById, myTeamById, type MyTeamInfo, type TeamChallengeRow } from '@/services/teamChallenges';
+import { DISPUTE_REASON_MAX, myTeamById, type MyTeamInfo, type TeamChallengeRow } from '@/services/teamChallenges';
 import { ch, fontFamily } from '@/theme';
 import { Heavy } from './ChallengeSheet';
-import { shortDate, TeamCrest } from './TeamChallengeList';
+import { placeOf, shortDate, TeamCrest } from './TeamChallengeList';
 
 export type ResultMode = 'enter' | 'confirm';
 const UNIT_LABEL = { runs: 'RUNS', goals: 'GOALS', sets: 'SETS', time: 'TIME (MIN)' } as const;
 const MAX_SCORE = 999;
 
-/** "Strikers won by 7 runs" / "Strikers lost by 1 goal" / "Draw". */
-const outcomeLine = (score: Score, sport: string, us: string) => {
+/** "You won by 12 runs" / "You lost by 1 set" / "Draw". */
+const outcomeLine = (score: Score, sport: string) => {
   const m = marginText(score, sport);
-  return m === 'Draw' ? 'Draw' : `${us} ${m}`;
+  return m === 'Draw' ? 'Draw' : `You ${m}`;
 };
 
 /**
@@ -60,9 +60,10 @@ export function ResultSheet({
     }
   }
 
-  const us = row ? (myTeamById(row.fromTeamId) ?? fallbackTeam) : undefined;
-  const usShort = us?.short ?? 'Your team';
-  const usName = us?.name ?? 'Your team';
+  // Team: your team's name · Player / Open / Fitness: "You".
+  const us = row?.category === 'team' ? (myTeamById(row.fromTeamId) ?? fallbackTeam) : undefined;
+  const usShort = us?.short ?? 'You';
+  const usName = us?.name ?? 'You';
 
   return (
     <BottomSheet
@@ -85,7 +86,7 @@ export function ResultSheet({
               </Heavy>
               <T size={13} w={500} color={ch.muted} numberOfLines={2}>
                 vs {row.opponent.name} · Played {shortDate(row.date)}
-                {mode === 'enter' ? ` · ${groundById(row.groundId).name}` : ''}
+                {mode === 'enter' ? ` · ${placeOf(row)}` : ''}
               </T>
             </View>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} style={styles.close}>
@@ -106,10 +107,10 @@ export function ResultSheet({
                 <ScoreRow name={narrow ? row.opponent.short : row.opponent.name} value={score.them} onChange={(v) => setScore((s) => ({ ...s, them: v }))} />
               </View>
               <T size={18} w={800} color={outcomeOf(score, row.sport) === 'won' ? ch.win : ch.text} accessibilityLiveRegion="polite" aria-live="polite">
-                {outcomeLine(score, row.sport, usShort)}
+                {outcomeLine(score, row.sport)}
               </T>
               <T size={13} w={500} color={ch.muted}>
-                Their captain confirms or disputes within 24 h. No reply = confirmed automatically.
+                They confirm or dispute within 24 h. No reply = confirmed automatically.
               </T>
               <Pressable onPress={() => onSend(score)} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={[styles.primary, busy && styles.busy]}>
                 <T size={17} w={800} color={ch.navy} numberOfLines={1}>
@@ -144,7 +145,7 @@ export function ResultSheet({
                 </View>
               </View>
               <T size={18} w={800} color={outcomeOf(score, row.sport) === 'won' ? ch.win : ch.text}>
-                {outcomeLine(score, row.sport, usShort)}
+                {outcomeLine(score, row.sport)}
               </T>
               <T size={13} w={500} color={ch.muted}>
                 Confirmed results count for challenge points and your Sports Passport.

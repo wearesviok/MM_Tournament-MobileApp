@@ -25,8 +25,8 @@ import {
   type RecentOpponent,
   type SheetType,
 } from '@/services/challenges';
-import type { PageBucket } from '@/services/challengeLifecycle';
-import { searchTeams, type TeamHit } from '@/services/teamChallenges';
+import type { CardBucket } from '@/services/challengeLifecycle';
+import { searchTeams, type ChallengeCategory, type TeamHit } from '@/services/teamChallenges';
 import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
@@ -34,7 +34,7 @@ import { useToast } from '@/state/toast';
 import { ch, fontFamily } from '@/theme';
 import { ChallengeSheet, Heavy, OppBadge, type SheetInit } from './ChallengeSheet';
 import { filterChallenges, fmtTime, isSearching, outcomeLabel, queryFromParams, type ChallengeQuery } from './logic';
-import { MyChallengesCard, type MyType } from './MyChallengesCard';
+import { MyChallengesCard } from './MyChallengesCard';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 import { TeamCrest } from './TeamChallengeList';
 
@@ -92,8 +92,8 @@ function SectionTitle({ title, right }: { title: string; right?: React.ReactNode
 
 /**
  * Challenges (signed in). Every common action is one tap from here; creating or
- * re-sending a challenge is two (tap → prefilled sheet → Send). Sections: My
- * challenges · Challenge again · Start a challenge · Open challenges near you. Typing in
+ * re-sending a challenge is two (tap → prefilled sheet → Send). Sections: Challenge
+ * again · My challenges · Start a challenge · Open challenges near you. Typing in
  * search (or a filter other than sport) swaps the sections for results.
  */
 export function ChallengesScreen() {
@@ -114,10 +114,10 @@ export function ChallengesScreen() {
   const [allOpen, setAllOpen] = useState(false);
   // "View in My challenges" (Team challenge sent): ?my=team&myStatus=pending&hl={id}
   const one = (k: string) => (Array.isArray(params[k]) ? params[k][0] : params[k]) as string | undefined;
-  const myType = one('my') as MyType | undefined;
-  const myStatus = (one('myStatus') as PageBucket | undefined) ?? 'pending';
+  const myCat = one('my') as ChallengeCategory | undefined;
+  const myStatus = (one('myStatus') as CardBucket | undefined) ?? 'pending';
   const hl = one('hl');
-  const focus = useMemo(() => (myType ? { type: myType, status: myStatus, id: hl } : undefined), [myType, myStatus, hl]);
+  const focus = useMemo(() => (myCat ? { category: myCat, status: myStatus, id: hl } : undefined), [myCat, myStatus, hl]);
   const [teamHits, setTeamHits] = useState<TeamHit[]>([]);
   useEffect(() => {
     let alive = true;
@@ -194,14 +194,7 @@ export function ChallengesScreen() {
     <>
       {hub.status === 'error' && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={reloadHub} />}
 
-      {/* 3 · My challenges (in place of "Needs you"): accept, results and removal happen here */}
-      {!isGuest && (
-        <View style={styles.section}>
-          <MyChallengesCard sport={interestSport(mySports) ?? TEAM_CHALLENGE_SPORT_IDS[0]!} focus={focus} />
-        </View>
-      )}
-
-      {/* 4 · Challenge again */}
+      {/* 3–4 · Challenge again */}
       <View style={styles.section}>
         <SectionTitle
           title="Challenge again"
@@ -251,7 +244,14 @@ export function ChallengesScreen() {
         </ScrollView>
       </View>
 
-      {/* 5 · Start a challenge */}
+      {/* 5 · My challenges (in place of "Needs you"): accept, results and removal happen here */}
+      {!isGuest && (
+        <View style={styles.section}>
+          <MyChallengesCard sport={interestSport(mySports) ?? TEAM_CHALLENGE_SPORT_IDS[0]!} focus={focus} />
+        </View>
+      )}
+
+      {/* 6 · Start a challenge */}
       <View style={styles.section}>
         <SectionTitle title="Start a challenge" />
         <View style={styles.startRow}>
@@ -275,7 +275,7 @@ export function ChallengesScreen() {
         </View>
       </View>
 
-      {/* 6 · Open challenges near you */}
+      {/* 7 · Open challenges near you */}
       <View style={styles.section}>
         <SectionTitle
           title="Open challenges near you"
@@ -360,7 +360,7 @@ export function ChallengesScreen() {
               ref={searchRef}
               value={text}
               onChangeText={setText}
-              placeholder="Search teams, sports, places"
+              placeholder="Search team, team ID, sport, place"
               placeholderTextColor={ch.muted}
               returnKeyType="search"
               autoCorrect={false}
