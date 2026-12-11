@@ -371,4 +371,5 @@ export const ch = {
   } as Record<string, string>,
   redTint: '#FDE7E8', // ✕ button + bin circle
   booked: '#9AA3BC', // booked / disabled ground rows
+  fadedRed: '#D9545C', // ✕ remove icon on a Pending card
 } as const;

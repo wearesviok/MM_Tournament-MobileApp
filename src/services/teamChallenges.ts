@@ -295,6 +295,14 @@ export async function sendTeamChallenge(input: { opponent: RankedTeamRow; sport:
   return row;
 }
 
+/**
+ * Which filter a challenge belongs to. "removed" = withdrawn by the player's own team: it leaves
+ * the Team challenge page and lives only in Profile → Challenge history. "withdrawn" there means
+ * the opponent withdrew or declined.
+ */
+export type TeamBucket = TeamStatus | 'removed';
+export const bucketOf = (r: TeamChallengeRow): TeamBucket => (r.status === 'withdrawn' && r.withdrawnBy === 'you' ? 'removed' : r.status);
+
 /** Only a Pending challenge your team sent, and only by its captain or admin. Accepted needs a "Request to cancel" flow (not built). */
 export const canRemove = (row: TeamChallengeRow, team?: MyTeamInfo) => row.status === 'pending' && row.direction === 'sent' && (team?.role === 'captain' || team?.role === 'admin');
 

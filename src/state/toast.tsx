@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, FadeOutDown, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fontFamily, ob } from '@/theme';
 import { useFontsReady } from './fontsReady';
 
 /** Optional inline action (e.g. Undo): the toast stays 5 s instead of 1.8 s and becomes tappable. */
 export type ToastAction = { label: string; onPress: () => void };
-type ToastCtx = { show: (msg: string, action?: ToastAction) => void };
+/** `bottom`: show above the bottom edge instead of the top; `ms`: how long it stays. */
+export type ToastOptions = { bottom?: boolean; ms?: number };
+type ToastCtx = { show: (msg: string, action?: ToastAction, opts?: ToastOptions) => void };
 const Ctx = createContext<ToastCtx | null>(null);
 
 /** App-wide toast: deep pill, lime text, top of the screen, 1.8 s (5 s with an action such as Undo). */
@@ -16,6 +18,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const fonts = useFontsReady();
   const [msg, setMsg] = useState<string | null>(null);
   const [action, setAction] = useState<ToastAction | null>(null);
+  const [bottom, setBottom] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hide = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -23,11 +26,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setAction(null);
   }, []);
   const show = useCallback(
-    (m: string, a?: ToastAction) => {
+    (m: string, a?: ToastAction, o?: ToastOptions) => {
       if (timer.current) clearTimeout(timer.current);
       setMsg(m);
       setAction(a ?? null);
-      timer.current = setTimeout(hide, a ? 5000 : 1800);
+      setBottom(!!o?.bottom);
+      timer.current = setTimeout(hide, o?.ms ?? (a ? 5000 : 1800));
     },
     [hide],
   );
@@ -37,10 +41,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {msg && (
         <Animated.View
-          entering={FadeInUp.duration(220)}
-          exiting={FadeOutUp.duration(200)}
+          entering={(bottom ? FadeInDown : FadeInUp).duration(220)}
+          exiting={(bottom ? FadeOutDown : FadeOutUp).duration(200)}
           pointerEvents={action ? 'box-none' : 'none'}
-          style={[styles.wrap, { top: insets.top + 10 }]}
+          style={[styles.wrap, bottom ? { bottom: insets.bottom + 24 } : { top: insets.top + 10 }]}
           accessibilityLiveRegion="polite"
         >
           <View style={[styles.toast, action && styles.withAction]}>

@@ -7,19 +7,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { T } from '@/screens/onboarding/kit';
-import { DEFAULT_FILTERS, myTeamFor, RANKED_SPORTS, topTeams, type MyTeamInfo, type RankedTeamRow, type RankFilters, type TeamChallengeRow } from '@/services/teamChallenges';
+import { bucketOf, DEFAULT_FILTERS, myTeamFor, RANKED_SPORTS, topTeams, type MyTeamInfo, type RankedTeamRow, type RankFilters, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder, TEAM_CHALLENGE_SPORT_IDS, teamUnit } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch, fontFamily } from '@/theme';
 import { Chip, Heavy, Label } from './ChallengeSheet';
 import { sportName } from './parts';
-import { ROW_H as CARD_H, StatusKey, TeamChallengeList, TeamCrest, useTeamChallengeList } from './TeamChallengeList';
+import { ROW_H as CARD_H, StatusFilters, TeamChallengeList, TeamCrest, useTeamChallengeList } from './TeamChallengeList';
 import { TeamChallengePopup } from './TeamChallengePopup';
 
 const PAD = 18;
 const ROW_H = 68;
 const n = (x: number) => x.toLocaleString('en-IN');
+const EMPTY: Record<TeamStatus, string> = {
+  pending: 'No pending challenges. Challenge a team below.',
+  accepted: 'No accepted challenges yet.',
+  withdrawn: 'No withdrawn challenges.',
+};
 
 const DIST: { v: RankFilters['withinKm']; label: string }[] = [
   { v: 5, label: 'Within 5 km' },
@@ -69,8 +74,20 @@ export function TeamChallengesScreen() {
   const [filters, setFilters] = useState<RankFilters>(DEFAULT_FILTERS);
   const [panel, setPanel] = useState<Panel>(null);
   const [sportTeam, setSportTeam] = useState<MyTeamInfo | undefined>();
-  const { team: homeTeam, data: mine, justNow, askRemove, dialog, prepend } = useTeamChallengeList(defaultSport, 10);
+  // All of the team's challenges; the page shows the 10 latest for the selected status.
+  const { team: homeTeam, data: mine, justNow, askRemove, dialog, prepend } = useTeamChallengeList(defaultSport);
   const [newId, setNewId] = useState<string | undefined>();
+  const [status, setStatus] = useState<TeamStatus>('pending');
+  // Removed (withdrawn by your own team) leave this list: they live in Profile → Challenge history.
+  const counts = useMemo(() => {
+    const c: Record<TeamStatus, number> = { pending: 0, accepted: 0, withdrawn: 0 };
+    for (const r of mine?.rows ?? []) {
+      const b = bucketOf(r);
+      if (b !== 'removed') c[b] += 1;
+    }
+    return c;
+  }, [mine]);
+  const shownRows = useMemo(() => (mine?.rows ?? []).filter((r) => bucketOf(r) === status).slice(0, 10), [mine, status]);
   const pageRef = useRef<ScrollViewInstance>(null);
   const mineY = useRef(0);
   const [ranked, setRanked] = useState<RankedTeamRow[] | null>(null);
@@ -94,12 +111,13 @@ export function TeamChallengesScreen() {
   const onSent = (row: TeamChallengeRow) => {
     prepend(row); // saved straight away: top of My challenges as Pending
     setNewId(row.id);
+    setStatus('pending');
   };
   const viewMine = () => {
     setTarget(null);
     pageRef.current?.scrollTo({ y: Math.max(0, mineY.current - 8), animated: true });
   };
-  const seeAll = () => router.push({ pathname: '/my-challenges', params: { sub: 'team' } });
+  const seeAll = () => router.push('/challenge-history');
 
   const levelLabel = filters.level ? SKILL_LEVELS.find((l) => l.id === filters.level)!.label : 'Any level';
   const panelRow = (which: Exclude<Panel, null | 'all'>) => (
@@ -145,12 +163,18 @@ export function TeamChallengesScreen() {
         {/* My challenges */}
         <View style={styles.section} onLayout={(e) => (mineY.current = e.nativeEvent.layout.y)}>
           <View style={styles.sectionRow}>
-            <Heavy size={22} accessibilityRole="header" style={styles.flex}>
+            <Heavy size={24} accessibilityRole="header" style={styles.flex}>
               My challenges
             </Heavy>
             {!!mine?.total && (
-              <Pressable onPress={seeAll} accessibilityRole="link" accessibilityLabel={`See all ${mine.total} team challenges`} hitSlop={10} style={styles.link}>
-                <T size={14} w={800} color={ch.text}>
+              <Pressable
+                onPress={seeAll}
+                accessibilityRole="link"
+                accessibilityLabel={`See all ${mine.total} challenges in your challenge history`}
+                hitSlop={10}
+                style={styles.link}
+              >
+                <T size={13} w={700} color={ch.text}>
                   See all {mine.total} ›
                 </T>
               </Pressable>
@@ -162,17 +186,34 @@ export function TeamChallengesScreen() {
                 <Skeleton key={i} width={width - PAD * 2} height={CARD_H} r={16} />
               ))}
             </View>
-          ) : mine.rows.length === 0 ? (
-            <T size={14} w={600} color={ch.muted}>
-              {homeTeam ? 'No team challenges yet. Challenge a team below.' : 'Join or create a team to play team challenges.'}
+          ) : !homeTeam ? (
+            <T size={13} w={500} color={ch.muted} align="center">
+              Join or create a team to play team challenges.
             </T>
           ) : (
             <>
-              <StatusKey canRemove={homeTeam?.role === 'captain' || homeTeam?.role === 'admin'} />
-              <TeamChallengeList rows={mine.rows} boxed highlightId={newId} scrollTopKey={newId} team={homeTeam} justNow={justNow} onRemove={askRemove} />
-              <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
-                Showing {mine.rows.length} latest{mine.rows.length > 3 ? ' · scroll for more' : ''} · also in your profile
-              </T>
+              <StatusFilters
+                items={[
+                  { key: 'pending', label: 'Pending', count: counts.pending },
+                  { key: 'accepted', label: 'Accepted', count: counts.accepted },
+                  { key: 'withdrawn', label: 'Withdrawn', count: counts.withdrawn },
+                ]}
+                value={status}
+                onChange={setStatus}
+              />
+              {shownRows.length === 0 ? (
+                <T size={13} w={500} color={ch.muted} align="center" style={styles.emptyLine}>
+                  {EMPTY[status]}
+                </T>
+              ) : (
+                <>
+                  <TeamChallengeList rows={shownRows} boxed highlightId={newId} scrollTopKey={newId} team={homeTeam} justNow={justNow} onRemove={askRemove} />
+                  <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
+                    Showing {shownRows.length} {status}
+                    {shownRows.length > 3 ? ' · scroll for more' : ''}
+                  </T>
+                </>
+              )}
             </>
           )}
         </View>
@@ -322,6 +363,7 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: ch.border },
   note: { marginTop: 10 },
   skeletons: { gap: 8 },
+  emptyLine: { paddingVertical: 8 },
   underline: { textDecorationLine: 'underline' },
   filterBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
   bleed: { marginHorizontal: -PAD },

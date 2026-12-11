@@ -17,6 +17,8 @@ import {
   topTeams,
 } from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder } from '@/config/challengeSports';
+import { bucketOf } from '@/services/teamChallenges';
+import { byMonth, challengeHistory } from '@/services/challengeHistory';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
 const row = (id: string, status: TeamChallengeRow['status'], date: string, createdAt: number): TeamChallengeRow => ({
@@ -135,5 +137,19 @@ describe('team challenges', () => {
       expect(groundsAt(s, '2026-12-13', '07:00').length).toBeGreaterThan(0);
     }
     expect(groundsAt('cycling', '2026-12-13', '07:00')[0]!.kind).toBe('Start point');
+  });
+
+  it('removed = withdrawn by your own team: off the page, kept in history', async () => {
+    const p = row('p', 'pending', '2026-12-20', 1);
+    expect(bucketOf(p)).toBe('pending');
+    expect(bucketOf({ ...p, status: 'withdrawn', withdrawnBy: 'team' })).toBe('withdrawn');
+    expect(bucketOf({ ...p, status: 'withdrawn', withdrawnBy: 'you' })).toBe('removed');
+    const h = await challengeHistory('cricket');
+    expect(h.some((x) => x.bucket === 'removed')).toBe(true);
+    expect(new Set(h.map((x) => x.kind))).toEqual(new Set(['Team', 'Player', 'Open', 'Fitness']));
+    expect(h.map((x) => x.at)).toEqual([...h.map((x) => x.at)].sort((a, b) => b - a));
+    const months = byMonth(h);
+    expect(months.flatMap((m) => m.data)).toEqual(h);
+    expect(months[0]!.title).toMatch(/^[A-Z][a-z]+ \d{4}$/);
   });
 });

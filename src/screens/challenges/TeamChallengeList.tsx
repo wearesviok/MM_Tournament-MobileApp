@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router } from 'expo-router';
+import Animated, { FadeOutRight, LinearTransition, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { T } from '@/screens/onboarding/kit';
 import { canRemove, groundById, myTeamChallenges, myTeamFor, removeTeamChallenge, type MyTeamInfo, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
 import { useToast } from '@/state/toast';
@@ -194,8 +195,10 @@ export function useTeamChallengeList(sport: string, limit?: number) {
     setAsking(null);
     if (!res) return;
     swap(res.row);
-    if (res.ok) setJustNow((u) => new Set(u).add(res.row.id));
-    else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge was already withdrawn');
+    if (res.ok) {
+      setJustNow((u) => new Set(u).add(res.row.id));
+      toast.show('Challenge removed', { label: 'View in history', onPress: () => router.push('/challenge-history') }, { bottom: true, ms: 3000 });
+    } else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge was already withdrawn');
   };
   const prepend = useCallback(
     (row: TeamChallengeRow) => setData((d) => (d ? { rows: [row, ...d.rows.filter((r) => r.id !== row.id)].slice(0, limit ?? Infinity), total: d.total + 1 } : d)),
@@ -223,7 +226,7 @@ function Row({
   const when = justNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : '';
   const detail = r.status === 'withdrawn' ? (r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`) : details(r);
   return (
-    <View style={[styles.row, highlight && r.status === 'pending' && styles.highlight]}>
+    <Animated.View exiting={FadeOutRight.duration(240)} layout={LinearTransition.duration(220)} style={[styles.row, highlight && r.status === 'pending' && styles.highlight]}>
       {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} />}
       <View style={styles.flex}>
         <T size={15} w={700} color={ch.text} numberOfLines={1}>
@@ -234,15 +237,53 @@ function Row({
           {detail}
         </T>
       </View>
-      <View style={styles.side}>
+      <View style={removable && styles.pillRoom}>
         <StatusPill s={r.status} />
-        {removable && (
-          <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge to ${r.opponent.name}`} hitSlop={6} style={styles.x}>
-            <XMark color={ch.danger} />
-          </Pressable>
-        )}
       </View>
-    </View>
+      {removable && (
+        <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge to ${r.opponent.name}`} style={styles.x}>
+          <XMark color={ch.fadedRed} />
+        </Pressable>
+      )}
+    </Animated.View>
+  );
+}
+
+/** Segmented status filters ("Pending 3"): one active, aria-pressed; filled in the status colour when active. */
+export type FilterKey = TeamStatus | 'removed' | 'all';
+const FILTER_TONE: Record<FilterKey, { bg: string; fg: string }> = {
+  pending: { bg: ch.waitingBg, fg: ch.waitingFg },
+  accepted: { bg: ch.wonBg, fg: ch.wonFg },
+  withdrawn: { bg: ch.drawBg, fg: ch.drawFg },
+  removed: { bg: ch.drawBg, fg: ch.drawFg },
+  all: { bg: ch.navy, fg: ch.white },
+};
+export function StatusFilters<K extends FilterKey>({ items, value, onChange }: { items: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void }) {
+  // Small phones (~320 pt): a little less padding so the three team filters fit on one row.
+  const tight = useWindowDimensions().width < 360;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Filter by status">
+      {items.map((it) => {
+        const on = it.key === value;
+        const tone = FILTER_TONE[it.key];
+        return (
+          <Pressable
+            key={it.key}
+            onPress={() => onChange(it.key)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            {...({ 'aria-pressed': on } as object)}
+            accessibilityLabel={`${it.label}${it.count !== undefined ? `, ${it.count}` : ''}`}
+            style={[styles.filter, tight && styles.filterTight, on ? { backgroundColor: tone.bg, borderColor: it.key === 'all' ? ch.navy : tone.fg } : null]}
+          >
+            <T size={13} w={700} color={on ? tone.fg : ch.muted} numberOfLines={1}>
+              {it.label}
+              {it.count !== undefined ? ` ${it.count}` : ''}
+            </T>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -328,11 +369,16 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     borderColor: ch.border,
+    position: 'relative',
   },
-  side: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pillRoom: { marginRight: 24 },
+  filters: { gap: 8, paddingBottom: 12 },
+  filterTight: { paddingHorizontal: 10 },
+  filter: { height: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: ch.white, borderWidth: 1.5, borderColor: ch.border },
   highlight: { backgroundColor: ch.newRow },
   crest: { alignItems: 'center', justifyContent: 'center' },
-  x: { width: 32, height: 32, borderRadius: 16, backgroundColor: ch.redTint, alignItems: 'center', justifyContent: 'center' },
+  // Icon only, in the card's top-right corner, with an invisible 32 × 32 tap area.
+  x: { position: 'absolute', top: 2, right: 2, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   dlgRoot: { flex: 1, backgroundColor: ch.overlay, alignItems: 'center', justifyContent: 'center', padding: 24 },
   dlgCard: { width: '100%', maxWidth: 360, backgroundColor: ch.white, borderRadius: 24, padding: 22, alignItems: 'center' },
   bin: { width: 60, height: 60, borderRadius: 30, backgroundColor: ch.redTint, alignItems: 'center', justifyContent: 'center' },
