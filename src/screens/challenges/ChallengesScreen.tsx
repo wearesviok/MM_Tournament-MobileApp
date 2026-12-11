@@ -26,7 +26,8 @@ import {
   type SheetType,
 } from '@/services/challenges';
 import type { CardBucket } from '@/services/challengeLifecycle';
-import { searchTeams, type ChallengeCategory, type TeamHit } from '@/services/teamChallenges';
+import { opponentsOf } from '@/services/challengeBrowse';
+import { allMyTeamChallenges, searchTeams, type ChallengeCategory, type TeamHit } from '@/services/teamChallenges';
 import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
@@ -126,6 +127,30 @@ export function ChallengesScreen() {
   const myStatus = (one('myStatus') as CardBucket | undefined) ?? 'pending';
   const hl = one('hl');
   const focus = useMemo(() => (myCat ? { category: myCat, status: myStatus, id: hl } : undefined), [myCat, myStatus, hl]);
+  // Rematch from My challenges → Challenge again (Player / Open / Fitness): open that sheet prefilled.
+  const rematchKey = one('rematch') ? `${one('rematch')}|${one('rtype')}|${one('at')}` : '';
+  const [seenRematch, setSeenRematch] = useState('');
+  if (rematchKey !== seenRematch) {
+    setSeenRematch(rematchKey);
+    const id = one('rematch');
+    const rtype = one('rtype') as SheetType | undefined;
+    if (id && rtype) {
+      const name = one('name') ?? '';
+      setSheet({
+        type: rtype,
+        opponent: { id, name, short: one('short') ?? name, initials: one('initials') ?? '', kind: rtype === 'team' ? 'team' : 'player', sport: one('sport') ?? 'cricket' },
+      });
+    }
+  }
+  // "See all" under Challenge again: everyone with a finished match (all types).
+  const [againTotal, setAgainTotal] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    allMyTeamChallenges().then((r) => alive && setAgainTotal(opponentsOf(r, 'all', 'recent').length));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [teamHits, setTeamHits] = useState<TeamHit[]>([]);
   useEffect(() => {
     let alive = true;
@@ -251,17 +276,22 @@ export function ChallengesScreen() {
               ))}
           {hub.status !== 'loading' && (
             <Pressable
-              onPress={() => setSheet({ type: 'team', pickOpponent: true })}
-              accessibilityRole="button"
-              accessibilityLabel="Find a new opponent"
+              onPress={() => router.push({ pathname: '/challenge-history', params: { tab: 'again' } })}
+              accessibilityRole="link"
+              accessibilityLabel="See everyone you can challenge again"
               style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
             >
               <View style={styles.findCircle}>
-                <Ionicons name="add" size={22} color={ch.text} />
+                <Ionicons name="add" size={22} color={ch.navy} />
               </View>
               <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
-                Find
+                See all
               </T>
+              {againTotal !== null && (
+                <T size={11} w={600} color={ch.muted}>
+                  {againTotal}
+                </T>
+              )}
             </Pressable>
           )}
         </ScrollView>
@@ -566,9 +596,9 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderStyle: 'dashed',
-    borderColor: ch.dash,
+    borderColor: ch.mutedOnNavy,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: ch.card,

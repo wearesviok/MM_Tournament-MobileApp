@@ -21,7 +21,20 @@ import {
 import { interestSport, sportFilterOrder } from '@/config/challengeSports';
 import { confirmResult, disputeResult, enterResult, needsAction, noShowRisk, FORFEIT_LIMIT, allMyTeamChallenges, teamIntegrity } from '@/services/teamChallenges';
 import { advance, cardBucket, historyBucket, LIFECYCLE, marginText, outcomeOf, pageBucket, POINTS } from '@/services/challengeLifecycle';
-import { activeCount, byMonth, customRange, dayLabel, firstChallengeDate, matches, NO_FILTERS, periodLabel, showStatus } from '@/services/challengeBrowse';
+import {
+  activeCount,
+  byMonth,
+  customRange,
+  opponentsOf,
+  STAT_SETS,
+  statOf,
+  dayLabel,
+  firstChallengeDate,
+  matches,
+  NO_FILTERS,
+  periodLabel,
+  showStatus,
+} from '@/services/challengeBrowse';
 import { challengeById, isLateWithdrawal, stakesOf, withdrawFromMatch } from '@/services/teamChallenges';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
@@ -212,6 +225,37 @@ describe('team challenges', () => {
     expect(periodLabel({ period: 'year' })).toBe('This year');
     expect(dayLabel('2026-11-01')).toBe('1 Nov 2026');
     expect(firstChallengeDate([row('a', 'completed', '2026-05-04', new Date(2026, 4, 1).getTime())], today)).toBe('2026-05-01');
+  });
+
+  it('month tiles: Played / Won / Lost / Other are status presets; a preset counts as one filter', () => {
+    expect(statOf([...STAT_SETS.played])).toBe('played');
+    expect(statOf(['lost', 'won', 'draw'])).toBe('played');
+    expect(statOf(['won'])).toBe('won');
+    expect(statOf([...STAT_SETS.other])).toBe('other');
+    expect(statOf(['won', 'lost'])).toBeUndefined();
+    expect(STAT_SETS.other).not.toContain('won');
+    expect(STAT_SETS.other).toContain('pending');
+    expect(activeCount({ sports: [], statuses: [...STAT_SETS.other], period: 'all' })).toBe(1);
+    expect(activeCount({ sports: [], statuses: ['won', 'lost'], period: 'all' })).toBe(2);
+  });
+
+  it('challenge again: one entry per opponent with record + last result; sorts; Lost to filters', () => {
+    const o = (id: string) => ({ id, name: `Club ${id.repeat(3)}`, short: id, initials: 'XX' });
+    const done = (id: string, opp: string, date: string, outcome: 'won' | 'lost' | 'draw') => ({ ...row(id, 'completed', date, 1), opponent: o(opp), outcome });
+    const rows = [
+      done('1', 'a', '2026-11-01', 'won'),
+      done('2', 'a', '2026-11-20', 'lost'),
+      done('3', 'b', '2026-12-01', 'won'),
+      done('4', 'c', '2026-10-01', 'draw'),
+      row('5', 'pending', '2026-12-20', 5),
+    ];
+    const recent = opponentsOf(rows, 'team', 'recent');
+    expect(recent.map((x) => x.id)).toEqual(['b', 'a', 'c']);
+    expect(recent[1]).toMatchObject({ won: 1, lost: 1, draw: 0, last: 'lost', lastPlayedAt: '2026-11-20' });
+    expect(opponentsOf(rows, 'team', 'most')[0]!.id).toBe('a');
+    expect(opponentsOf(rows, 'team', 'lost').map((x) => x.id)).toEqual(['a']);
+    expect(opponentsOf(rows, 'player', 'recent')).toEqual([]);
+    expect(opponentsOf(rows, 'team', 'recent', 'BBB').map((x) => x.id)).toEqual(['b']);
   });
 
   it('details: lookup by id, stakes by rank, withdraw (late inside 24 h)', async () => {

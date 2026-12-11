@@ -383,7 +383,10 @@ export const ch = {
   wordAccepted: '#16A34A',
   scrollThumb: '#C5CCDB',
   /** Selected category box (My challenges page). */
-  boxShadowOn: '0px 6px 16px rgba(11,22,51,0.25)', // brand Neon Lime (My challenges card: counts, Accept, toast)
+  boxShadowOn: '0px 6px 16px rgba(11,22,51,0.25)',
+  /** My challenges tabs (segmented control). */
+  segTrack: '#E6EAF2',
+  segShadow: '0px 4px 10px rgba(11,22,51,0.2)', // brand Neon Lime (My challenges card: counts, Accept, toast)
   // Card status colours (primary / tint / text)
   amberMain: '#F59E0B',
   amberTint: '#FEF3C7',

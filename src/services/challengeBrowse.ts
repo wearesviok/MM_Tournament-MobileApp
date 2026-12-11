@@ -118,9 +118,43 @@ export function matches(r: TeamChallengeRow, f: BrowseFilters, today: string) {
   );
 }
 
-/** Active filter chips ("Cricket ×", "Won ×", "This month ×"). */
+const ALL_SHOW: ShowStatus[] = [
+  'pending',
+  'matchday',
+  'upcoming',
+  'won',
+  'lost',
+  'draw',
+  'withdrawn',
+  'removed',
+  'declined',
+  'expired',
+  'result',
+  'review',
+  'cancelled',
+  'forfeit',
+];
+/**
+ * Month stat tiles as status filters (the same STATUS state as the filter sheet):
+ * Played = Won + Lost + Draw · Won · Lost · Other = everything that isn't a played result.
+ */
+export const STAT_SETS = {
+  played: ['won', 'lost', 'draw'],
+  won: ['won'],
+  lost: ['lost'],
+  other: ALL_SHOW.filter((x) => x !== 'won' && x !== 'lost' && x !== 'draw'),
+} satisfies Record<string, ShowStatus[]>;
+export type StatKey = keyof typeof STAT_SETS;
+export const STAT_LABEL: Record<StatKey, string> = { played: 'Played', won: 'Won', lost: 'Lost', other: 'Other' };
+/** Which tile (if any) the selected statuses are exactly. */
+export function statOf(statuses: ShowStatus[]): StatKey | undefined {
+  const set = new Set(statuses);
+  return (Object.keys(STAT_SETS) as StatKey[]).find((k) => STAT_SETS[k].length === set.size && STAT_SETS[k].every((x) => set.has(x)));
+}
+
+/** Active filters ("Cricket ×", "Won ×", "This month ×"); a tile's statuses count as one. */
 export function activeCount(f: Pick<BrowseFilters, 'sports' | 'statuses' | 'period'>) {
-  return f.sports.length + f.statuses.length + (f.period === 'all' ? 0 : 1);
+  return f.sports.length + (f.statuses.length && statOf(f.statuses) ? 1 : f.statuses.length) + (f.period === 'all' ? 0 : 1);
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -142,4 +176,55 @@ export function byMonth(rows: TeamChallengeRow[], today: string): MonthGroup[] {
       const [y, m] = key.split('-').map(Number);
       return { key, title: `${MONTHS[m! - 1]} ${y}`, data, played, won, lost, other: data.length - won - lost, total: data.length };
     });
+}
+
+/**
+ * Challenge again: everyone the player has a finished (verified) match against, per type, with
+ * their record and last result. TODO(api): GET /challenges/opponents?type&sort →
+ * [{opponentId, name, logoUrl, color, initials, won, lost, draw, lastResult, lastPlayedAt}].
+ */
+export type AgainSort = 'recent' | 'most' | 'lost';
+export type Opponent = {
+  id: string;
+  name: string;
+  short: string;
+  initials: string;
+  category: ChallengeCategory;
+  sport: string;
+  won: number;
+  lost: number;
+  draw: number;
+  last: 'won' | 'lost' | 'draw';
+  lastPlayedAt: string;
+};
+export function opponentsOf(rows: TeamChallengeRow[], category: ChallengeCategory | 'all', sort: AgainSort, q = ''): Opponent[] {
+  const by = new Map<string, Opponent>();
+  const hit = new Set<string>();
+  const done = rows
+    .filter((r) => r.status === 'completed' && r.outcome && (category === 'all' || r.category === category))
+    .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+  for (const r of done) {
+    const k = `${r.category}:${r.opponent.id}`;
+    if (matchesQuery(r, q)) hit.add(k);
+    const o = by.get(k) ?? {
+      id: r.opponent.id,
+      name: r.opponent.name,
+      short: r.opponent.short,
+      initials: r.opponent.initials,
+      category: r.category,
+      sport: r.sport,
+      won: 0,
+      lost: 0,
+      draw: 0,
+      last: r.outcome!,
+      lastPlayedAt: r.date,
+    };
+    o[r.outcome!] += 1;
+    by.set(k, o);
+  }
+  const list = [...by.entries()].filter(([k]) => hit.has(k)).map(([, o]) => o);
+  const recent = (a: Opponent, b: Opponent) => b.lastPlayedAt.localeCompare(a.lastPlayedAt);
+  if (sort === 'most') return list.sort((a, b) => b.won + b.lost + b.draw - (a.won + a.lost + a.draw) || recent(a, b));
+  if (sort === 'lost') return list.filter((o) => o.lost > 0).sort((a, b) => b.lost - a.lost || recent(a, b));
+  return list.sort(recent);
 }
