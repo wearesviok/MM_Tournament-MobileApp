@@ -177,7 +177,7 @@ export function ChallengeHistoryScreen() {
             return (
               <Pressable key={k} onPress={() => setTab(k)} role="tab" aria-selected={on} accessibilityState={{ selected: on }} style={[styles.tab, on && styles.tabOn]}>
                 <T size={15} w={800} color={on ? ch.white : ch.navy} numberOfLines={1}>
-                  {k === 'challenges' ? 'Challenges' : 'Challenge again'}
+                  {k === 'challenges' ? 'Challenge History' : 'Challenge again'}
                 </T>
               </Pressable>
             );
