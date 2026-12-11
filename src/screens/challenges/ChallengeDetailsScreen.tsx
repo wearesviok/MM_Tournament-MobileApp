@@ -253,7 +253,7 @@ export function ChallengeDetailsScreen() {
                 {team ? (
                   <TeamCrest id={team.id} name={team.name} initials={team.initials} size={60} onNavy />
                 ) : (
-                  <TeamCrest id="me" name={user?.name ?? 'You'} initials={initialsOf(user?.name)} size={60} onNavy />
+                  <TeamCrest id={user?.id ?? 'me'} name={user?.name ?? 'You'} initials={initialsOf(user?.name)} size={60} onNavy />
                 )}
               </View>
               <T size={14} w={700} color={ch.white} numberOfLines={1} align="center">

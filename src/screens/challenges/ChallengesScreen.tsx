@@ -32,8 +32,9 @@ import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ch, fontFamily } from '@/theme';
-import { ChallengeSheet, Heavy, OppBadge, type SheetInit } from './ChallengeSheet';
-import { filterChallenges, fmtTime, isSearching, outcomeLabel, queryFromParams, type ChallengeQuery } from './logic';
+import { ChallengeSheet, Heavy, type SheetInit } from './ChallengeSheet';
+import { Crest } from './Crest';
+import { filterChallenges, fmtTime, isSearching, queryFromParams, type ChallengeQuery } from './logic';
 import { MyChallengesCard } from './MyChallengesCard';
 import { TypeBadge } from './TypeBadge';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
@@ -65,6 +66,12 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void
   return [state, reload, patch];
 }
 
+/** Last result under each Challenge again circle. */
+const LAST = {
+  win: { label: 'Won', color: ch.greenText },
+  loss: { label: 'Lost', color: ch.red },
+  draw: { label: 'Draw', color: ch.muted },
+} as const;
 const START: { type: SheetType; label: string }[] = [
   { type: 'team', label: 'Team' },
   { type: 'player', label: 'Player' },
@@ -189,6 +196,9 @@ export function ChallengesScreen() {
   };
 
   const openW = (width - PAD * 2 - 12) / 2;
+  // Challenge again: opponents + "Find". ≤ 5 share the row equally; more scroll with 5 in view.
+  const againCount = opponents.length + 1;
+  const oppW = againCount > 5 ? { width: (width - PAD * 2 - 6 * 4) / 5 } : styles.oppFit;
   const small = width < 360;
 
   const hubSections = (
@@ -205,39 +215,51 @@ export function ChallengesScreen() {
             </T>
           }
         />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.oppRow}>
+        {/* Up to 5 in one row (equal width); more → the row scrolls sideways, 5 in view. */}
+        <ScrollView
+          horizontal
+          scrollEnabled={againCount > 5}
+          showsHorizontalScrollIndicator={false}
+          style={styles.bleed}
+          contentContainerStyle={[styles.oppRow, againCount <= 5 && styles.oppRowFit]}
+        >
           {hub.status === 'loading'
             ? [0, 1, 2, 3, 4].map((i) => (
-                <View key={i} style={styles.opp}>
-                  <Skeleton width={56} height={56} r={28} />
-                  <Skeleton width={48} height={10} r={4} />
+                <View key={i} style={[styles.opp, oppW]}>
+                  <Skeleton width={46} height={46} r={23} />
+                  <Skeleton width={40} height={10} r={4} />
                 </View>
               ))
             : opponents.map((o) => (
                 <Pressable
                   key={o.id}
                   onPress={() => setSheet({ type: o.kind, opponent: o })}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Rematch ${o.name}, ${sportName(o.sport)}, ${o.last ? outcomeLabel(o.last.outcome).toLowerCase() : 'not played yet'}`}
-                  style={styles.opp}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Rematch ${o.name}${o.last ? `, last result ${LAST[o.last.outcome].label}` : ''}`}
+                  style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
                 >
-                  <OppBadge o={o} />
-                  <T size={13} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
+                  <Crest id={o.id} name={o.name} initials={o.initials} size={46} />
+                  <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
                     {o.short}
                   </T>
                   {o.last && (
-                    <T size={12} w={800} color={o.last.outcome === 'win' ? ch.win : o.last.outcome === 'loss' ? ch.loss : ch.muted}>
-                      {outcomeLabel(o.last.outcome)}
+                    <T size={11} w={800} color={LAST[o.last.outcome].color}>
+                      {LAST[o.last.outcome].label}
                     </T>
                   )}
                 </Pressable>
               ))}
           {hub.status !== 'loading' && (
-            <Pressable onPress={() => setSheet({ type: 'team', pickOpponent: true })} accessibilityRole="button" accessibilityLabel="Find a new opponent" style={styles.opp}>
+            <Pressable
+              onPress={() => setSheet({ type: 'team', pickOpponent: true })}
+              accessibilityRole="button"
+              accessibilityLabel="Find a new opponent"
+              style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
+            >
               <View style={styles.findCircle}>
-                <Ionicons name="add" size={26} color={ch.text} />
+                <Ionicons name="add" size={22} color={ch.text} />
               </View>
-              <T size={13} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
+              <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
                 Find
               </T>
             </Pressable>
@@ -534,13 +556,16 @@ const styles = StyleSheet.create({
   hitDivider: { borderTopWidth: 1, borderTopColor: ch.rowDivider },
   // Challenge again
   bleed: { marginHorizontal: -PAD },
-  oppRow: { paddingHorizontal: PAD, gap: 14, paddingBottom: 2 },
-  opp: { width: 64, alignItems: 'center', gap: 4 },
-  oppName: { marginTop: 2, maxWidth: 72, textAlign: 'center' },
+  oppRow: { paddingHorizontal: PAD, gap: 6, paddingBottom: 4, paddingTop: 2 },
+  oppRowFit: { flexGrow: 1 },
+  oppFit: { flex: 1, minWidth: 0 },
+  opp: { alignItems: 'center', gap: 4 },
+  oppPressed: { opacity: 0.7 },
+  oppName: { maxWidth: '100%', textAlign: 'center' },
   findCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: ch.dash,

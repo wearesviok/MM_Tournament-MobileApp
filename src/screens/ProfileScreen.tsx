@@ -11,6 +11,7 @@ import { Text } from '@/components/ui/Text';
 import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
+import { BadgesCard } from './challenges/BadgesCard';
 import { profileLinks } from './profileLinks';
 import { colors, gutter, spacing, touch } from '@/theme';
 
@@ -93,6 +94,7 @@ export function ProfileScreen() {
             <Button label="Sign out" variant="secondary" onPress={signOut} />
           </Card>
         )}
+        {!isGuest && user && <BadgesCard user={user} />}
 
         <Card style={styles.card}>
           <Text variant="overline" color="textSecondary">
@@ -133,4 +135,3 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.divider, marginVertical: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
-

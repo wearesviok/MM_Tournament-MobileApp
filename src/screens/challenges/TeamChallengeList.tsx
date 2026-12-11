@@ -23,6 +23,7 @@ import {
 import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
+import { Crest } from './Crest';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { ResultSheet, type ResultMode } from './ResultSheets';
@@ -90,21 +91,9 @@ export function StatusPill({ s, label, tone }: { s: TeamStatus; label?: string; 
   );
 }
 
-/** Team crest: the team's colour with white initials (navy + lime when it has none). */
-export function TeamCrest({ id, name, initials, size = 40, onNavy }: { id: string; name: string; initials: string; size?: number; onNavy?: boolean }) {
-  const bg = ch.crest[id];
-  return (
-    <View
-      style={[styles.crest, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg ?? (onNavy ? ch.crestOnNavy : ch.navy) }]}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={`${name} (team)`}
-    >
-      <T size={size * (initials.length > 2 ? 0.28 : 0.32)} w={800} color={bg ? ch.white : ch.lime} maxFontSizeMultiplier={1}>
-        {initials}
-      </T>
-    </View>
-  );
+/** Team / player crest in their own badge (logo, profile colour or default): see Crest. `onNavy` is kept for callers. */
+export function TeamCrest({ id, name, initials, size = 40 }: { id: string; name: string; initials: string; size?: number; onNavy?: boolean }) {
+  return <Crest id={id} name={name} initials={initials} size={size} label={`${name} (team)`} />;
 }
 
 /** A 3 px-stroke ✕ drawn with two bars (icon fonts can't set the stroke). */
@@ -571,7 +560,6 @@ const styles = StyleSheet.create({
   actConfirm: { backgroundColor: ch.lime },
   // 10 px red dot with a 2 px page-colour ring: a Results card needs the player's action.
   dot: { position: 'absolute', top: -3, right: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: ch.red, borderWidth: 2, borderColor: ch.page },
-  crest: { alignItems: 'center', justifyContent: 'center' },
   // Icon only, in the card's top-right corner, with an invisible 32 × 32 tap area.
   x: { position: 'absolute', top: 2, right: 2, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   dlgRoot: { flex: 1, backgroundColor: ch.overlay, alignItems: 'center', justifyContent: 'center', padding: 24 },

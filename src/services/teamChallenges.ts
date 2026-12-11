@@ -535,6 +535,11 @@ export function rankTeams(seeds: Seed[], sport: string, f: RankFilters, centre: 
 }
 
 /** The player's team in a sport (undefined when they have none). */
+/** Every team the player is in (Profile → Badge: captains and admins can set the team badge). */
+export async function myTeams(): Promise<MyTeamInfo[]> {
+  await wait(80);
+  return SAMPLE ? Object.values(MY_TEAMS) : [];
+}
 export async function myTeamFor(sport: string): Promise<MyTeamInfo | undefined> {
   await wait(80);
   return SAMPLE ? MY_TEAMS[sport] : undefined;

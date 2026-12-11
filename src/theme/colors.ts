@@ -407,14 +407,8 @@ export const ch = {
   danger: '#9B1C24',
   red: '#C8323B', // "Yes, remove"
   /** Team crest colours (sample teams; white initials, all ≥ 4.5:1). Others: navy + lime. */
-  crest: {
-    'xt-edp-eagles': '#C8323B',
-    'xt-kochi-knights': '#5B3FA0',
-    'xt-warriors-cc': '#0F6B70',
-    'xt-infopark-xi': '#1E56C8',
-    'xt-aluva-panthers': '#7A4A12',
-    'xt-trp-tuskers': '#3B4766',
-  } as Record<string, string>,
+  /** Crest circles (team / player badges): soft shadow. */
+  crestShadow: '0px 2px 6px rgba(10,20,51,0.06)',
   redTint: '#FDE7E8', // ✕ button + bin circle
   booked: '#9AA3BC', // booked / disabled ground rows
   fadedRed: '#D9545C', // ✕ remove icon on a Pending card
