@@ -19,7 +19,8 @@ import {
   topTeams,
 } from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder } from '@/config/challengeSports';
-import { bucketOf } from '@/services/teamChallenges';
+import { confirmResult, disputeResult, enterResult, needsAction, noShowRisk, FORFEIT_LIMIT, allMyTeamChallenges, teamIntegrity } from '@/services/teamChallenges';
+import { advance, historyBucket, LIFECYCLE, marginText, outcomeOf, pageBucket, POINTS } from '@/services/challengeLifecycle';
 import { byMonth, challengeHistory } from '@/services/challengeHistory';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
@@ -82,12 +83,12 @@ describe('team challenges', () => {
     expect(groundsAt('kabaddi', '2026-12-13', '07:00').every((o) => o.id === 'kaloor' || o.id === 'kabaddi')).toBe(true);
   });
 
-  it('shows ✕ on every Pending card (any case), never on Accepted / Withdrawn', () => {
+  it('shows ✕ only on Pending challenges your team sent (any case)', () => {
     const p = row('p', 'pending', '2026-12-20', 1);
     expect(canRemove(p)).toBe(true);
     const received: TeamChallengeRow = { ...p, direction: 'received' };
-    expect(canRemove(received)).toBe(true);
-    expect(canRemove({ status: 'Pending' as never })).toBe(true);
+    expect(canRemove(received)).toBe(false);
+    expect(canRemove({ status: 'Pending' as never, direction: 'sent' })).toBe(true);
     expect(canRemove({ ...p, status: 'accepted' })).toBe(false);
     expect(canRemove({ ...p, status: 'withdrawn' })).toBe(false);
   });
@@ -155,17 +156,102 @@ describe('team challenges', () => {
     expect(groundsAt('cycling', '2026-12-13', '07:00')[0]!.kind).toBe('Start point');
   });
 
-  it('removed = withdrawn by your own team: off the page, kept in history', async () => {
-    const p = row('p', 'pending', '2026-12-20', 1);
-    expect(bucketOf(p)).toBe('pending');
-    expect(bucketOf({ ...p, status: 'withdrawn', withdrawnBy: 'team' })).toBe('withdrawn');
-    expect(bucketOf({ ...p, status: 'withdrawn', withdrawnBy: 'you' })).toBe('removed');
+  it('history: every type, newest first, by month; removed ones under Withdrawn', async () => {
     const h = await challengeHistory();
-    expect(h.some((x) => x.bucket === 'removed')).toBe(true);
+    expect(h.some((x) => x.bucket === 'withdrawn' && x.row?.withdrawnBy === 'you')).toBe(true);
+    for (const b of ['upcoming', 'completed', 'withdrawn', 'cancelled', 'expired', 'forfeit'] as const) expect(h.some((x) => x.bucket === b)).toBe(true);
     expect(new Set(h.map((x) => x.kind))).toEqual(new Set(['Team', 'Player', 'Open', 'Fitness']));
     expect(h.map((x) => x.at)).toEqual([...h.map((x) => x.at)].sort((a, b) => b - a));
     const months = byMonth(h);
     expect(months.flatMap((m) => m.data)).toEqual(h);
     expect(months[0]!.title).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+  });
+});
+
+describe('match lifecycle', () => {
+  const H = 3600000;
+  const at = (y: number, mo: number, d: number, h = 0, mi = 0) => new Date(y, mo, d, h, mi).getTime();
+  const acc = { ...row('a', 'accepted', '2026-12-13', at(2026, 11, 10)), time: '07:00' };
+
+  it('accepted → match day at 00:00 → result pending after start + match length (cricket 3 h)', () => {
+    expect(advance(acc, at(2026, 11, 12, 23, 59)).status).toBe('accepted');
+    expect(advance(acc, at(2026, 11, 13, 0, 0)).status).toBe('match_day');
+    expect(advance(acc, at(2026, 11, 13, 9, 59)).status).toBe('match_day');
+    expect(advance(acc, at(2026, 11, 13, 10, 0)).status).toBe('result_pending');
+    // Opened days later: straight to result pending.
+    expect(advance(acc, at(2026, 11, 20)).status).toBe('result_pending');
+  });
+
+  it('pending expires after 48 h unanswered or at match time', () => {
+    const p = { ...row('p', 'pending', '2026-12-20', at(2026, 11, 10)), time: '07:00' };
+    expect(advance(p, at(2026, 11, 10) + 47 * H).status).toBe('pending');
+    expect(advance(p, at(2026, 11, 10) + (LIFECYCLE.pendingExpiryHours + 1) * H).status).toBe('expired');
+    const soon = { ...p, date: '2026-12-11' };
+    expect(advance(soon, at(2026, 11, 11, 7)).status).toBe('expired');
+  });
+
+  it('an entered result with no reply in 24 h is confirmed automatically', () => {
+    const r = { ...acc, status: 'awaiting_confirm' as const, score: { us: 156, them: 149 }, enteredBy: 'us' as const, resultAt: at(2026, 11, 13, 12) };
+    expect(advance(r, at(2026, 11, 14, 11)).status).toBe('awaiting_confirm');
+    expect(advance(r, at(2026, 11, 14, 13))).toMatchObject({ status: 'completed', outcome: 'won', points: POINTS.won, verified: 'auto' });
+  });
+
+  it('outcome and margin per sport (cycling: lower time wins)', () => {
+    expect(marginText({ us: 164, them: 151 }, 'cricket')).toBe('won by 13 runs');
+    expect(marginText({ us: 1, them: 2 }, 'football')).toBe('lost by 1 goal');
+    expect(marginText({ us: 2, them: 2 }, 'volleyball')).toBe('Draw');
+    expect(outcomeOf({ us: 95, them: 101 }, 'cycling')).toBe('won');
+  });
+
+  it('page filters and history buckets', () => {
+    expect(['pending', 'accepted', 'match_day', 'result_pending', 'awaiting_confirm', 'disputed', 'completed'].map((s) => pageBucket(s as never))).toEqual([
+      'pending',
+      'upcoming',
+      'upcoming',
+      'results',
+      'results',
+      'results',
+      'completed',
+    ]);
+    for (const s of ['withdrawn', 'declined', 'cancelled', 'expired', 'forfeit'] as const) expect(pageBucket(s)).toBeNull();
+    expect(historyBucket('declined')).toBe('withdrawn');
+    expect(historyBucket('match_day')).toBe('upcoming');
+  });
+
+  it('enter → awaiting confirm; confirm → completed with points; dispute → under review', async () => {
+    const rows = await allMyTeamChallenges();
+    const due = rows.find((r) => r.id === 'tc-rp1')!;
+    expect(due.status).toBe('result_pending'); // accepted yesterday → advanced on read
+    expect(needsAction(due)).toBe(true);
+    expect(await enterResult('tc-rp1', { us: 150, them: 140 })).toMatchObject({ ok: true, row: { status: 'awaiting_confirm', enteredBy: 'us' } });
+    expect(await enterResult('tc-rp1', { us: 1, them: 0 })).toMatchObject({ ok: false, reason: 'changed' });
+    expect(await confirmResult('tc-rp2')).toMatchObject({ ok: true, row: { status: 'completed', outcome: 'lost', points: POINTS.lost, verified: 'both' } });
+    expect(rows.find((r) => r.id === 'tc-ex')?.status).toBe('expired');
+    expect(rows.find((r) => r.id === 'tc-md')?.status).toBe('match_day');
+  });
+
+  it('dispute keeps an optional reason up to 200 characters', async () => {
+    let svc!: typeof import('@/services/teamChallenges');
+    jest.isolateModules(() => {
+      svc = require('@/services/teamChallenges');
+    });
+    expect(await svc.disputeResult('tc-ac', 'x')).toMatchObject({ ok: false, reason: 'changed' }); // we entered that one
+    const res = await svc.disputeResult('tc-rp2', `  ${'a'.repeat(300)}  `);
+    expect(res).toMatchObject({ ok: true, row: { status: 'disputed' } });
+    expect(res.row!.disputeReason).toHaveLength(svc.DISPUTE_REASON_MAX);
+  });
+
+  it('flags no-show risk past the forfeit limit and counts integrity per team', () => {
+    const now = Date.UTC(2026, 11, 11);
+    const day = 86400000;
+    expect(noShowRisk([now - day], now)).toBe(false);
+    expect(
+      noShowRisk(
+        Array.from({ length: FORFEIT_LIMIT.count + 1 }, () => now - day),
+        now,
+      ),
+    ).toBe(true);
+    expect(teamIntegrity('xt-kochi-knights')).toMatchObject({ forfeits: 2, noShowRisk: true });
+    expect(teamIntegrity('xt-warriors-cc')).toMatchObject({ oftenWithdraws: true, disputesLost: 1 });
   });
 });

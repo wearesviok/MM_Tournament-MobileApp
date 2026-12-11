@@ -4,13 +4,21 @@
  * `unit` is what a "team" is in that sport (used in copy).
  */
 export const TEAM_CHALLENGE_SPORTS = [
-  { id: 'cricket', unit: 'team' },
-  { id: 'football', unit: 'team' },
-  { id: 'volleyball', unit: 'team' },
-  { id: 'badminton', unit: 'doubles pair or club' },
-  { id: 'pickleball', unit: 'doubles pair or club' },
-  { id: 'cycling', unit: 'cycling club' },
+  { id: 'cricket', unit: 'team', score: 'runs', matchMins: 180 },
+  { id: 'football', unit: 'team', score: 'goals', matchMins: 90 },
+  { id: 'volleyball', unit: 'team', score: 'sets', matchMins: 90 },
+  { id: 'badminton', unit: 'doubles pair or club', score: 'sets', matchMins: 60 },
+  { id: 'pickleball', unit: 'doubles pair or club', score: 'sets', matchMins: 60 },
+  // Cycling: the score is the club's ride time in minutes, lower wins.
+  { id: 'cycling', unit: 'cycling club', score: 'time', matchMins: 120, lowerWins: true },
 ] as const;
+export type ScoreUnit = (typeof TEAM_CHALLENGE_SPORTS)[number]['score'];
+const sportCfg = (id: string) => TEAM_CHALLENGE_SPORTS.find((s) => s.id === id);
+/** "runs" for cricket, "goals" for football, "sets" for volleyball / badminton / pickleball, "time" for cycling. */
+export const scoreUnit = (id: string): ScoreUnit => sportCfg(id)?.score ?? 'runs';
+/** How long a match lasts: after start + this, the result is due. */
+export const matchMins = (id: string) => sportCfg(id)?.matchMins ?? 120;
+export const lowerWins = (id: string) => !!(sportCfg(id) as { lowerWins?: boolean } | undefined)?.lowerWins;
 
 export type TeamChallengeSport = (typeof TEAM_CHALLENGE_SPORTS)[number]['id'];
 export const TEAM_CHALLENGE_SPORT_IDS: readonly string[] = TEAM_CHALLENGE_SPORTS.map((s) => s.id);

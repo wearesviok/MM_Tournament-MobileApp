@@ -7,17 +7,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { T } from '@/screens/onboarding/kit';
+import { pageBucket, type PageBucket } from '@/services/challengeLifecycle';
 import {
-  bucketOf,
   DEFAULT_FILTERS,
   myTeamFor,
+  needsAction,
   RANKED_SPORTS,
   topTeams,
   type MyTeamInfo,
   type RankedTeamRow,
   type RankFilters,
   type TeamChallengeRow,
-  type TeamStatus,
 } from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder, TEAM_CHALLENGE_SPORT_IDS, teamUnit } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
@@ -31,11 +31,13 @@ import { TeamChallengePopup } from './TeamChallengePopup';
 const PAD = 18;
 const ROW_H = 68;
 const n = (x: number) => x.toLocaleString('en-IN');
-const EMPTY: Record<TeamStatus, string> = {
+const EMPTY: Record<PageBucket, string> = {
   pending: 'No pending challenges. Challenge a team below.',
-  accepted: 'No accepted challenges yet.',
-  withdrawn: 'No withdrawn challenges.',
+  upcoming: 'No upcoming matches.',
+  results: 'No results to enter or confirm.',
+  completed: 'No completed matches yet.',
 };
+const LABEL: Record<PageBucket, string> = { pending: 'Pending', upcoming: 'Upcoming', results: 'Results', completed: 'Completed' };
 
 const DIST: { v: RankFilters['withinKm']; label: string }[] = [
   { v: 5, label: 'Within 5 km' },
@@ -86,19 +88,37 @@ export function TeamChallengesScreen() {
   const [panel, setPanel] = useState<Panel>(null);
   const [sportTeam, setSportTeam] = useState<MyTeamInfo | undefined>();
   // All of the team's challenges; the page shows the 10 latest for the selected status.
-  const { team: homeTeam, data: mine, justNow, askRemove, dialog, prepend } = useTeamChallengeList(defaultSport);
   const [newId, setNewId] = useState<string | undefined>();
-  const [status, setStatus] = useState<TeamStatus>('pending');
-  // Removed (withdrawn by your own team) leave this list: they live in Profile → Challenge history.
+  const [status, setStatus] = useState<PageBucket>('pending');
+  // Confirming a result moves the card to Completed: follow it there.
+  const {
+    team: homeTeam,
+    data: mine,
+    justNow,
+    askRemove,
+    onAction,
+    dialog,
+    prepend,
+  } = useTeamChallengeList(defaultSport, undefined, { onConfirmed: () => setStatus('completed') });
+  // Withdrawn, declined, cancelled, expired and forfeit never show here: they live in Profile → Challenge history.
   const counts = useMemo(() => {
-    const c: Record<TeamStatus, number> = { pending: 0, accepted: 0, withdrawn: 0 };
+    const c: Record<PageBucket, number> = { pending: 0, upcoming: 0, results: 0, completed: 0 };
     for (const r of mine?.rows ?? []) {
-      const b = bucketOf(r);
-      if (b !== 'removed') c[b] += 1;
+      const b = pageBucket(r.status);
+      if (b) c[b] += 1;
     }
     return c;
   }, [mine]);
-  const shownRows = useMemo(() => (mine?.rows ?? []).filter((r) => bucketOf(r) === status).slice(0, 10), [mine, status]);
+  /** Red dot on Results: a result waits for this captain / admin. */
+  const resultsDue = useMemo(() => (mine?.rows ?? []).some(needsAction), [mine]);
+  const shownRows = useMemo(() => {
+    const rows = (mine?.rows ?? []).filter((r) => pageBucket(r.status) === status);
+    // Upcoming: soonest match first. Results: the ones waiting on you first. Else newest first.
+    if (status === 'upcoming') rows.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    if (status === 'results') rows.sort((a, b) => Number(needsAction(b)) - Number(needsAction(a)));
+    if (status === 'completed') rows.sort((a, b) => b.date.localeCompare(a.date));
+    return rows.slice(0, 10);
+  }, [mine, status]);
   const pageRef = useRef<ScrollViewInstance>(null);
   const mineY = useRef(0);
   const [ranked, setRanked] = useState<RankedTeamRow[] | null>(null);
@@ -206,8 +226,9 @@ export function TeamChallengesScreen() {
               <StatusFilters
                 items={[
                   { key: 'pending', label: 'Pending', count: counts.pending },
-                  { key: 'accepted', label: 'Accepted', count: counts.accepted },
-                  { key: 'withdrawn', label: 'Withdrawn', count: counts.withdrawn },
+                  { key: 'upcoming', label: 'Upcoming', count: counts.upcoming },
+                  { key: 'results', label: 'Results', count: counts.results, dot: resultsDue },
+                  { key: 'completed', label: 'Completed', count: counts.completed },
                 ]}
                 value={status}
                 onChange={setStatus}
@@ -218,9 +239,19 @@ export function TeamChallengesScreen() {
                 </T>
               ) : (
                 <>
-                  <TeamChallengeList rows={shownRows} boxed highlightId={newId} scrollTopKey={newId} team={homeTeam} justNow={justNow} onRemove={askRemove} />
+                  <TeamChallengeList
+                    rows={shownRows}
+                    today={mine.today}
+                    boxed
+                    highlightId={newId}
+                    scrollTopKey={newId}
+                    team={homeTeam}
+                    justNow={justNow}
+                    onRemove={askRemove}
+                    onAction={onAction}
+                  />
                   <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
-                    Showing {shownRows.length} {status}
+                    Showing {shownRows.length} {LABEL[status].toLowerCase()}
                     {shownRows.length > 3 ? ' · scroll for more' : ''}
                   </T>
                 </>
@@ -328,9 +359,9 @@ export function TeamChallengesScreen() {
                     <T size={13} w={500} color={ch.muted} numberOfLines={1}>
                       {n(r.points)} pts · {r.w} W · {r.l} L
                     </T>
-                    {r.oftenWithdraws && (
+                    {(r.oftenWithdraws || r.noShowRisk) && (
                       <T size={12} w={700} color={ch.danger} numberOfLines={1}>
-                        Often withdraws
+                        {[r.oftenWithdraws && 'Often withdraws', r.noShowRisk && 'No-show risk'].filter(Boolean).join(' · ')}
                       </T>
                     )}
                   </View>

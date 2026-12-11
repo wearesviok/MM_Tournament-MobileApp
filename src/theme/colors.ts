@@ -357,6 +357,7 @@ export const ch = {
   drawFg: '#3B4766',
   /** Newly sent challenge row highlight. */
   newRow: '#F7FDD9',
+  matchDay: '#FBFEE8', // Match day card background
   /** ✕ icon / red text on the red tint (same red as the Lost pill text, 8.4:1 on white). */
   danger: '#9B1C24',
   red: '#C8323B', // "Yes, remove"

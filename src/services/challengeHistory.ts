@@ -1,4 +1,5 @@
-import { allMyTeamChallenges, bucketOf, groundById, type TeamBucket } from './teamChallenges';
+import { historyBucket, type HistoryBucket, type TeamStatus } from './challengeLifecycle';
+import { allMyTeamChallenges, groundById, type TeamChallengeRow } from './teamChallenges';
 
 /**
  * Profile → Challenge history: every challenge of every type and status, including the ones the
@@ -17,8 +18,12 @@ export type HistoryItem = {
   date: string; // yyyy-mm-dd (match / start day)
   time: string;
   place: string;
-  bucket: TeamBucket;
-  /** Removed / withdrawn: who and when ("Removed by you · 9 Dec"). */
+  status: TeamStatus;
+  /** History filter: Upcoming · Completed · Withdrawn (incl. removed by you, declined) · Cancelled · Expired · Forfeit. */
+  bucket: HistoryBucket;
+  /** Team challenges: the full row (pill + details per status). */
+  row?: TeamChallengeRow;
+  /** Withdrawn: who and when. */
   withdrawnBy?: string;
   withdrawnAt?: number;
   /** When it was sent or created: history is newest first and grouped by this month. */
@@ -46,7 +51,7 @@ const OTHER: HistoryItem[] = (
       date: iso(2),
       time: '06:30',
       place: 'Shuttle Hub',
-      bucket: 'pending',
+      status: 'pending',
       at: ago(0.4),
     },
     {
@@ -58,7 +63,7 @@ const OTHER: HistoryItem[] = (
       date: iso(9),
       time: '07:00',
       place: 'Maidaan Turf',
-      bucket: 'pending',
+      status: 'pending',
       at: ago(3),
     },
     {
@@ -70,7 +75,7 @@ const OTHER: HistoryItem[] = (
       date: iso(-5),
       time: '06:00',
       place: 'With Anjali S.',
-      bucket: 'accepted',
+      status: 'completed',
       at: ago(6),
     },
     {
@@ -82,13 +87,13 @@ const OTHER: HistoryItem[] = (
       date: iso(-12),
       time: '18:00',
       place: 'Edappally Box Arena',
-      bucket: 'withdrawn',
+      status: 'withdrawn',
       withdrawnBy: 'Anjali S.',
       withdrawnAt: ago(14),
       at: ago(16),
     },
-  ] satisfies Omit<HistoryItem, 'isSample'>[]
-).map((x) => ({ ...x, isSample: true }));
+  ] satisfies Omit<HistoryItem, 'isSample' | 'bucket'>[]
+).map((x) => ({ ...x, bucket: historyBucket(x.status), isSample: true }));
 
 /** Everything (all of the player's teams + other types), newest first. */
 export async function challengeHistory(): Promise<HistoryItem[]> {
@@ -102,7 +107,9 @@ export async function challengeHistory(): Promise<HistoryItem[]> {
     date: r.date,
     time: r.time,
     place: groundById(r.groundId).name,
-    bucket: bucketOf(r),
+    status: r.status,
+    bucket: historyBucket(r.status),
+    row: r,
     withdrawnBy: r.withdrawnBy === 'you' ? 'you' : r.withdrawnBy ? r.opponent.short : undefined,
     withdrawnAt: r.withdrawnAt,
     at: r.createdAt,

@@ -6,6 +6,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
+import { pageBucket } from '@/services/challengeLifecycle';
 import { listChallenges, myActive, myHistory, opponentStates, type Challenge, type OpponentState } from '@/services/challenges';
 import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
@@ -15,7 +16,7 @@ import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
 import { opponentOf, rematchState } from './logic';
 import { ChallengeCard, Notice, RecentCard, RowSkeleton } from './parts';
-import { StatusKey, TeamChallengeList, useTeamChallengeList } from './TeamChallengeList';
+import { TeamChallengeList, useTeamChallengeList } from './TeamChallengeList';
 
 type Sub = 'team' | 'active' | 'history';
 
@@ -100,8 +101,15 @@ export function MyChallengesScreen() {
             />
           ) : (
             <View style={styles.teamWrap}>
-              <StatusKey canRemove />
-              <TeamChallengeList rows={team.data.rows} team={team.team} justNow={team.justNow} onRemove={team.askRemove} />
+              {/* Live ones only; closed challenges (withdrawn … forfeit) are in Profile → Challenge history. */}
+              <TeamChallengeList
+                rows={team.data.rows.filter((r) => pageBucket(r.status) !== null)}
+                today={team.data.today}
+                team={team.team}
+                justNow={team.justNow}
+                onRemove={team.askRemove}
+                onAction={team.onAction}
+              />
             </View>
           )
         ) : data === null ? (

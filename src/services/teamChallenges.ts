@@ -1,6 +1,7 @@
 import type { SkillLevel } from '@/components/ui/SkillLevel';
 import { TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { GROUNDS } from './challenges';
+import { advance, complete, matchStart, type Score, type TeamStatus } from './challengeLifecycle';
 import { haversineKm, type LatLng } from './tournaments';
 
 /**
@@ -15,9 +16,8 @@ import { haversineKm, type LatLng } from './tournaments';
  * points and the Sports Passport after BOTH captains sign off the result.
  */
 
-/** Three statuses only: Pending (waiting for the opponent) · Accepted · Withdrawn (by you or by them). */
-export type TeamStatus = 'pending' | 'accepted' | 'withdrawn';
-/** `role`: only a captain or admin can remove their team's Pending challenge. */
+export type { TeamStatus } from './challengeLifecycle';
+/** `role`: only a captain or admin can enter, confirm or dispute a result. */
 export type MyTeamInfo = { id: string; name: string; short: string; initials: string; sport: string; role: 'captain' | 'admin' | 'member' };
 export type TeamChallengeRow = {
   id: string;
@@ -29,12 +29,24 @@ export type TeamChallengeRow = {
   groundId: string;
   /** When it was sent (newest first in lists). */
   createdAt: number;
-  /** Sent by your team, or received from the opponent (received rows use Accept / Decline, never ✕). */
+  /** Sent by your team, or received from the opponent (only sent Pending rows have ✕). */
   direction: 'sent' | 'received';
-  /** The player's team this challenge belongs to (the sender, for a sent one). Compare as strings. */
+  /** The player's team this challenge belongs to. Compare as strings. */
   fromTeamId: string;
   withdrawnBy?: 'you' | 'team';
   withdrawnAt?: number;
+  /** Result, always from the player's side. */
+  score?: Score;
+  enteredBy?: 'us' | 'them';
+  resultAt?: number;
+  outcome?: 'won' | 'lost' | 'draw';
+  points?: number;
+  /** "Verified by both captains", or confirmed automatically after 24 h. */
+  verified?: 'both' | 'auto';
+  disputeReason?: string;
+  /** Who did not turn up (forfeit). */
+  forfeitBy?: 'us' | 'them';
+  closedAt?: number;
 };
 export type RankedTeamRow = {
   id: string;
@@ -51,6 +63,8 @@ export type RankedTeamRow = {
   mine: boolean;
   /** Withdrew more Pending challenges than WITHDRAW_LIMIT allows: shows "Often withdraws". */
   oftenWithdraws?: boolean;
+  /** More forfeits (no-shows) than FORFEIT_LIMIT allows: shows "No-show risk". */
+  noShowRisk?: boolean;
 };
 export type WithinKm = 5 | 10 | 25 | null;
 export type Season = 'season' | 'all';
@@ -80,17 +94,82 @@ const TUSKERS = opp('xt-trp-tuskers', 'Thrippunithura Tuskers', 'Tuskers', 'TUS'
 const PANTHERS = opp('xt-aluva-panthers', 'Aluva Panthers', 'Panthers', 'PAN');
 
 const ago = (days: number) => Date.now() - days * DAY;
-/** Kakkanad Strikers' team challenges (15 in total; the page shows the latest 10). */
+const HOUR = 3600000;
+/** A start time later today (sample "Match day"). */
+const laterToday = () => `${String(Math.min(23, new Date().getHours() + 2)).padStart(2, '0')}:00`;
+type Sample = Omit<TeamChallengeRow, 'fromTeamId' | 'direction'> & { direction?: TeamChallengeRow['direction'] };
+/** A completed (verified by both captains) sample. */
+const played = (r: Sample, us: number, them: number): Sample => {
+  const at = matchStart(r) + 5 * HOUR;
+  return complete({ ...r, score: { us, them }, enteredBy: 'us', resultAt: at }, 'both', at);
+};
+/**
+ * Kakkanad Strikers' team challenges across the whole lifecycle. Dates are relative to today and
+ * `advance()` moves them on when read (accepted today → Match day, past → result to enter, …).
+ */
 let HISTORY: TeamChallengeRow[] = (
   [
+    // Pending
     { id: 'tc-r1', opponent: EAGLES, sport: 'cricket', status: 'pending', direction: 'received', date: iso(8), time: '16:00', groundId: 'vyttila', createdAt: ago(0.5) },
-    { id: 'tc-1', opponent: KNIGHTS, sport: 'cricket', status: 'pending', direction: 'sent', date: iso(6), time: '07:00', groundId: 'kaloor', createdAt: ago(0.2) },
-    { id: 'tc-2', opponent: WARRIORS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(3), time: '16:30', groundId: 'vyttila', createdAt: ago(1) },
+    { id: 'tc-1', opponent: KNIGHTS, sport: 'cricket', status: 'pending', date: iso(6), time: '07:00', groundId: 'kaloor', createdAt: ago(0.2) },
+    // Upcoming: accepted, and one today (becomes Match day at 00:00)
+    { id: 'tc-2', opponent: WARRIORS, sport: 'cricket', status: 'accepted', date: iso(3), time: '16:30', groundId: 'vyttila', createdAt: ago(1) },
+    { id: 'tc-md', opponent: TECHIES, sport: 'cricket', status: 'accepted', date: iso(0), time: laterToday(), groundId: 'infopark', createdAt: ago(2) },
+    // Results
+    { id: 'tc-rp1', opponent: TUSKERS, sport: 'cricket', status: 'accepted', date: iso(-1), time: '07:00', groundId: 'kaloor', createdAt: ago(4) },
+    {
+      id: 'tc-rp2',
+      opponent: PANTHERS,
+      sport: 'cricket',
+      status: 'result_pending',
+      date: iso(-1),
+      time: '16:00',
+      groundId: 'palari',
+      createdAt: ago(5),
+      score: { us: 138, them: 142 },
+      enteredBy: 'them',
+      resultAt: Date.now() - 3 * HOUR,
+    },
+    {
+      id: 'tc-ac',
+      opponent: KNIGHTS,
+      sport: 'cricket',
+      status: 'awaiting_confirm',
+      date: iso(-2),
+      time: '07:00',
+      groundId: 'kaloor',
+      createdAt: ago(6),
+      score: { us: 156, them: 149 },
+      enteredBy: 'us',
+      resultAt: Date.now() - 5 * HOUR,
+    },
+    {
+      id: 'tc-dp',
+      opponent: WARRIORS,
+      sport: 'cricket',
+      status: 'disputed',
+      date: iso(-4),
+      time: '16:30',
+      groundId: 'vyttila',
+      createdAt: ago(8),
+      score: { us: 120, them: 131 },
+      enteredBy: 'them',
+      resultAt: ago(3),
+      disputeReason: 'We scored 131, not 120: the last two overs were missed.',
+    },
+    // Completed (verified)
+    played({ id: 'tc-4', opponent: TECHIES, sport: 'cricket', status: 'accepted', date: iso(-3), time: '07:00', groundId: 'maidaan', createdAt: ago(9) }, 164, 151),
+    played({ id: 'tc-5', opponent: EAGLES, sport: 'cricket', status: 'accepted', date: iso(-10), time: '07:00', groundId: 'vyttila', createdAt: ago(15) }, 142, 150),
+    played({ id: 'tc-7', opponent: TUSKERS, sport: 'cricket', status: 'accepted', date: iso(-17), time: '16:00', groundId: 'kaloor', createdAt: ago(22) }, 171, 160),
+    played({ id: 'tc-8', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', date: iso(-31), time: '07:00', groundId: 'kaloor', createdAt: ago(36) }, 148, 148),
+    played({ id: 'tc-10', opponent: EAGLES, sport: 'cricket', status: 'accepted', date: iso(-45), time: '07:00', groundId: 'kaloor', createdAt: ago(50) }, 133, 152),
+    played({ id: 'tc-11', opponent: TECHIES, sport: 'cricket', status: 'accepted', date: iso(-52), time: '07:00', groundId: 'maidaan', createdAt: ago(57) }, 158, 141),
+    // History only
     {
       id: 'tc-3',
       opponent: TUSKERS,
       sport: 'cricket',
-      direction: 'sent',
+      direction: 'received',
       status: 'withdrawn',
       withdrawnBy: 'team',
       withdrawnAt: ago(1.5),
@@ -99,13 +178,10 @@ let HISTORY: TeamChallengeRow[] = (
       groundId: 'palari',
       createdAt: ago(2),
     },
-    { id: 'tc-4', opponent: TECHIES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-3), time: '07:00', groundId: 'maidaan', createdAt: ago(9) },
-    { id: 'tc-5', opponent: EAGLES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-10), time: '07:00', groundId: 'vyttila', createdAt: ago(15) },
     {
       id: 'tc-6',
       opponent: PANTHERS,
       sport: 'cricket',
-      direction: 'sent',
       status: 'withdrawn',
       withdrawnBy: 'you',
       withdrawnAt: ago(17),
@@ -114,29 +190,26 @@ let HISTORY: TeamChallengeRow[] = (
       groundId: 'palari',
       createdAt: ago(18),
     },
-    { id: 'tc-7', opponent: TUSKERS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-17), time: '16:00', groundId: 'kaloor', createdAt: ago(22) },
-    { id: 'tc-8', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-31), time: '07:00', groundId: 'kaloor', createdAt: ago(36) },
+    { id: 'tc-9', opponent: WARRIORS, sport: 'cricket', status: 'declined', closedAt: ago(41), date: iso(-38), time: '16:30', groundId: 'vyttila', createdAt: ago(42) },
+    { id: 'tc-cx', opponent: EAGLES, sport: 'cricket', status: 'cancelled', closedAt: ago(24), date: iso(-20), time: '07:00', groundId: 'vyttila', createdAt: ago(27) },
+    // Sent 3 days ago, never answered: expires on read (48 h).
+    { id: 'tc-ex', opponent: TECHIES, sport: 'cricket', status: 'pending', date: iso(5), time: '19:00', groundId: 'infopark', createdAt: ago(3) },
     {
-      id: 'tc-9',
-      opponent: WARRIORS,
+      id: 'tc-ff',
+      opponent: KNIGHTS,
       sport: 'cricket',
-      direction: 'sent',
-      status: 'withdrawn',
-      withdrawnBy: 'team',
-      withdrawnAt: ago(40),
-      date: iso(-38),
-      time: '16:30',
-      groundId: 'vyttila',
-      createdAt: ago(42),
+      status: 'forfeit',
+      forfeitBy: 'them',
+      closedAt: ago(59),
+      date: iso(-59),
+      time: '16:00',
+      groundId: 'kaloor',
+      createdAt: ago(64),
     },
-    { id: 'tc-10', opponent: EAGLES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-45), time: '07:00', groundId: 'kaloor', createdAt: ago(50) },
-    { id: 'tc-11', opponent: TECHIES, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-52), time: '07:00', groundId: 'maidaan', createdAt: ago(57) },
-    { id: 'tc-12', opponent: TUSKERS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-59), time: '16:00', groundId: 'kaloor', createdAt: ago(64) },
     {
       id: 'tc-13',
       opponent: PANTHERS,
       sport: 'cricket',
-      direction: 'sent',
       status: 'withdrawn',
       withdrawnBy: 'you',
       withdrawnAt: ago(70),
@@ -145,9 +218,13 @@ let HISTORY: TeamChallengeRow[] = (
       groundId: 'palari',
       createdAt: ago(71),
     },
-    { id: 'tc-14', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', direction: 'sent', date: iso(-73), time: '07:00', groundId: 'kaloor', createdAt: ago(78) },
-  ] satisfies Omit<TeamChallengeRow, 'fromTeamId'>[]
-).map((r) => ({ ...r, fromTeamId: 'team-strikers' }));
+  ] satisfies Sample[]
+).map((r) => ({ direction: 'sent' as const, ...r, fromTeamId: 'team-strikers' }));
+
+/** Applies the time-based lifecycle changes (TODO(api): the server's scheduler does this). */
+function tick(now = Date.now()) {
+  HISTORY = HISTORY.map((r) => advance(r, now));
+}
 
 type Seed = Omit<RankedTeamRow, 'rank' | 'distanceKm' | 'mine' | 'sport'> & { lat: number; lng: number; allPoints: number };
 const t = (
@@ -263,6 +340,7 @@ export function orderChallenges(rows: TeamChallengeRow[]): TeamChallengeRow[] {
 export async function myTeamChallenges(teamId: string, limit?: number): Promise<{ rows: TeamChallengeRow[]; total: number }> {
   await wait();
   if (!SAMPLE) return { rows: [], total: 0 };
+  tick();
   const all = orderChallenges(HISTORY.filter((r) => String(r.fromTeamId) === String(teamId)));
   return { rows: limit ? all.slice(0, limit) : all, total: all.length };
 }
@@ -271,6 +349,7 @@ export async function myTeamChallenges(teamId: string, limit?: number): Promise<
 export async function allMyTeamChallenges(): Promise<TeamChallengeRow[]> {
   await wait();
   if (!SAMPLE) return [];
+  tick();
   const mine = new Set(Object.values(MY_TEAMS).map((t) => String(t.id)));
   return orderChallenges(HISTORY.filter((r) => mine.has(String(r.fromTeamId))));
 }
@@ -278,7 +357,7 @@ export async function allMyTeamChallenges(): Promise<TeamChallengeRow[]> {
 export async function topTeams(sport: string, f: RankFilters, centre?: LatLng): Promise<RankedTeamRow[]> {
   await wait(350);
   if (!SAMPLE) return [];
-  return rankTeams(RANKING[sport] ?? [], sport, f, centre, MY_TEAMS[sport]?.id).map((r) => ({ ...r, oftenWithdraws: teamOftenWithdraws(r.id) }));
+  return rankTeams(RANKING[sport] ?? [], sport, f, centre, MY_TEAMS[sport]?.id).map((r) => ({ ...r, ...integrityFlags(r.id) }));
 }
 
 /** Team challenge venue names (sample, owner spec) where they differ from the shared venue list. */
@@ -316,20 +395,12 @@ export async function sendTeamChallenge(input: {
 }
 
 /**
- * Which filter a challenge belongs to. "removed" = withdrawn by the player's own team: it leaves
- * the Team challenge page and lives only in Profile → Challenge history. "withdrawn" there means
- * the opponent withdrew or declined.
+ * ✕ shows only on Pending challenges your team SENT (owner spec, Dec 2026). Received ones are
+ * answered with Accept / Decline. Status compared lower-case.
  */
-export type TeamBucket = TeamStatus | 'removed';
-export const bucketOf = (r: TeamChallengeRow): TeamBucket => (r.status === 'withdrawn' && r.withdrawnBy === 'you' ? 'removed' : r.status);
+export const canRemove = (row: Pick<TeamChallengeRow, 'status' | 'direction'>) => String(row.status).toLowerCase() === 'pending' && row.direction === 'sent';
 
-/**
- * ✕ shows on every Pending card (owner rule, Dec 2026: no role or sender check for now).
- * Accepted and Withdrawn never. Accepted needs a "Request to cancel" flow (not built).
- */
-export const canRemove = (row: Pick<TeamChallengeRow, 'status'>) => String(row.status).toLowerCase() === 'pending';
-
-export type RemoveResult = { ok: true; row: TeamChallengeRow; notice: string } | { ok: false; reason: 'accepted' | 'withdrawn'; row: TeamChallengeRow };
+export type RemoveResult = { ok: true; row: TeamChallengeRow; notice: string } | { ok: false; reason: TeamStatus; row: TeamChallengeRow };
 const DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const hhmm = (t: string) => {
@@ -352,6 +423,7 @@ export function withdrawNotice(teamName: string, row: Pick<TeamChallengeRow, 'da
  */
 export async function removeTeamChallenge(id: string, fallbackTeam?: MyTeamInfo): Promise<RemoveResult | undefined> {
   await wait(200);
+  tick();
   const row = HISTORY.find((h) => h.id === id);
   if (!row) return undefined;
   // The withdrawing team is the challenge's own team (the sender), whatever page it was removed from.
@@ -363,18 +435,85 @@ export async function removeTeamChallenge(id: string, fallbackTeam?: MyTeamInfo)
   return { ok: true, row: next, notice: withdrawNotice(team.name, row) };
 }
 
-// ── Integrity: teams that often withdraw ─────────────────────────────────
+// ── Results: enter · confirm · dispute ───────────────────────────────────
+/** The player's own team by id (sample). */
+export const myTeamById = (id: string): MyTeamInfo | undefined => (SAMPLE ? Object.values(MY_TEAMS).find((t) => String(t.id) === String(id)) : undefined);
+/** The player's role in the team a challenge belongs to. */
+export const roleFor = (fromTeamId: string) => Object.values(MY_TEAMS).find((t) => String(t.id) === String(fromTeamId))?.role ?? 'member';
+/** Only a captain or admin can enter, confirm or dispute a result. */
+export const canManageResult = (row: Pick<TeamChallengeRow, 'fromTeamId'>) => roleFor(row.fromTeamId) !== 'member';
+/** The card waits on the player: a result to enter, or the other captain's result to confirm. */
+export const needsAction = (row: Pick<TeamChallengeRow, 'status' | 'fromTeamId'>) => row.status === 'result_pending' && canManageResult(row);
+
+export type ResultAction = { ok: true; row: TeamChallengeRow } | { ok: false; reason: 'not-allowed' | 'changed'; row?: TeamChallengeRow };
+async function update(id: string, ok: (r: TeamChallengeRow) => boolean, change: (r: TeamChallengeRow) => TeamChallengeRow): Promise<ResultAction> {
+  await wait(220);
+  tick();
+  const row = HISTORY.find((h) => h.id === id);
+  if (!row) return { ok: false, reason: 'changed' };
+  if (!canManageResult(row)) return { ok: false, reason: 'not-allowed', row };
+  if (!ok(row)) return { ok: false, reason: 'changed', row };
+  const next = change(row);
+  HISTORY = HISTORY.map((h) => (h.id === id ? next : h));
+  return { ok: true, row: next };
+}
+/** Our captain enters the score → Awaiting confirm; their captain is notified (TODO(api): POST /challenges/:id/result). */
+export const enterResult = (id: string, score: Score) =>
+  update(
+    id,
+    (r) => r.status === 'result_pending' && r.enteredBy !== 'them',
+    (r) => ({ ...r, status: 'awaiting_confirm', score: { us: Math.max(0, score.us), them: Math.max(0, score.them) }, enteredBy: 'us', resultAt: Date.now() }),
+  );
+/** Confirm the other captain's result → Completed, verified by both; points count. */
+export const confirmResult = (id: string) =>
+  update(
+    id,
+    (r) => r.status === 'result_pending' && r.enteredBy === 'them' && !!r.score,
+    (r) => complete(r, 'both'),
+  );
+export const DISPUTE_REASON_MAX = 200;
+/** Dispute the other captain's result → Under review; the admin and their captain are notified. */
+export const disputeResult = (id: string, reason = '') =>
+  update(
+    id,
+    (r) => r.status === 'result_pending' && r.enteredBy === 'them',
+    (r) => ({ ...r, status: 'disputed', disputeReason: reason.trim().slice(0, DISPUTE_REASON_MAX) || undefined }),
+  );
+
+// ── Integrity: withdrawals, no-shows, disputes lost ──────────────────────
+type Limit = { count: number; days: number };
 /** More than `count` withdrawn Pending challenges in `days` days → "Often withdraws". Change here. */
-export const WITHDRAW_LIMIT = { count: 5, days: 30 };
-/** teamId → withdrawal times. TODO(api): the server counts these. Sample: Warriors CC withdrew 6 times this month. */
-const WITHDRAWALS: Record<string, number[]> = SAMPLE ? { 'xt-warriors-cc': [1, 3, 6, 9, 14, 21].map(ago) } : {};
+export const WITHDRAW_LIMIT: Limit = { count: 5, days: 30 };
+/** More than `count` forfeits (no-shows) in a season → "No-show risk". Change here. */
+export const FORFEIT_LIMIT: Limit = { count: 1, days: 180 };
+/** teamId → event times. TODO(api): the server counts these. */
+type Log = Record<string, number[]>;
+const WITHDRAWALS: Log = SAMPLE ? { 'xt-warriors-cc': [1, 3, 6, 9, 14, 21].map(ago) } : {};
+const FORFEITS: Log = SAMPLE ? { 'xt-kochi-knights': [59, 120].map(ago) } : {};
+const DISPUTES_LOST: Log = SAMPLE ? { 'xt-warriors-cc': [40].map(ago) } : {};
 function logWithdrawal(teamId: string, at: number) {
   WITHDRAWALS[teamId] = [...(WITHDRAWALS[teamId] ?? []), at];
 }
+const within = (times: number[] = [], now: number, days: number) => times.filter((t) => now - t <= days * DAY).length;
 export function oftenWithdraws(times: number[] = [], now = Date.now(), limit = WITHDRAW_LIMIT) {
-  return times.filter((t) => now - t <= limit.days * DAY).length > limit.count;
+  return within(times, now, limit.days) > limit.count;
+}
+export function noShowRisk(times: number[] = [], now = Date.now(), limit = FORFEIT_LIMIT) {
+  return within(times, now, limit.days) > limit.count;
 }
 export const teamOftenWithdraws = (teamId: string) => oftenWithdraws(WITHDRAWALS[teamId]);
+/** Per-team counters (season) and the two warning flags shown in rankings. */
+export function teamIntegrity(teamId: string, now = Date.now()) {
+  return {
+    withdrawals: within(WITHDRAWALS[teamId], now, WITHDRAW_LIMIT.days),
+    forfeits: within(FORFEITS[teamId], now, FORFEIT_LIMIT.days),
+    disputesLost: within(DISPUTES_LOST[teamId], now, FORFEIT_LIMIT.days),
+    ...integrityFlags(teamId, now),
+  };
+}
+function integrityFlags(teamId: string, now = Date.now()) {
+  return { oftenWithdraws: oftenWithdraws(WITHDRAWALS[teamId], now), noShowRisk: noShowRisk(FORFEITS[teamId], now) };
+}
 
 // ── When: both teams' usual availability ───────────────────────────────────
 /** A weekly slot a team usually plays: day of week (0 = Sun) + "HH:MM". */

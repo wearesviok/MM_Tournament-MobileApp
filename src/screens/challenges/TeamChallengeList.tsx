@@ -1,15 +1,29 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { router } from 'expo-router';
 import Animated, { FadeOutRight, LinearTransition, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { T } from '@/screens/onboarding/kit';
-import { allMyTeamChallenges, canRemove, groundById, myTeamFor, removeTeamChallenge, type MyTeamInfo, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
+import {
+  allMyTeamChallenges,
+  canManageResult,
+  canRemove,
+  confirmResult,
+  disputeResult,
+  enterResult,
+  groundById,
+  myTeamFor,
+  removeTeamChallenge,
+  type MyTeamInfo,
+  type TeamChallengeRow,
+  type TeamStatus,
+} from '@/services/teamChallenges';
 import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
+import { ResultSheet, type ResultMode } from './ResultSheets';
 
 /** One challenge card (40 px crest + 2 × 12 px padding + borders, rounded up). */
 export const ROW_H = 68;
@@ -32,33 +46,43 @@ const dayOf = (ts: number) => {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 };
 
-export const STATUS: Record<TeamStatus, { label: string; bg: string; fg: string }> = {
-  pending: { label: 'Pending', bg: ch.waitingBg, fg: ch.waitingFg },
-  accepted: { label: 'Accepted', bg: ch.wonBg, fg: ch.wonFg },
-  withdrawn: { label: 'Withdrawn', bg: ch.drawBg, fg: ch.drawFg },
+type Tone = { bg: string; fg: string };
+const PENDING: Tone = { bg: ch.waitingBg, fg: ch.waitingFg };
+const GREEN: Tone = { bg: ch.wonBg, fg: ch.wonFg };
+const GREY: Tone = { bg: ch.drawBg, fg: ch.drawFg };
+export const STATUS: Record<TeamStatus, Tone & { label: string }> = {
+  pending: { label: 'Pending', ...PENDING },
+  accepted: { label: 'Accepted', ...GREEN },
+  match_day: { label: 'Match day', bg: ch.lime, fg: ch.navy },
+  result_pending: { label: 'Result due', ...GREY },
+  awaiting_confirm: { label: 'Awaiting confirm', ...PENDING },
+  disputed: { label: 'Under review', ...GREY },
+  completed: { label: 'Completed', ...GREEN },
+  withdrawn: { label: 'Withdrawn', ...GREY },
+  declined: { label: 'Declined', ...GREY },
+  cancelled: { label: 'Cancelled', ...GREY },
+  expired: { label: 'Expired', ...GREY },
+  forfeit: { label: 'Forfeit', ...GREY },
 };
-
-export function StatusPill({ s, label }: { s: TeamStatus; label?: string }) {
-  const st = STATUS[s];
-  return (
-    <View style={[styles.pill, { backgroundColor: st.bg }]}>
-      <T size={12} w={800} color={st.fg} maxFontSizeMultiplier={1.2}>
-        {label ?? st.label}
-      </T>
-    </View>
-  );
+/** "142–150" from the player's side. */
+export const scoreText = (r: Pick<TeamChallengeRow, 'score'>) => (r.score ? `${r.score.us}–${r.score.them}` : '');
+/** The pill for a row: completed shows "Won 164–151" (green) / "Lost …" / "Draw …" (grey). */
+export function pillOf(r: TeamChallengeRow): Tone & { label: string } {
+  if (r.status === 'completed' && r.outcome) {
+    const word = r.outcome === 'won' ? 'Won' : r.outcome === 'lost' ? 'Lost' : 'Draw';
+    return { label: `${word} ${scoreText(r)}`, ...(r.outcome === 'won' ? GREEN : GREY) };
+  }
+  if (r.status === 'withdrawn' && r.withdrawnBy === 'you') return { label: 'Removed', ...GREY };
+  return STATUS[r.status];
 }
 
-/** The three statuses, shown as a key above the list ("Pending · tap ✕ to remove" for a captain / admin). */
-export function StatusKey({ canRemove: removable }: { canRemove?: boolean }) {
+export function StatusPill({ s, label, tone }: { s: TeamStatus; label?: string; tone?: Tone }) {
+  const st = tone ?? STATUS[s];
   return (
-    <View
-      style={styles.key}
-      accessibilityLabel={`Status key: Pending, waiting for the opponent${removable ? ', tap the cross to remove' : ''}; Accepted; Withdrawn, by you or the other team`}
-    >
-      {(Object.keys(STATUS) as TeamStatus[]).map((s) => (
-        <StatusPill key={s} s={s} label={s === 'pending' && removable ? 'Pending · tap ✕ to remove' : undefined} />
-      ))}
+    <View style={[styles.pill, { backgroundColor: st.bg }]}>
+      <T size={12} w={800} color={st.fg} maxFontSizeMultiplier={1.2} numberOfLines={1}>
+        {label ?? STATUS[s].label}
+      </T>
     </View>
   );
 }
@@ -92,6 +116,46 @@ function XMark({ size = 14, color }: { size?: number; color: string }) {
 }
 
 const details = (r: TeamChallengeRow) => `${sportName(r.sport)} · ${shortDate(r.date, true)} · ${fmtTime(r.time)} · ${groundById(r.groundId).name}`;
+const DAY = 86400000;
+/** Whole days from `today` (yyyy-mm-dd) to the match date. */
+const daysUntil = (date: string, today: string) => Math.round((parse(date).getTime() - parse(today).getTime()) / DAY);
+const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+/** The card's second line, per status (owner spec, Dec 2026). */
+export function detailOf(r: TeamChallengeRow, today: string, removedJustNow = false): string {
+  const ground = groundById(r.groundId).name;
+  const sc = scoreText(r);
+  switch (r.status) {
+    case 'pending':
+      return `${r.direction === 'received' ? 'Received · ' : ''}${details(r)}`;
+    case 'accepted': {
+      const n = daysUntil(r.date, today);
+      return `${details(r)} · in ${n} ${n === 1 ? 'day' : 'days'}`;
+    }
+    case 'match_day':
+      return `Today · ${fmtTime(r.time)} · ${ground}`;
+    case 'result_pending':
+      return r.enteredBy === 'them' ? `Played ${shortDate(r.date)} · They entered ${sc}` : `Played ${shortDate(r.date)} · ${ground}`;
+    case 'awaiting_confirm':
+      return `You entered ${sc} · waiting for their captain`;
+    case 'disputed':
+      return `You disputed ${sc} · admin will review`;
+    case 'completed':
+      return `${shortDate(r.date)} · ${ground} · ${signed(r.points ?? 0)} pts · Verified`;
+    case 'withdrawn': {
+      const when = removedJustNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : '';
+      return r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`;
+    }
+    case 'declined':
+      return `Declined by ${r.opponent.short}${r.closedAt ? ` · ${dayOf(r.closedAt)}` : ''}`;
+    case 'cancelled':
+      return `Cancelled by both teams${r.closedAt ? ` · ${dayOf(r.closedAt)}` : ''}`;
+    case 'expired':
+      return `No reply in time · ${shortDate(r.date, true)}`;
+    case 'forfeit':
+      return `${r.forfeitBy === 'us' ? 'You' : r.opponent.short} didn't turn up · ${shortDate(r.date)}`;
+  }
+}
+const ymdOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** "Remove this challenge?" — centred dialog; overlay tap and back = No. */
 function RemoveDialog({ row, busy, onNo, onYes }: { row: TeamChallengeRow | null; busy: boolean; onNo: () => void; onYes: () => void }) {
@@ -160,16 +224,18 @@ function RemoveDialog({ row, busy, onNo, onYes }: { row: TeamChallengeRow | null
 }
 
 /**
- * The player's team challenges + ✕ remove (confirm dialog). Shared by the Team challenge
- * page (10 latest) and Profile → My challenges (all). Render `dialog` once on the screen.
+ * The player's team challenges + ✕ remove (confirm dialog) + Enter / Confirm result sheets.
+ * Shared by the Team challenge page and Profile → My challenges. Render `dialog` once on the screen.
+ * `onConfirmed`: a result was confirmed (the page switches to Completed).
  */
-export function useTeamChallengeList(sport: string, limit?: number) {
+export function useTeamChallengeList(sport: string, limit?: number, opts?: { onConfirmed?: (row: TeamChallengeRow) => void }) {
   const toast = useToast();
   const [team, setTeam] = useState<MyTeamInfo | undefined>();
-  const [data, setData] = useState<{ rows: TeamChallengeRow[]; total: number } | null>(null);
+  const [data, setData] = useState<{ rows: TeamChallengeRow[]; total: number; today: string } | null>(null);
   /** Removed on this visit: their row says "just now". */
   const [justNow, setJustNow] = useState<Set<string>>(new Set());
   const [asking, setAsking] = useState<TeamChallengeRow | null>(null);
+  const [sheet, setSheet] = useState<{ mode: ResultMode; row: TeamChallengeRow } | null>(null);
   const [busy, setBusy] = useState(false);
   const [n, setN] = useState(0);
 
@@ -180,7 +246,7 @@ export function useTeamChallengeList(sport: string, limit?: number) {
       setTeam(t);
       // My challenges = every team the player is in (a challenge sent from another sport's tab stays listed).
       const all = await allMyTeamChallenges();
-      const d = { rows: limit ? all.slice(0, limit) : all, total: all.length };
+      const d = { rows: limit ? all.slice(0, limit) : all, total: all.length, today: ymdOf(new Date()) };
       if (alive) setData(d);
     });
     return () => {
@@ -200,48 +266,109 @@ export function useTeamChallengeList(sport: string, limit?: number) {
     if (res.ok) {
       setJustNow((u) => new Set(u).add(res.row.id));
       toast.show('✓ Challenge removed', { label: 'View in history', onPress: () => router.push('/challenge-history') }, { bottom: true, ms: 3000 });
-    } else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge was already withdrawn');
+    } else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge is no longer pending');
   };
+  const onAction = useCallback((row: TeamChallengeRow) => setSheet({ mode: row.enteredBy === 'them' ? 'confirm' : 'enter', row }), []);
+  const done = (res: Awaited<ReturnType<typeof enterResult>>, ok: (row: TeamChallengeRow) => void) => {
+    setBusy(false);
+    setSheet(null);
+    if (res.row) swap(res.row);
+    if (res.ok) ok(res.row);
+    else toast.show(res.reason === 'not-allowed' ? 'Only a captain or admin can do this' : 'This result has already changed');
+  };
+  const sheets = (
+    <ResultSheet
+      mode={sheet?.mode ?? 'enter'}
+      row={sheet?.row ?? null}
+      team={team}
+      busy={busy}
+      onClose={() => setSheet(null)}
+      onSend={async (score) => {
+        if (!sheet) return;
+        setBusy(true);
+        done(await enterResult(sheet.row.id, score), (row) => toast.show(`✓ Result sent to ${row.opponent.short}`));
+      }}
+      onConfirm={async () => {
+        if (!sheet) return;
+        setBusy(true);
+        done(await confirmResult(sheet.row.id), (row) => {
+          toast.show(`✓ Result confirmed · ${row.outcome === 'won' ? 'Won' : row.outcome === 'lost' ? 'Lost' : 'Draw'} ${scoreText(row)}`);
+          opts?.onConfirmed?.(row);
+        });
+      }}
+      onDispute={async (reason) => {
+        if (!sheet) return;
+        setBusy(true);
+        done(await disputeResult(sheet.row.id, reason), () => toast.show('Result disputed · an admin will review'));
+      }}
+    />
+  );
   const prepend = useCallback(
-    (row: TeamChallengeRow) => setData((d) => (d ? { rows: [row, ...d.rows.filter((r) => r.id !== row.id)].slice(0, limit ?? Infinity), total: d.total + 1 } : d)),
+    (row: TeamChallengeRow) => setData((d) => (d ? { ...d, rows: [row, ...d.rows.filter((r) => r.id !== row.id)].slice(0, limit ?? Infinity), total: d.total + 1 } : d)),
     [limit],
   );
-  const dialog = <RemoveDialog row={asking} busy={busy} onNo={() => setAsking(null)} onYes={confirm} />;
-  return { team, data, justNow, askRemove: setAsking, dialog, prepend, reload: () => setN((x) => x + 1) };
+  const dialog = (
+    <>
+      <RemoveDialog row={asking} busy={busy} onNo={() => setAsking(null)} onYes={confirm} />
+      {sheets}
+    </>
+  );
+  return { team, data, justNow, askRemove: setAsking, onAction, dialog, prepend, reload: () => setN((x) => x + 1) };
 }
 
 function Row({
   r,
+  today,
   highlight,
   removable,
   justNow,
   onRemove,
+  onAction,
   narrow,
 }: {
   r: TeamChallengeRow;
+  today: string;
   highlight: boolean;
   removable: boolean;
   justNow: boolean;
   onRemove: (r: TeamChallengeRow) => void;
+  onAction?: (r: TeamChallengeRow) => void;
   narrow: boolean;
 }) {
-  const when = justNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : '';
-  const detail = r.status === 'withdrawn' ? (r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`) : details(r);
+  const pill = pillOf(r);
+  // A result to enter (navy) or the other captain's result to confirm (lime): captain / admin only.
+  const action = r.status === 'result_pending' && onAction && canManageResult(r) ? (r.enteredBy === 'them' ? 'confirm' : 'enter') : null;
   return (
-    <Animated.View exiting={FadeOutRight.duration(240)} layout={LinearTransition.duration(220)} style={[styles.row, highlight && r.status === 'pending' && styles.highlight]}>
+    <Animated.View
+      exiting={FadeOutRight.duration(240)}
+      layout={LinearTransition.duration(220)}
+      style={[styles.row, highlight && r.status === 'pending' && styles.highlight, r.status === 'match_day' && styles.matchDay]}
+    >
       {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} />}
       <View style={styles.flex}>
         <T size={15} w={700} color={ch.text} numberOfLines={1}>
           vs {r.opponent.name}
         </T>
-        <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-          {r.direction === 'received' && r.status !== 'withdrawn' ? 'Received · ' : ''}
-          {detail}
+        <T size={13} w={500} color={ch.muted} numberOfLines={narrow ? 3 : 2}>
+          {detailOf(r, today, justNow)}
         </T>
       </View>
-      <View style={removable && styles.pillRoom}>
-        <StatusPill s={r.status} />
-      </View>
+      {action ? (
+        <Pressable
+          onPress={() => onAction?.(r)}
+          accessibilityRole="button"
+          accessibilityLabel={`${action === 'enter' ? 'Enter result' : 'Confirm result'} for the match against ${r.opponent.name}`}
+          style={[styles.act, action === 'enter' ? styles.actEnter : styles.actConfirm]}
+        >
+          <T size={13} w={800} color={action === 'enter' ? ch.white : ch.navy} numberOfLines={1}>
+            {action === 'enter' ? 'Enter result' : 'Confirm result'}
+          </T>
+        </Pressable>
+      ) : (
+        <View style={removable && styles.pillRoom}>
+          <StatusPill s={r.status} label={pill.label} tone={pill} />
+        </View>
+      )}
       {removable && (
         <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge to ${r.opponent.name}`} style={styles.x}>
           <XMark color={ch.fadedRed} />
@@ -252,36 +379,58 @@ function Row({
 }
 
 /** Segmented status filters ("Pending 3"): one active, aria-pressed; filled in the status colour when active. */
-export type FilterKey = TeamStatus | 'removed' | 'all';
-const FILTER_TONE: Record<FilterKey, { bg: string; fg: string }> = {
-  pending: { bg: ch.waitingBg, fg: ch.waitingFg },
-  accepted: { bg: ch.wonBg, fg: ch.wonFg },
-  withdrawn: { bg: ch.drawBg, fg: ch.drawFg },
-  removed: { bg: ch.drawBg, fg: ch.drawFg },
-  all: { bg: ch.navy, fg: ch.white },
+export type FilterKey = 'pending' | 'upcoming' | 'results' | 'completed' | 'withdrawn' | 'cancelled' | 'expired' | 'forfeit' | 'all';
+/** Selected filter: tinted fill + darker border/text in the status colour (owner spec). */
+const FILTER_TONE: Record<FilterKey, Tone & { border?: string }> = {
+  pending: PENDING,
+  upcoming: GREEN,
+  results: { bg: ch.lostBg, fg: ch.lostFg },
+  completed: GREY,
+  withdrawn: GREY,
+  cancelled: GREY,
+  expired: GREY,
+  forfeit: GREY,
+  all: { bg: ch.navy, fg: ch.white, border: ch.navy },
 };
-export function StatusFilters<K extends FilterKey>({ items, value, onChange }: { items: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void }) {
+export function StatusFilters<K extends FilterKey>({
+  items,
+  value,
+  onChange,
+}: {
+  items: { key: K; label: string; count?: number; dot?: boolean }[];
+  value: K;
+  onChange: (k: K) => void;
+}) {
   // Small phones (~320 pt): a little less padding so the three team filters fit on one row.
   const tight = useWindowDimensions().width < 360;
+  // Keep the selected filter in view (e.g. switched to Completed after confirming a result).
+  const ref = useRef<ScrollViewInstance>(null);
+  const xs = useRef<Partial<Record<FilterKey, number>>>({});
+  useEffect(() => {
+    const x = xs.current[value];
+    if (x !== undefined) ref.current?.scrollTo({ x: Math.max(0, x - 16), animated: true });
+  }, [value]);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Filter by status">
+    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Filter by status">
       {items.map((it) => {
         const on = it.key === value;
         const tone = FILTER_TONE[it.key];
         return (
           <Pressable
             key={it.key}
+            onLayout={(e) => (xs.current[it.key] = e.nativeEvent.layout.x)}
             onPress={() => onChange(it.key)}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             {...({ 'aria-pressed': on } as object)}
-            accessibilityLabel={`${it.label}${it.count !== undefined ? `, ${it.count}` : ''}`}
-            style={[styles.filter, tight && styles.filterTight, on ? { backgroundColor: tone.bg, borderColor: it.key === 'all' ? ch.navy : tone.fg } : null]}
+            accessibilityLabel={`${it.label}${it.count !== undefined ? `, ${it.count}` : ''}${it.dot ? ', needs your action' : ''}`}
+            style={[styles.filter, tight && styles.filterTight, on ? { backgroundColor: tone.bg, borderColor: tone.border ?? tone.fg } : null]}
           >
             <T size={13} w={700} color={on ? tone.fg : ch.muted} numberOfLines={1}>
               {it.label}
               {it.count !== undefined ? ` ${it.count}` : ''}
             </T>
+            {it.dot && <View style={styles.dot} />}
           </Pressable>
         );
       })}
@@ -300,9 +449,14 @@ export function TeamChallengeList({
   team,
   justNow,
   onRemove,
+  onAction,
+  today,
   scrollTopKey,
 }: {
   rows: TeamChallengeRow[];
+  /** yyyy-mm-dd, from the hook's data (for "in n days"). */
+  today: string;
+  onAction?: (r: TeamChallengeRow) => void;
   boxed?: boolean;
   highlightId?: string;
   team?: MyTeamInfo;
@@ -329,7 +483,19 @@ export function TeamChallengeList({
     if (scrollTopKey) ref.current?.scrollTo({ y: 0, animated: true });
   }, [scrollTopKey, ref]);
 
-  const body = rows.map((r) => <Row key={r.id} r={r} highlight={r.id === highlightId} removable={canRemove(r)} justNow={justNow.has(r.id)} onRemove={onRemove} narrow={narrow} />);
+  const body = rows.map((r) => (
+    <Row
+      key={r.id}
+      r={r}
+      today={today}
+      highlight={r.id === highlightId}
+      removable={canRemove(r)}
+      justNow={justNow.has(r.id)}
+      onRemove={onRemove}
+      onAction={onAction}
+      narrow={narrow}
+    />
+  ));
   if (!boxed) return <View style={styles.cards}>{body}</View>;
   // Height fits the cards (1 card = 1 card tall), capped at 3; the rest scroll with a thin grey bar.
   return (
@@ -372,10 +538,16 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   pillRoom: { marginRight: 24 },
-  filters: { gap: 8, paddingBottom: 12 },
+  filters: { gap: 8, paddingTop: 4, paddingRight: 4, paddingBottom: 12 },
   filterTight: { paddingHorizontal: 10 },
   filter: { height: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: ch.white, borderWidth: 1.5, borderColor: ch.border },
   highlight: { backgroundColor: ch.newRow },
+  matchDay: { backgroundColor: ch.matchDay },
+  act: { height: 34, borderRadius: 17, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  actEnter: { backgroundColor: ch.navy },
+  actConfirm: { backgroundColor: ch.lime },
+  // 10 px red dot with a 2 px page-colour ring: a Results card needs the player's action.
+  dot: { position: 'absolute', top: -3, right: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: ch.red, borderWidth: 2, borderColor: ch.page },
   crest: { alignItems: 'center', justifyContent: 'center' },
   // Icon only, in the card's top-right corner, with an invisible 32 × 32 tap area.
   x: { position: 'absolute', top: 2, right: 2, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
@@ -388,7 +560,6 @@ const styles = StyleSheet.create({
   dlgBtn: { flex: 1, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   busy: { opacity: 0.6 },
   pill: { borderRadius: 14, paddingHorizontal: 10, minHeight: 26, justifyContent: 'center' },
-  key: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
   track: { position: 'absolute', right: 0, top: 4, width: 6, borderRadius: 3 },
   thumb: { width: 6, borderRadius: 3, backgroundColor: ch.scrollbar },
 });

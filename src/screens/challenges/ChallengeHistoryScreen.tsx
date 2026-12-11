@@ -11,35 +11,38 @@ import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
-import { ROW_H, shortDate, StatusFilters, StatusPill, TeamCrest, type FilterKey } from './TeamChallengeList';
+import { detailOf, pillOf, ROW_H, shortDate, STATUS, StatusFilters, StatusPill, TeamCrest, type FilterKey } from './TeamChallengeList';
 
 const PAD = 18;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayOf = (ts: number) => `${new Date(ts).getDate()} ${MONTHS[new Date(ts).getMonth()]}`;
-type Filter = Extract<FilterKey, 'all' | 'pending' | 'accepted' | 'withdrawn' | 'removed'>;
+type Filter = Extract<FilterKey, 'all' | 'upcoming' | 'completed' | 'withdrawn' | 'cancelled' | 'expired' | 'forfeit'>;
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: 'All' },
-  { key: 'pending', label: 'Pending' },
-  { key: 'accepted', label: 'Accepted' },
+  { key: 'upcoming', label: 'Upcoming' },
+  { key: 'completed', label: 'Completed' },
   { key: 'withdrawn', label: 'Withdrawn' },
-  { key: 'removed', label: 'Removed' },
+  { key: 'cancelled', label: 'Cancelled' },
+  { key: 'expired', label: 'Expired' },
+  { key: 'forfeit', label: 'Forfeit' },
 ];
 const EMPTY: Record<Filter, string> = {
   all: 'No challenges yet.',
-  pending: 'No pending challenges.',
-  accepted: 'No accepted challenges yet.',
+  upcoming: 'No upcoming matches.',
+  completed: 'No completed matches yet.',
   withdrawn: 'No withdrawn challenges.',
-  removed: 'No removed challenges.',
+  cancelled: 'No cancelled challenges.',
+  expired: 'No expired challenges.',
+  forfeit: 'No forfeits.',
 };
 
-function HistoryRow({ it }: { it: HistoryItem }) {
-  const when = it.withdrawnAt ? dayOf(it.withdrawnAt) : '';
-  const detail =
-    it.bucket === 'removed'
-      ? `Removed by you · ${when}`
-      : it.bucket === 'withdrawn'
-        ? `Withdrawn by ${it.withdrawnBy ?? 'the other side'} · ${when}`
-        : `${it.kind === 'Fitness' ? 'Fitness' : `${it.kind} · ${sportName(it.sport)}`} · ${shortDate(it.date, true)} · ${fmtTime(it.time)} · ${it.place}`;
+function HistoryRow({ it, today }: { it: HistoryItem; today: string }) {
+  const pill = it.row ? pillOf(it.row) : STATUS[it.status];
+  const detail = it.row
+    ? detailOf(it.row, today)
+    : it.status === 'withdrawn'
+      ? `Withdrawn by ${it.withdrawnBy ?? 'the other side'} · ${it.withdrawnAt ? dayOf(it.withdrawnAt) : ''}`
+      : `${it.kind === 'Fitness' ? 'Fitness' : `${it.kind} · ${sportName(it.sport)}`} · ${shortDate(it.date, true)} · ${fmtTime(it.time)} · ${it.place}`;
   return (
     <View style={styles.row}>
       <TeamCrest id={it.crest.id} name={it.crest.name} initials={it.crest.initials} />
@@ -51,7 +54,7 @@ function HistoryRow({ it }: { it: HistoryItem }) {
           {detail}
         </T>
       </View>
-      <StatusPill s={it.bucket === 'removed' ? 'withdrawn' : it.bucket} label={it.bucket === 'removed' ? 'Removed' : undefined} />
+      <StatusPill s={it.status} label={pill.label} tone={pill} />
     </View>
   );
 }
@@ -63,11 +66,17 @@ function HistoryRow({ it }: { it: HistoryItem }) {
 export function ChallengeHistoryScreen() {
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<HistoryItem[] | null>(null);
+  const [today, setToday] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
     let alive = true;
-    challengeHistory().then((h) => alive && setItems(h));
+    challengeHistory().then((h) => {
+      if (!alive) return;
+      const d = new Date();
+      setToday(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+      setItems(h);
+    });
     return () => {
       alive = false;
     };
@@ -122,7 +131,7 @@ export function ChallengeHistoryScreen() {
         )}
         renderItem={({ item }) => (
           <View style={styles.cardWrap}>
-            <HistoryRow it={item} />
+            <HistoryRow it={item} today={today} />
           </View>
         )}
         stickySectionHeadersEnabled={false}
