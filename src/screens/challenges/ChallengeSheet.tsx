@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { T } from '@/screens/onboarding/kit';
+import { Crest } from './Crest';
 import { FITNESS_GOALS, GROUNDS, type ChallengeDraft, type CoupleMode, type FitnessFormat, type RecentOpponent, type SheetType } from '@/services/challenges';
 import { ch, fontFamily } from '@/theme';
 import { outcomeLabel, suggestSlots } from './logic';
@@ -32,24 +33,12 @@ export function Heavy(p: React.ComponentProps<typeof T>) {
   return <T w={800} color={ch.text} {...p} style={[{ fontFamily: fontFamily.bodyHeavyItalic }, p.style]} />;
 }
 
-/** Opponent badge: navy circle, lime initials (players get a lime ring instead of a fill). */
-export function OppBadge({ o, size = 56 }: { o: Pick<RecentOpponent, 'name' | 'initials' | 'kind'>; size?: number }) {
-  const player = o.kind === 'player';
-  return (
-    <View
-      style={[styles.badge, { width: size, height: size, borderRadius: size / 2 }, player && styles.badgePlayer]}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={`${o.name}${player ? ' (player)' : ' (team)'}`}
-    >
-      <T size={size * 0.32} w={800} color={player ? ch.text : ch.lime} maxFontSizeMultiplier={1}>
-        {o.initials}
-      </T>
-    </View>
-  );
+/** Opponent badge: their own crest (logo, profile colour or default). */
+export function OppBadge({ o, size = 56 }: { o: Pick<RecentOpponent, 'id' | 'name' | 'initials' | 'kind'>; size?: number }) {
+  return <Crest id={o.id} name={o.name} initials={o.initials} size={size} label={`${o.name}${o.kind === 'player' ? ' (player)' : ' (team)'}`} />;
 }
 
-function Chip({ label, on, onPress, sub }: { label: string; on: boolean; onPress: () => void; sub?: string }) {
+export function Chip({ label, on, onPress, sub }: { label: string; on: boolean; onPress: () => void; sub?: string }) {
   return (
     <Pressable
       onPress={onPress}
@@ -70,7 +59,7 @@ function Chip({ label, on, onPress, sub }: { label: string; on: boolean; onPress
   );
 }
 
-function Label({ children }: { children: string }) {
+export function Label({ children }: { children: string }) {
   return (
     <T size={12} w={700} color={ch.muted} em={0.08} upper style={styles.label}>
       {children}
@@ -78,7 +67,7 @@ function Label({ children }: { children: string }) {
   );
 }
 
-function ChangeBtn({ onPress, label, open }: { onPress: () => void; label: string; open: boolean }) {
+export function ChangeBtn({ onPress, label, open }: { onPress: () => void; label: string; open: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} hitSlop={8} style={styles.change}>
       <T size={14} w={800} color={ch.text} style={styles.underline}>
@@ -375,8 +364,6 @@ export function ChallengeSheet({
 const styles = StyleSheet.create({
   body: { paddingBottom: 12 },
   flex: { flex: 1, minWidth: 0 },
-  badge: { backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
-  badgePlayer: { backgroundColor: ch.lime, borderWidth: 2, borderColor: ch.navy },
   seg: { flexDirection: 'row', backgroundColor: ch.page, borderRadius: 24, padding: 4, gap: 4 },
   segItem: { flex: 1, minHeight: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   segOn: { backgroundColor: ch.navy },

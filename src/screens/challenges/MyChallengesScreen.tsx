@@ -6,7 +6,9 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
+import { pageBucket } from '@/services/challengeLifecycle';
 import { listChallenges, myActive, myHistory, opponentStates, type Challenge, type OpponentState } from '@/services/challenges';
+import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
@@ -14,18 +16,20 @@ import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
 import { opponentOf, rematchState } from './logic';
 import { ChallengeCard, Notice, RecentCard, RowSkeleton } from './parts';
+import { TeamChallengeList, useTeamChallengeList } from './TeamChallengeList';
 
-type Sub = 'active' | 'history';
+type Sub = 'team' | 'active' | 'history';
 
-/** My Challenges (from Profile / Passport): Active (upcoming + pending) and History (with Rematch). */
+/** My Challenges (from Profile / Passport): Team (every team challenge, Withdraw / Undo), Active (upcoming + pending) and History (with Rematch). */
 export function MyChallengesScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ sub?: string }>();
-  const { isGuest } = useSession();
+  const { isGuest, user } = useSession();
   const { requireAuth } = useLoginGate();
   const toast = useToast();
   const { version } = useJoin();
-  const [sub, setSub] = useState<Sub>(params.sub === 'history' ? 'history' : 'active');
+  const [sub, setSub] = useState<Sub>(params.sub === 'history' || params.sub === 'active' ? params.sub : 'team');
+  const team = useTeamChallengeList(interestSport(user?.skills?.map((k) => k.sport) ?? []) ?? TEAM_CHALLENGE_SPORT_IDS[0]!);
   const [data, setData] = useState<{ active: Challenge[]; history: Challenge[]; all: Challenge[]; opp: Record<string, OpponentState> } | null | 'error'>(null);
   const [n, setN] = useState(0);
 
@@ -43,7 +47,7 @@ export function MyChallengesScreen() {
   const onOpen = useCallback((c: Challenge) => toast.show(`${c.title}: challenge details are coming soon`), [toast]);
   const onRematch = useCallback((c: Challenge) => router.push({ pathname: '/challenge/new', params: { rematchOf: c.id } }), []);
   const ready = data && data !== 'error' ? data : null;
-  const rows = ready ? (sub === 'active' ? ready.active : ready.history) : [];
+  const rows = ready && sub !== 'team' ? (sub === 'active' ? ready.active : ready.history) : [];
 
   const header = (
     <View>
@@ -59,6 +63,7 @@ export function MyChallengesScreen() {
         <View style={styles.subRow} accessibilityRole="tablist">
           {(
             [
+              ['team', 'Team', team.data?.total],
               ['active', 'Active', ready?.active.length],
               ['history', 'History', ready?.history.length],
             ] as const
@@ -85,6 +90,28 @@ export function MyChallengesScreen() {
         </View>
         {isGuest ? (
           <Notice text="Sign in to see your challenges." action="Sign in" onAction={() => requireAuth('sendChallenge')} />
+        ) : sub === 'team' ? (
+          team.data === null ? (
+            <RowSkeleton h={76} />
+          ) : team.data.rows.length === 0 ? (
+            <Notice
+              text={team.team ? 'No team challenges yet.' : 'Join or create a team to play team challenges.'}
+              action="Challenge a team"
+              onAction={() => router.push('/challenge/team')}
+            />
+          ) : (
+            <View style={styles.teamWrap}>
+              {/* Live ones only; closed challenges (withdrawn … forfeit) are in Profile → Challenge history. */}
+              <TeamChallengeList
+                rows={team.data.rows.filter((r) => r.category === 'team' && pageBucket(r.status) !== null)}
+                today={team.data.today}
+                team={team.team}
+                justNow={team.justNow}
+                onRemove={team.askRemove}
+                onAction={team.onAction}
+              />
+            </View>
+          )
         ) : data === null ? (
           <RowSkeleton h={110} />
         ) : data === 'error' ? (
@@ -116,6 +143,7 @@ export function MyChallengesScreen() {
         showsVerticalScrollIndicator={false}
         style={styles.list}
       />
+      {team.dialog}
     </View>
   );
 }
@@ -131,5 +159,6 @@ const styles = StyleSheet.create({
   subBtn: { height: 40, borderRadius: 20, backgroundColor: jt.white, borderWidth: 1.5, borderColor: jt.line, paddingHorizontal: 16, justifyContent: 'center' },
   subOn: { backgroundColor: jt.ink, borderColor: jt.ink },
   rowWrap: { marginHorizontal: 20, marginBottom: 12 },
+  teamWrap: { marginHorizontal: 20, marginBottom: 12 },
   histWrap: { marginHorizontal: 20, marginBottom: 12, alignItems: 'stretch' },
 });

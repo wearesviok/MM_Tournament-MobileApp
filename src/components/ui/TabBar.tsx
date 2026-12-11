@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
@@ -12,19 +13,23 @@ import { useSession } from '@/state/session';
 import { colors } from '@/theme';
 import { Text } from './Text';
 
-type IconKind = 'home' | 'trophy' | 'play' | 'users' | 'badge';
+type IconKind = 'home' | 'trophy' | 'swords' | 'play' | 'users' | 'badge';
 
-/** Four tabs in the main pill; Passport is the round button on the right. */
+/**
+ * Four tabs in the main pill (Home → Tournament → Challenge → Highlights); Profile is the round
+ * button on the right. Players (the `teams` route) is no longer in the dock but stays a working page.
+ */
 export const TABS: Record<string, { label: TKey; icon: IconKind }> = {
   index: { label: 'tabs.home', icon: 'home' },
-  tournaments: { label: 'tabs.tournaments', icon: 'trophy' },
+  tournaments: { label: 'tabs.tournament', icon: 'trophy' },
+  challenges: { label: 'tabs.challenge', icon: 'swords' },
   highlights: { label: 'tabs.highlights', icon: 'play' },
-  teams: { label: 'tabs.teams', icon: 'users' },
 };
 const PASSPORT = 'passport';
 
 /** Height of the pill and the Passport circle. */
 export const DOCK_HEIGHT = 64;
+// Four tabs + the Profile circle.
 const GAP = 10; // pill ↔ circle
 const PILL_PAD = 7;
 const CAPSULE_H = 48;
@@ -51,6 +56,8 @@ export function useTabBarSpace(): number {
 
 /** Outline icons, 1.75 stroke on a 24 grid. */
 function DockIcon({ kind, size, color }: { kind: IconKind; size: number; color: string }) {
+  // Challenge: the app's crossed-swords glyph (same as the Home Challenge card).
+  if (kind === 'swords') return <MaterialCommunityIcons name="sword-cross" size={size - 1} color={color} />;
   const p = { stroke: color, strokeWidth: 1.75, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -137,9 +144,9 @@ function usePressScale() {
 }
 
 /**
- * "Split dock": a glass pill with Home / Tournaments / Highlights / Teams
+ * "Split dock": a glass pill with Home / Tournament / Challenge / Highlights / Players
  * (inactive = ink icon only; active = expanding Maidaan Blue capsule with a
- * lime icon + white label) and a separate glass circle for Passport (initials,
+ * lime icon + white label) and a separate glass circle for Profile / Passport (initials,
  * photo or a badge icon for guests). Hides with the keyboard.
  */
 export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {

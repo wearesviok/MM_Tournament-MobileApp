@@ -36,12 +36,16 @@ export const en = {
   profile: {
     myTournaments: 'My Tournaments',
     myChallenges: 'My Challenges',
+    challengeHistory: 'Challenge history',
   },
   tabs: {
     home: 'Home',
     tournaments: 'Tournaments',
     highlights: 'Highlights',
     teams: 'Teams',
+    tournament: 'Tournament',
+    challenge: 'Challenge',
+    players: 'Players',
     passport: 'Passport',
     passportA11y: 'Passport, your profile',
     profile: 'Profile',
