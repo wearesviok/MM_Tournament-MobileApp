@@ -29,6 +29,7 @@ import { ch, fontFamily } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { DateField } from './DateField';
 import { TONES } from './statusTones';
+import { TypeBadge } from './TypeBadge';
 import { titleOf } from './MyChallengesCard';
 import { sportName } from './parts';
 import { scoreText, shortDate, TeamCrest } from './TeamChallengeList';
@@ -181,16 +182,19 @@ export function ChallengeHistoryScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
                 {...({ 'aria-pressed': on } as object)}
-                accessibilityLabel={`${c.label}, ${n}`}
+                accessibilityLabel={`${c.label}, ${n} challenge${n === 1 ? '' : 's'}`}
                 style={[styles.cat, narrow && styles.catTight, on && styles.catOn]}
               >
-                <T size={narrow ? 12 : 13} w={700} color={on ? ch.white : ch.text} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                {/* Same icon set as "Start a challenge" and the challenge cards */}
+                <TypeBadge type={c.key} ring={narrow ? 30 : 36} icon={narrow ? 15 : 18} stroke={2} color={on ? ch.neon : ch.navy} />
+                <Heavy size={narrow ? 12 : 14} color={on ? ch.white : ch.navy} numberOfLines={1} maxFontSizeMultiplier={1}>
                   {c.label}
-                  <T size={narrow ? 11 : 12} w={500} color={on ? ch.neon : ch.muted}>
-                    {' '}
+                </Heavy>
+                <View style={[styles.catCount, narrow && styles.catCountTight, { backgroundColor: on ? ch.neon : ch.grey }]}>
+                  <T size={11} w={800} color={ch.navy} maxFontSizeMultiplier={1}>
                     {n}
                   </T>
-                </T>
+                </View>
               </Pressable>
             );
           })}
@@ -524,21 +528,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cats: { flexDirection: 'row', gap: 6 },
+  // Square category boxes (same feel as "Start a challenge"); wider screens: max 110 px, centred.
+  cats: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
   cat: {
     flex: 1,
     minWidth: 0,
-    height: 40,
-    borderRadius: 20,
+    maxWidth: 110,
+    aspectRatio: 1,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 6,
     paddingHorizontal: 4,
     backgroundColor: ch.white,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: ch.border,
   },
-  catTight: { paddingHorizontal: 1 },
-  catOn: { backgroundColor: ch.navy, borderColor: ch.navy },
+  catTight: { gap: 3, paddingVertical: 4 },
+  catOn: { backgroundColor: ch.navy, borderColor: ch.neon, boxShadow: ch.boxShadowOn },
+  // Small phones: a smaller badge tucked into the corner, clear of the ring.
+  catCountTight: { top: 3, right: 3, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4 },
+  catCount: { position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   bleed: { marginHorizontal: -PAD },
   chips: { paddingHorizontal: PAD, gap: 8, alignItems: 'center' },
   chip: { height: 32, borderRadius: 16, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: ch.navy },

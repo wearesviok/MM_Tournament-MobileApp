@@ -381,7 +381,9 @@ export const ch = {
   wordReply: '#EAB308',
   wordWaiting: '#F97316',
   wordAccepted: '#16A34A',
-  scrollThumb: '#C5CCDB', // brand Neon Lime (My challenges card: counts, Accept, toast)
+  scrollThumb: '#C5CCDB',
+  /** Selected category box (My challenges page). */
+  boxShadowOn: '0px 6px 16px rgba(11,22,51,0.25)', // brand Neon Lime (My challenges card: counts, Accept, toast)
   // Card status colours (primary / tint / text)
   amberMain: '#F59E0B',
   amberTint: '#FEF3C7',

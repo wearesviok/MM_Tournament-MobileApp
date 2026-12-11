@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeOutRight, LinearTransition } from 'react-native-reanimated';
+import Animated, { Easing, FadeOutRight, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -111,7 +111,9 @@ const today0 = (r: TeamChallengeRow, today: string) => r.status === 'live' || r.
  */
 export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { category: ChallengeCategory; status: CardBucket; id?: string } }) {
   const narrow = useWindowDimensions().width < 360;
+  // `status` = the selected pill; `shown` = what the list shows (swapped mid-crossfade).
   const [status, setStatus] = useState<CardBucket>('pending');
+  const [shown, setShown] = useState<CardBucket>('pending');
   const [hl, setHl] = useState<string | undefined>();
   const [results, setResults] = useState(false);
   const list = useTeamChallengeList(sport);
@@ -124,6 +126,7 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
     setSeenFocus(focusKey);
     if (focus) {
       setStatus(focus.status);
+      setShown(focus.status);
       setHl(focus.id);
       list.reload();
     }
@@ -142,6 +145,44 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
     const t = setTimeout(() => setHl(undefined), 2000);
     return () => clearTimeout(t);
   }, [hl]);
+
+  // Status filter = local state only: no navigation, no new screen. The one list crossfades in place:
+  // fade out 120 ms → swap items → fade in + rise 6 px 180 ms (instant with reduced motion). Its height
+  // is held during the swap so the page below doesn't jump; card exit slides only run for removals.
+  const reduced = useReducedMotion();
+  const [switching, setSwitching] = useState(false);
+  const [holdH, setHoldH] = useState<number | undefined>();
+  const listH = useRef(0);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const fade = useSharedValue(1);
+  const lift = useSharedValue(0);
+  const listAnim = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ translateY: lift.value }] }));
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const pick = (s: CardBucket) => {
+    setStatus(s);
+    timers.current.forEach(clearTimeout);
+    if (reduced) {
+      setShown(s);
+      return;
+    }
+    setSwitching(true);
+    setHoldH(listH.current || undefined);
+    fade.set(withTiming(0, { duration: 120 }));
+    timers.current = [
+      setTimeout(() => {
+        setShown(s);
+        lift.set(6);
+        fade.set(withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) }));
+        lift.set(withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }));
+        timers.current.push(
+          setTimeout(() => {
+            setSwitching(false);
+            setHoldH(undefined);
+          }, 200),
+        );
+      }, 120),
+    ];
+  };
 
   const all = useMemo(() => list.data?.rows ?? [], [list.data]);
   const live = useMemo(() => {
@@ -162,13 +203,13 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
     const needsReply = (r: TeamChallengeRow) => isReceived(r) && canManageResult(r);
     // Needs your reply first, then today, then by date.
     return live
-      .filter((it) => it.b === status)
+      .filter((it) => it.b === shown)
       .map((it) => it.r)
       .sort(
         (a, b) =>
           Number(needsReply(b)) - Number(needsReply(a)) || Number(today0(b, today)) - Number(today0(a, today)) || `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
       );
-  }, [live, status, today]);
+  }, [live, shown, today]);
 
   // Results that need you (any type), oldest first.
   const due = useMemo(() => all.filter(needsAction).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)), [all]);
@@ -214,7 +255,7 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
           return (
             <Pressable
               key={s.key}
-              onPress={() => setStatus(s.key)}
+              onPress={() => pick(s.key)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
               {...({ 'aria-pressed': on } as object)}
@@ -235,28 +276,45 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
         })}
       </View>
 
-      {list.data === null ? (
-        <View style={[styles.list, styles.bleed]}>
-          {[0, 1].map((i) => (
-            <Skeleton key={i} width="100%" height={CARD_H} r={10} />
-          ))}
-        </View>
-      ) : rows.length === 0 ? (
-        <T size={13} w={500} color={ch.muted} align="center" style={styles.empty}>
-          {EMPTY[status]}
-        </T>
-      ) : (
-        <ScrollView
-          style={[styles.bleed, rows.length > 3 ? { maxHeight: MAX_LIST } : null, THIN_SCROLL]}
-          contentContainerStyle={styles.list}
-          nestedScrollEnabled
-          showsVerticalScrollIndicator={rows.length > 3}
-        >
-          {rows.map((r) => (
-            <Card key={r.id} r={r} bucket={status} narrow={narrow} highlight={hl === r.id} busy={list.busy} onRemove={list.askRemove} onRespond={list.respond} />
-          ))}
-        </ScrollView>
-      )}
+      <Animated.View
+        style={[listAnim, holdH ? { minHeight: holdH } : null]}
+        onLayout={(e) => {
+          if (!switching) listH.current = e.nativeEvent.layout.height;
+        }}
+      >
+        {list.data === null ? (
+          <View style={[styles.list, styles.bleed]}>
+            {[0, 1].map((i) => (
+              <Skeleton key={i} width="100%" height={CARD_H} r={10} />
+            ))}
+          </View>
+        ) : rows.length === 0 ? (
+          <T size={13} w={500} color={ch.muted} align="center" style={styles.empty}>
+            {EMPTY[shown]}
+          </T>
+        ) : (
+          <ScrollView
+            style={[styles.bleed, rows.length > 3 ? { maxHeight: MAX_LIST } : null, THIN_SCROLL]}
+            contentContainerStyle={styles.list}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator={rows.length > 3}
+          >
+            {rows.map((r) => (
+              <Card
+                key={r.id}
+                r={r}
+                bucket={shown}
+                narrow={narrow}
+                highlight={hl === r.id}
+                busy={list.busy}
+                animateExit={!switching}
+                onRemove={list.askRemove}
+                onRespond={list.respond}
+              />
+            ))}
+          </ScrollView>
+        )}
+      </Animated.View>
 
       <Pressable
         onPress={() => router.push('/challenge-history')}
@@ -346,6 +404,7 @@ function Card({
   narrow,
   highlight,
   busy,
+  animateExit,
   onRemove,
   onRespond,
 }: {
@@ -354,6 +413,8 @@ function Card({
   narrow: boolean;
   highlight: boolean;
   busy: boolean;
+  /** Off while the status filter swaps the list, so old cards don't slide out over the new ones. */
+  animateExit: boolean;
   onRemove: (r: TeamChallengeRow) => void;
   onRespond: (r: TeamChallengeRow, yes: boolean) => void;
 }) {
@@ -363,7 +424,11 @@ function Card({
   const word = wordOf(r, bucket);
   const from = r.opponent.name;
   return (
-    <Animated.View exiting={FadeOutRight.duration(240)} layout={LinearTransition.duration(220)} style={[styles.card, highlight && styles.cardHl]}>
+    <Animated.View
+      exiting={animateExit ? FadeOutRight.duration(240) : undefined}
+      layout={animateExit ? LinearTransition.duration(220) : undefined}
+      style={[styles.card, highlight && styles.cardHl]}
+    >
       {/* a) Navy type block */}
       <View style={styles.type} role="img" accessibilityLabel={`${type} challenge`}>
         {/* Same badge as "Start a challenge" */}
