@@ -33,6 +33,9 @@ export type TeamChallengeRow = {
   direction: 'sent' | 'received';
   /** The player's team this challenge belongs to. Compare as strings. */
   fromTeamId: string;
+  /** The opponent team (same as `opponent.id`). */
+  toTeamId: string;
+  type: 'team';
   withdrawnBy?: 'you' | 'team';
   withdrawnAt?: number;
   /** Result, always from the player's side. */
@@ -61,6 +64,8 @@ export type RankedTeamRow = {
   rank: number;
   distanceKm?: number;
   mine: boolean;
+  /** Public team ID shown on the team profile and searchable ("MM-4821"). */
+  code: string;
   /** Withdrew more Pending challenges than WITHDRAW_LIMIT allows: shows "Often withdraws". */
   oftenWithdraws?: boolean;
   /** More forfeits (no-shows) than FORFEIT_LIMIT allows: shows "No-show risk". */
@@ -97,7 +102,7 @@ const ago = (days: number) => Date.now() - days * DAY;
 const HOUR = 3600000;
 /** A start time later today (sample "Match day"). */
 const laterToday = () => `${String(Math.min(23, new Date().getHours() + 2)).padStart(2, '0')}:00`;
-type Sample = Omit<TeamChallengeRow, 'fromTeamId' | 'direction'> & { direction?: TeamChallengeRow['direction'] };
+type Sample = Omit<TeamChallengeRow, 'fromTeamId' | 'direction' | 'toTeamId' | 'type'> & { direction?: TeamChallengeRow['direction'] };
 /** A completed (verified by both captains) sample. */
 const played = (r: Sample, us: number, them: number): Sample => {
   const at = matchStart(r) + 5 * HOUR;
@@ -219,14 +224,14 @@ let HISTORY: TeamChallengeRow[] = (
       createdAt: ago(71),
     },
   ] satisfies Sample[]
-).map((r) => ({ direction: 'sent' as const, ...r, fromTeamId: 'team-strikers' }));
+).map((r) => ({ direction: 'sent' as const, ...r, fromTeamId: 'team-strikers', toTeamId: r.opponent.id, type: 'team' as const }));
 
 /** Applies the time-based lifecycle changes (TODO(api): the server's scheduler does this). */
 function tick(now = Date.now()) {
   HISTORY = HISTORY.map((r) => advance(r, now));
 }
 
-type Seed = Omit<RankedTeamRow, 'rank' | 'distanceKm' | 'mine' | 'sport'> & { lat: number; lng: number; allPoints: number };
+type Seed = Omit<RankedTeamRow, 'rank' | 'distanceKm' | 'mine' | 'sport' | 'code'> & { lat: number; lng: number; allPoints: number };
 const t = (
   id: string,
   name: string,
@@ -302,6 +307,33 @@ const RANKING: Record<string, Seed[]> = {
 /** Phase-one sports only (see config/challengeSports). */
 export const RANKED_SPORTS = TEAM_CHALLENGE_SPORT_IDS.filter((id) => RANKING[id]);
 
+/** Stable public team ID ("MM-" + 4 digits). TODO(api): assigned by the server when a team is created. */
+export function teamCode(id: string) {
+  let h = 17;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9000;
+  return `MM-${1000 + h}`;
+}
+export type TeamHit = { id: string; name: string; short: string; initials: string; sport: string; code: string; points: number; mine: boolean };
+/** Teams by name or team ID ("eagles", "MM-4821", "4821"). Phase-one sports only. */
+export async function searchTeams(q: string): Promise<TeamHit[]> {
+  await wait(120);
+  const t = q.trim().toLowerCase();
+  if (!SAMPLE || t.length < 2) return [];
+  const digits = t.replace(/^mm-?/, '');
+  return RANKED_SPORTS.flatMap((sport) =>
+    (RANKING[sport] ?? []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      short: s.short,
+      initials: s.initials,
+      sport,
+      code: teamCode(s.id),
+      points: s.points,
+      mine: s.id === MY_TEAMS[sport]?.id,
+    })),
+  ).filter((h) => h.name.toLowerCase().includes(t) || h.short.toLowerCase().includes(t) || (/^\d{2,4}$/.test(digits) && h.code.slice(3).startsWith(digits)));
+}
+
 /** Season points by default; "all" ranks on all-time points. Ties: more wins, then name. */
 export function rankTeams(seeds: Seed[], sport: string, f: RankFilters, centre: LatLng | undefined, myTeamId: string | undefined): RankedTeamRow[] {
   return seeds
@@ -322,6 +354,7 @@ export function rankTeams(seeds: Seed[], sport: string, f: RankFilters, centre: 
       rank: i + 1,
       distanceKm: km,
       mine: s.id === myTeamId,
+      code: teamCode(s.id),
     }));
 }
 
@@ -385,6 +418,8 @@ export async function sendTeamChallenge(input: {
     status: 'pending',
     direction: 'sent',
     fromTeamId: String(input.fromTeamId),
+    toTeamId: input.opponent.id,
+    type: 'team',
     date: input.date,
     time: input.time,
     groundId: input.groundId,
@@ -458,6 +493,20 @@ async function update(id: string, ok: (r: TeamChallengeRow) => boolean, change: 
   return { ok: true, row: next };
 }
 /** Our captain enters the score → Awaiting confirm; their captain is notified (TODO(api): POST /challenges/:id/result). */
+/** Accept a received Pending challenge → Accepted (Upcoming). TODO(api): POST /challenges/:id/accept. */
+export const acceptTeamChallenge = (id: string) =>
+  update(
+    id,
+    (r) => r.status === 'pending' && r.direction === 'received',
+    (r) => ({ ...r, status: 'accepted' }),
+  );
+/** Decline a received Pending challenge → Declined (history only); their captain is told. */
+export const declineTeamChallenge = (id: string) =>
+  update(
+    id,
+    (r) => r.status === 'pending' && r.direction === 'received',
+    (r) => ({ ...r, status: 'declined', closedAt: Date.now() }),
+  );
 export const enterResult = (id: string, score: Score) =>
   update(
     id,

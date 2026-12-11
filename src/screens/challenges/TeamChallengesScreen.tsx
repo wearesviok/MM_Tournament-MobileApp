@@ -1,44 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { T } from '@/screens/onboarding/kit';
-import { pageBucket, type PageBucket } from '@/services/challengeLifecycle';
-import {
-  DEFAULT_FILTERS,
-  myTeamFor,
-  needsAction,
-  RANKED_SPORTS,
-  topTeams,
-  type MyTeamInfo,
-  type RankedTeamRow,
-  type RankFilters,
-  type TeamChallengeRow,
-} from '@/services/teamChallenges';
+import { DEFAULT_FILTERS, myTeamFor, RANKED_SPORTS, topTeams, type MyTeamInfo, type RankedTeamRow, type RankFilters, type TeamChallengeRow } from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder, TEAM_CHALLENGE_SPORT_IDS, teamUnit } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch, fontFamily } from '@/theme';
 import { Chip, Heavy, Label } from './ChallengeSheet';
 import { sportName } from './parts';
-import { ROW_H as CARD_H, StatusFilters, TeamChallengeList, TeamCrest, useTeamChallengeList } from './TeamChallengeList';
+import { TeamCrest } from './TeamChallengeList';
 import { TeamChallengePopup } from './TeamChallengePopup';
 
 const PAD = 18;
 const ROW_H = 68;
 const n = (x: number) => x.toLocaleString('en-IN');
-const EMPTY: Record<PageBucket, string> = {
-  pending: 'No pending challenges. Challenge a team below.',
-  upcoming: 'No upcoming matches.',
-  results: 'No results to enter or confirm.',
-  completed: 'No completed matches yet.',
-};
-const LABEL: Record<PageBucket, string> = { pending: 'Pending', upcoming: 'Upcoming', results: 'Results', completed: 'Completed' };
-
 const DIST: { v: RankFilters['withinKm']; label: string }[] = [
   { v: 5, label: 'Within 5 km' },
   { v: 10, label: 'Within 10 km' },
@@ -82,45 +63,21 @@ export function TeamChallengesScreen() {
 
   // ── data ──
   // Follows the interest sport (the profile may load after the first render) until the player picks one.
-  const [picked, setSport] = useState<string | null>(null);
+  // From Challenges search: ?sport=…&team=… opens that sport and the team's challenge popup.
+  const params = useLocalSearchParams<{ sport?: string; team?: string }>();
+  const [picked, setSport] = useState<string | null>(params.sport && RANKED_SPORTS.includes(params.sport) ? params.sport : null);
   const sport = picked ?? defaultSport;
   const [filters, setFilters] = useState<RankFilters>(DEFAULT_FILTERS);
   const [panel, setPanel] = useState<Panel>(null);
   const [sportTeam, setSportTeam] = useState<MyTeamInfo | undefined>();
-  // All of the team's challenges; the page shows the 10 latest for the selected status.
-  const [newId, setNewId] = useState<string | undefined>();
-  const [status, setStatus] = useState<PageBucket>('pending');
-  // Confirming a result moves the card to Completed: follow it there.
-  const {
-    team: homeTeam,
-    data: mine,
-    justNow,
-    askRemove,
-    onAction,
-    dialog,
-    prepend,
-  } = useTeamChallengeList(defaultSport, undefined, { onConfirmed: () => setStatus('completed') });
-  // Withdrawn, declined, cancelled, expired and forfeit never show here: they live in Profile → Challenge history.
-  const counts = useMemo(() => {
-    const c: Record<PageBucket, number> = { pending: 0, upcoming: 0, results: 0, completed: 0 };
-    for (const r of mine?.rows ?? []) {
-      const b = pageBucket(r.status);
-      if (b) c[b] += 1;
-    }
-    return c;
-  }, [mine]);
-  /** Red dot on Results: a result waits for this captain / admin. */
-  const resultsDue = useMemo(() => (mine?.rows ?? []).some(needsAction), [mine]);
-  const shownRows = useMemo(() => {
-    const rows = (mine?.rows ?? []).filter((r) => pageBucket(r.status) === status);
-    // Upcoming: soonest match first. Results: the ones waiting on you first. Else newest first.
-    if (status === 'upcoming') rows.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
-    if (status === 'results') rows.sort((a, b) => Number(needsAction(b)) - Number(needsAction(a)));
-    if (status === 'completed') rows.sort((a, b) => b.date.localeCompare(a.date));
-    return rows.slice(0, 10);
-  }, [mine, status]);
-  const pageRef = useRef<ScrollViewInstance>(null);
-  const mineY = useRef(0);
+  const [homeTeam, setHomeTeam] = useState<MyTeamInfo | undefined>();
+  useEffect(() => {
+    let alive = true;
+    myTeamFor(defaultSport).then((t) => alive && setHomeTeam(t));
+    return () => {
+      alive = false;
+    };
+  }, [defaultSport]);
   const [ranked, setRanked] = useState<RankedTeamRow[] | null>(null);
   const [target, setTarget] = useState<RankedTeamRow | null>(null);
 
@@ -137,18 +94,30 @@ export function TeamChallengesScreen() {
     };
   }, [sport, filters, centre]);
 
+  const [opened, setOpened] = useState<string | undefined>();
+  useEffect(() => {
+    const id = params.team;
+    if (!id || opened === id || ranked === null || !sportTeam) return;
+    let alive = true;
+    const hit = ranked.find((r) => r.id === id);
+    // Not in the filtered list (e.g. farther away): look it up without the distance / level filters.
+    (hit ? Promise.resolve(hit) : topTeams(sport, { ...DEFAULT_FILTERS, withinKm: null }, centre).then((all) => all.find((r) => r.id === id))).then((t) => {
+      if (!alive) return;
+      setOpened(id);
+      if (t && !t.mine) setTarget(t);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [params.team, opened, ranked, sportTeam, sport, centre]);
+
   const sportsRow = useMemo(() => sportFilterOrder(interest).filter((s) => RANKED_SPORTS.includes(s)), [interest]);
 
-  const onSent = (row: TeamChallengeRow) => {
-    prepend(row); // saved straight away: top of My challenges as Pending
-    setNewId(row.id);
-    setStatus('pending');
-  };
-  const viewMine = () => {
+  // "View in My challenges": back to the Challenges page → My challenges · Team · Pending, new card highlighted.
+  const viewMine = (row: TeamChallengeRow) => {
     setTarget(null);
-    pageRef.current?.scrollTo({ y: Math.max(0, mineY.current - 8), animated: true });
+    router.dismissTo({ pathname: '/challenges', params: { my: 'team', myStatus: 'pending', hl: row.id } });
   };
-  const seeAll = () => router.push('/challenge-history');
 
   const levelLabel = filters.level ? SKILL_LEVELS.find((l) => l.id === filters.level)!.label : 'Any level';
   const panelRow = (which: Exclude<Panel, null | 'all'>) => (
@@ -190,76 +159,7 @@ export function TeamChallengesScreen() {
         </View>
       </View>
 
-      <ScrollView ref={pageRef} style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-        {/* My challenges */}
-        <View style={styles.section} onLayout={(e) => (mineY.current = e.nativeEvent.layout.y)}>
-          <View style={styles.sectionRow}>
-            <Heavy size={24} accessibilityRole="header" style={styles.flex}>
-              My challenges
-            </Heavy>
-            {!!mine?.total && (
-              <Pressable
-                onPress={seeAll}
-                accessibilityRole="link"
-                accessibilityLabel={`See all ${mine.total} challenges in your challenge history`}
-                hitSlop={10}
-                style={styles.link}
-              >
-                <T size={13} w={700} color={ch.text}>
-                  See all {mine.total} ›
-                </T>
-              </Pressable>
-            )}
-          </View>
-          {mine === null ? (
-            <View style={styles.skeletons}>
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} width={width - PAD * 2} height={CARD_H} r={16} />
-              ))}
-            </View>
-          ) : !homeTeam ? (
-            <T size={13} w={500} color={ch.muted} align="center">
-              Join or create a team to play team challenges.
-            </T>
-          ) : (
-            <>
-              <StatusFilters
-                items={[
-                  { key: 'pending', label: 'Pending', count: counts.pending },
-                  { key: 'upcoming', label: 'Upcoming', count: counts.upcoming },
-                  { key: 'results', label: 'Results', count: counts.results, dot: resultsDue },
-                  { key: 'completed', label: 'Completed', count: counts.completed },
-                ]}
-                value={status}
-                onChange={setStatus}
-              />
-              {shownRows.length === 0 ? (
-                <T size={13} w={500} color={ch.muted} align="center" style={styles.emptyLine}>
-                  {EMPTY[status]}
-                </T>
-              ) : (
-                <>
-                  <TeamChallengeList
-                    rows={shownRows}
-                    today={mine.today}
-                    boxed
-                    highlightId={newId}
-                    scrollTopKey={newId}
-                    team={homeTeam}
-                    justNow={justNow}
-                    onRemove={askRemove}
-                    onAction={onAction}
-                  />
-                  <T size={12} w={500} color={ch.muted} align="center" style={styles.note}>
-                    Showing {shownRows.length} {LABEL[status].toLowerCase()}
-                    {shownRows.length > 3 ? ' · scroll for more' : ''}
-                  </T>
-                </>
-              )}
-            </>
-          )}
-        </View>
-
+      <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
         {/* Top teams */}
         <View style={styles.section}>
           <View style={styles.sectionRow}>
@@ -348,12 +248,12 @@ export function TeamChallengesScreen() {
             ) : (
               ranked.map((r, i) => (
                 <View key={r.id} style={[styles.rankRow, i > 0 && styles.divider]}>
-                  <T size={18} w={800} color={r.rank <= 3 ? ch.text : ch.muted} style={styles.rank} accessibilityLabel={`Rank ${r.rank}`}>
+                  <T size={18} w={800} color={r.rank <= 3 ? ch.text : ch.mutedOnNavy} style={styles.rank} accessibilityLabel={`Rank ${r.rank}`}>
                     {r.rank}
                   </T>
                   {!narrow && <TeamCrest id={r.id} name={r.name} initials={r.initials} />}
                   <View style={styles.flex}>
-                    <T size={15} w={700} color={ch.text} numberOfLines={2}>
+                    <T size={16} w={700} color={ch.text} numberOfLines={2}>
                       {r.name}
                     </T>
                     <T size={13} w={500} color={ch.muted} numberOfLines={1}>
@@ -385,8 +285,7 @@ export function TeamChallengesScreen() {
         </View>
       </ScrollView>
 
-      <TeamChallengePopup target={target} sport={sport} myTeam={sportTeam} centre={centre} onClose={() => setTarget(null)} onSent={onSent} onView={viewMine} />
-      {dialog}
+      <TeamChallengePopup target={target} sport={sport} myTeam={sportTeam} centre={centre} onClose={() => setTarget(null)} onSent={() => undefined} onView={viewMine} />
     </View>
   );
 }
@@ -399,14 +298,9 @@ const styles = StyleSheet.create({
   back: { width: 48, height: 48, borderRadius: 24, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
   section: { marginTop: 24, paddingHorizontal: PAD },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12, minHeight: 40 },
-  link: { minHeight: 44, justifyContent: 'center' },
   card: { backgroundColor: ch.card, borderRadius: 16, borderWidth: 1, borderColor: ch.border, overflow: 'hidden' },
   empty: { padding: 20 },
-  divider: { borderTopWidth: 1, borderTopColor: ch.border },
-  note: { marginTop: 10 },
-  skeletons: { gap: 8 },
-  emptyLine: { paddingVertical: 8 },
-  underline: { textDecorationLine: 'underline' },
+  divider: { borderTopWidth: 1, borderTopColor: ch.rowDivider },
   filterBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
   bleed: { marginHorizontal: -PAD },
   sportRow: { paddingHorizontal: PAD, gap: 8, paddingBottom: 10 },

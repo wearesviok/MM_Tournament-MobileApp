@@ -5,10 +5,12 @@ import { router } from 'expo-router';
 import Animated, { FadeOutRight, LinearTransition, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { T } from '@/screens/onboarding/kit';
 import {
+  acceptTeamChallenge,
   allMyTeamChallenges,
   canManageResult,
   canRemove,
   confirmResult,
+  declineTeamChallenge,
   disputeResult,
   enterResult,
   groundById,
@@ -88,11 +90,11 @@ export function StatusPill({ s, label, tone }: { s: TeamStatus; label?: string; 
 }
 
 /** Team crest: the team's colour with white initials (navy + lime when it has none). */
-export function TeamCrest({ id, name, initials, size = 40 }: { id: string; name: string; initials: string; size?: number }) {
+export function TeamCrest({ id, name, initials, size = 40, onNavy }: { id: string; name: string; initials: string; size?: number; onNavy?: boolean }) {
   const bg = ch.crest[id];
   return (
     <View
-      style={[styles.crest, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg ?? ch.navy }]}
+      style={[styles.crest, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg ?? (onNavy ? ch.crestOnNavy : ch.navy) }]}
       accessible
       accessibilityRole="image"
       accessibilityLabel={`${name} (team)`}
@@ -146,7 +148,7 @@ export function detailOf(r: TeamChallengeRow, today: string, removedJustNow = fa
       return r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`;
     }
     case 'declined':
-      return `Declined by ${r.opponent.short}${r.closedAt ? ` · ${dayOf(r.closedAt)}` : ''}`;
+      return `Declined by ${r.direction === 'received' ? 'you' : r.opponent.short}${r.closedAt ? ` · ${dayOf(r.closedAt)}` : ''}`;
     case 'cancelled':
       return `Cancelled by both teams${r.closedAt ? ` · ${dayOf(r.closedAt)}` : ''}`;
     case 'expired':
@@ -303,6 +305,16 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
       }}
     />
   );
+  /** Accept → Upcoming · Decline → history (captain / admin; the service checks). */
+  const respond = async (row: TeamChallengeRow, yes: boolean) => {
+    setBusy(true);
+    const res = await (yes ? acceptTeamChallenge : declineTeamChallenge)(row.id);
+    setBusy(false);
+    if (res.row) swap(res.row);
+    if (!res.ok) toast.show(res.reason === 'not-allowed' ? 'Only a captain or admin can do this' : 'This challenge has already changed');
+    else if (yes) toast.show(`✓ Accepted · vs ${row.opponent.short} on ${shortDate(row.date, true)}`, undefined, { bottom: true });
+    else toast.show(`Declined · ${row.opponent.short} will be told`, { label: 'View in history', onPress: () => router.push('/challenge-history') }, { bottom: true, ms: 3000 });
+  };
   const prepend = useCallback(
     (row: TeamChallengeRow) => setData((d) => (d ? { ...d, rows: [row, ...d.rows.filter((r) => r.id !== row.id)].slice(0, limit ?? Infinity), total: d.total + 1 } : d)),
     [limit],
@@ -313,7 +325,7 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
       {sheets}
     </>
   );
-  return { team, data, justNow, askRemove: setAsking, onAction, dialog, prepend, reload: () => setN((x) => x + 1) };
+  return { team, data, justNow, busy, askRemove: setAsking, onAction, respond, dialog, prepend, reload: () => setN((x) => x + 1) };
 }
 
 function Row({

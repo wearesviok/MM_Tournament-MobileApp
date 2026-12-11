@@ -34,6 +34,8 @@ const row = (id: string, status: TeamChallengeRow['status'], date: string, creat
   groundId: 'vyttila',
   direction: 'sent',
   fromTeamId: 'team-strikers',
+  toTeamId: 'x',
+  type: 'team',
   createdAt,
 });
 const seed = (id: string, points: number, allPoints: number, w: number, lat = 10.0159, level: 'beginner' | 'advanced' = 'advanced') => ({
@@ -239,6 +241,33 @@ describe('match lifecycle', () => {
     const res = await svc.disputeResult('tc-rp2', `  ${'a'.repeat(300)}  `);
     expect(res).toMatchObject({ ok: true, row: { status: 'disputed' } });
     expect(res.row!.disputeReason).toHaveLength(svc.DISPUTE_REASON_MAX);
+  });
+
+  it('accept moves a received Pending challenge to Upcoming; decline closes it (history)', async () => {
+    let svc!: typeof import('@/services/teamChallenges');
+    jest.isolateModules(() => {
+      svc = require('@/services/teamChallenges');
+    });
+    expect(await svc.acceptTeamChallenge('tc-1')).toMatchObject({ ok: false, reason: 'changed' }); // we sent that one
+    expect(await svc.acceptTeamChallenge('tc-r1')).toMatchObject({ ok: true, row: { status: 'accepted' } });
+    expect(pageBucket('accepted')).toBe('upcoming');
+    expect(await svc.declineTeamChallenge('tc-r1')).toMatchObject({ ok: false, reason: 'changed' });
+  });
+
+  it('teams have a stable MM-#### ID and are found by name or ID', async () => {
+    let svc!: typeof import('@/services/teamChallenges');
+    jest.isolateModules(() => {
+      svc = require('@/services/teamChallenges');
+    });
+    const code = svc.teamCode('xt-edp-eagles');
+    expect(code).toMatch(/^MM-\d{4}$/);
+    expect(svc.teamCode('xt-edp-eagles')).toBe(code);
+    expect((await svc.searchTeams('eagles')).map((t) => t.id)).toEqual(['xt-edp-eagles']);
+    expect((await svc.searchTeams(code)).some((t) => t.id === 'xt-edp-eagles')).toBe(true);
+    expect((await svc.searchTeams(code.slice(3))).some((t) => t.id === 'xt-edp-eagles')).toBe(true);
+    expect(await svc.searchTeams('e')).toEqual([]);
+    const all = (await Promise.all(svc.RANKED_SPORTS.map((sp) => svc.topTeams(sp, { ...svc.DEFAULT_FILTERS, withinKm: null })))).flat();
+    expect(new Set(all.map((t) => t.code)).size).toBe(new Set(all.map((t) => t.id)).size);
   });
 
   it('flags no-show risk past the forfeit limit and counts integrity per team', () => {

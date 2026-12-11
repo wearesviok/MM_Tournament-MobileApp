@@ -92,8 +92,49 @@ const OTHER: HistoryItem[] = (
       withdrawnAt: ago(14),
       at: ago(16),
     },
+    {
+      id: 'h-p3',
+      kind: 'Player',
+      title: 'vs Vishnu R.',
+      crest: { id: 'p-vishnu', name: 'Vishnu R.', initials: 'VR' },
+      sport: 'badminton',
+      date: iso(4),
+      time: '18:00',
+      place: 'Shuttle Hub',
+      status: 'accepted',
+      at: ago(1.2),
+    },
+    {
+      id: 'h-o2',
+      kind: 'Open',
+      title: '5-a-side, anyone?',
+      crest: { id: 'open', name: 'Open challenge', initials: 'OP' },
+      sport: 'football',
+      date: iso(2),
+      time: '19:00',
+      place: 'Maidaan Turf',
+      status: 'accepted',
+      at: ago(2.5),
+    },
+    {
+      id: 'h-f2',
+      kind: 'Fitness',
+      title: '5 km run · 3 days',
+      crest: { id: 'p-rahul', name: 'Rahul M.', initials: 'RM' },
+      sport: 'fitness',
+      date: iso(1),
+      time: '06:00',
+      place: 'With Rahul M.',
+      status: 'accepted',
+      at: ago(0.8),
+    },
   ] satisfies Omit<HistoryItem, 'isSample' | 'bucket'>[]
 ).map((x) => ({ ...x, bucket: historyBucket(x.status), isSample: true }));
+
+/** Player / Open / Fitness challenges (DEV samples until the API exists), newest first. TODO(api). */
+export async function otherChallenges(): Promise<HistoryItem[]> {
+  return SAMPLE ? [...OTHER].sort((a, b) => b.at - a.at) : [];
+}
 
 /** Everything (all of the player's teams + other types), newest first. */
 export async function challengeHistory(): Promise<HistoryItem[]> {

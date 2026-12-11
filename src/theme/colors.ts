@@ -358,6 +358,13 @@ export const ch = {
   /** Newly sent challenge row highlight. */
   newRow: '#F7FDD9',
   matchDay: '#FBFEE8', // Match day card background
+  // My challenges card (Challenges page): navy rows inside a white card
+  cardShadow: '0px 8px 22px rgba(10,20,51,0.10)',
+  crestOnNavy: '#2A3A72', // navy crests / avatars on a navy row
+  amber: '#F5C451', // received stripe
+  xOnNavy: '#FF8A8F', // remove ✕ on a navy row
+  rowDivider: '#EEF1F6',
+  pressedNavy: '#16224A',
   /** ✕ icon / red text on the red tint (same red as the Lost pill text, 8.4:1 on white). */
   danger: '#9B1C24',
   red: '#C8323B', // "Yes, remove"

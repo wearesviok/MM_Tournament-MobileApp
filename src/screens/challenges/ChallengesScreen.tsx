@@ -17,24 +17,26 @@ import {
   getChallengeHub,
   listChallenges,
   releaseOpen,
-  resolveNeed,
-  restoreNeed,
   sendChallenge,
   takeOpen,
   type Challenge,
   type ChallengeDraft,
-  type NeedsYouItem,
   type OpenNearby,
   type RecentOpponent,
   type SheetType,
 } from '@/services/challenges';
+import type { PageBucket } from '@/services/challengeLifecycle';
+import { searchTeams, type TeamHit } from '@/services/teamChallenges';
+import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ch, fontFamily } from '@/theme';
 import { ChallengeSheet, Heavy, OppBadge, type SheetInit } from './ChallengeSheet';
 import { filterChallenges, fmtTime, isSearching, outcomeLabel, queryFromParams, type ChallengeQuery } from './logic';
+import { MyChallengesCard, type MyType } from './MyChallengesCard';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
+import { TeamCrest } from './TeamChallengeList';
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
 const PAD = 18;
@@ -65,8 +67,8 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void
 const START: { type: SheetType; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
   { type: 'team', label: 'Team', icon: 'people-outline' },
   { type: 'player', label: 'Player', icon: 'person-outline' },
-  { type: 'open', label: 'Open', icon: 'megaphone-outline' },
-  { type: 'fitness', label: 'Fitness', icon: 'fitness-outline' },
+  { type: 'open', label: 'Open', icon: 'globe-outline' },
+  { type: 'fitness', label: 'Fitness', icon: 'pulse-outline' },
 ];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayLabel = (iso: string) => {
@@ -90,8 +92,8 @@ function SectionTitle({ title, right }: { title: string; right?: React.ReactNode
 
 /**
  * Challenges (signed in). Every common action is one tap from here; creating or
- * re-sending a challenge is two (tap → prefilled sheet → Send). Sections: Needs
- * you · Challenge again · Start a challenge · Open challenges near you. Typing in
+ * re-sending a challenge is two (tap → prefilled sheet → Send). Sections: My
+ * challenges · Challenge again · Start a challenge · Open challenges near you. Typing in
  * search (or a filter other than sport) swaps the sections for results.
  */
 export function ChallengesScreen() {
@@ -110,6 +112,20 @@ export function ChallengesScreen() {
   const [sheet, setSheet] = useState<SheetInit | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [allOpen, setAllOpen] = useState(false);
+  // "View in My challenges" (Team challenge sent): ?my=team&myStatus=pending&hl={id}
+  const one = (k: string) => (Array.isArray(params[k]) ? params[k][0] : params[k]) as string | undefined;
+  const myType = one('my') as MyType | undefined;
+  const myStatus = (one('myStatus') as PageBucket | undefined) ?? 'pending';
+  const hl = one('hl');
+  const focus = useMemo(() => (myType ? { type: myType, status: myStatus, id: hl } : undefined), [myType, myStatus, hl]);
+  const [teamHits, setTeamHits] = useState<TeamHit[]>([]);
+  useEffect(() => {
+    let alive = true;
+    searchTeams(query.q ?? '').then((h) => alive && setTeamHits(h));
+    return () => {
+      alive = false;
+    };
+  }, [query.q]);
 
   const skills = useMemo(() => user?.skills ?? [], [user]);
   const mySports = [...new Set(skills.map((s) => s.sport))];
@@ -139,7 +155,6 @@ export function ChallengesScreen() {
   const results = all.status === 'ready' ? filterChallenges(all.data, query, sportName) : [];
   const h = hub.status === 'ready' ? hub.data : null;
   const bySport = <X extends { sport: string }>(xs: X[]) => (selectedSports ? xs.filter((x) => selectedSports.includes(x.sport)) : xs);
-  const needs = h?.needsYou ?? [];
   const opponents = bySport(h?.opponents ?? []);
   const openNear = bySport(h?.openNearby ?? []);
   const lastGroundId = h?.opponents[0]?.last?.groundId ?? 'vyttila';
@@ -147,17 +162,6 @@ export function ChallengesScreen() {
   const filterCount = [query.sports ? 'sports' : undefined, query.level, query.date && query.date !== 'any' ? query.date : undefined, query.status].filter(Boolean).length;
 
   // ── one-tap actions (optimistic, with Undo in the toast) ──
-  const onNeed = async (n: NeedsYouItem) => {
-    setBusy(n.id);
-    patchHub((d) => ({ ...d, needsYou: d.needsYou.filter((x) => x.id !== n.id) }));
-    await resolveNeed(n.id);
-    setBusy(null);
-    const undo = async () => {
-      await restoreNeed(n);
-      patchHub((d) => ({ ...d, needsYou: [n, ...d.needsYou.filter((x) => x.id !== n.id)] }));
-    };
-    toast.show(n.kind === 'incoming' ? 'Challenge accepted' : 'Result confirmed · goes to both Passports', { label: 'Undo', onPress: undo });
-  };
   const onTake = async (o: OpenNearby) => {
     setBusy(o.id);
     patchHub((d) => ({ ...d, openNearby: d.openNearby.filter((x) => x.id !== o.id), openTotal: d.openTotal - 1 }));
@@ -183,41 +187,17 @@ export function ChallengesScreen() {
     router.setParams({ q: undefined, sports: undefined, level: undefined, date: undefined, status: undefined });
   };
 
-  const startW = (width - PAD * 2 - 8 * 3) / 4;
   const openW = (width - PAD * 2 - 12) / 2;
+  const small = width < 360;
 
   const hubSections = (
     <>
       {hub.status === 'error' && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={reloadHub} />}
 
-      {/* 3 · Needs you (hidden at 0) */}
-      {needs.length > 0 && (
+      {/* 3 · My challenges (in place of "Needs you"): accept, results and removal happen here */}
+      {!isGuest && (
         <View style={styles.section}>
-          <T size={13} w={700} color={ch.muted} accessibilityRole="header" style={styles.needsLabel}>
-            Needs you · {needs.length}
-          </T>
-          <View style={styles.needsList}>
-            {needs.map((n) => (
-              <View key={n.id} style={styles.needRow}>
-                <View style={styles.needDot} />
-                <T size={14} w={600} color={ch.white} numberOfLines={2} style={styles.flex}>
-                  {n.text}
-                </T>
-                <Pressable
-                  onPress={() => onNeed(n)}
-                  disabled={busy === n.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${n.action}: ${n.text}`}
-                  style={styles.needBtn}
-                  hitSlop={6}
-                >
-                  <T size={13} w={800} color={ch.navy}>
-                    {n.action}
-                  </T>
-                </Pressable>
-              </View>
-            ))}
-          </View>
+          <MyChallengesCard sport={interestSport(mySports) ?? TEAM_CHALLENGE_SPORT_IDS[0]!} focus={focus} />
         </View>
       )}
 
@@ -281,12 +261,13 @@ export function ChallengesScreen() {
               onPress={() => (s.type === 'team' ? router.push('/challenge/team') : setSheet({ type: s.type }))}
               accessibilityRole="button"
               accessibilityLabel={`Start a ${s.label} challenge`}
-              style={[styles.startCard, { width: startW }]}
+              style={({ pressed }) => [styles.startCard, small && styles.startSmall, pressed && styles.startPressed]}
             >
-              <View style={styles.startIcon}>
-                <Ionicons name={s.icon} size={20} color={ch.lime} />
+              {/* Small phones (~320 pt, cards ≈ 65 px): a smaller circle and label so they fit the square. */}
+              <View style={[styles.startIcon, small && styles.startIconSmall]}>
+                <Ionicons name={s.icon} size={small ? 16 : 20} color={ch.lime} />
               </View>
-              <Heavy size={15} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+              <Heavy size={small ? 12 : 15} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1}>
                 {s.label}
               </Heavy>
             </Pressable>
@@ -412,7 +393,7 @@ export function ChallengesScreen() {
         {searching ? (
           <View style={styles.section}>
             <SectionTitle
-              title={all.status === 'ready' ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'Searching…'}
+              title={all.status === 'ready' ? `${results.length + teamHits.length} result${results.length + teamHits.length === 1 ? '' : 's'}` : 'Searching…'}
               right={
                 <Pressable onPress={clearSearch} accessibilityRole="button" hitSlop={10} style={styles.link}>
                   <T size={14} w={800} color={ch.text}>
@@ -421,8 +402,37 @@ export function ChallengesScreen() {
                 </Pressable>
               }
             />
+            {teamHits.length > 0 && (
+              <View style={styles.teamHits}>
+                <T size={13} w={700} color={ch.muted} em={0.09} upper accessibilityRole="header">
+                  Teams · {teamHits.length}
+                </T>
+                <View style={styles.hitCard}>
+                  {teamHits.map((t, i) => (
+                    <Pressable
+                      key={`${t.sport}-${t.id}`}
+                      onPress={() => router.push({ pathname: '/challenge/team', params: { sport: t.sport, team: t.id } })}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t.name}, team ID ${t.code}, ${sportName(t.sport)}${t.mine ? ', your team' : ''}`}
+                      style={[styles.hitRow, i > 0 && styles.hitDivider]}
+                    >
+                      <TeamCrest id={t.id} name={t.name} initials={t.initials} />
+                      <View style={styles.flex}>
+                        <T size={15} w={700} color={ch.text} numberOfLines={1}>
+                          {t.name}
+                        </T>
+                        <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+                          {t.code} · {sportName(t.sport)} · {t.points.toLocaleString('en-IN')} pts
+                        </T>
+                      </View>
+                      <Ionicons name="chevron-forward" size={18} color={ch.muted} />
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            )}
             {all.status === 'error' && <Notice tone="error" text="Couldn't search challenges." action="Try again" onAction={reloadAll} />}
-            {all.status === 'ready' && results.length === 0 && (
+            {all.status === 'ready' && results.length === 0 && teamHits.length === 0 && (
               <Notice text="No challenges found. Try another word or fewer filters." action="Reset filters" onAction={clearSearch} />
             )}
           </View>
@@ -516,14 +526,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   section: { marginTop: SECTION },
-  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, minHeight: 30 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12, minHeight: 30 },
   link: { minHeight: 44, justifyContent: 'center' },
-  // Needs you
-  needsLabel: { marginBottom: 8 },
-  needsList: { gap: 8 },
-  needRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, borderRadius: 14, backgroundColor: ch.navy, paddingLeft: 14, paddingRight: 8, paddingVertical: 8 },
-  needDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ch.lime },
-  needBtn: { minHeight: 36, minWidth: 76, paddingHorizontal: 14, borderRadius: 18, backgroundColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
+  // Team search hits
+  teamHits: { gap: 8, marginBottom: 14 },
+  hitCard: { backgroundColor: ch.card, borderRadius: 16, borderWidth: 1, borderColor: ch.border, overflow: 'hidden' },
+  hitRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 60 },
+  hitDivider: { borderTopWidth: 1, borderTopColor: ch.rowDivider },
   // Challenge again
   bleed: { marginHorizontal: -PAD },
   oppRow: { paddingHorizontal: PAD, gap: 14, paddingBottom: 2 },
@@ -542,8 +551,24 @@ const styles = StyleSheet.create({
   },
   // Start a challenge
   startRow: { flexDirection: 'row', gap: 8 },
-  startCard: { height: 92, borderRadius: 14, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4 },
-  startIcon: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
+  // Square cards: equal width (flex 1), height = width.
+  startCard: {
+    flex: 1,
+    minWidth: 0,
+    aspectRatio: 1,
+    borderRadius: 18,
+    backgroundColor: ch.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    overflow: 'hidden',
+  },
+  startSmall: { gap: 3, paddingVertical: 4 },
+  startPressed: { backgroundColor: ch.pressedNavy },
+  startIconSmall: { width: 30, height: 30, borderRadius: 15 },
+  startIcon: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
   // Open near you
   openRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   openCard: { minHeight: 176, borderRadius: 16, backgroundColor: ch.navy, padding: 14, gap: 6 },
