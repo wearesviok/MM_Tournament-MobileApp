@@ -168,7 +168,7 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
   const maxH = rows.length > 3 ? (measured ? firstThree.reduce((s, r) => s + heights[r.id]!, 0) + GAP * 2 + 16 : MAX_LIST) : undefined;
 
   return (
-    <View style={styles.card}>
+    <View>
       <View style={styles.head}>
         <Heavy size={22} accessibilityRole="header">
           My challenges
@@ -236,7 +236,7 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
       </View>
 
       {list.data === null ? (
-        <View style={styles.list}>
+        <View style={[styles.list, styles.bleed]}>
           {[0, 1].map((i) => (
             <Skeleton key={i} width="100%" height={64} r={14} />
           ))}
@@ -246,7 +246,7 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
           {EMPTY[status]}
         </T>
       ) : (
-        <ScrollView style={maxH ? { maxHeight: maxH } : undefined} contentContainerStyle={styles.list} nestedScrollEnabled showsVerticalScrollIndicator={rows.length > 3}>
+        <ScrollView style={[styles.bleed, maxH ? { maxHeight: maxH } : null]} contentContainerStyle={styles.list} nestedScrollEnabled showsVerticalScrollIndicator={rows.length > 3}>
           {rows.map((r) => (
             <View key={r.id} onLayout={(e) => setHeights((h) => (h[r.id] === e.nativeEvent.layout.height ? h : { ...h, [r.id]: e.nativeEvent.layout.height }))}>
               <Row r={r} bucket={status} narrow={narrow} highlight={hl === r.id} busy={list.busy} onRemove={list.askRemove} onRespond={list.respond} />
@@ -402,8 +402,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
   pressed: { opacity: 0.75 },
-  card: { backgroundColor: ch.card, borderWidth: 1, borderColor: ch.border, borderRadius: 22, boxShadow: ch.cardShadow, overflow: 'hidden' },
-  head: { paddingTop: 16, paddingHorizontal: 12, paddingBottom: 4, gap: 10 },
+  // No card: the section sits on the page background, aligned with the other sections' padding.
+  head: { paddingBottom: 4, gap: 10 },
   row4: { flexDirection: 'row', gap: 6 },
   catBtn: {
     flex: 1,
@@ -437,8 +437,10 @@ const styles = StyleSheet.create({
   },
   trophy: { width: 34, height: 34, borderRadius: 17, backgroundColor: ch.red, alignItems: 'center', justifyContent: 'center' },
   bannerBtn: { height: 34, borderRadius: 17, paddingHorizontal: 14, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
-  list: { gap: GAP, paddingTop: 12, paddingHorizontal: 12, paddingBottom: 4 },
-  empty: { paddingVertical: 16, paddingHorizontal: 12 },
+  // 3 px inset (cancelled by the negative margin) so the highlight ring isn't clipped by the scroll view.
+  list: { gap: GAP, paddingTop: 12, paddingHorizontal: 3, paddingBottom: 4 },
+  bleed: { marginHorizontal: -3 },
+  empty: { paddingVertical: 16 },
   row: { backgroundColor: ch.navy, borderRadius: 14, padding: 12, gap: 10 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pill: { borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
