@@ -369,7 +369,19 @@ export const ch = {
   /** Lime Accept on a white row: border so it stands out. */
   neonEdge: '#B8DC00',
   /** White challenge rows on the Challenges page. */
-  rowShadow: '0px 2px 8px rgba(10,20,51,0.06)', // brand Neon Lime (My challenges card: counts, Accept, toast)
+  rowShadow: '0px 2px 8px rgba(10,20,51,0.06)',
+  /** My challenges status colours (one map: filters, status words, history pills). */
+  yellowTint: '#FEF9C3',
+  yellowEdge: 'rgba(234,179,8,0.45)',
+  yellowText: '#854D0E',
+  yellowFill: '#FACC15',
+  navyTint: '#EEF1F8',
+  navyEdge: 'rgba(11,22,51,0.45)',
+  greenEdge: 'rgba(22,163,74,0.45)',
+  wordReply: '#EAB308',
+  wordWaiting: '#F97316',
+  wordAccepted: '#16A34A',
+  scrollThumb: '#C5CCDB', // brand Neon Lime (My challenges card: counts, Accept, toast)
   // Card status colours (primary / tint / text)
   amberMain: '#F59E0B',
   amberTint: '#FEF3C7',

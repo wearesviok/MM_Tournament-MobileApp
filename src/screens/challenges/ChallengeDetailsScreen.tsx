@@ -175,7 +175,16 @@ export function ChallengeDetailsScreen() {
   const km = centre && !row.place ? haversineKm(centre, ground) : undefined;
   const start = matchStart(row);
   const expiresAt = Math.min(row.createdAt + LIFECYCLE.pendingExpiryHours * HOUR, start);
-  const sportLabel = row.category === 'fitness' ? (row.activity === 'walking' ? 'Walking' : row.activity === 'running' ? 'Running' : 'Fitness') : sportName(row.sport);
+  const sportLabel =
+    row.category === 'fitness'
+      ? row.activity === 'walking'
+        ? 'Walking'
+        : row.activity === 'running'
+          ? 'Running'
+          : row.activity === 'cycling'
+            ? 'Cycling'
+            : 'Fitness'
+      : sportName(row.sport);
   const late = isLateWithdrawal(row, now);
 
   const helper = (() => {

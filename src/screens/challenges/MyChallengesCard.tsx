@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeOutRight, LinearTransition } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { T } from '@/screens/onboarding/kit';
 import { cardBucket, type CardBucket } from '@/services/challengeLifecycle';
@@ -12,36 +13,22 @@ import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
+import { TONES, WORD_COLOR, type StatusWord } from './statusTones';
 import { placeOf, shortDate, TeamCrest, useTeamChallengeList, XMark } from './TeamChallengeList';
 
-const CATEGORIES: { key: ChallengeCategory; label: string }[] = [
-  { key: 'team', label: 'Team' },
-  { key: 'player', label: 'Player' },
-  { key: 'open', label: 'Open' },
-  { key: 'fitness', label: 'Fitness' },
-];
-const CAT_WORD: Record<ChallengeCategory, string> = { team: 'Team', player: 'Player', open: 'Open', fitness: 'Fitness' };
+type Icon = React.ComponentProps<typeof Ionicons>['name'];
+/** Type badge: the same lime-ring icons as "Start a challenge". */
+const TYPE: Record<ChallengeCategory, { label: string; icon: Icon }> = {
+  team: { label: 'Team', icon: 'people-outline' },
+  player: { label: 'Player', icon: 'person-outline' },
+  open: { label: 'Open', icon: 'globe-outline' },
+  fitness: { label: 'Fitness', icon: 'pulse-outline' },
+};
 
-type Tone = { main: string; tint: string; text: string; ring: string; glow: string; onFill: string; fill: string };
-const STATUSES: { key: CardBucket; label: string; icon: 'clock' | 'ball' | 'calcheck'; tone: Tone }[] = [
-  {
-    key: 'pending',
-    label: 'Pending',
-    icon: 'clock',
-    tone: { main: ch.amberMain, tint: ch.amberTint, text: ch.amberText, ring: ch.amberRing, glow: ch.amberGlow, fill: ch.amberMain, onFill: ch.navy },
-  },
-  {
-    key: 'matchday',
-    label: 'Matchday',
-    icon: 'ball',
-    tone: { main: ch.blueMain, tint: ch.blueTint, text: ch.blueText, ring: ch.blueRing, glow: ch.blueGlow, fill: ch.blueMain, onFill: ch.white },
-  },
-  {
-    key: 'upcoming',
-    label: 'Upcoming',
-    icon: 'calcheck',
-    tone: { main: ch.greenMain, tint: ch.greenTint, text: ch.greenText, ring: ch.greenRing, glow: ch.greenGlow, fill: ch.greenText, onFill: ch.white },
-  },
+const STATUSES: { key: CardBucket; label: string; icon: 'clock' | 'ball' | 'calcheck' }[] = [
+  { key: 'pending', label: 'Pending', icon: 'clock' },
+  { key: 'matchday', label: 'Matchday', icon: 'ball' },
+  { key: 'upcoming', label: 'Upcoming', icon: 'calcheck' },
 ];
 const EMPTY: Record<CardBucket, string> = {
   pending: 'Nothing pending. Start a challenge below.',
@@ -49,13 +36,17 @@ const EMPTY: Record<CardBucket, string> = {
   upcoming: 'No upcoming matches.',
 };
 const GAP = 8;
+const CARD_H = 70;
+/** ~3 cards, then the list scrolls inside. */
 const MAX_LIST = 246;
+/** Thin scrollbar on web (ignored on phones). */
+const THIN_SCROLL = Platform.OS === 'web' ? ({ scrollbarWidth: 'thin', scrollbarColor: `${ch.scrollThumb} transparent` } as object) : null;
 
-/** 15 px outline icons with a 2.4 px stroke (icon fonts can't set the stroke). */
+/** 13 px outline icons with a 2.4 px stroke (icon fonts can't set the stroke). */
 function StatusIcon({ kind, color }: { kind: 'clock' | 'ball' | 'calcheck'; color: string }) {
   const p = { stroke: color, strokeWidth: 2.4, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
-    <Svg width={15} height={15} viewBox="0 0 24 24">
+    <Svg width={13} height={13} viewBox="0 0 24 24">
       {kind === 'clock' && (
         <>
           <Circle cx={12} cy={12} r={9} {...p} />
@@ -77,8 +68,24 @@ function StatusIcon({ kind, color }: { kind: 'clock' | 'ball' | 'calcheck'; colo
     </Svg>
   );
 }
+/** Decline ✕ (16 px, 2.8 px stroke) and Accept ✓ (18 px, 3 px stroke). */
+function Glyph({ kind, color }: { kind: 'x' | 'check'; color: string }) {
+  const size = kind === 'x' ? 16 : 18;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d={kind === 'x' ? 'M6 6l12 12M18 6L6 18' : 'M5 12.5l4.5 4.5L19 7.5'}
+        stroke={color}
+        strokeWidth={kind === 'x' ? 2.8 * (24 / 16) : 3 * (24 / 18)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+    </Svg>
+  );
+}
 
-/** Team names use their short name in the banner ("Techies XI"); players their full name ("Rahul M."). */
+/** Team names use their short name in the results sheet ("Techies XI"); players their full name ("Rahul M."). */
 const nameIn = (r: TeamChallengeRow) => (r.category === 'team' ? r.opponent.short : r.opponent.name);
 export const isReceived = (r: TeamChallengeRow) => r.status === 'pending' && r.direction === 'received';
 
@@ -86,34 +93,42 @@ export function titleOf(r: TeamChallengeRow) {
   if (r.title) return r.title;
   return isReceived(r) ? `${r.opponent.name} challenged you` : `vs ${r.opponent.name}`;
 }
-/** "{Category} · {sport} · {day date} · {time} · {place}" (fitness: progress instead of sport and time). */
+function wordOf(r: TeamChallengeRow, bucket: CardBucket): StatusWord {
+  if (bucket === 'pending') return isReceived(r) ? 'Reply needed' : 'Waiting';
+  if (bucket === 'matchday') return r.status === 'live' ? 'Live' : 'Today';
+  return 'Accepted';
+}
+const ACTIVITY: Record<string, string> = { running: 'Running', walking: 'Walking', cycling: 'Cycling' };
+/** " · {sport} · {day date} · {time} · {place}" (fitness: activity + start or progress). */
 function detailOf(r: TeamChallengeRow, bucket: CardBucket) {
   const day = bucket === 'matchday' ? 'Today' : shortDate(r.date, true);
-  if (r.category === 'fitness') return [CAT_WORD.fitness, r.status === 'live' ? (r.progress ?? 'In progress') : `Starts ${day}`, placeOf(r)].join(' · ');
-  return [CAT_WORD[r.category], sportName(r.sport), day, fmtTime(r.time), placeOf(r)].join(' · ');
+  if (r.category === 'fitness') return ['', ACTIVITY[r.activity ?? ''] ?? 'Fitness', r.status === 'live' ? (r.progress ?? 'In progress') : `Starts ${day}`].join(' · ');
+  const sport = r.category === 'open' && r.format ? r.format : sportName(r.sport);
+  // Matchday: the status word already says "Today".
+  return ['', sport, ...(bucket === 'matchday' ? [] : [day]), fmtTime(r.time), placeOf(r)].join(' · ');
 }
+const today0 = (r: TeamChallengeRow, today: string) => r.status === 'live' || r.date === today;
 
 /**
- * Challenges page → My challenges (replaces "Needs you"): one white card with Category filters
- * (Team · Player · Open · Fitness), Status filters (Pending · Matchday · Upcoming), a "Results need
- * you" banner, white rows (amber / blue stripe) (3 visible, then the list scrolls inside) and "View all {total} ›".
- * `focus` (from "View in My challenges"): open that category + status and highlight the card for 2 s.
+ * Challenges page → My challenges (no card container): title + Results chip, Pending / Matchday /
+ * Upcoming pills (counts across Team, Player, Open and Fitness), split cards (navy type block + white
+ * body), ~3 visible then the list scrolls, "View all {total} ›". Results needing you open a sheet.
+ * `focus` (from "View in My challenges"): open that status and highlight the card for 2 s.
  */
 export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { category: ChallengeCategory; status: CardBucket; id?: string } }) {
   const narrow = useWindowDimensions().width < 360;
-  const [cat, setCat] = useState<ChallengeCategory>('team');
   const [status, setStatus] = useState<CardBucket>('pending');
   const [hl, setHl] = useState<string | undefined>();
+  const [results, setResults] = useState(false);
   const list = useTeamChallengeList(sport);
   const today = list.data?.today ?? '';
 
-  // A new "View in My challenges" request: switch filters, reload (the new card), highlight it.
-  const focusKey = focus ? `${focus.category}|${focus.status}|${focus.id ?? ''}` : '';
+  // A new "View in My challenges" request: switch status, reload (the new card), highlight it.
+  const focusKey = focus ? `${focus.status}|${focus.id ?? ''}` : '';
   const [seenFocus, setSeenFocus] = useState('');
   if (focusKey !== seenFocus) {
     setSeenFocus(focusKey);
     if (focus) {
-      setCat(focus.category);
       setStatus(focus.status);
       setHl(focus.id);
       list.reload();
@@ -135,110 +150,101 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
   }, [hl]);
 
   const all = useMemo(() => list.data?.rows ?? [], [list.data]);
-  const byCat = useMemo(() => {
-    const out: Record<ChallengeCategory, { r: TeamChallengeRow; b: CardBucket }[]> = { team: [], player: [], open: [], fitness: [] };
+  const live = useMemo(() => {
+    const out: { r: TeamChallengeRow; b: CardBucket }[] = [];
     for (const r of all) {
       const b = cardBucket(r, today);
-      if (b) out[r.category].push({ r, b });
+      if (b) out.push({ r, b });
     }
     return out;
   }, [all, today]);
-  const inCat = byCat[cat];
   const counts = useMemo(() => {
     const c: Record<CardBucket, number> = { pending: 0, matchday: 0, upcoming: 0 };
-    for (const it of inCat) c[it.b] += 1;
+    for (const it of live) c[it.b] += 1;
     return c;
-  }, [inCat]);
-  const replyDue = inCat.some((it) => isReceived(it.r) && canManageResult(it.r));
+  }, [live]);
+  const replyDue = live.some((it) => isReceived(it.r) && canManageResult(it.r));
   const rows = useMemo(() => {
-    const r = inCat.filter((it) => it.b === status).map((it) => it.r);
-    // Pending: received (need a reply) first, then newest. Matchday / Upcoming: soonest first.
-    if (status === 'pending') r.sort((a, b) => Number(isReceived(b)) - Number(isReceived(a)) || b.createdAt - a.createdAt);
-    else r.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
-    return r;
-  }, [inCat, status]);
+    const needsReply = (r: TeamChallengeRow) => isReceived(r) && canManageResult(r);
+    // Needs your reply first, then today, then by date.
+    return live
+      .filter((it) => it.b === status)
+      .map((it) => it.r)
+      .sort(
+        (a, b) =>
+          Number(needsReply(b)) - Number(needsReply(a)) || Number(today0(b, today)) - Number(today0(a, today)) || `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
+      );
+  }, [live, status, today]);
 
-  // "Results need you": any category, oldest first.
+  // Results that need you (any type), oldest first.
   const due = useMemo(() => all.filter(needsAction).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)), [all]);
-
-  // Three rows visible, then the list scrolls inside (rows differ in height: measure them; ≈ 246 px).
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const firstThree = rows.slice(0, 3);
-  const measured = firstThree.every((r) => heights[r.id]);
-  const maxH = rows.length > 3 ? (measured ? firstThree.reduce((s, r) => s + heights[r.id]!, 0) + GAP * 2 + 16 : MAX_LIST) : undefined;
+  const openResult = (r: TeamChallengeRow) => {
+    setResults(false);
+    // Let this sheet close before the Enter / Confirm sheet opens.
+    setTimeout(() => list.onAction(r), 260);
+  };
 
   return (
     <View>
-      <View style={styles.head}>
-        <Heavy size={22} accessibilityRole="header">
+      <View style={styles.titleRow}>
+        <Heavy size={22} accessibilityRole="header" style={styles.flex}>
           My challenges
         </Heavy>
-        {/* Category: all four visible, equal width */}
-        <View style={styles.row4} accessibilityLabel="Challenge category">
-          {CATEGORIES.map((c) => {
-            const on = c.key === cat;
-            const n = byCat[c.key].length;
-            return (
-              <Pressable
-                key={c.key}
-                onPress={() => setCat(c.key)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                {...({ 'aria-pressed': on } as object)}
-                accessibilityLabel={`${c.label}, ${n}`}
-                style={[styles.catBtn, narrow && styles.tight, on && styles.catOn]}
-              >
-                <T size={narrow ? 12 : 13} w={700} color={on ? ch.white : ch.text} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-                  {c.label}
-                  <T size={narrow ? 11 : 12} w={500} color={on ? ch.neon : ch.muted}>
-                    {' '}
-                    {n}
-                  </T>
-                </T>
-              </Pressable>
-            );
-          })}
-        </View>
-        {/* Status: Pending · Matchday · Upcoming */}
-        <View style={styles.row3} accessibilityLabel="Filter by status">
-          {STATUSES.map((s) => {
-            const on = s.key === status;
-            const t = s.tone;
-            const fg = on ? t.onFill : t.text;
-            const dot = s.key === 'pending' && replyDue;
-            return (
-              <Pressable
-                key={s.key}
-                onPress={() => setStatus(s.key)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                {...({ 'aria-pressed': on } as object)}
-                accessibilityLabel={`${s.label}, ${counts[s.key]}${dot ? ', a challenge needs your reply' : ''}`}
-                style={[
-                  styles.statusBtn,
-                  on ? { backgroundColor: t.fill, borderColor: t.fill, borderWidth: 2, boxShadow: t.glow } : { backgroundColor: t.tint, borderColor: t.ring, borderWidth: 1.5 },
-                ]}
-              >
-                {/* Small phones (~320 pt): no icon, so every label stays readable on one row. */}
-                {!narrow && <StatusIcon kind={s.icon} color={on ? t.onFill : t.main} />}
-                <T size={13} w={700} color={fg} numberOfLines={1} maxFontSizeMultiplier={1.15} style={styles.shrink}>
-                  {s.label}
-                </T>
-                <T size={13} w={800} color={fg} maxFontSizeMultiplier={1.15}>
-                  {counts[s.key]}
-                </T>
-                {dot && <View style={styles.dot} />}
-              </Pressable>
-            );
-          })}
-        </View>
-        {due.length > 0 && <ResultsBanner due={due} onOpen={list.onAction} narrow={narrow} />}
+        {due.length > 0 && (
+          <Pressable
+            onPress={() => setResults(true)}
+            accessibilityRole="button"
+            accessibilityLabel={due.length === 1 ? '1 result needs you' : `${due.length} results need you`}
+            style={styles.resChip}
+          >
+            <View style={styles.resCount}>
+              <T size={13} w={800} color={ch.white}>
+                {due.length}
+              </T>
+            </View>
+            <T size={14} w={800} color={ch.red}>
+              {due.length === 1 ? 'Result' : 'Results'}
+            </T>
+            <Ionicons name="chevron-forward" size={16} color={ch.red} />
+          </Pressable>
+        )}
+      </View>
+
+      {/* Status: Pending · Matchday · Upcoming (all types) */}
+      <View style={styles.pills} accessibilityLabel="Filter by status">
+        {STATUSES.map((s) => {
+          const on = s.key === status;
+          const t = TONES[s.key];
+          const fg = on ? t.onFill : t.text;
+          const dot = s.key === 'pending' && replyDue;
+          return (
+            <Pressable
+              key={s.key}
+              onPress={() => setStatus(s.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              {...({ 'aria-pressed': on } as object)}
+              accessibilityLabel={`${s.label}, ${counts[s.key]}${dot ? ', a challenge needs your reply' : ''}`}
+              style={[styles.pill, narrow && styles.pillNarrow, on ? { backgroundColor: t.fill, borderColor: t.fill } : { backgroundColor: t.tint, borderColor: t.edge }]}
+            >
+              {/* Small phones (~320 pt): no icon, so all three stay on one row. */}
+              {!narrow && <StatusIcon kind={s.icon} color={fg} />}
+              <T size={13} w={700} color={fg} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                {s.label}
+              </T>
+              <T size={12} w={800} color={fg} maxFontSizeMultiplier={1.15} style={styles.count}>
+                {counts[s.key]}
+              </T>
+              {dot && <View style={styles.dot} />}
+            </Pressable>
+          );
+        })}
       </View>
 
       {list.data === null ? (
         <View style={[styles.list, styles.bleed]}>
           {[0, 1].map((i) => (
-            <Skeleton key={i} width="100%" height={64} r={14} />
+            <Skeleton key={i} width="100%" height={CARD_H} r={10} />
           ))}
         </View>
       ) : rows.length === 0 ? (
@@ -247,15 +253,13 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
         </T>
       ) : (
         <ScrollView
-          style={[styles.bleed, maxH ? { maxHeight: maxH } : null]}
+          style={[styles.bleed, rows.length > 3 ? { maxHeight: MAX_LIST } : null, THIN_SCROLL]}
           contentContainerStyle={styles.list}
           nestedScrollEnabled
           showsVerticalScrollIndicator={rows.length > 3}
         >
           {rows.map((r) => (
-            <View key={r.id} onLayout={(e) => setHeights((h) => (h[r.id] === e.nativeEvent.layout.height ? h : { ...h, [r.id]: e.nativeEvent.layout.height }))}>
-              <Row r={r} bucket={status} narrow={narrow} highlight={hl === r.id} busy={list.busy} onRemove={list.askRemove} onRespond={list.respond} />
-            </View>
+            <Card key={r.id} r={r} bucket={status} narrow={narrow} highlight={hl === r.id} busy={list.busy} onRemove={list.askRemove} onRespond={list.respond} />
           ))}
         </ScrollView>
       )}
@@ -263,7 +267,7 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
       <Pressable
         onPress={() => router.push('/challenge-history')}
         accessibilityRole="link"
-        accessibilityLabel={`View all ${list.data?.total ?? 0} challenges in your challenge history`}
+        accessibilityLabel={`View all ${list.data?.total ?? 0} challenges`}
         style={styles.viewAll}
       >
         <T size={14} w={700} color={ch.text}>
@@ -271,46 +275,78 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
         </T>
         <Ionicons name="chevron-forward" size={16} color={ch.text} />
       </Pressable>
+      <ResultsSheet visible={results} due={due} onClose={() => setResults(false)} onOpen={openResult} />
       {list.dialog}
     </View>
   );
 }
 
-function ResultsBanner({ due, onOpen, narrow }: { due: TeamChallengeRow[]; onOpen: (r: TeamChallengeRow) => void; narrow: boolean }) {
-  const first = due[0]!;
-  const verb = (r: TeamChallengeRow) => (r.enteredBy === 'them' ? 'Confirm' : 'Enter score');
-  const line = due.map((r) => `${verb(r)} vs ${nameIn(r)}`).join(' · ');
-  const btn = first.enteredBy === 'them' ? 'Confirm' : 'Enter';
+/** Results that need you: one card per result, oldest first; Enter / Confirm opens that sheet. */
+function ResultsSheet({ visible, due, onClose, onOpen }: { visible: boolean; due: TeamChallengeRow[]; onClose: () => void; onOpen: (r: TeamChallengeRow) => void }) {
+  const n = due.length;
   return (
-    <View style={styles.banner} role="status" accessibilityLiveRegion="polite">
-      {!narrow && (
-        <View style={styles.trophy}>
-          <Ionicons name="trophy-outline" size={18} color={ch.white} />
+    <BottomSheet
+      visible={visible && n > 0}
+      onClose={onClose}
+      hideClose
+      swipeToClose
+      scrimColor={ch.overlay}
+      sheetStyle={styles.sheet}
+      handleStyle={styles.handle}
+      accessibilityLabel={n === 1 ? '1 result needs you' : `${n} results need you`}
+    >
+      <View style={styles.sheetIn}>
+        <View style={styles.sheetHead}>
+          <View style={[styles.resCount, styles.resCountBig]}>
+            <T size={14} w={800} color={ch.white}>
+              {n}
+            </T>
+          </View>
+          <Heavy size={24} accessibilityRole="header" style={styles.flex} numberOfLines={1}>
+            {n} result{n === 1 ? '' : 's'} need{n === 1 ? 's' : ''} you
+          </Heavy>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
+            <Ionicons name="close" size={22} color={ch.navy} />
+          </Pressable>
         </View>
-      )}
-      <View style={styles.flex}>
-        <T size={15} w={800} color={ch.lostFg} numberOfLines={1}>
-          {due.length} result{due.length === 1 ? '' : 's'} need{due.length === 1 ? 's' : ''} you
+        <T size={13} w={500} color={ch.muted}>
+          Enter or confirm scores so they count for points. No reply in 24 h = confirmed automatically.
         </T>
-        <T size={12} w={500} color={ch.muted} numberOfLines={1}>
-          {line}
-        </T>
+        {due.map((r) => {
+          const confirm = r.enteredBy === 'them';
+          return (
+            <View key={r.id} style={styles.resCard}>
+              <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} onNavy />
+              <View style={styles.flex}>
+                <T size={15} w={700} color={ch.text} numberOfLines={1}>
+                  vs {nameIn(r)}
+                </T>
+                <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+                  <T size={13} w={800} color={ch.red}>
+                    {confirm ? 'Confirm score' : 'Enter score'}
+                  </T>
+                  {` · ${sportName(r.sport)} · ${shortDate(r.date, true)}`}
+                </T>
+              </View>
+              <Pressable
+                onPress={() => onOpen(r)}
+                accessibilityRole="button"
+                accessibilityLabel={`${confirm ? 'Confirm the result' : 'Enter the score'} for the match against ${r.opponent.name}`}
+                style={styles.resBtn}
+              >
+                <T size={14} w={800} color={ch.neon}>
+                  {confirm ? 'Confirm' : 'Enter'}
+                </T>
+              </Pressable>
+            </View>
+          );
+        })}
       </View>
-      <Pressable
-        onPress={() => onOpen(first)}
-        accessibilityRole="button"
-        accessibilityLabel={`${btn === 'Enter' ? 'Enter the score' : 'Confirm the result'} for the match against ${first.opponent.name}`}
-        style={styles.bannerBtn}
-      >
-        <T size={13} w={700} color={ch.white}>
-          {btn}
-        </T>
-      </Pressable>
-    </View>
+    </BottomSheet>
   );
 }
 
-function Row({
+function Card({
   r,
   bucket,
   narrow,
@@ -327,134 +363,136 @@ function Row({
   onRemove: (r: TeamChallengeRow) => void;
   onRespond: (r: TeamChallengeRow, yes: boolean) => void;
 }) {
-  const received = isReceived(r);
-  const answer = received && canManageResult(r);
+  const answer = isReceived(r) && canManageResult(r);
   const removable = canRemove(r);
-  const pill =
-    bucket === 'pending'
-      ? { label: 'Pending', bg: ch.amberTint, fg: ch.amberText }
-      : bucket === 'matchday'
-        ? { label: r.status === 'live' ? 'Live' : 'Matchday', bg: ch.blueTint, fg: ch.blueText }
-        : { label: 'Accepted', bg: ch.greenTint, fg: ch.greenText };
-  const stripe = received ? ch.amberMain : bucket === 'matchday' ? ch.blueMain : null;
-  const shadow = [stripe && `inset 3px 0 0 ${stripe}`, ch.rowShadow, highlight && `0 0 0 3px ${ch.neon}`].filter(Boolean).join(', ');
-  const detail = detailOf(r, bucket);
-  const cut = detail.indexOf(' · ');
+  const type = TYPE[r.category];
+  const word = wordOf(r, bucket);
+  const from = r.opponent.name;
   return (
-    <Animated.View exiting={FadeOutRight.duration(240)} layout={LinearTransition.duration(220)} style={[styles.row, shadow ? { boxShadow: shadow } : null]}>
-      <Pressable
-        onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: r.id } })}
-        accessibilityRole="link"
-        accessibilityLabel={`Open details: ${titleOf(r)}`}
-        style={({ pressed }) => [styles.rowTop, pressed && styles.pressed]}
-      >
-        {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} onNavy />}
-        <View style={styles.flex}>
-          <T size={15} w={700} color={ch.text} numberOfLines={1}>
-            {titleOf(r)}
-          </T>
-          <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-            <T size={13} w={700} color={ch.text}>
-              {detail.slice(0, cut)}
-            </T>
-            {detail.slice(cut)}
-          </T>
+    <Animated.View exiting={FadeOutRight.duration(240)} layout={LinearTransition.duration(220)} style={[styles.card, highlight && styles.cardHl]}>
+      {/* a) Navy type block */}
+      <View style={styles.type} role="img" accessibilityLabel={`${type.label} challenge`}>
+        <View style={styles.badge}>
+          <Ionicons name={type.icon} size={15} color={ch.neon} />
         </View>
-        {!answer && (
-          <View style={[styles.pill, { backgroundColor: pill.bg }, removable && styles.pillRoom]}>
-            <T size={12} w={700} color={pill.fg} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-              {pill.label}
+        <Heavy size={10} color={ch.white}>
+          {type.label}
+        </Heavy>
+      </View>
+      {/* b) White body */}
+      <View style={styles.body}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: r.id } })}
+          accessibilityRole="link"
+          accessibilityLabel={`Open details: ${titleOf(r)}`}
+          style={({ pressed }) => [styles.main, removable && styles.roomForX, pressed && styles.pressed]}
+        >
+          {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} onNavy />}
+          <View style={styles.flex}>
+            <T size={15} w={700} color={ch.text} numberOfLines={1}>
+              {titleOf(r)}
+            </T>
+            <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+              <T size={13} w={800} color={WORD_COLOR[word]}>
+                {word}
+              </T>
+              {detailOf(r, bucket)}
             </T>
           </View>
-        )}
-      </Pressable>
-      {answer && (
-        <View style={[styles.answer, !narrow && styles.answerIndent]}>
-          <Pressable
-            onPress={() => onRespond(r, false)}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel={`Decline: ${titleOf(r)}`}
-            style={[styles.answerBtn, { backgroundColor: ch.grey }, busy && styles.busy]}
-          >
-            <T size={14} w={800} color={ch.navy}>
-              Decline
-            </T>
-          </Pressable>
-          <Pressable
-            onPress={() => onRespond(r, true)}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityLabel={`Accept: ${titleOf(r)}`}
-            style={[styles.answerBtn, styles.accept, busy && styles.busy]}
-          >
-            <T size={14} w={800} color={ch.navy}>
-              Accept
-            </T>
-          </Pressable>
-        </View>
-      )}
-      {removable && (
-        <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge with ${r.opponent.name}`} style={styles.x}>
-          <XMark color={ch.red} />
         </Pressable>
-      )}
+        {/* c) Actions */}
+        {answer && (
+          <View style={styles.answer}>
+            <Pressable
+              onPress={() => onRespond(r, false)}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={`Decline challenge from ${from}`}
+              style={[styles.round, { backgroundColor: ch.grey }, busy && styles.busy]}
+            >
+              <Glyph kind="x" color={ch.navy} />
+            </Pressable>
+            <Pressable
+              onPress={() => onRespond(r, true)}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={`Accept challenge from ${from}`}
+              style={[styles.round, { backgroundColor: ch.navy }, busy && styles.busy]}
+            >
+              <Glyph kind="check" color={ch.neon} />
+            </Pressable>
+          </View>
+        )}
+        {removable && (
+          <Pressable onPress={() => onRemove(r)} accessibilityRole="button" accessibilityLabel={`Remove challenge with ${from}`} style={styles.x}>
+            <XMark color={ch.red} />
+          </Pressable>
+        )}
+      </View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  shrink: { flexShrink: 1 },
   pressed: { opacity: 0.75 },
-  // No card: the section sits on the page background, aligned with the other sections' padding.
-  head: { paddingBottom: 4, gap: 10 },
-  row4: { flexDirection: 'row', gap: 6 },
-  catBtn: {
+  busy: { opacity: 0.5 },
+  // No card container: the section sits on the page background, aligned with the other sections.
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
+  resChip: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6 },
+  resCount: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: ch.red, alignItems: 'center', justifyContent: 'center' },
+  resCountBig: { minWidth: 28, height: 28, borderRadius: 14 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  pill: { height: 32, borderRadius: 16, borderWidth: 1.5, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  pillNarrow: { paddingHorizontal: 10, gap: 4 },
+  count: { opacity: 0.85 },
+  // 9 px red dot + 2 px white ring.
+  dot: { position: 'absolute', top: -3, right: -3, width: 13, height: 13, borderRadius: 6.5, backgroundColor: ch.red, borderWidth: 2, borderColor: ch.white },
+  // 3 px inset (cancelled by the negative margin) so the highlight ring isn't clipped by the scroll view.
+  list: { gap: GAP, padding: 3 },
+  bleed: { marginHorizontal: -3, marginTop: 9 },
+  empty: { paddingVertical: 16 },
+  card: { flexDirection: 'row', alignItems: 'stretch', gap: 5, height: CARD_H, borderRadius: 10, boxShadow: ch.rowShadow },
+  cardHl: { boxShadow: `${ch.rowShadow}, 0 0 0 3px ${ch.neon}` },
+  type: { width: 48, backgroundColor: ch.navy, borderTopLeftRadius: 10, borderBottomLeftRadius: 10, alignItems: 'center', paddingTop: 10, gap: 4 },
+  badge: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: ch.neon, alignItems: 'center', justifyContent: 'center' },
+  body: {
     flex: 1,
     minWidth: 0,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
     backgroundColor: ch.white,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderLeftWidth: 0,
     borderColor: ch.border,
-  },
-  tight: { paddingHorizontal: 1 },
-  catOn: { backgroundColor: ch.navy, borderColor: ch.navy },
-  row3: { flexDirection: 'row', gap: 6, paddingTop: 2 },
-  statusBtn: { flex: 1, minWidth: 0, height: 38, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 },
-  // 10 px red dot + 2 px white ring.
-  dot: { position: 'absolute', top: -5, right: -5, width: 14, height: 14, borderRadius: 7, backgroundColor: ch.red, borderWidth: 2, borderColor: ch.white },
-  banner: {
+    borderTopRightRadius: 10,
+    borderBottomRightRadius: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: 14,
-    paddingVertical: 10,
-    paddingRight: 10,
-    paddingLeft: 12,
-    backgroundColor: ch.alertBg,
-    borderWidth: 1.5,
-    borderColor: ch.alertBorder,
   },
-  trophy: { width: 34, height: 34, borderRadius: 17, backgroundColor: ch.red, alignItems: 'center', justifyContent: 'center' },
-  bannerBtn: { height: 34, borderRadius: 17, paddingHorizontal: 14, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
-  // 3 px inset (cancelled by the negative margin) so the highlight ring isn't clipped by the scroll view.
-  list: { gap: GAP, paddingTop: 12, paddingHorizontal: 3, paddingBottom: 4 },
-  bleed: { marginHorizontal: -3 },
-  empty: { paddingVertical: 16 },
-  row: { backgroundColor: ch.white, borderWidth: 1, borderColor: ch.border, borderRadius: 14, padding: 12, gap: 10 },
-  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pill: { borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  pillRoom: { marginRight: 24 },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  roomForX: { marginRight: 24 },
   answer: { flexDirection: 'row', gap: 8 },
-  answerIndent: { paddingLeft: 52 },
-  answerBtn: { flex: 1, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  accept: { backgroundColor: ch.neon, borderWidth: 1.5, borderColor: ch.neonEdge },
-  busy: { opacity: 0.5 },
-  x: { position: 'absolute', top: 2, right: 2, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  x: { position: 'absolute', top: 0, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   viewAll: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 2, minHeight: 44, paddingVertical: 10, paddingHorizontal: 16 },
+  // Results sheet
+  sheet: { paddingTop: 10, paddingHorizontal: 18, paddingBottom: 28, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  handle: { width: 44, height: 5, backgroundColor: ch.dash, marginBottom: 10 },
+  sheetIn: { gap: 14 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: ch.grey, alignItems: 'center', justifyContent: 'center' },
+  resCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: ch.white,
+    borderWidth: 1,
+    borderColor: ch.border,
+    borderRadius: 14,
+    padding: 12,
+    boxShadow: ch.rowShadow,
+  },
+  resBtn: { height: 36, borderRadius: 18, paddingHorizontal: 16, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
 });

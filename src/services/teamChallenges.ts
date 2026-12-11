@@ -64,7 +64,7 @@ export type TeamChallengeRow = {
   /** A note from the challenger, shown on Challenge details. */
   message?: string;
   /** Fitness: running / walking (sport filter). */
-  activity?: 'running' | 'walking';
+  activity?: 'running' | 'walking' | 'cycling';
   /** Points at stake: +pointsWin / −pointsLoss (see stakesOf). */
   pointsWin?: number;
   pointsLoss?: number;
@@ -158,7 +158,7 @@ let HISTORY: TeamChallengeRow[] = (
       format: 'T20 · leather ball',
       message: 'Good game last time! Rematch at Vyttila? We bring the balls, you bring the umpire.',
     },
-    { id: 'tc-1', opponent: WARRIORS, sport: 'cricket', status: 'pending', date: iso(6), time: '07:00', groundId: 'kaloor', createdAt: ago(0.2) },
+    { id: 'tc-1', opponent: WARRIORS, sport: 'cricket', status: 'pending', date: iso(6), time: '18:00', groundId: 'infopark', createdAt: ago(0.2) },
     // Team · Matchday (accepted for today) and Upcoming
     { id: 'tc-md', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', date: iso(0), time: todayAt4(), groundId: 'kaloor', createdAt: ago(2) },
     { id: 'tc-2', opponent: FORT_KOCHI, sport: 'cricket', status: 'accepted', date: iso(10), time: '07:00', groundId: 'vyttila', createdAt: ago(1) },
@@ -187,9 +187,9 @@ let HISTORY: TeamChallengeRow[] = (
       opponent: ANJALI,
       sport: 'badminton',
       status: 'pending',
-      date: iso(3),
-      time: '18:00',
-      groundId: 'shuttle',
+      date: iso(1),
+      time: '07:00',
+      groundId: 'infopark',
       createdAt: ago(0.3),
     },
     {
@@ -197,11 +197,11 @@ let HISTORY: TeamChallengeRow[] = (
       category: 'player',
       fromTeamId: ME,
       opponent: JITHIN,
-      sport: 'pickleball',
+      sport: 'badminton',
       status: 'accepted',
-      date: iso(5),
-      time: '06:00',
-      groundId: 'edappally',
+      date: iso(4),
+      time: '18:00',
+      groundId: 'shuttle',
       createdAt: ago(1.5),
     },
     // Open
@@ -213,9 +213,9 @@ let HISTORY: TeamChallengeRow[] = (
       title: 'Your open: U-16 cricket',
       sport: 'cricket',
       status: 'pending',
-      date: iso(7),
-      time: '07:00',
-      groundId: 'vyttila',
+      date: iso(3),
+      time: '09:00',
+      groundId: 'kaloor',
       createdAt: ago(0.7),
     },
     {
@@ -225,9 +225,10 @@ let HISTORY: TeamChallengeRow[] = (
       opponent: MARINE,
       sport: 'football',
       status: 'accepted',
-      date: iso(4),
-      time: '19:00',
+      date: iso(2),
+      time: '17:00',
       groundId: 'maidaan',
+      format: 'Football 7s',
       createdAt: ago(2.2),
     },
     // Fitness
@@ -240,11 +241,11 @@ let HISTORY: TeamChallengeRow[] = (
       title: 'Anjali invited you: 50 km week',
       sport: 'fitness',
       status: 'pending',
-      date: iso(1),
+      date: iso(4),
       time: '06:00',
       groundId: 'vyttila',
-      place: 'Run · 7 days',
-      activity: 'running',
+      place: 'Ride · 7 days',
+      activity: 'cycling',
       createdAt: ago(0.4),
     },
     {

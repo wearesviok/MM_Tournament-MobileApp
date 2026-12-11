@@ -28,6 +28,7 @@ import { allMyTeamChallenges, type ChallengeCategory, type TeamChallengeRow } fr
 import { ch, fontFamily } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { DateField } from './DateField';
+import { TONES } from './statusTones';
 import { titleOf } from './MyChallengesCard';
 import { sportName } from './parts';
 import { scoreText, shortDate, TeamCrest } from './TeamChallengeList';
@@ -39,12 +40,12 @@ const CATEGORIES: { key: ChallengeCategory; label: string }[] = [
   { key: 'open', label: 'Open' },
   { key: 'fitness', label: 'Fitness' },
 ];
-type Tone = { label: string; bg: string; fg: string; main: string };
+type Tone = { label: string; bg: string; fg: string; main: string; on?: string };
 /** Status pills (and filter chips: `main` = solid fill when selected). */
 export const SHOW: Record<ShowStatus, Tone> = {
-  pending: { label: 'Pending', bg: ch.amberTint, fg: ch.amberText, main: ch.amberMain },
-  matchday: { label: 'Matchday', bg: ch.blueTint, fg: ch.blueText, main: ch.blueMain },
-  upcoming: { label: 'Upcoming', bg: ch.greenTint, fg: ch.greenText, main: ch.greenText },
+  pending: { label: 'Pending', bg: TONES.pending.tint, fg: TONES.pending.text, main: TONES.pending.fill, on: TONES.pending.onFill },
+  matchday: { label: 'Matchday', bg: TONES.matchday.tint, fg: TONES.matchday.text, main: TONES.matchday.fill, on: TONES.matchday.onFill },
+  upcoming: { label: 'Upcoming', bg: TONES.upcoming.tint, fg: TONES.upcoming.text, main: TONES.upcoming.fill, on: TONES.upcoming.onFill },
   won: { label: 'Won', bg: ch.greenTint, fg: ch.greenText, main: ch.greenText },
   lost: { label: 'Lost', bg: ch.lostBg, fg: ch.lostFg, main: ch.lostFg },
   draw: { label: 'Draw', bg: ch.drawBg, fg: ch.drawFg, main: ch.drawFg },
@@ -400,7 +401,7 @@ function FilterSheet({
                 accessibilityState={{ checked: on }}
                 style={[styles.statusChip, on ? { backgroundColor: t.main, borderColor: t.main } : { backgroundColor: t.bg, borderColor: t.bg }]}
               >
-                <T size={13} w={700} color={on ? (s === 'pending' ? ch.navy : ch.white) : t.fg}>
+                <T size={13} w={700} color={on ? (t.on ?? ch.white) : t.fg}>
                   {t.label}
                 </T>
               </Pressable>

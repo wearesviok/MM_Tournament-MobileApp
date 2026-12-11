@@ -72,6 +72,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 </Text>
               </Pressable>
             )}
+            <Pressable onPress={hide} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10} style={styles.barClose}>
+              <Ionicons name="close" size={20} color={ch.white} />
+            </Pressable>
           </View>
         </Animated.View>
       )}
@@ -142,4 +145,5 @@ const styles = StyleSheet.create({
   },
   barText: { flex: 1, color: ch.white, fontSize: 15 },
   barLink: { color: ch.neon, fontSize: 14, textDecorationLine: 'underline' },
+  barClose: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center', marginRight: -4 },
 });
