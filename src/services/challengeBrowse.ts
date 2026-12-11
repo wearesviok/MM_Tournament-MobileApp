@@ -4,22 +4,25 @@ import { groundById, teamCode, type ChallengeCategory, type TeamChallengeRow } f
 /**
  * My challenges page (full history): one display status per challenge, filters, search and month
  * groups with played / won / lost / other counts. Pure, so the server can mirror it.
- * TODO(api): GET /me/challenges/history?category&sports[]&statuses[]&period&q&cursor → months with counts.
+ * TODO(api): GET /me/challenges/history?category&sports[]&statuses[]&period&from=YYYY-MM-DD&to=YYYY-MM-DD&q&cursor
+ * → months with counts (from / to only with period=custom).
  */
 export type ShowStatus =
   'pending' | 'matchday' | 'upcoming' | 'won' | 'lost' | 'draw' | 'withdrawn' | 'removed' | 'declined' | 'expired' | 'result' | 'review' | 'cancelled' | 'forfeit';
 /** Filterable statuses (filter sheet), in order. */
 export const FILTER_STATUSES: ShowStatus[] = ['pending', 'matchday', 'upcoming', 'won', 'lost', 'draw', 'withdrawn', 'removed', 'declined', 'expired'];
 export const FILTER_SPORTS = ['cricket', 'football', 'volleyball', 'badminton', 'pickleball', 'cycling', 'running', 'walking'];
-export type Period = 'month' | '3months' | 'year' | 'all';
+export type Period = 'month' | '3months' | 'year' | 'all' | 'custom';
 export const PERIODS: { key: Period; label: string }[] = [
   { key: 'month', label: 'This month' },
   { key: '3months', label: '3 months' },
   { key: 'year', label: 'This year' },
   { key: 'all', label: 'All time' },
+  { key: 'custom', label: 'Custom dates' },
 ];
-export type BrowseFilters = { category: ChallengeCategory; sports: string[]; statuses: ShowStatus[]; period: Period; q: string };
-export const NO_FILTERS: Omit<BrowseFilters, 'category' | 'q'> = { sports: [], statuses: [], period: 'all' };
+/** `from` / `to` (YYYY-MM-DD, inclusive) apply only when period is 'custom'. */
+export type BrowseFilters = { category: ChallengeCategory; sports: string[]; statuses: ShowStatus[]; period: Period; from?: string; to?: string; q: string };
+export const NO_FILTERS: Omit<BrowseFilters, 'category' | 'q'> = { sports: [], statuses: [], period: 'all', from: undefined, to: undefined };
 
 export function showStatus(r: TeamChallengeRow, today: string): ShowStatus {
   const b = cardBucket(r, today);
@@ -48,8 +51,44 @@ export function showStatus(r: TeamChallengeRow, today: string): ShowStatus {
 export const sportKey = (r: Pick<TeamChallengeRow, 'sport' | 'activity'>) => r.activity ?? r.sport;
 const placeText = (r: TeamChallengeRow) => r.place ?? groundById(r.groundId).name;
 
+const pad = (n: number) => String(n).padStart(2, '0');
+export const ymdOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** The date a custom range looks at: the match date, or the created date for pending challenges. */
+export const rangeDate = (r: TeamChallengeRow) => (r.status === 'pending' ? ymdOf(new Date(r.createdAt)) : r.date);
+/** Earliest pickable date: the player's first challenge (match or created date, whichever is earlier). */
+export function firstChallengeDate(rows: TeamChallengeRow[], today: string) {
+  return rows.reduce((min, r) => {
+    const c = ymdOf(new Date(r.createdAt));
+    const d = r.date < c ? r.date : c;
+    return d < min ? d : min;
+  }, today);
+}
+/**
+ * Custom range rules: neither date after today or before the first challenge; From after To → swapped.
+ * Defaults: From = first day of last month, To = today.
+ */
+export function customRange(from: string | undefined, to: string | undefined, today: string, earliest: string): { from: string; to: string } {
+  const [y, m] = today.split('-').map(Number);
+  const lastMonth = new Date(y!, m! - 2, 1);
+  const clamp = (d: string) => (d > today ? today : d < earliest ? earliest : d);
+  const a = clamp(from ?? ymdOf(lastMonth));
+  const b = clamp(to ?? today);
+  return a <= b ? { from: a, to: b } : { from: b, to: a };
+}
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-11-01" → "1 Nov 2026" */
+export function dayLabel(ymd: string) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  return `${d} ${MON[m! - 1]} ${y}`;
+}
+/** The page's period chip: "This month" or "1 Nov 2026 – 11 Dec 2026". */
+export function periodLabel(f: Pick<BrowseFilters, 'period' | 'from' | 'to'>) {
+  if (f.period === 'custom' && f.from && f.to) return `${dayLabel(f.from)} – ${dayLabel(f.to)}`;
+  return PERIODS.find((p) => p.key === f.period)!.label;
+}
+
 function inPeriod(date: string, p: Period, today: string) {
-  if (p === 'all') return true;
+  if (p === 'all' || p === 'custom') return true;
   if (p === 'month') return date.slice(0, 7) === today.slice(0, 7);
   if (p === 'year') return date.slice(0, 4) === today.slice(0, 4);
   // 3 months: this month and the two before it (and anything later).
@@ -74,6 +113,7 @@ export function matches(r: TeamChallengeRow, f: BrowseFilters, today: string) {
     (f.sports.length === 0 || f.sports.includes(sportKey(r))) &&
     (f.statuses.length === 0 || f.statuses.includes(showStatus(r, today))) &&
     inPeriod(r.date, f.period, today) &&
+    (f.period !== 'custom' || !f.from || !f.to || (rangeDate(r) >= f.from && rangeDate(r) <= f.to)) &&
     matchesQuery(r, f.q)
   );
 }

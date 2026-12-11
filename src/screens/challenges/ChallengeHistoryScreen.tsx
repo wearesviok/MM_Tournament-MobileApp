@@ -10,6 +10,10 @@ import { T } from '@/screens/onboarding/kit';
 import {
   activeCount,
   byMonth,
+  customRange,
+  dayLabel,
+  firstChallengeDate,
+  periodLabel,
   FILTER_SPORTS,
   FILTER_STATUSES,
   matches,
@@ -18,12 +22,12 @@ import {
   showStatus,
   sportKey,
   type BrowseFilters,
-  type Period,
   type ShowStatus,
 } from '@/services/challengeBrowse';
 import { allMyTeamChallenges, type ChallengeCategory, type TeamChallengeRow } from '@/services/teamChallenges';
 import { ch, fontFamily } from '@/theme';
 import { Heavy } from './ChallengeSheet';
+import { DateField } from './DateField';
 import { titleOf } from './MyChallengesCard';
 import { sportName } from './parts';
 import { scoreText, shortDate, TeamCrest } from './TeamChallengeList';
@@ -103,6 +107,7 @@ export function ChallengeHistoryScreen() {
   const found = useMemo(() => (rows ?? []).filter((r) => matches(r, { ...filters, category, q }, today)), [rows, filters, category, q, today]);
   const months = useMemo(() => byMonth(found, today), [found, today]);
   const sections = months.slice(0, shown);
+  const earliest = useMemo(() => firstChallengeDate(rows ?? [], today), [rows, today]);
   const countIn = (c: ChallengeCategory) => (rows ?? []).filter((r) => matches(r, { ...filters, category: c, q }, today)).length;
   const active = activeCount(filters);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/challenges'));
@@ -110,7 +115,7 @@ export function ChallengeHistoryScreen() {
   const chips: { key: string; label: string; remove: () => void }[] = [
     ...filters.sports.map((s) => ({ key: `s-${s}`, label: sportLabel(s), remove: () => setFilters((x) => ({ ...x, sports: x.sports.filter((y) => y !== s) })) })),
     ...filters.statuses.map((s) => ({ key: `t-${s}`, label: SHOW[s].label, remove: () => setFilters((x) => ({ ...x, statuses: x.statuses.filter((y) => y !== s) })) })),
-    ...(filters.period === 'all' ? [] : [{ key: 'p', label: PERIODS.find((p) => p.key === filters.period)!.label, remove: () => setFilters((x) => ({ ...x, period: 'all' })) }]),
+    ...(filters.period === 'all' ? [] : [{ key: 'p', label: periodLabel(filters), remove: () => setFilters((x) => ({ ...x, period: 'all', from: undefined, to: undefined })) }]),
   ];
 
   const header = (
@@ -266,11 +271,13 @@ export function ChallengeHistoryScreen() {
       <FilterSheet
         visible={sheet}
         value={f}
+        today={today}
+        earliest={earliest}
         count={(draft) => (rows ?? []).filter((r) => matches(r, draft, today)).length}
         onClose={() => setSheet(false)}
         onApply={(d) => {
           setCategory(d.category);
-          setFilters({ sports: d.sports, statuses: d.statuses, period: d.period });
+          setFilters({ sports: d.sports, statuses: d.statuses, period: d.period, ...(d.period === 'custom' ? { from: d.from, to: d.to } : { from: undefined, to: undefined }) });
           setShown(MONTHS_PER_PAGE);
           setSheet(false);
         }}
@@ -324,12 +331,16 @@ function HistoryRow({ r, today, first, last, narrow }: { r: TeamChallengeRow; to
 function FilterSheet({
   visible,
   value,
+  today,
+  earliest,
   count,
   onClose,
   onApply,
 }: {
   visible: boolean;
   value: BrowseFilters;
+  today: string;
+  earliest: string;
   count: (f: BrowseFilters) => number;
   onClose: () => void;
   onApply: (f: BrowseFilters) => void;
@@ -398,9 +409,29 @@ function FilterSheet({
         </Group>
         <Group label="PERIOD">
           {PERIODS.map((p) => (
-            <SheetChip key={p.key} label={p.label} on={draft.period === p.key} onPress={() => setDraft({ ...draft, period: p.key as Period })} radio />
+            <PeriodChip
+              key={p.key}
+              label={p.label}
+              icon={p.key === 'custom'}
+              on={draft.period === p.key}
+              onPress={() => setDraft({ ...draft, period: p.key, ...(p.key === 'custom' ? customRange(draft.from, draft.to, today, earliest) : {}) })}
+            />
           ))}
         </Group>
+        {draft.period === 'custom' && draft.from && draft.to && (
+          <View style={styles.range}>
+            <View style={styles.rangeRow}>
+              <DateField label="From" value={draft.from} min={earliest} max={today} onChange={(d) => setDraft({ ...draft, ...customRange(d, draft.to, today, earliest) })} />
+              <T size={15} w={700} color={ch.muted} style={styles.dash}>
+                –
+              </T>
+              <DateField label="To" value={draft.to} min={earliest} max={today} onChange={(d) => setDraft({ ...draft, ...customRange(draft.from, d, today, earliest) })} />
+            </View>
+            <T size={12} w={500} color={ch.muted}>
+              Showing {dayLabel(draft.from)} to {dayLabel(draft.to)}
+            </T>
+          </View>
+        )}
       </ScrollView>
       <Pressable onPress={() => onApply(draft)} accessibilityRole="button" style={styles.apply}>
         <T size={17} w={800} color={ch.navy}>
@@ -419,6 +450,17 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
       </T>
       <View style={styles.wrap}>{children}</View>
     </View>
+  );
+}
+/** Period options: 36 px, sized to the text; "Custom dates" has a calendar icon. */
+function PeriodChip({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon?: boolean }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.pChip, on && styles.sChipOn]}>
+      {icon && <Ionicons name="calendar-outline" size={15} color={on ? ch.white : ch.navy} />}
+      <T size={14} w={700} color={on ? ch.white : ch.navy}>
+        {label}
+      </T>
+    </Pressable>
   );
 }
 function SheetChip({ label, on, onPress, radio }: { label: string; on: boolean; onPress: () => void; radio?: boolean }) {
@@ -536,6 +578,20 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sChip: { minHeight: 40, borderRadius: 20, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: ch.white, borderWidth: 1.5, borderColor: ch.border },
   sChipOn: { backgroundColor: ch.navy, borderColor: ch.navy },
+  pChip: {
+    height: 36,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: ch.white,
+    borderWidth: 1.5,
+    borderColor: ch.border,
+  },
+  range: { gap: 8, marginTop: -6 },
+  rangeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  dash: { height: 46, lineHeight: 46 },
   statusChip: { minHeight: 36, borderRadius: 12, paddingHorizontal: 12, justifyContent: 'center', borderWidth: 1.5 },
   apply: { height: 56, borderRadius: 28, backgroundColor: ch.neon, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
 });

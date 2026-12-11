@@ -21,7 +21,7 @@ import {
 import { interestSport, sportFilterOrder } from '@/config/challengeSports';
 import { confirmResult, disputeResult, enterResult, needsAction, noShowRisk, FORFEIT_LIMIT, allMyTeamChallenges, teamIntegrity } from '@/services/teamChallenges';
 import { advance, cardBucket, historyBucket, LIFECYCLE, marginText, outcomeOf, pageBucket, POINTS } from '@/services/challengeLifecycle';
-import { activeCount, byMonth, matches, NO_FILTERS, showStatus } from '@/services/challengeBrowse';
+import { activeCount, byMonth, customRange, dayLabel, firstChallengeDate, matches, NO_FILTERS, periodLabel, showStatus } from '@/services/challengeBrowse';
 import { challengeById, isLateWithdrawal, stakesOf, withdrawFromMatch } from '@/services/teamChallenges';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
@@ -192,6 +192,26 @@ describe('team challenges', () => {
     expect(months.map((m) => m.title)).toEqual(['December 2026', 'November 2026']);
     expect(months[1]).toMatchObject({ played: 2, won: 1, lost: 1, other: 1, total: 3 });
     expect(months[1]!.data.map((x) => x.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('custom dates: defaults, clamping, swap, inclusive range (pending uses created date), chip label', () => {
+    const today = '2026-12-11';
+    expect(customRange(undefined, undefined, today, '2026-01-01')).toEqual({ from: '2026-11-01', to: '2026-12-11' });
+    expect(customRange(undefined, undefined, today, '2026-11-20')).toEqual({ from: '2026-11-20', to: '2026-12-11' });
+    expect(customRange('2026-12-05', '2026-11-03', today, '2026-01-01')).toEqual({ from: '2026-11-03', to: '2026-12-05' });
+    expect(customRange('2025-01-01', '2027-01-01', today, '2026-03-01')).toEqual({ from: '2026-03-01', to: '2026-12-11' });
+    const f = { ...NO_FILTERS, category: 'team' as const, q: '', period: 'custom' as const, from: '2026-11-01', to: '2026-11-30' };
+    expect(matches(row('a', 'completed', '2026-11-01', 1), f, today)).toBe(true);
+    expect(matches(row('a', 'completed', '2026-11-30', 1), f, today)).toBe(true);
+    expect(matches(row('a', 'completed', '2026-12-01', 1), f, today)).toBe(false);
+    // Pending: the created date counts, not the match date.
+    expect(matches(row('a', 'pending', '2026-12-20', new Date(2026, 10, 15).getTime()), f, today)).toBe(true);
+    expect(matches(row('a', 'pending', '2026-11-20', new Date(2026, 11, 2).getTime()), f, today)).toBe(false);
+    expect(activeCount(f)).toBe(1);
+    expect(periodLabel({ period: 'custom', from: '2026-11-01', to: '2026-12-11' })).toBe('1 Nov 2026 – 11 Dec 2026');
+    expect(periodLabel({ period: 'year' })).toBe('This year');
+    expect(dayLabel('2026-11-01')).toBe('1 Nov 2026');
+    expect(firstChallengeDate([row('a', 'completed', '2026-05-04', new Date(2026, 4, 1).getTime())], today)).toBe('2026-05-01');
   });
 
   it('details: lookup by id, stakes by rank, withdraw (late inside 24 h)', async () => {
