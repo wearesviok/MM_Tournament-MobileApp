@@ -7,7 +7,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { T } from '@/screens/onboarding/kit';
-import { bucketOf, DEFAULT_FILTERS, myTeamFor, RANKED_SPORTS, topTeams, type MyTeamInfo, type RankedTeamRow, type RankFilters, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
+import {
+  bucketOf,
+  DEFAULT_FILTERS,
+  myTeamFor,
+  RANKED_SPORTS,
+  topTeams,
+  type MyTeamInfo,
+  type RankedTeamRow,
+  type RankFilters,
+  type TeamChallengeRow,
+  type TeamStatus,
+} from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder, TEAM_CHALLENGE_SPORT_IDS, teamUnit } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';

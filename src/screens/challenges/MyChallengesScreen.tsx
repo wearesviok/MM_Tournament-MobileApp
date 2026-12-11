@@ -100,7 +100,7 @@ export function MyChallengesScreen() {
             />
           ) : (
             <View style={styles.teamWrap}>
-              <StatusKey canRemove={team.team?.role === 'captain' || team.team?.role === 'admin'} />
+              <StatusKey canRemove />
               <TeamChallengeList rows={team.data.rows} team={team.team} justNow={team.justNow} onRemove={team.askRemove} />
             </View>
           )

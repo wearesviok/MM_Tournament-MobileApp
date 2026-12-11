@@ -5,10 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { T } from '@/screens/onboarding/kit';
 import { byMonth, challengeHistory, type HistoryItem } from '@/services/challengeHistory';
-import { useSession } from '@/state/session';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
@@ -64,18 +62,16 @@ function HistoryRow({ it }: { it: HistoryItem }) {
  */
 export function ChallengeHistoryScreen() {
   const insets = useSafeAreaInsets();
-  const { user } = useSession();
-  const sport = interestSport(user?.skills?.map((k) => k.sport) ?? []) ?? TEAM_CHALLENGE_SPORT_IDS[0]!;
   const [items, setItems] = useState<HistoryItem[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
     let alive = true;
-    challengeHistory(sport).then((h) => alive && setItems(h));
+    challengeHistory().then((h) => alive && setItems(h));
     return () => {
       alive = false;
     };
-  }, [sport]);
+  }, []);
 
   const sections = useMemo(() => byMonth((items ?? []).filter((it) => filter === 'all' || it.bucket === filter)), [items, filter]);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/my-challenges'));

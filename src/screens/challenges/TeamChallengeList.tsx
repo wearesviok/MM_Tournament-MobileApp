@@ -4,7 +4,7 @@ import { AccessibilityInfo, findNodeHandle, Modal, Platform, Pressable, ScrollVi
 import { router } from 'expo-router';
 import Animated, { FadeOutRight, LinearTransition, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { T } from '@/screens/onboarding/kit';
-import { canRemove, groundById, myTeamChallenges, myTeamFor, removeTeamChallenge, type MyTeamInfo, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
+import { allMyTeamChallenges, canRemove, groundById, myTeamFor, removeTeamChallenge, type MyTeamInfo, type TeamChallengeRow, type TeamStatus } from '@/services/teamChallenges';
 import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
@@ -178,7 +178,9 @@ export function useTeamChallengeList(sport: string, limit?: number) {
     myTeamFor(sport).then(async (t) => {
       if (!alive) return;
       setTeam(t);
-      const d = t ? await myTeamChallenges(t.id, limit) : { rows: [], total: 0 };
+      // My challenges = every team the player is in (a challenge sent from another sport's tab stays listed).
+      const all = await allMyTeamChallenges();
+      const d = { rows: limit ? all.slice(0, limit) : all, total: all.length };
       if (alive) setData(d);
     });
     return () => {
@@ -188,7 +190,7 @@ export function useTeamChallengeList(sport: string, limit?: number) {
 
   const swap = (row: TeamChallengeRow) => setData((d) => (d ? { ...d, rows: d.rows.map((r) => (r.id === row.id ? row : r)) } : d));
   const confirm = async () => {
-    if (!asking || !team) return;
+    if (!asking) return;
     setBusy(true);
     const res = await removeTeamChallenge(asking.id, team);
     setBusy(false);
@@ -197,7 +199,7 @@ export function useTeamChallengeList(sport: string, limit?: number) {
     swap(res.row);
     if (res.ok) {
       setJustNow((u) => new Set(u).add(res.row.id));
-      toast.show('Challenge removed', { label: 'View in history', onPress: () => router.push('/challenge-history') }, { bottom: true, ms: 3000 });
+      toast.show('✓ Challenge removed', { label: 'View in history', onPress: () => router.push('/challenge-history') }, { bottom: true, ms: 3000 });
     } else toast.show(res.reason === 'accepted' ? 'This challenge was already accepted' : 'This challenge was already withdrawn');
   };
   const prepend = useCallback(
@@ -327,9 +329,7 @@ export function TeamChallengeList({
     if (scrollTopKey) ref.current?.scrollTo({ y: 0, animated: true });
   }, [scrollTopKey, ref]);
 
-  const body = rows.map((r) => (
-    <Row key={r.id} r={r} highlight={r.id === highlightId} removable={canRemove(r, team)} justNow={justNow.has(r.id)} onRemove={onRemove} narrow={narrow} />
-  ));
+  const body = rows.map((r) => <Row key={r.id} r={r} highlight={r.id === highlightId} removable={canRemove(r)} justNow={justNow.has(r.id)} onRemove={onRemove} narrow={narrow} />);
   if (!boxed) return <View style={styles.cards}>{body}</View>;
   // Height fits the cards (1 card = 1 card tall), capped at 3; the rest scroll with a thin grey bar.
   return (

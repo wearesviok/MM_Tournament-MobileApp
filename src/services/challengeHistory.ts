@@ -1,4 +1,4 @@
-import { bucketOf, groundById, myTeamChallenges, myTeamFor, type TeamBucket } from './teamChallenges';
+import { allMyTeamChallenges, bucketOf, groundById, type TeamBucket } from './teamChallenges';
 
 /**
  * Profile → Challenge history: every challenge of every type and status, including the ones the
@@ -90,10 +90,9 @@ const OTHER: HistoryItem[] = (
   ] satisfies Omit<HistoryItem, 'isSample'>[]
 ).map((x) => ({ ...x, isSample: true }));
 
-/** Everything, newest first. `sport` picks the player's team (one per sport). */
-export async function challengeHistory(sport: string): Promise<HistoryItem[]> {
-  const team = await myTeamFor(sport);
-  const { rows } = team ? await myTeamChallenges(team.id) : { rows: [] };
+/** Everything (all of the player's teams + other types), newest first. */
+export async function challengeHistory(): Promise<HistoryItem[]> {
+  const rows = await allMyTeamChallenges();
   const teamItems: HistoryItem[] = rows.map((r) => ({
     id: r.id,
     kind: 'Team',

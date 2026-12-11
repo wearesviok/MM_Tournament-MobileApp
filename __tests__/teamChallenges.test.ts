@@ -7,6 +7,8 @@ import {
   rankTeams,
   suggestTeamSlots,
   canRemove,
+  myTeamChallenges,
+  sendTeamChallenge,
   oftenWithdraws,
   removeTeamChallenge,
   usualFor,
@@ -30,6 +32,7 @@ const row = (id: string, status: TeamChallengeRow['status'], date: string, creat
   time: '07:00',
   groundId: 'vyttila',
   direction: 'sent',
+  fromTeamId: 'team-strikers',
   createdAt,
 });
 const seed = (id: string, points: number, allPoints: number, w: number, lat = 10.0159, level: 'beginner' | 'advanced' = 'advanced') => ({
@@ -79,15 +82,28 @@ describe('team challenges', () => {
     expect(groundsAt('kabaddi', '2026-12-13', '07:00').every((o) => o.id === 'kaloor' || o.id === 'kabaddi')).toBe(true);
   });
 
-  it('shows ✕ only on Pending challenges your team sent, for its captain or admin', () => {
-    const team = { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket', role: 'captain' as const };
+  it('shows ✕ on every Pending card (any case), never on Accepted / Withdrawn', () => {
     const p = row('p', 'pending', '2026-12-20', 1);
-    expect(canRemove(p, team)).toBe(true);
-    expect(canRemove(p, { ...team, role: 'admin' })).toBe(true);
-    expect(canRemove(p, { ...team, role: 'member' })).toBe(false);
-    expect(canRemove({ ...p, direction: 'received' }, team)).toBe(false);
-    expect(canRemove({ ...p, status: 'accepted' }, team)).toBe(false);
-    expect(canRemove({ ...p, status: 'withdrawn' }, team)).toBe(false);
+    expect(canRemove(p)).toBe(true);
+    const received: TeamChallengeRow = { ...p, direction: 'received' };
+    expect(canRemove(received)).toBe(true);
+    expect(canRemove({ status: 'Pending' as never })).toBe(true);
+    expect(canRemove({ ...p, status: 'accepted' })).toBe(false);
+    expect(canRemove({ ...p, status: 'withdrawn' })).toBe(false);
+  });
+
+  it('a challenge sent from the popup is saved under the sender team (string ids)', async () => {
+    const r = await sendTeamChallenge({
+      fromTeamId: 'team-vyttila-fc',
+      opponent: { id: 'xt-blue-waves', name: 'Kochi Blue Waves FC', short: 'Blue Waves', initials: 'BW' } as never,
+      sport: 'football',
+      date: '2026-12-12',
+      time: '07:00',
+      groundId: 'maidaan',
+    });
+    expect(r).toMatchObject({ status: 'pending', direction: 'sent', fromTeamId: 'team-vyttila-fc' });
+    expect(canRemove(r)).toBe(true);
+    expect((await myTeamChallenges('team-vyttila-fc')).rows.map((x) => x.id)).toEqual([r.id]);
   });
 
   it('remove keeps the record as Withdrawn, tells the opponent, and the first action wins', async () => {
@@ -144,7 +160,7 @@ describe('team challenges', () => {
     expect(bucketOf(p)).toBe('pending');
     expect(bucketOf({ ...p, status: 'withdrawn', withdrawnBy: 'team' })).toBe('withdrawn');
     expect(bucketOf({ ...p, status: 'withdrawn', withdrawnBy: 'you' })).toBe('removed');
-    const h = await challengeHistory('cricket');
+    const h = await challengeHistory();
     expect(h.some((x) => x.bucket === 'removed')).toBe(true);
     expect(new Set(h.map((x) => x.kind))).toEqual(new Set(['Team', 'Player', 'Open', 'Fitness']));
     expect(h.map((x) => x.at)).toEqual([...h.map((x) => x.at)].sort((a, b) => b - a));

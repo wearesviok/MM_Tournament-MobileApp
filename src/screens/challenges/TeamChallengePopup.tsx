@@ -167,7 +167,7 @@ export function TeamChallengePopup({
   const send = async () => {
     if (!t || !chosen || !ground) return;
     setSending(true);
-    const row = await sendTeamChallenge({ opponent: t, sport, date: chosen.date, time: chosen.time, groundId: ground.id });
+    const row = await sendTeamChallenge({ fromTeamId: String(myTeam?.id ?? ''), opponent: t, sport, date: chosen.date, time: chosen.time, groundId: ground.id });
     setSending(false);
     setSent(row);
     onSent(row);
@@ -199,7 +199,10 @@ export function TeamChallengePopup({
                   {t.name}
                 </T>
                 <T size={13} w={600} color={ch.muted} numberOfLines={2}>
-                  #{t.rank} in {sportName(sport)} · {n(t.points)}{'\u00A0'}pts · {t.w}{'\u00A0'}W · {t.l}{'\u00A0'}L
+                  #{t.rank} in {sportName(sport)} · {n(t.points)}
+                  {'\u00A0'}pts · {t.w}
+                  {'\u00A0'}W · {t.l}
+                  {'\u00A0'}L
                 </T>
               </View>
               <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close challenge" style={styles.close}>
