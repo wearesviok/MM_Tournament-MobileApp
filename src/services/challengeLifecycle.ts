@@ -9,7 +9,20 @@ import { lowerWins, matchMins, scoreUnit } from '@/config/challengeSports';
  * Pure functions so the server can run the same rules (TODO(api): server-side scheduler).
  */
 export type TeamStatus =
-  'pending' | 'accepted' | 'match_day' | 'live' | 'result_pending' | 'awaiting_confirm' | 'disputed' | 'completed' | 'withdrawn' | 'declined' | 'cancelled' | 'expired' | 'forfeit';
+  | 'pending'
+  | 'accepted'
+  | 'match_day'
+  | 'live'
+  | 'result_pending'
+  | 'awaiting_confirm'
+  | 'disputed'
+  | 'completed'
+  | 'withdrawn'
+  | 'removed'
+  | 'declined'
+  | 'cancelled'
+  | 'expired'
+  | 'forfeit';
 export type Outcome = 'won' | 'lost' | 'draw';
 /** Always from the player's side: `us` = the player's team. */
 export type Score = { us: number; them: number };
@@ -37,6 +50,9 @@ export type LifeRow = {
   outcome?: Outcome;
   points?: number;
   verified?: 'both' | 'auto';
+  /** Challenge points at stake (shown on Challenge details): +win / −loss. Defaults: POINTS. */
+  pointsWin?: number;
+  pointsLoss?: number;
   closedAt?: number;
 };
 
@@ -70,7 +86,8 @@ export function marginText(score: Score, sport: string): string {
 export function complete<R extends LifeRow>(r: R, verified: 'both' | 'auto', at = Date.now()): R {
   if (!r.score) return r;
   const outcome = outcomeOf(r.score, r.sport);
-  return { ...r, status: 'completed', outcome, points: POINTS[outcome], verified, closedAt: at };
+  const points = outcome === 'won' ? (r.pointsWin ?? POINTS.won) : outcome === 'lost' ? -(r.pointsLoss ?? -POINTS.lost) : POINTS.draw;
+  return { ...r, status: 'completed', outcome, points, verified, closedAt: at };
 }
 
 /**
@@ -126,7 +143,7 @@ export type HistoryBucket = 'upcoming' | 'completed' | 'withdrawn' | 'cancelled'
 export function historyBucket(s: TeamStatus): HistoryBucket {
   if (s === 'accepted' || s === 'match_day' || s === 'live') return 'upcoming';
   if (s === 'completed') return 'completed';
-  if (s === 'withdrawn' || s === 'declined') return 'withdrawn';
+  if (s === 'withdrawn' || s === 'removed' || s === 'declined') return 'withdrawn';
   if (s === 'cancelled' || s === 'expired' || s === 'forfeit') return s;
   return 'active';
 }

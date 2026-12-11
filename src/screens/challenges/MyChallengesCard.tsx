@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeOutRight, LinearTransition } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -80,9 +80,9 @@ function StatusIcon({ kind, color }: { kind: 'clock' | 'ball' | 'calcheck'; colo
 
 /** Team names use their short name in the banner ("Techies XI"); players their full name ("Rahul M."). */
 const nameIn = (r: TeamChallengeRow) => (r.category === 'team' ? r.opponent.short : r.opponent.name);
-const isReceived = (r: TeamChallengeRow) => r.status === 'pending' && r.direction === 'received';
+export const isReceived = (r: TeamChallengeRow) => r.status === 'pending' && r.direction === 'received';
 
-function titleOf(r: TeamChallengeRow) {
+export function titleOf(r: TeamChallengeRow) {
   if (r.title) return r.title;
   return isReceived(r) ? `${r.opponent.name} challenged you` : `vs ${r.opponent.name}`;
 }
@@ -119,6 +119,15 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
       list.reload();
     }
   }
+  // Back from Challenge details / history: pick up any accept, decline, remove or withdraw made there.
+  const { reload } = list;
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) firstFocus.current = false;
+      else reload();
+    }, [reload]),
+  );
   useEffect(() => {
     if (!hl) return;
     const t = setTimeout(() => setHl(undefined), 2000);
@@ -328,7 +337,12 @@ function Row({
   const cut = detail.indexOf(' · ');
   return (
     <Animated.View exiting={FadeOutRight.duration(240)} layout={LinearTransition.duration(220)} style={[styles.row, shadow ? { boxShadow: shadow } : null]}>
-      <View style={styles.rowTop}>
+      <Pressable
+        onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: r.id } })}
+        accessibilityRole="link"
+        accessibilityLabel={`Open details: ${titleOf(r)}`}
+        style={({ pressed }) => [styles.rowTop, pressed && styles.pressed]}
+      >
         {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} onNavy />}
         <View style={styles.flex}>
           <T size={15} w={700} color={ch.white} numberOfLines={1}>
@@ -348,7 +362,7 @@ function Row({
             </T>
           </View>
         )}
-      </View>
+      </Pressable>
       {answer && (
         <View style={[styles.answer, !narrow && styles.answerIndent]}>
           <Pressable
@@ -387,6 +401,7 @@ function Row({
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
+  pressed: { opacity: 0.75 },
   card: { backgroundColor: ch.card, borderWidth: 1, borderColor: ch.border, borderRadius: 22, boxShadow: ch.cardShadow, overflow: 'hidden' },
   head: { paddingTop: 16, paddingHorizontal: 12, paddingBottom: 4, gap: 10 },
   row4: { flexDirection: 'row', gap: 6 },

@@ -21,7 +21,8 @@ import {
 import { interestSport, sportFilterOrder } from '@/config/challengeSports';
 import { confirmResult, disputeResult, enterResult, needsAction, noShowRisk, FORFEIT_LIMIT, allMyTeamChallenges, teamIntegrity } from '@/services/teamChallenges';
 import { advance, cardBucket, historyBucket, LIFECYCLE, marginText, outcomeOf, pageBucket, POINTS } from '@/services/challengeLifecycle';
-import { byMonth, challengeHistory } from '@/services/challengeHistory';
+import { activeCount, byMonth, matches, NO_FILTERS, showStatus } from '@/services/challengeBrowse';
+import { challengeById, isLateWithdrawal, stakesOf, withdrawFromMatch } from '@/services/teamChallenges';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
 const row = (id: string, status: TeamChallengeRow['status'], date: string, createdAt: number): TeamChallengeRow => ({
@@ -109,11 +110,11 @@ describe('team challenges', () => {
     expect((await myTeamChallenges('team-vyttila-fc')).rows.map((x) => x.id)).toEqual([r.id]);
   });
 
-  it('remove keeps the record as Withdrawn, tells the opponent, and the first action wins', async () => {
+  it('remove keeps the record as Removed, tells the opponent, and the first action wins', async () => {
     const team = { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket', role: 'captain' as const };
     const res = await removeTeamChallenge('tc-1', team);
-    expect(res).toMatchObject({ ok: true, row: { id: 'tc-1', status: 'withdrawn', withdrawnBy: 'you' } });
-    expect(await removeTeamChallenge('tc-1', team)).toMatchObject({ ok: false, reason: 'withdrawn' });
+    expect(res).toMatchObject({ ok: true, row: { id: 'tc-1', status: 'removed', withdrawnBy: 'you' } });
+    expect(await removeTeamChallenge('tc-1', team)).toMatchObject({ ok: false, reason: 'removed' });
     expect(await removeTeamChallenge('tc-2', team)).toMatchObject({ ok: false, reason: 'accepted' });
     expect(withdrawNotice('Kakkanad Strikers', { date: '2026-12-12', time: '07:00' })).toBe('Kakkanad Strikers withdrew their challenge for Sat 12 Dec · 7:00 AM');
   });
@@ -158,15 +159,52 @@ describe('team challenges', () => {
     expect(groundsAt('cycling', '2026-12-13', '07:00')[0]!.kind).toBe('Start point');
   });
 
-  it('history: every type, newest first, by month; removed ones under Withdrawn', async () => {
-    const h = await challengeHistory();
-    expect(h.some((x) => x.bucket === 'withdrawn' && x.row?.withdrawnBy === 'you')).toBe(true);
-    for (const b of ['upcoming', 'completed', 'withdrawn', 'cancelled', 'expired', 'forfeit'] as const) expect(h.some((x) => x.bucket === b)).toBe(true);
-    expect(new Set(h.map((x) => x.kind))).toEqual(new Set(['Team', 'Player', 'Open', 'Fitness']));
-    expect(h.map((x) => x.at)).toEqual([...h.map((x) => x.at)].sort((a, b) => b - a));
-    const months = byMonth(h);
-    expect(months.flatMap((m) => m.data)).toEqual(h);
-    expect(months[0]!.title).toMatch(/^[A-Z][a-z]+ \d{4}$/);
+  it('history page: one status per challenge, filters, search, month groups with counts', async () => {
+    const today = '2026-12-11';
+    const all = await allMyTeamChallenges();
+    expect(new Set(all.map((x) => x.category))).toEqual(new Set(['team', 'player', 'open', 'fitness']));
+    expect(showStatus(row('a', 'pending', '2026-12-20', 1), today)).toBe('pending');
+    expect(showStatus(row('a', 'accepted', '2026-12-11', 1), today)).toBe('matchday');
+    expect(showStatus(row('a', 'accepted', '2026-12-20', 1), today)).toBe('upcoming');
+    expect(showStatus({ ...row('a', 'completed', '2026-11-20', 1), outcome: 'lost' }, today)).toBe('lost');
+    expect(showStatus(row('a', 'removed', '2026-11-20', 1), today)).toBe('removed');
+    expect(showStatus(row('a', 'disputed', '2026-11-20', 1), today)).toBe('review');
+
+    const f = { ...NO_FILTERS, category: 'team' as const, q: '' };
+    const r = { ...row('a', 'completed', '2026-11-20', 1), outcome: 'won' as const, opponent: { id: 'team-eagles', name: 'Edappally Eagles', short: 'Eagles', initials: 'EE' } };
+    expect(matches(r, f, today)).toBe(true);
+    expect(matches(r, { ...f, category: 'player' }, today)).toBe(false);
+    expect(matches(r, { ...f, q: 'eagles' }, today)).toBe(true);
+    expect(matches(r, { ...f, q: 'cricket' }, today)).toBe(true);
+    expect(matches(r, { ...f, q: 'zzz' }, today)).toBe(false);
+    expect(matches(r, { ...f, sports: ['football'] }, today)).toBe(false);
+    expect(matches(r, { ...f, statuses: ['won'] }, today)).toBe(true);
+    expect(matches(r, { ...f, statuses: ['lost'] }, today)).toBe(false);
+    expect(matches(r, { ...f, period: 'month' }, today)).toBe(false);
+    expect(matches(r, { ...f, period: '3months' }, today)).toBe(true);
+    expect(activeCount({ sports: ['cricket'], statuses: ['won', 'lost'], period: 'year' })).toBe(4);
+    expect(activeCount(NO_FILTERS)).toBe(0);
+
+    const months = byMonth(
+      [r, { ...row('b', 'completed', '2026-11-02', 2), outcome: 'lost' }, row('c', 'withdrawn', '2026-11-05', 3), row('d', 'pending', '2026-12-20', 4)],
+      today,
+    );
+    expect(months.map((m) => m.title)).toEqual(['December 2026', 'November 2026']);
+    expect(months[1]).toMatchObject({ played: 2, won: 1, lost: 1, other: 1, total: 3 });
+    expect(months[1]!.data.map((x) => x.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('details: lookup by id, stakes by rank, withdraw (late inside 24 h)', async () => {
+    expect((await challengeById('tc-r1'))?.opponent.name).toMatch(/Eagles/);
+    expect(await challengeById('nope')).toBeUndefined();
+    expect(stakesOf({ ...row('a', 'pending', '2026-12-20', 1), category: 'player' })).toEqual({ pointsWin: 30, pointsLoss: 10 });
+    expect(stakesOf({ ...row('a', 'pending', '2026-12-20', 1), pointsWin: 5, pointsLoss: 1 })).toEqual({ pointsWin: 5, pointsLoss: 1 });
+    const start = new Date(2026, 11, 20, 7, 0).getTime();
+    expect(isLateWithdrawal({ date: '2026-12-20', time: '07:00' }, start - 25 * 3600000)).toBe(false);
+    expect(isLateWithdrawal({ date: '2026-12-20', time: '07:00' }, start - 23 * 3600000)).toBe(true);
+    const w = await withdrawFromMatch('tc-2');
+    expect(w).toMatchObject({ ok: true, row: { status: 'withdrawn', withdrawnBy: 'you', lateWithdrawal: false } });
+    expect((await withdrawFromMatch('tc-2')).ok).toBe(false);
   });
 });
 

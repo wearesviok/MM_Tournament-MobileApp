@@ -62,6 +62,7 @@ export const STATUS: Record<TeamStatus, Tone & { label: string }> = {
   disputed: { label: 'Under review', ...GREY },
   completed: { label: 'Completed', ...GREEN },
   withdrawn: { label: 'Withdrawn', ...GREY },
+  removed: { label: 'Removed', ...GREY },
   declined: { label: 'Declined', ...GREY },
   cancelled: { label: 'Cancelled', ...GREY },
   expired: { label: 'Expired', ...GREY },
@@ -75,7 +76,6 @@ export function pillOf(r: TeamChallengeRow): Tone & { label: string } {
     const word = r.outcome === 'won' ? 'Won' : r.outcome === 'lost' ? 'Lost' : 'Draw';
     return { label: `${word} ${scoreText(r)}`, ...(r.outcome === 'won' ? GREEN : GREY) };
   }
-  if (r.status === 'withdrawn' && r.withdrawnBy === 'you') return { label: 'Removed', ...GREY };
   return STATUS[r.status];
 }
 
@@ -150,8 +150,10 @@ export function detailOf(r: TeamChallengeRow, today: string, removedJustNow = fa
       return `${shortDate(r.date)} · ${ground} · ${signed(r.points ?? 0)} pts · Verified`;
     case 'withdrawn': {
       const when = removedJustNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : '';
-      return r.withdrawnBy === 'you' ? `Removed by you · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`;
+      return r.withdrawnBy === 'you' ? `You withdrew · ${when}` : `Withdrawn by ${r.opponent.short} · ${when}`;
     }
+    case 'removed':
+      return `Removed by you · ${removedJustNow ? 'just now' : r.withdrawnAt ? dayOf(r.withdrawnAt) : ''}`;
     case 'declined':
       return `Declined by ${r.direction === 'received' ? 'you' : r.opponent.short}${r.closedAt ? ` · ${dayOf(r.closedAt)}` : ''}`;
     case 'cancelled':
@@ -264,6 +266,7 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
     };
   }, [sport, limit, n]);
 
+  const reload = useCallback(() => setN((x) => x + 1), []);
   const swap = (row: TeamChallengeRow) => setData((d) => (d ? { ...d, rows: d.rows.map((r) => (r.id === row.id ? row : r)) } : d));
   const confirm = async () => {
     if (!asking) return;
@@ -333,7 +336,7 @@ export function useTeamChallengeList(sport: string, limit?: number, opts?: { onC
       {sheets}
     </>
   );
-  return { team, data, justNow, busy, askRemove: setAsking, onAction, respond, dialog, prepend, reload: () => setN((x) => x + 1) };
+  return { team, data, justNow, busy, askRemove: setAsking, onAction, respond, dialog, prepend, reload };
 }
 
 function Row({

@@ -59,6 +59,17 @@ export type TeamChallengeRow = {
   disputeReason?: string;
   /** Who did not turn up (forfeit). */
   forfeitBy?: 'us' | 'them';
+  /** Match rules ("T10 · tennis ball"); defaults per sport (formatOf). */
+  format?: string;
+  /** A note from the challenger, shown on Challenge details. */
+  message?: string;
+  /** Fitness: running / walking (sport filter). */
+  activity?: 'running' | 'walking';
+  /** Points at stake: +pointsWin / −pointsLoss (see stakesOf). */
+  pointsWin?: number;
+  pointsLoss?: number;
+  /** Withdrew less than 24 h before the match (counts on the team's record). */
+  lateWithdrawal?: boolean;
   closedAt?: number;
 };
 export type RankedTeamRow = {
@@ -134,7 +145,19 @@ const played = (r: Sample, us: number, them: number): Sample => {
 let HISTORY: TeamChallengeRow[] = (
   [
     // Team · Pending
-    { id: 'tc-r1', opponent: EAGLES, sport: 'cricket', status: 'pending', direction: 'received', date: iso(2), time: '07:00', groundId: 'vyttila', createdAt: ago(0.5) },
+    {
+      id: 'tc-r1',
+      opponent: EAGLES,
+      sport: 'cricket',
+      status: 'pending',
+      direction: 'received',
+      date: iso(2),
+      time: '07:00',
+      groundId: 'vyttila',
+      createdAt: ago(0.5),
+      format: 'T20 · leather ball',
+      message: 'Good game last time! Rematch at Vyttila? We bring the balls, you bring the umpire.',
+    },
     { id: 'tc-1', opponent: WARRIORS, sport: 'cricket', status: 'pending', date: iso(6), time: '07:00', groundId: 'kaloor', createdAt: ago(0.2) },
     // Team · Matchday (accepted for today) and Upcoming
     { id: 'tc-md', opponent: KNIGHTS, sport: 'cricket', status: 'accepted', date: iso(0), time: todayAt4(), groundId: 'kaloor', createdAt: ago(2) },
@@ -221,6 +244,7 @@ let HISTORY: TeamChallengeRow[] = (
       time: '06:00',
       groundId: 'vyttila',
       place: 'Run · 7 days',
+      activity: 'running',
       createdAt: ago(0.4),
     },
     {
@@ -235,6 +259,7 @@ let HISTORY: TeamChallengeRow[] = (
       time: '06:00',
       groundId: 'vyttila',
       place: 'With Meera K.',
+      activity: 'walking',
       progress: 'Day 4 of 7',
       createdAt: ago(4),
     },
@@ -290,7 +315,7 @@ let HISTORY: TeamChallengeRow[] = (
       id: 'tc-6',
       opponent: PANTHERS,
       sport: 'cricket',
-      status: 'withdrawn',
+      status: 'removed',
       withdrawnBy: 'you',
       withdrawnAt: ago(17),
       date: iso(-14),
@@ -318,7 +343,7 @@ let HISTORY: TeamChallengeRow[] = (
       id: 'tc-13',
       opponent: PANTHERS,
       sport: 'cricket',
-      status: 'withdrawn',
+      status: 'removed',
       withdrawnBy: 'you',
       withdrawnAt: ago(70),
       date: iso(-66),
@@ -331,7 +356,54 @@ let HISTORY: TeamChallengeRow[] = (
 
 /** Applies the time-based lifecycle changes (TODO(api): the server's scheduler does this). */
 function tick(now = Date.now()) {
-  HISTORY = HISTORY.map((r) => advance(r, now));
+  HISTORY = HISTORY.map((r) => advance(r.pointsWin === undefined ? withStakes(r) : r, now));
+}
+
+/** One challenge (Challenge details). TODO(api): GET /challenges/:id. */
+export async function challengeById(id: string): Promise<TeamChallengeRow | undefined> {
+  await wait(120);
+  tick();
+  return HISTORY.find((h) => h.id === id);
+}
+
+/** Fill the stakes; a row already scored without them (samples) gets points that match. */
+function withStakes(r: TeamChallengeRow): TeamChallengeRow {
+  const s = stakesOf(r);
+  const points = r.status !== 'completed' ? r.points : r.outcome === 'won' ? s.pointsWin : r.outcome === 'lost' ? -s.pointsLoss : r.points;
+  return { ...r, ...s, points };
+}
+
+/** Default match rules per sport. */
+const FORMATS: Record<string, string> = {
+  cricket: 'T10 · tennis ball',
+  football: '7-a-side · 2 × 25 min',
+  volleyball: 'Best of 5 sets',
+  badminton: 'Singles · best of 3 games',
+  pickleball: 'Doubles · games to 11',
+  cycling: '40 km club ride',
+};
+export const formatOf = (r: Pick<TeamChallengeRow, 'format' | 'sport' | 'title'>) => r.format ?? FORMATS[r.sport] ?? r.title ?? 'Friendly';
+
+/** A team's season rank and points in a sport (undefined for players / unknown teams). */
+export function standingOf(sport: string, teamId: string): { rank: number; points: number } | undefined {
+  const r = rankTeams(RANKING[sport] ?? [], sport, { ...DEFAULT_FILTERS, withinKm: null }, undefined, undefined).find((t) => t.id === teamId);
+  return r ? { rank: r.rank, points: r.points } : undefined;
+}
+/**
+ * Points at stake. Team: beating a higher-ranked team is worth more (+40 / −15), a lower-ranked
+ * one less (+25 / −20). Player / Open / Fitness: +30 / −10. TODO(api): the server sets these.
+ */
+export function stakesOf(r: Pick<TeamChallengeRow, 'category' | 'sport' | 'fromTeamId' | 'opponent' | 'pointsWin' | 'pointsLoss'>): { pointsWin: number; pointsLoss: number } {
+  if (r.pointsWin !== undefined && r.pointsLoss !== undefined) return { pointsWin: r.pointsWin, pointsLoss: r.pointsLoss };
+  if (r.category !== 'team') return { pointsWin: 30, pointsLoss: 10 };
+  const them = standingOf(r.sport, r.opponent.id);
+  const us = standingOf(r.sport, r.fromTeamId);
+  return them && us && them.points > us.points ? { pointsWin: 40, pointsLoss: 15 } : { pointsWin: 25, pointsLoss: 20 };
+}
+/** Head to head against this opponent: verified wins – losses. */
+export function headToHead(opponentId: string): { won: number; lost: number } {
+  const done = HISTORY.filter((h) => h.opponent.id === opponentId && h.status === 'completed');
+  return { won: done.filter((h) => h.outcome === 'won').length, lost: done.filter((h) => h.outcome === 'lost').length };
 }
 
 type Seed = Omit<RankedTeamRow, 'rank' | 'distanceKm' | 'mine' | 'sport' | 'code'> & { lat: number; lng: number; allPoints: number };
@@ -553,7 +625,7 @@ export function withdrawNotice(teamName: string, row: Pick<TeamChallengeRow, 'da
 }
 
 /**
- * Remove (= withdraw) a Pending challenge. The record is kept as Withdrawn (history), the
+ * Remove a Pending challenge you sent. The record is kept as Removed (history), the
  * held ground booking is released and the opponent is told. If the opponent accepted (or it
  * was withdrawn) first, the server's first action wins and this returns ok: false.
  * TODO(api): POST /challenges/:id/withdraw → 409 { status } when already accepted / withdrawn;
@@ -567,7 +639,7 @@ export async function removeTeamChallenge(id: string, fallbackTeam?: MyTeamInfo)
   // The withdrawing team is the challenge's own team (the sender), whatever page it was removed from.
   const team = Object.values(MY_TEAMS).find((t) => String(t.id) === String(row.fromTeamId)) ?? fallbackTeam ?? { id: String(row.fromTeamId), name: 'Your team' };
   if (row.status !== 'pending') return { ok: false, reason: row.status, row };
-  const next: TeamChallengeRow = { ...row, status: 'withdrawn', withdrawnBy: 'you', withdrawnAt: Date.now() };
+  const next: TeamChallengeRow = { ...row, status: 'removed', withdrawnBy: 'you', withdrawnAt: Date.now() };
   HISTORY = HISTORY.map((h) => (h.id === id ? next : h));
   logWithdrawal(team.id, next.withdrawnAt!);
   return { ok: true, row: next, notice: withdrawNotice(team.name, row) };
@@ -621,8 +693,25 @@ export const confirmResult = (id: string) =>
   update(
     id,
     (r) => r.status === 'result_pending' && r.enteredBy === 'them' && !!r.score,
-    (r) => complete(r, 'both'),
+    (r) => complete({ ...r, ...stakesOf(r) }, 'both'),
   );
+/** Less than this before the start, a withdrawal counts as late on the team's record. */
+export const LATE_WITHDRAW_HOURS = 24;
+export const isLateWithdrawal = (r: Pick<TeamChallengeRow, 'date' | 'time'>, now = Date.now()) => matchStart(r) - now < LATE_WITHDRAW_HOURS * HOUR;
+/**
+ * Withdraw from an accepted match (Upcoming / Matchday) → Withdrawn. The ground booking is released
+ * and the opponent is told. Less than 24 h before: a late withdrawal on the team's record.
+ * TODO(api): POST /challenges/:id/withdraw.
+ */
+export async function withdrawFromMatch(id: string): Promise<ResultAction> {
+  const res = await update(
+    id,
+    (r) => r.status === 'accepted' || r.status === 'match_day',
+    (r) => ({ ...r, status: 'withdrawn', withdrawnBy: 'you', withdrawnAt: Date.now(), lateWithdrawal: isLateWithdrawal(r) }),
+  );
+  if (res.ok && res.row.lateWithdrawal) logWithdrawal(res.row.fromTeamId, Date.now());
+  return res;
+}
 export const DISPUTE_REASON_MAX = 200;
 /** Dispute the other captain's result → Under review; the admin and their captain are notified. */
 export const disputeResult = (id: string, reason = '') =>
