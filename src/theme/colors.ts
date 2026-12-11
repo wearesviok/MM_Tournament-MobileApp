@@ -411,11 +411,11 @@ export const ch = {
   /** Team crest colours (sample teams; white initials, all ≥ 4.5:1). Others: navy + lime. */
   /** Crest circles (team / player badges): soft shadow. */
   crestShadow: '0px 2px 6px rgba(10,20,51,0.06)',
-  /** Start a challenge: neumorphic cards on the page colour (light from the top-left). */
-  neuRaised: '6px 6px 14px #CDD4E3, -6px -6px 14px #FFFFFF',
-  neuInset: 'inset 4px 4px 10px #CDD4E3, inset -4px -4px 10px #FFFFFF',
-  neuEdge: 'rgba(255,255,255,0.6)',
-  neuBadge: '3px 3px 8px rgba(11,22,51,0.28), -2px -2px 6px #FFFFFF',
+  /** Start a challenge: deep navy neumorphic cards on the page colour (light from the top-left). */
+  startTop: '#1A2A57', // gradient 145°: #1A2A57 0% → navy 70%
+  startRaised: '6px 6px 14px rgba(11,22,51,0.35), -6px -6px 14px #FFFFFF, inset 1px 1px 2px rgba(255,255,255,0.14), inset -3px -3px 6px rgba(0,0,0,0.35)',
+  startPressed: '2px 2px 6px rgba(11,22,51,0.3), -2px -2px 6px #FFFFFF, inset 4px 4px 10px rgba(0,0,0,0.5), inset -3px -3px 8px rgba(255,255,255,0.08)',
+  startBadge: 'inset 2px 2px 5px rgba(0,0,0,0.55), inset -2px -2px 5px rgba(255,255,255,0.08)',
   redTint: '#FDE7E8', // ✕ button + bin circle
   booked: '#9AA3BC', // booked / disabled ground rows
   fadedRed: '#D9545C', // ✕ remove icon on a Pending card
