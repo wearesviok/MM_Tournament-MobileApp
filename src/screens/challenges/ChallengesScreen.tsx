@@ -35,6 +35,7 @@ import { ch, fontFamily } from '@/theme';
 import { ChallengeSheet, Heavy, OppBadge, type SheetInit } from './ChallengeSheet';
 import { filterChallenges, fmtTime, isSearching, outcomeLabel, queryFromParams, type ChallengeQuery } from './logic';
 import { MyChallengesCard } from './MyChallengesCard';
+import { TypeBadge } from './TypeBadge';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 import { TeamCrest } from './TeamChallengeList';
 
@@ -64,11 +65,11 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void
   return [state, reload, patch];
 }
 
-const START: { type: SheetType; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
-  { type: 'team', label: 'Team', icon: 'people-outline' },
-  { type: 'player', label: 'Player', icon: 'person-outline' },
-  { type: 'open', label: 'Open', icon: 'globe-outline' },
-  { type: 'fitness', label: 'Fitness', icon: 'pulse-outline' },
+const START: { type: SheetType; label: string }[] = [
+  { type: 'team', label: 'Team' },
+  { type: 'player', label: 'Player' },
+  { type: 'open', label: 'Open' },
+  { type: 'fitness', label: 'Fitness' },
 ];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayLabel = (iso: string) => {
@@ -264,9 +265,7 @@ export function ChallengesScreen() {
               style={({ pressed }) => [styles.startCard, small && styles.startSmall, pressed && styles.startPressed]}
             >
               {/* Small phones (~320 pt, cards ≈ 65 px): a smaller circle and label so they fit the square. */}
-              <View style={[styles.startIcon, small && styles.startIconSmall]}>
-                <Ionicons name={s.icon} size={small ? 16 : 20} color={ch.lime} />
-              </View>
+              {small ? <TypeBadge type={s.type} ring={30} icon={16} stroke={2} /> : <TypeBadge type={s.type} ring={38} icon={19} stroke={2} />}
               <Heavy size={small ? 12 : 15} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1}>
                 {s.label}
               </Heavy>
@@ -550,11 +549,12 @@ const styles = StyleSheet.create({
     backgroundColor: ch.card,
   },
   // Start a challenge
-  startRow: { flexDirection: 'row', gap: 8 },
-  // Square cards: equal width (flex 1), height = width.
+  startRow: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
+  // Square cards: equal width (flex 1), height = width; wider screens: at most 110 px, centred.
   startCard: {
     flex: 1,
     minWidth: 0,
+    maxWidth: 110,
     aspectRatio: 1,
     borderRadius: 18,
     backgroundColor: ch.navy,
@@ -567,8 +567,6 @@ const styles = StyleSheet.create({
   },
   startSmall: { gap: 3, paddingVertical: 4 },
   startPressed: { backgroundColor: ch.pressedNavy },
-  startIconSmall: { width: 30, height: 30, borderRadius: 15 },
-  startIcon: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
   // Open near you
   openRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   openCard: { minHeight: 176, borderRadius: 16, backgroundColor: ch.navy, padding: 14, gap: 6 },

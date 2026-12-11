@@ -14,16 +14,10 @@ import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { TONES, WORD_COLOR, type StatusWord } from './statusTones';
+import { TypeBadge } from './TypeBadge';
 import { placeOf, shortDate, TeamCrest, useTeamChallengeList, XMark } from './TeamChallengeList';
 
-type Icon = React.ComponentProps<typeof Ionicons>['name'];
-/** Type badge: the same lime-ring icons as "Start a challenge". */
-const TYPE: Record<ChallengeCategory, { label: string; icon: Icon }> = {
-  team: { label: 'Team', icon: 'people-outline' },
-  player: { label: 'Player', icon: 'person-outline' },
-  open: { label: 'Open', icon: 'globe-outline' },
-  fitness: { label: 'Fitness', icon: 'pulse-outline' },
-};
+const TYPE_LABEL: Record<ChallengeCategory, string> = { team: 'Team', player: 'Player', open: 'Open', fitness: 'Fitness' };
 
 const STATUSES: { key: CardBucket; label: string; icon: 'clock' | 'ball' | 'calcheck' }[] = [
   { key: 'pending', label: 'Pending', icon: 'clock' },
@@ -365,18 +359,17 @@ function Card({
 }) {
   const answer = isReceived(r) && canManageResult(r);
   const removable = canRemove(r);
-  const type = TYPE[r.category];
+  const type = TYPE_LABEL[r.category];
   const word = wordOf(r, bucket);
   const from = r.opponent.name;
   return (
     <Animated.View exiting={FadeOutRight.duration(240)} layout={LinearTransition.duration(220)} style={[styles.card, highlight && styles.cardHl]}>
       {/* a) Navy type block */}
-      <View style={styles.type} role="img" accessibilityLabel={`${type.label} challenge`}>
-        <View style={styles.badge}>
-          <Ionicons name={type.icon} size={15} color={ch.neon} />
-        </View>
+      <View style={styles.type} role="img" accessibilityLabel={`${type} challenge`}>
+        {/* Same badge as "Start a challenge" */}
+        <TypeBadge type={r.category} ring={30} icon={15} stroke={2.2} />
         <Heavy size={10} color={ch.white}>
-          {type.label}
+          {type}
         </Heavy>
       </View>
       {/* b) White body */}
@@ -455,7 +448,6 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'stretch', gap: 5, height: CARD_H, borderRadius: 10, boxShadow: ch.rowShadow },
   cardHl: { boxShadow: `${ch.rowShadow}, 0 0 0 3px ${ch.neon}` },
   type: { width: 48, backgroundColor: ch.navy, borderTopLeftRadius: 10, borderBottomLeftRadius: 10, alignItems: 'center', paddingTop: 10, gap: 4 },
-  badge: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: ch.neon, alignItems: 'center', justifyContent: 'center' },
   body: {
     flex: 1,
     minWidth: 0,
