@@ -381,7 +381,6 @@ export const ch = {
   wordReply: '#EAB308',
   wordWaiting: '#F97316',
   wordAccepted: '#16A34A',
-  scrollThumb: '#C5CCDB',
   /** Selected category box (My challenges page). */
   boxShadowOn: '0px 6px 16px rgba(11,22,51,0.25)',
   /** My challenges tabs (segmented control). */

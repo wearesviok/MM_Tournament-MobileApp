@@ -93,18 +93,24 @@ export function ChallengeHistoryScreen() {
   const narrow = useWindowDimensions().width < 360;
   const [rows, setRows] = useState<TeamChallengeRow[] | null>(null);
   const [today, setToday] = useState('');
-  const [category, setCategory] = useState<ChallengeCategory>('team');
+  // Deep links: ?tab=again (Challenge again tab); ?status=pending&category=player ("View all 5 pending").
+  const { tab: tabParam, status: statusParam, category: catParam } = useLocalSearchParams<{ tab?: string; status?: string; category?: string }>();
+  const linkStatus = FILTER_STATUSES.find((x) => x === statusParam);
+  const linkCat = CATEGORIES.find((c) => c.key === catParam)?.key;
+  const [category, setCategory] = useState<ChallengeCategory>(linkCat ?? 'team');
   const [q, setQ] = useState('');
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filters, setFilters] = useState(linkStatus ? { ...NO_FILTERS, statuses: [linkStatus] } : NO_FILTERS);
   const [sheet, setSheet] = useState(false);
   const [shown, setShown] = useState(MONTHS_PER_PAGE);
-  // Tabs: Challenges · Challenge again (deep link: ?tab=again). Search + type boxes apply to both.
-  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  // Tabs: Challenge History · Challenge again. Search + type boxes apply to both.
   const [tab, setTab] = useState<'challenges' | 'again'>(tabParam === 'again' ? 'again' : 'challenges');
-  const [seenTab, setSeenTab] = useState(tabParam);
-  if (tabParam !== seenTab) {
-    setSeenTab(tabParam);
+  const linkKey = `${tabParam ?? ''}|${statusParam ?? ''}|${catParam ?? ''}`;
+  const [seenLink, setSeenLink] = useState(linkKey);
+  if (linkKey !== seenLink) {
+    setSeenLink(linkKey);
     setTab(tabParam === 'again' ? 'again' : 'challenges');
+    if (linkCat) setCategory(linkCat);
+    if (linkStatus) setFilters({ ...NO_FILTERS, statuses: [linkStatus] });
   }
   const [sort, setSort] = useState<AgainSort>('recent');
 

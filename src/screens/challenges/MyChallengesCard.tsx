@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeOutRight, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -31,10 +31,10 @@ const EMPTY: Record<CardBucket, string> = {
 };
 const GAP = 8;
 const CARD_H = 70;
-/** ~3 cards, then the list scrolls inside. */
-const MAX_LIST = 246;
-/** Thin scrollbar on web (ignored on phones). */
-const THIN_SCROLL = Platform.OS === 'web' ? ({ scrollbarWidth: 'thin', scrollbarColor: `${ch.scrollThumb} transparent` } as object) : null;
+/** At most this many cards; the rest are behind "View all". */
+const MAX_CARDS = 3;
+const HIT = { top: 11, bottom: 11, left: 4, right: 4 };
+const WORD: Record<CardBucket, string> = { pending: 'pending', matchday: 'matchday', upcoming: 'upcoming' };
 
 /** 13 px outline icons with a 2.4 px stroke (icon fonts can't set the stroke). */
 function StatusIcon({ kind, color }: { kind: 'clock' | 'ball' | 'calcheck'; color: string }) {
@@ -106,7 +106,7 @@ const today0 = (r: TeamChallengeRow, today: string) => r.status === 'live' || r.
 /**
  * Challenges page → My challenges (no card container): title + Results chip, Pending / Matchday /
  * Upcoming pills (counts across Team, Player, Open and Fitness), split cards (navy type block + white
- * body), ~3 visible then the list scrolls, "View all {total} ›". Results needing you open a sheet.
+ * body), at most 3 cards (no inner scroll) + "+n more" / "View all" footer. Results needing you open a sheet.
  * `focus` (from "View in My challenges"): open that status and highlight the card for 2 s.
  */
 export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { category: ChallengeCategory; status: CardBucket; id?: string } }) {
@@ -210,6 +210,17 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
           Number(needsReply(b)) - Number(needsReply(a)) || Number(today0(b, today)) - Number(today0(a, today)) || `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`),
       );
   }, [live, shown, today]);
+  // First 3 only: after accept / decline / remove the next one moves up.
+  const top = rows.slice(0, MAX_CARDS);
+  const more = rows.length - MAX_CARDS;
+  const total = list.data?.total ?? 0;
+  // "View all {n} {status}": history filtered to that status, on the type holding most of them.
+  const viewStatus = () => {
+    const by = new Map<ChallengeCategory, number>();
+    for (const r of rows) by.set(r.category, (by.get(r.category) ?? 0) + 1);
+    const category = [...by].sort((a, b) => b[1] - a[1])[0]?.[0] ?? rows[0]!.category;
+    router.push({ pathname: '/challenge-history', params: { status: shown, category } });
+  };
 
   // Results that need you (any type), oldest first.
   const due = useMemo(() => all.filter(needsAction).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)), [all]);
@@ -293,13 +304,8 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
             {EMPTY[shown]}
           </T>
         ) : (
-          <ScrollView
-            style={[styles.bleed, rows.length > 3 ? { maxHeight: MAX_LIST } : null, THIN_SCROLL]}
-            contentContainerStyle={styles.list}
-            nestedScrollEnabled
-            showsVerticalScrollIndicator={rows.length > 3}
-          >
-            {rows.map((r) => (
+          <View style={[styles.list, styles.bleed]}>
+            {top.map((r) => (
               <Card
                 key={r.id}
                 r={r}
@@ -312,21 +318,39 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
                 onRespond={list.respond}
               />
             ))}
-          </ScrollView>
+          </View>
         )}
       </Animated.View>
 
-      <Pressable
-        onPress={() => router.push('/challenge-history')}
-        accessibilityRole="link"
-        accessibilityLabel={`View all ${list.data?.total ?? 0} challenges`}
-        style={styles.viewAll}
-      >
-        <T size={14} w={700} color={ch.text}>
-          View all {list.data?.total ?? 0}
-        </T>
-        <Ionicons name="chevron-forward" size={16} color={ch.text} />
-      </Pressable>
+      {/* Footer: "+n more {status}" + "View all {n} {status} ›" when over 3; else "View all {total} ›". */}
+      <View style={styles.footer}>
+        {more > 0 && (
+          <T size={13} w={600} color={ch.muted} align="center">
+            +{more} more {WORD[shown]}
+          </T>
+        )}
+        {more > 0 ? (
+          <Pressable onPress={viewStatus} accessibilityRole="link" hitSlop={HIT} accessibilityLabel={`View all ${rows.length} ${WORD[shown]} challenges`} style={styles.viewAll}>
+            <T size={14} w={700} color={ch.text}>
+              View all {rows.length} {WORD[shown]}
+            </T>
+            <Ionicons name="chevron-forward" size={16} color={ch.text} />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => router.push('/challenge-history')}
+            accessibilityRole="link"
+            hitSlop={HIT}
+            accessibilityLabel={`View all ${total} challenges`}
+            style={styles.viewAll}
+          >
+            <T size={14} w={700} color={ch.text}>
+              View all {total}
+            </T>
+            <Ionicons name="chevron-forward" size={16} color={ch.text} />
+          </Pressable>
+        )}
+      </View>
       <ResultsSheet visible={results} due={due} onClose={() => setResults(false)} onOpen={openResult} />
       {list.dialog}
     </View>
@@ -533,7 +557,9 @@ const styles = StyleSheet.create({
   answer: { flexDirection: 'row', gap: 8 },
   round: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   x: { position: 'absolute', top: 0, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  viewAll: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 2, minHeight: 44, paddingVertical: 10, paddingHorizontal: 16 },
+  // Footer lines 2 px apart; the link keeps a 44 px touch target via hitSlop.
+  footer: { alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 10 },
+  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 2, paddingHorizontal: 16 },
   // Results sheet
   sheet: { paddingTop: 10, paddingHorizontal: 18, paddingBottom: 28, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   handle: { width: 44, height: 5, backgroundColor: ch.dash, marginBottom: 10 },
