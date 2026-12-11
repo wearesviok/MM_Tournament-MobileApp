@@ -246,7 +246,12 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
           {EMPTY[status]}
         </T>
       ) : (
-        <ScrollView style={[styles.bleed, maxH ? { maxHeight: maxH } : null]} contentContainerStyle={styles.list} nestedScrollEnabled showsVerticalScrollIndicator={rows.length > 3}>
+        <ScrollView
+          style={[styles.bleed, maxH ? { maxHeight: maxH } : null]}
+          contentContainerStyle={styles.list}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={rows.length > 3}
+        >
           {rows.map((r) => (
             <View key={r.id} onLayout={(e) => setHeights((h) => (h[r.id] === e.nativeEvent.layout.height ? h : { ...h, [r.id]: e.nativeEvent.layout.height }))}>
               <Row r={r} bucket={status} narrow={narrow} highlight={hl === r.id} busy={list.busy} onRemove={list.askRemove} onRespond={list.respond} />
