@@ -37,10 +37,26 @@ export function TypeIcon({ type, size, stroke, color = ch.neon }: { type: Challe
   );
 }
 
-/** Ring + icon (lime by default). `ring` px circle, `icon` px glyph, `stroke` px line width. */
-export function TypeBadge({ type, ring, icon, stroke, color = ch.neon }: { type: ChallengeCategory; ring: number; icon: number; stroke: number; color?: string }) {
+/** Ring + icon (lime by default). `ring` px circle, `icon` px glyph, `stroke` px line width; optional `fill` and `shadow`. */
+export function TypeBadge({
+  type,
+  ring,
+  icon,
+  stroke,
+  color = ch.neon,
+  fill,
+  shadow,
+}: {
+  type: ChallengeCategory;
+  ring: number;
+  icon: number;
+  stroke: number;
+  color?: string;
+  fill?: string;
+  shadow?: string;
+}) {
   return (
-    <View style={[styles.ring, { width: ring, height: ring, borderRadius: ring / 2, borderColor: color }]}>
+    <View style={[styles.ring, { width: ring, height: ring, borderRadius: ring / 2, borderColor: color, backgroundColor: fill, boxShadow: shadow }]}>
       <TypeIcon type={type} size={icon} stroke={stroke} color={color} />
     </View>
   );

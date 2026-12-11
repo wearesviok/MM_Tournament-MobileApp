@@ -37,7 +37,7 @@ import { ChallengeSheet, Heavy, type SheetInit } from './ChallengeSheet';
 import { Crest } from './Crest';
 import { filterChallenges, fmtTime, isSearching, queryFromParams, type ChallengeQuery } from './logic';
 import { MyChallengesCard } from './MyChallengesCard';
-import { TypeBadge } from './TypeBadge';
+import { StartCard } from './StartCard';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 import { TeamCrest } from './TeamChallengeList';
 
@@ -309,19 +309,7 @@ export function ChallengesScreen() {
         <SectionTitle title="Start a challenge" />
         <View style={styles.startRow}>
           {START.map((s) => (
-            <Pressable
-              key={s.type}
-              onPress={() => (s.type === 'team' ? router.push('/challenge/team') : setSheet({ type: s.type }))}
-              accessibilityRole="button"
-              accessibilityLabel={`Start a ${s.label} challenge`}
-              style={({ pressed }) => [styles.startCard, small && styles.startSmall, pressed && styles.startPressed]}
-            >
-              {/* Small phones (~320 pt, cards ≈ 65 px): a smaller circle and label so they fit the square. */}
-              {small ? <TypeBadge type={s.type} ring={30} icon={16} stroke={2} /> : <TypeBadge type={s.type} ring={38} icon={19} stroke={2} />}
-              <Heavy size={small ? 12 : 15} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1}>
-                {s.label}
-              </Heavy>
-            </Pressable>
+            <StartCard key={s.type} type={s.type} label={s.label} small={small} onPress={() => (s.type === 'team' ? router.push('/challenge/team') : setSheet({ type: s.type }))} />
           ))}
         </View>
       </View>
@@ -605,23 +593,6 @@ const styles = StyleSheet.create({
   },
   // Start a challenge
   startRow: { flexDirection: 'row', gap: 8, justifyContent: 'center' },
-  // Square cards: equal width (flex 1), height = width; wider screens: at most 110 px, centred.
-  startCard: {
-    flex: 1,
-    minWidth: 0,
-    maxWidth: 110,
-    aspectRatio: 1,
-    borderRadius: 18,
-    backgroundColor: ch.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    overflow: 'hidden',
-  },
-  startSmall: { gap: 3, paddingVertical: 4 },
-  startPressed: { backgroundColor: ch.pressedNavy },
   // Open near you
   openRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   openCard: { minHeight: 176, borderRadius: 16, backgroundColor: ch.navy, padding: 14, gap: 6 },
