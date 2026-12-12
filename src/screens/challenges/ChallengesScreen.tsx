@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
+import { PageBackground } from '@/components/ui/PageBackground';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { data, useAsync } from '@/data';
@@ -32,7 +33,7 @@ import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSport
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
-import { ch, fontFamily } from '@/theme';
+import { ch, fontFamily, lv } from '@/theme';
 import { ChallengeSheet, Heavy, type SheetInit } from './ChallengeSheet';
 import { Crest } from './Crest';
 import { filterChallenges, fmtTime, isSearching, queryFromParams, type ChallengeQuery } from './logic';
@@ -486,6 +487,7 @@ export function ChallengesScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
+      <PageBackground />
       <FlatList
         data={searching ? results : []}
         keyExtractor={(c) => c.id}
@@ -532,9 +534,9 @@ export function ChallengesScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: ch.page },
+  root: { flex: 1, backgroundColor: lv.pageTop },
   flex: { flex: 1, minWidth: 0 },
-  header: { backgroundColor: ch.header, paddingBottom: 14 },
+  header: { paddingBottom: 14 },
   page: { paddingHorizontal: PAD },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
   pageTitle: { fontFamily: fontFamily.bodyHeavyItalic, lineHeight: 40 },

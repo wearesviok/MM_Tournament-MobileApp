@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
+import { PageBackground } from '@/components/ui/PageBackground';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { useSelectAnim } from '@/components/ui/useSelectAnim';
 import { catalogById } from '@/data/sportsCatalog';
@@ -16,7 +17,7 @@ import { UpNext } from './my';
 import { PageDots } from '@/components/ui/PageDots';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
-import { ch, fontFamily, jt } from '@/theme';
+import { ch, fontFamily, jt, lv } from '@/theme';
 import { nextRange, presetRange } from './format';
 import { FeaturedCard, featuredClosesIn, FiltersSheet, ListSkeleton, SectionRow, select, SortSheet, sortLabel, TournamentRow } from './parts';
 import { CORE_SPORTS, isActiveSport } from '@/data/types';
@@ -353,6 +354,7 @@ export function TournamentListScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
+      <PageBackground />
       <FlatList
         ref={listRef}
         data={rows}
@@ -362,7 +364,7 @@ export function TournamentListScreen() {
         ListFooterComponent={moreLoading ? <ActivityIndicator color={jt.blue} style={styles.more} /> : undefined}
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load('refresh')} tintColor={jt.white} colors={[jt.blue]} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load('refresh')} tintColor={jt.blue} colors={[jt.blue]} />}
         contentContainerStyle={{ paddingBottom: tabSpace }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -384,17 +386,15 @@ export function TournamentListScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: jt.white },
-  list: { flex: 1, backgroundColor: ch.page },
+  root: { flex: 1, backgroundColor: lv.pageTop },
+  list: { flex: 1 },
   flex: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
   top: {
-    backgroundColor: jt.white,
     paddingBottom: 14,
   },
   pageTitle: { fontFamily: fontFamily.bodyHeavyItalic, lineHeight: 40, marginTop: 18, paddingHorizontal: 20 },
   sheet: {
-    backgroundColor: ch.page,
     paddingBottom: 4,
   },
   searchRow: {

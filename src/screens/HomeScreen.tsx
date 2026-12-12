@@ -4,12 +4,12 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CommunityBubbles } from '@/components/home/CommunityBubbles';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
 import { EarnRewards } from '@/components/home/EarnRewards';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { ActionCard } from '@/components/ui/ActionCard';
+import { PageBackground } from '@/components/ui/PageBackground';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { LiveCarousel, LiveCarouselSkeleton, type LiveSlide } from '@/components/live/LiveCarousel';
@@ -49,7 +49,7 @@ export function HomeScreen() {
   const { requireAuth } = useLoginGate();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
-  const { width, height: screenH } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const toast = useToast();
 
   const [sport, setSport] = useState<Sport | null>(null);
@@ -105,16 +105,7 @@ export function HomeScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
-      {/* Page background: white fading to a faint cool white. */}
-      <Svg width={width} height={screenH} style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <LinearGradient id="homeBg" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={lv.pageTop} />
-            <Stop offset="1" stopColor={lv.pageBottom} />
-          </LinearGradient>
-        </Defs>
-        <Rect width={width} height={screenH} fill="url(#homeBg)" />
-      </Svg>
+      <PageBackground />
       <ScrollView
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabSpace }}
