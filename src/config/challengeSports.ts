@@ -1,20 +1,20 @@
 /**
- * Team challenge sports — phase one. Add a sport here (plus its ranking data) to
- * switch it on: the Top teams filter, ranking and challenge flow all read this list.
- * `unit` is what a "team" is in that sport (used in copy).
+ * Team challenge sports: the app's four sports (CORE_SPORTS order). Add a sport here (plus its
+ * ranking data, and to CORE_SPORTS) to switch it on: the Top teams filter, ranking and challenge
+ * flow all read this list. `unit` is what a "team" is in that sport (used in copy).
+ * Pickleball (sets) and cycling (ride time, lower wins) are switched off for now; their sample
+ * formats and rankings stay in teamChallenges.ts.
  */
 export const TEAM_CHALLENGE_SPORTS = [
-  { id: 'cricket', unit: 'team', score: 'runs', matchMins: 180 },
   { id: 'football', unit: 'team', score: 'goals', matchMins: 90 },
-  { id: 'volleyball', unit: 'team', score: 'sets', matchMins: 90 },
+  { id: 'cricket', unit: 'team', score: 'runs', matchMins: 180 },
   { id: 'badminton', unit: 'doubles pair or club', score: 'sets', matchMins: 60 },
-  { id: 'pickleball', unit: 'doubles pair or club', score: 'sets', matchMins: 60 },
-  // Cycling: the score is the club's ride time in minutes, lower wins.
-  { id: 'cycling', unit: 'cycling club', score: 'time', matchMins: 120, lowerWins: true },
+  { id: 'volleyball', unit: 'team', score: 'sets', matchMins: 90 },
 ] as const;
-export type ScoreUnit = (typeof TEAM_CHALLENGE_SPORTS)[number]['score'];
+/** "time" = ride time (cycling, lower wins), kept for when cycling is switched back on. */
+export type ScoreUnit = (typeof TEAM_CHALLENGE_SPORTS)[number]['score'] | 'time';
 const sportCfg = (id: string) => TEAM_CHALLENGE_SPORTS.find((s) => s.id === id);
-/** "runs" for cricket, "goals" for football, "sets" for volleyball / badminton / pickleball, "time" for cycling. */
+/** "runs" for cricket, "goals" for football, "sets" for volleyball / badminton. */
 export const scoreUnit = (id: string): ScoreUnit => sportCfg(id)?.score ?? 'runs';
 /** How long a match lasts: after start + this, the result is due. */
 export const matchMins = (id: string) => sportCfg(id)?.matchMins ?? 120;

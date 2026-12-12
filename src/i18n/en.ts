@@ -57,7 +57,7 @@ export const en = {
   },
   welcome: {
     slide1Title: 'Play tournaments',
-    slide1Body: 'Cricket, football, badminton and pickleball tournaments across Ernakulam. Find one, join in minutes.',
+    slide1Body: 'Football, cricket, badminton and volleyball tournaments across Ernakulam. Find one, join in minutes.',
     slide2Title: 'Follow live scores',
     slide2Body: 'Ball-by-ball and minute-by-minute scores from grounds near you, the moment they happen.',
     slide3Title: 'Build your Sports Passport',

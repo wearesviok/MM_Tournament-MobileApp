@@ -1,5 +1,6 @@
 import type { Tournament } from '@/data/types';
 import { dateOnly } from './time';
+import { activeOnly } from '@/data/types';
 
 const STANDARD_RULES = [
   'Report to the venue 30 minutes before your first fixture.',
@@ -8,7 +9,7 @@ const STANDARD_RULES = [
   'Fair play: abusive behaviour leads to disqualification.',
 ];
 
-export const tournaments: Tournament[] = [
+const ALL_TOURNAMENTS: Tournament[] = [
   {
     id: 'tr-kochi-t20-premier',
     name: 'Kochi T20 Premier Cup',
@@ -245,3 +246,6 @@ export const tournaments: Tournament[] = [
     teamIds: ['t-alv-royals', 't-plv-panthers'],
   },
 ];
+
+/** Only the sports the app runs today (CORE_SPORTS). */
+export const tournaments: Tournament[] = activeOnly(ALL_TOURNAMENTS);

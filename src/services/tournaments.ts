@@ -1,4 +1,5 @@
 import type { Area } from '@/data/types';
+import { activeOnly, isActiveSport } from '@/data/types';
 
 /**
  * Join-a-tournament service. DESIGN PHASE: typed mock with fake latency.
@@ -142,7 +143,7 @@ const RULES = {
 };
 const P = (...pairs: [string, string][]) => pairs.map(([initials, color]) => ({ initials, color }));
 
-let DB: JoinTournament[] = [
+let DB: JoinTournament[] = activeOnly([
   {
     id: 'kpl-t10', name: 'Kakkanad Premier League T10', sport: 'cricket', organiser: { name: 'Maidaan Sports Club', verified: true },
     startDate: iso(1), endDate: iso(2), startTime: '07:00', reportMinutesBefore: 30,
@@ -256,7 +257,7 @@ let DB: JoinTournament[] = [
     prizePool: 10000, prizeSplit: [6000, 3000, 1000], level: 'Open', registrationClosesAt: closes(3), featured: false, rules: RULES.football,
     registeredPreview: P(['TF', '#0B1633']),
   },
-];
+]);
 
 const MY_TEAMS: MyTeam[] = [
   { id: 'team-strikers', name: 'Kakkanad Strikers', initials: 'KS', color: '#0B1633', sport: 'cricket', players: 11 },
@@ -276,14 +277,14 @@ const REGISTRATIONS: Registration[] = [
   { registrationId: 'MM-VHT-0112', tournamentId: 'vyttila-hub-t20', mode: 'team', teamName: 'InfoPark XI', playersCount: 6, squadMin: 11, amount: 5050, paid: true, status: 'squad-short' },
 ];
 const ago = (days: number) => iso(-days);
-const COMPLETED: CompletedEntry[] = [
+const COMPLETED: CompletedEntry[] = ((xs: CompletedEntry[]) => xs.filter((x) => isActiveSport(x.tournament.sport)))([
   { registrationId: 'MM-KMC-0044', tournament: { id: 'past-kakkanad-monsoon', name: 'Kakkanad Monsoon Cup', sport: 'cricket', endDate: ago(12) }, teamName: 'Kakkanad Strikers', result: { place: 1, label: 'WINNER', short: '1', summary: 'Won the final by 4 wickets', prizeWon: 15000 } },
   { registrationId: 'MM-ISL-0031', tournament: { id: 'past-infopark-league', name: 'InfoPark Super League', sport: 'football', endDate: ago(40) }, teamName: 'Vyttila FC', result: { place: 2, label: 'RUNNER-UP', short: '2', summary: 'Lost the final 1–2', prizeWon: 8000 } },
   { registrationId: 'MM-ESS-0027', tournament: { id: 'past-edappally-smash', name: 'Edappally Smash Series', sport: 'badminton', endDate: ago(64) }, playerName: 'You', result: { place: 3, label: '3RD PLACE', short: '3', summary: 'Won the bronze play-off 21–17, 21–19', prizeWon: 3000 } },
   { registrationId: 'MM-KPL-0009', tournament: { id: 'past-kpl-2025', name: 'Kakkanad Premier League 2025', sport: 'cricket', endDate: ago(90) }, teamName: 'Kakkanad Strikers', result: { place: null, label: 'SEMI-FINAL', short: 'SF', summary: 'Lost the semi-final by 12 runs', prizeWon: 0 } },
   { registrationId: 'MM-PPB-0003', tournament: { id: 'past-panampilly-pickle', name: 'Panampilly Pickleball Bash', sport: 'pickleball', endDate: ago(120) }, playerName: 'You', result: { place: null, label: 'QUARTER-FINAL', short: 'QF', summary: 'Out in the quarter-final, 9–11', prizeWon: 0 } },
   { registrationId: 'MM-KKN-0002', tournament: { id: 'past-kabaddi-nights', name: 'Kochi Kabaddi Nights', sport: 'kabaddi', endDate: ago(160) }, teamName: 'Kakkanad Strikers', result: { place: null, label: 'GROUP STAGE', short: 'Group', summary: 'Finished 3rd in Group B', prizeWon: 0 } },
-];
+]);
 
 const wait = (ms = 380) => new Promise<void>((r) => setTimeout(r, ms + Math.random() * 200));
 const todayIso = () => iso(0);

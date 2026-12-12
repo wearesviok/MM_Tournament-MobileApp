@@ -16,8 +16,17 @@ export type Sport =
   | 'athletics'
   | 'cycling';
 
-/** The four sports with tournaments in phase 1. */
-export const CORE_SPORTS = ['cricket', 'football', 'badminton', 'pickleball'] as const satisfies readonly Sport[];
+/**
+ * The sports the app runs today (owner, Dec 2026): the ONE list every picker, filter and feed reads.
+ * Other sports stay in the types and mock data, hidden; add one here to switch it back on.
+ */
+export const CORE_SPORTS = ['football', 'cricket', 'badminton', 'volleyball'] as const satisfies readonly Sport[];
+export type CoreSport = (typeof CORE_SPORTS)[number];
+export const isActiveSport = (id?: string): id is CoreSport => !!id && (CORE_SPORTS as readonly string[]).includes(id);
+/** Keep only items whose `sport` is switched on. */
+export const activeOnly = <T extends { sport: string }>(xs: readonly T[]): T[] => xs.filter((x) => isActiveSport(x.sport));
+/** Keep only switched-on ids in a sports list (grounds, coaches, players). */
+export const activeSports = <T extends string>(xs: readonly T[]): T[] => xs.filter((x) => isActiveSport(x));
 
 export type Area =
   | 'Kakkanad'

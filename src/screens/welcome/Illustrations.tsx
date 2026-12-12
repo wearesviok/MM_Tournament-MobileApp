@@ -5,7 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { ScoreCard } from '@/components/ui/ScoreCard';
 import { SportIcon } from '@/components/ui/SportIcon';
 import { Text } from '@/components/ui/Text';
-import type { Match, Sport } from '@/data/types';
+import { CORE_SPORTS, type Match, type Sport } from '@/data/types';
 import { matches } from '@/mocks/matches';
 import { colors, palette, radius, shadow, spacing } from '@/theme';
 
@@ -44,7 +44,7 @@ export function TournamentsArt() {
         <MaterialCommunityIcons name="trophy" size={44} color={colors.navy} />
       </View>
       <View style={styles.sportRow}>
-        {(['cricket', 'football', 'badminton', 'pickleball'] as Sport[]).map((s) => (
+        {CORE_SPORTS.map((s) => (
           <View key={s} style={styles.sportDot}>
             <SportIcon sport={s} size={18} color="onNavy" />
           </View>

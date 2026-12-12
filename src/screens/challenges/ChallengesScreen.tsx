@@ -40,6 +40,7 @@ import { MyChallengesCard } from './MyChallengesCard';
 import { StartCard } from './StartCard';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 import { TeamCrest } from './TeamChallengeList';
+import { isActiveSport } from '@/data/types';
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
 const PAD = 18;
@@ -161,7 +162,7 @@ export function ChallengesScreen() {
   }, [query.q]);
 
   const skills = useMemo(() => user?.skills ?? [], [user]);
-  const mySports = [...new Set(skills.map((s) => s.sport))];
+  const mySports = [...new Set(skills.map((s) => s.sport).filter(isActiveSport))];
   const selectedSports = query.sports; // undefined = everything (sport filter is opt-in here)
 
   const setQuery = useCallback((q: ChallengeQuery) => {

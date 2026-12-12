@@ -1,5 +1,6 @@
 import type { Match } from '@/data/types';
 import { daysFromNow, minutesAgo } from './time';
+import { activeOnly } from '@/data/types';
 
 /** 4 live matches. */
 const live: Match[] = [
@@ -183,4 +184,5 @@ function r(
   };
 }
 
-export const matches: Match[] = [...live, ...results, ...scheduled];
+/** Only the sports the app runs today (CORE_SPORTS). */
+export const matches: Match[] = activeOnly([...live, ...results, ...scheduled]);

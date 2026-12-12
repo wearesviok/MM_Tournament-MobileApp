@@ -1,6 +1,7 @@
 import type { Ground } from '@/data/types';
+import { activeSports } from '@/data/types';
 
-export const grounds: Ground[] = [
+const ALL_GROUNDS: Ground[] = [
   {
     id: 'g-kakkanad-turf',
     name: 'InfoPark Arena Turf',
@@ -106,3 +107,6 @@ export const grounds: Ground[] = [
     mapKey: 'thrippunithura',
   },
 ];
+
+/** Grounds list only the sports the app runs today; a ground with none of them is hidden. */
+export const grounds: Ground[] = ALL_GROUNDS.map((g) => ({ ...g, sports: activeSports(g.sports) })).filter((g) => g.sports.length > 0);

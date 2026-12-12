@@ -1,11 +1,11 @@
-import type { Coach, Highlight, PublicPlayer } from '@/data/types';
+import { activeOnly, activeSports, isActiveSport, type Coach, type Highlight, type PublicPlayer } from '@/data/types';
 import { daysFromNow } from './time';
 
 /**
  * 14 clips: 12 approved public ones, plus 2 that must NEVER reach guests
  * (one pending moderation, one private). The data service filters them out.
  */
-export const highlights: Highlight[] = [
+const ALL_HIGHLIGHTS: Highlight[] = [
   { id: 'h1', title: 'Bicycle kick from the edge of the box', sport: 'football', athleteName: 'Aaron J.', teamName: 'Vyttila Youth FC', matchId: 'm-live-u17-league', durationSec: 18, views: 12400, likes: 1830, postedAt: daysFromNow(-1), tag: 'goal-of-the-week', approved: true, visibility: 'public' },
   { id: 'h2', title: '71 off 44 under lights', sport: 'cricket', athleteName: 'Arun Thomas', teamName: 'Kakkanad Strikers', matchId: 'm-live-t20-qf', durationSec: 42, views: 9800, likes: 1204, postedAt: daysFromNow(0), tag: 'best-performance', approved: true, visibility: 'public' },
   { id: 'h3', title: '24-shot rally, match point saved', sport: 'badminton', athleteName: 'Arjun M.', durationSec: 27, views: 6100, likes: 902, postedAt: daysFromNow(0), approved: true, visibility: 'public' },
@@ -23,7 +23,7 @@ export const highlights: Highlight[] = [
   { id: 'h-private', title: 'Private physio session', sport: 'cricket', athleteName: 'Arun Thomas', durationSec: 60, views: 0, likes: 0, postedAt: daysFromNow(-1), approved: true, visibility: 'private' },
 ];
 
-export const coaches: Coach[] = [
+const ALL_COACHES: Coach[] = [
   { id: 'c1', name: 'Hill Palace Cricket Academy', kind: 'academy', sports: ['cricket'], area: 'Thrippunithura', rating: 4.8, verified: true, experienceYears: 14, ageGroups: ['U-11', 'U-14', 'U-17', 'U-19'] },
   { id: 'c2', name: 'Kochi Football Academy', kind: 'academy', sports: ['football'], area: 'Kaloor', rating: 4.7, verified: true, experienceYears: 9, ageGroups: ['U-11', 'U-14', 'U-17'] },
   { id: 'c3', name: 'Smash Courts Coaching', kind: 'academy', sports: ['badminton'], area: 'Edappally', rating: 4.6, verified: true, experienceYears: 7, ageGroups: ['U-11', 'U-14', 'U-17', 'Open'] },
@@ -33,7 +33,7 @@ export const coaches: Coach[] = [
 ];
 
 /** Public player profiles (already privacy-reduced). */
-export const players: PublicPlayer[] = [
+const ALL_PLAYERS: PublicPlayer[] = [
   { id: 'MM-482913', displayName: 'Arun Thomas', isMinor: false, showPhoto: true, visibility: 'public', area: 'Kakkanad', sports: [{ sport: 'cricket', position: 'Opening batter' }], verified: true, stats: { matches: 64, tournaments: 11, awards: 6 } },
   { id: 'MM-110457', displayName: 'Arjun M.', isMinor: true, showPhoto: false, visibility: 'public', area: 'Edappally', sports: [{ sport: 'badminton', position: 'Singles' }], verified: true, stats: { matches: 38, tournaments: 7, awards: 3 } },
   { id: 'MM-773021', displayName: 'Diya S.', isMinor: true, showPhoto: true, visibility: 'public', area: 'Palarivattom', sports: [{ sport: 'badminton', position: 'Singles' }], verified: true, stats: { matches: 29, tournaments: 5, awards: 2 } },
@@ -45,3 +45,8 @@ export const players: PublicPlayer[] = [
   // Private profile: never returned to guests.
   { id: 'MM-000777', displayName: 'Private player', isMinor: false, showPhoto: false, visibility: 'private', area: 'Kaloor', sports: [{ sport: 'football' }], verified: false, stats: { matches: 0, tournaments: 0, awards: 0 } },
 ];
+
+/** Only the sports the app runs today (CORE_SPORTS). */
+export const highlights: Highlight[] = activeOnly(ALL_HIGHLIGHTS);
+export const coaches: Coach[] = ALL_COACHES.map((c) => ({ ...c, sports: activeSports(c.sports) })).filter((c) => c.sports.length > 0);
+export const players: PublicPlayer[] = ALL_PLAYERS.map((p) => ({ ...p, sports: p.sports.filter((x) => isActiveSport(x.sport)) })).filter((p) => p.sports.length > 0);

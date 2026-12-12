@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { Sport } from './types';
+import { CORE_SPORTS, type Sport } from './types';
 
 export type SportCategory = 'team' | 'racket' | 'indoor';
 /** A MaterialCommunityIcons glyph, or 'pickleball' (drawn in SportIcon). */
@@ -76,9 +76,11 @@ if (__DEV__ && SPORTS_CATALOG.length !== 55) console.warn(`SPORTS_CATALOG has ${
 
 export const catalogById = (id: string) => SPORTS_CATALOG.find((x) => x.id === id);
 
-/** The 12 sports in the splash icon strip, in order. */
-export const SPLASH_STRIP = ['cricket', 'football', 'badminton', 'kabaddi', 'basketball', 'volleyball', 'hockey', 'tennis', 'athletics', 'pickleball', 'table-tennis', 'throwball'] as const;
+/** The splash icon strip: the app's sports, in order. */
+export const SPLASH_STRIP: readonly string[] = CORE_SPORTS;
+/** Sports a player can pick today (onboarding): the catalog entries for CORE_SPORTS, in that order. */
+export const ACTIVE_CATALOG: CatalogSport[] = CORE_SPORTS.map((id) => SPORTS_CATALOG.find((x) => x.id === id)!);
 
-/** Catalog ids that are also first-class app sports (Home filters, Passport). */
-const APP_SPORTS: readonly Sport[] = ['cricket', 'football', 'badminton', 'pickleball', 'basketball', 'volleyball', 'swimming', 'athletics', 'cycling'];
-export const asAppSport = (id: string): Sport | undefined => (APP_SPORTS as readonly string[]).includes(id) ? (id as Sport) : undefined;
+/** Catalog ids that are also first-class app sports (Home filters, Passport): the switched-on ones. */
+const APP_SPORTS: readonly Sport[] = CORE_SPORTS;
+export const asAppSport = (id: string): Sport | undefined => ((APP_SPORTS as readonly string[]).includes(id) ? (id as Sport) : undefined);

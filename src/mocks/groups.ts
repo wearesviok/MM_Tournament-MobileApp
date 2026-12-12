@@ -1,11 +1,12 @@
 import type { Group } from '@/data/types';
+import { activeOnly } from '@/data/types';
 
 /**
  * DEV-ONLY SAMPLE DATA. There is no clubs/communities endpoint yet.
  * Every record is flagged `isSample` and the UI shows a "Sample" tag.
  * `mockDataService.listGroups` returns these only when `__DEV__` is true.
  */
-export const sampleGroups: Group[] = [
+const ALL_GROUPS: Group[] = [
   {
     id: 'grp-kakkanad-sunday-cricket',
     name: 'Kakkanad Sunday Cricket',
@@ -151,3 +152,6 @@ export const sampleGroups: Group[] = [
     isSample: true,
   },
 ];
+
+/** Only the sports the app runs today (CORE_SPORTS). */
+export const sampleGroups: Group[] = activeOnly(ALL_GROUPS);

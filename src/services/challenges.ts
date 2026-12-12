@@ -1,5 +1,6 @@
 import type { SkillLevel } from '@/components/ui/SkillLevel';
 import { getMyTeams, haversineKm, type LatLng, type MyTeam } from './tournaments';
+import { activeOnly, CORE_SPORTS } from '@/data/types';
 
 /**
  * Challenges service (friendlies between teams / players). DESIGN PHASE:
@@ -271,7 +272,7 @@ export const OPPONENT_STATE: Record<string, OpponentState> = {
   'xt-trp-tuskers': { exists: true, blockedMe: true },
 };
 
-let CHALLENGES: Challenge[] = [
+let CHALLENGES: Challenge[] = activeOnly([
   // open — anyone can accept
   {
     id: 'c-open-1',
@@ -462,7 +463,7 @@ let CHALLENGES: Challenge[] = [
     mine: true,
     result: { outcome: 'win' },
   },
-];
+]);
 
 const wait = (ms = 350) => new Promise<void>((r) => setTimeout(r, ms + Math.random() * 150));
 const fail = () => (globalThis as { __mmChallengesError?: boolean }).__mmChallengesError;
@@ -497,12 +498,12 @@ export async function opponentStates(): Promise<Record<string, OpponentState>> {
 export async function teamDirectory(centre?: LatLng): Promise<RankedTeam[]> {
   await wait();
   if (fail()) throw new Error('Network error');
-  return TEAMS.map((t) => ({ ...t, distanceKm: centre ? haversineKm(centre, t) : undefined }));
+  return activeOnly(TEAMS).map((t) => ({ ...t, distanceKm: centre ? haversineKm(centre, t) : undefined }));
 }
 
 /** The player's teams (excluded from recommendations; used as "Challenge as"). */
 export async function myTeams(sport?: string): Promise<MyTeam[]> {
-  const sports = sport ? [sport] : ['cricket', 'football', 'badminton', 'kabaddi', 'basketball'];
+  const sports = sport ? [sport] : [...CORE_SPORTS];
   return (await Promise.all(sports.map((s) => getMyTeams(s)))).flat();
 }
 
@@ -644,7 +645,7 @@ const SAMPLE = __DEV__;
 let NEEDS: NeedsYouItem[] = [
   { id: 'n-eagles', kind: 'incoming', text: 'Edappally Eagles challenged you', action: 'Accept', opponentId: 'xt-edp-eagles' },
 ];
-const OPPONENTS: RecentOpponent[] = [
+const OPPONENTS: RecentOpponent[] = activeOnly([
   {
     id: 'xt-edp-eagles',
     name: 'Edappally Eagles',
@@ -705,8 +706,8 @@ const OPPONENTS: RecentOpponent[] = [
     record: '4–5',
     last: { outcome: 'loss', score: '0–1', date: iso(-12), time: '19:00', groundId: 'kaloor', format: 'Rapid · 15+10' },
   },
-];
-let OPEN: OpenNearby[] = [
+]);
+let OPEN: OpenNearby[] = activeOnly([
   {
     id: 'o-t10',
     kind: 'team',
@@ -772,7 +773,7 @@ let OPEN: OpenNearby[] = [
     lng: 76.306,
     byName: 'Meera J.',
   },
-];
+]);
 const SENT: (ChallengeDraft & { id: string })[] = [];
 
 /** Everything the Challenges page needs in one call; open challenges nearest first. */
@@ -823,7 +824,7 @@ export async function findOpponents(): Promise<RecentOpponent[]> {
   await wait(150);
   if (!SAMPLE) return [];
   const known = new Set(OPPONENTS.map((o) => o.id));
-  return TEAMS.filter((t) => !known.has(t.id) && !t.id.startsWith('team-')).map((t) => ({
+  return activeOnly(TEAMS).filter((t) => !known.has(t.id) && !t.id.startsWith('team-')).map((t) => ({
     id: t.id,
     name: t.name,
     short: t.name.split(' ').slice(-1)[0]!,

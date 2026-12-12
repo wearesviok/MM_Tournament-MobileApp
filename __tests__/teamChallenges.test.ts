@@ -158,18 +158,18 @@ describe('team challenges', () => {
     expect(rankTeams(teams, 'cricket', { ...DEFAULT_FILTERS, withinKm: null, level: 'advanced' }, KAKKANAD, 'mine').map((x) => x.id)).toEqual(['far', 'near', 'mine']);
   });
 
-  it('phase one: six sports only, interest sport first, 5 sample teams each', async () => {
-    expect(RANKED_SPORTS).toEqual(['cricket', 'football', 'volleyball', 'badminton', 'pickleball', 'cycling']);
-    expect(sportFilterOrder('badminton')).toEqual(['badminton', 'cricket', 'football', 'volleyball', 'pickleball', 'cycling']);
-    expect(sportFilterOrder('kabaddi')[0]).toBe('cricket');
-    expect(interestSport(['kabaddi', 'cycling'])).toBe('cycling');
+  it('the four app sports only, interest sport first, 5 sample teams each', async () => {
+    expect(RANKED_SPORTS).toEqual(['football', 'cricket', 'badminton', 'volleyball']);
+    expect(sportFilterOrder('badminton')).toEqual(['badminton', 'football', 'cricket', 'volleyball']);
+    expect(sportFilterOrder('kabaddi')[0]).toBe('football');
+    expect(interestSport(['kabaddi', 'pickleball', 'cycling'])).toBeUndefined();
+    expect(interestSport(['kabaddi', 'volleyball'])).toBe('volleyball');
     for (const s of RANKED_SPORTS) {
       const r = await topTeams(s, { ...DEFAULT_FILTERS, withinKm: null });
       expect(r).toHaveLength(5);
       expect(r.map((x) => x.points)).toEqual([...r.map((x) => x.points)].sort((a, b) => b - a));
       expect(groundsAt(s, '2026-12-13', '07:00').length).toBeGreaterThan(0);
     }
-    expect(groundsAt('cycling', '2026-12-13', '07:00')[0]!.kind).toBe('Start point');
   });
 
   it('history page: one status per challenge, filters, search, month groups with counts', async () => {
@@ -300,11 +300,11 @@ describe('match lifecycle', () => {
     expect(advance(r, at(2026, 11, 14, 13))).toMatchObject({ status: 'completed', outcome: 'won', points: POINTS.won, verified: 'auto' });
   });
 
-  it('outcome and margin per sport (cycling: lower time wins)', () => {
+  it('outcome and margin per sport', () => {
     expect(marginText({ us: 164, them: 151 }, 'cricket')).toBe('won by 13 runs');
     expect(marginText({ us: 1, them: 2 }, 'football')).toBe('lost by 1 goal');
     expect(marginText({ us: 2, them: 2 }, 'volleyball')).toBe('Draw');
-    expect(outcomeOf({ us: 95, them: 101 }, 'cycling')).toBe('won');
+    expect(outcomeOf({ us: 2, them: 1 }, 'badminton')).toBe('won');
   });
 
   it('page filters and history buckets', () => {

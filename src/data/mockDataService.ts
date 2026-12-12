@@ -52,8 +52,8 @@ export const mockDataService: DataService = {
               colors: { bg: '#1D4ED8', fg: '#FFFFFF', accent: '#FFFFFF', accentFg: '#1D4ED8', badgeBg: '#FACC15', badgeFg: '#111827' },
             },
             {
-              id: 'pr-gear-pickle', kind: 'product', brand: 'MAIDAAN GEAR', sponsored: true, title: 'Pickleball Starter Kit', subtitle: '2 paddles + 4 outdoor balls', cta: 'Shop now',
-              photo: 'pickleball', price: '₹1,999', was: '₹2,899', badge: '31% OFF', isSample: true,
+              id: 'pr-gear-football', kind: 'product', brand: 'MAIDAAN GEAR', sponsored: true, title: 'Football Starter Kit', subtitle: 'Size 5 match ball + pump + shin guards', cta: 'Shop now',
+              photo: 'football', price: '₹1,999', was: '₹2,899', badge: '31% OFF', isSample: true,
               colors: { bg: '#FF6B2C', fg: '#FFFFFF', accent: '#1B1B1B', accentFg: '#FFFFFF', badgeBg: '#FFE14D', badgeFg: '#1B1B1B' },
             },
             {

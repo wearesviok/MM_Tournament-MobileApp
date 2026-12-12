@@ -19,8 +19,9 @@ import { useSession } from '@/state/session';
 import { fontFamily, jt } from '@/theme';
 import { nextRange, presetRange } from './format';
 import { FeaturedCard, featuredClosesIn, FiltersSheet, ListSkeleton, SectionRow, select, SortSheet, sortLabel, TournamentRow } from './parts';
+import { CORE_SPORTS, isActiveSport } from '@/data/types';
 
-const CHIP_SPORTS = ['cricket', 'football', 'badminton', 'kabaddi', 'pickleball', 'volleyball', 'basketball', 'table-tennis', 'futsal'];
+const CHIP_SPORTS: readonly string[] = CORE_SPORTS;
 const PAGE = 20;
 const FEAT_GAP = 12;
 
@@ -149,7 +150,7 @@ export function TournamentListScreen() {
   const [featIdx, setFeatIdx] = useState(0);
   const featured = featuredList[Math.min(featIdx, featuredList.length - 1)];
 
-  const userSports = (user?.skills?.map((s) => s.sport) ?? []).filter((s) => catalogById(s));
+  const userSports = (user?.skills?.map((s) => s.sport) ?? []).filter((s) => catalogById(s) && isActiveSport(s));
   const chipSports = [...new Set([...userSports, ...CHIP_SPORTS])];
 
   const open = useCallback((t: JoinTournamentItem) => {

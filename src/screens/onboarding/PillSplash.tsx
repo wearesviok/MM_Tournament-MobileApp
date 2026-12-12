@@ -50,7 +50,8 @@ function IconStrip({ reduced }: { reduced: boolean }) {
   const y = useSharedValue(0);
   useEffect(() => {
     if (reduced) return;
-    y.value = withRepeat(withTiming(-CYCLE, { duration: 10000, easing: Easing.linear }), -1, false);
+    // Same speed as the 12-icon strip (10 s per 12 icons), whatever the number of sports.
+    y.value = withRepeat(withTiming(-CYCLE, { duration: (10000 / 12) * SPLASH_STRIP.length, easing: Easing.linear }), -1, false);
     return () => cancelAnimation(y);
   }, [reduced, y]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));

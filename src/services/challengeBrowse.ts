@@ -1,5 +1,6 @@
 import { cardBucket } from './challengeLifecycle';
 import { groundById, teamCode, type ChallengeCategory, type TeamChallengeRow } from './teamChallenges';
+import { CORE_SPORTS } from '@/data/types';
 
 /**
  * My challenges page (full history): one display status per challenge, filters, search and month
@@ -11,7 +12,8 @@ export type ShowStatus =
   'pending' | 'matchday' | 'upcoming' | 'won' | 'lost' | 'draw' | 'withdrawn' | 'removed' | 'declined' | 'expired' | 'result' | 'review' | 'cancelled' | 'forfeit';
 /** Filterable statuses (filter sheet), in order. */
 export const FILTER_STATUSES: ShowStatus[] = ['pending', 'matchday', 'upcoming', 'won', 'lost', 'draw', 'withdrawn', 'removed', 'declined', 'expired'];
-export const FILTER_SPORTS = ['cricket', 'football', 'volleyball', 'badminton', 'pickleball', 'cycling', 'running', 'walking'];
+/** Filter sheet: the app's four sports, then the Fitness activities. */
+export const FILTER_SPORTS = [...CORE_SPORTS, 'running', 'walking', 'cycling'];
 export type Period = 'month' | '3months' | 'year' | 'all' | 'custom';
 export const PERIODS: { key: Period; label: string }[] = [
   { key: 'month', label: 'This month' },

@@ -17,11 +17,12 @@ import { byClosestFinish } from '@/components/live/liveCardModel';
 import { PageDots } from '@/components/ui/PageDots';
 import { PressableScale } from '@/components/ui/Pressable';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { SPORT_TILE, SportTile, sportTileWidth } from '@/components/ui/SportTile';
+import { SPORT_TILE, SportTile } from '@/components/ui/SportTile';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { TournamentCard, TournamentCardSkeleton } from '@/components/ui/TournamentCard';
 import { data, useAsync, type Area, type Group, type HomePromo, type Match, type Sport, type Tournament } from '@/data';
+import { CORE_SPORTS } from '@/data/types';
 import { useT } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
@@ -33,7 +34,8 @@ const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${M
 
 const PAD = 14;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
-const TILE_SPORTS: Sport[] = ['cricket', 'football', 'badminton', 'pickleball', 'basketball', 'cycling'];
+/** Explore sports: the app's four sports, all in one row (no directory link while there are only four). */
+const TILE_SPORTS: readonly Sport[] = CORE_SPORTS;
 
 /**
  * Home v2 (390 pt base): Maidaan Blue hero (profile header, lime slash,
@@ -64,7 +66,7 @@ export function HomeScreen() {
   const clubs = useMemo<Group[]>(() => (groups.status === 'success' ? groups.data.filter((g) => !sport || g.sport === sport) : []), [groups, sport]);
 
   const cardW = (width - PAD * 2 - 16) / 2;
-  const tileW = sportTileWidth(width);
+  const tileW = Math.floor((width - PAD * 2 - (TILE_SPORTS.length - 1) * SPORT_TILE.gap) / TILE_SPORTS.length);
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
   const st = stats.status === 'success' ? stats.data : undefined;
@@ -213,7 +215,7 @@ export function HomeScreen() {
 
           {/* 5 · Explore sports */}
           <View style={styles.section}>
-            <SectionHeader title={t('home.exploreSports')} link={t('home.view40')} onLink={() => router.push('/sports')} />
+            <SectionHeader title={t('home.exploreSports')} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.tiles]}>
               {TILE_SPORTS.map((sp) => (
                 <SportTile
@@ -227,7 +229,6 @@ export function HomeScreen() {
                   onPress={toggleSport}
                 />
               ))}
-              <SportTile kind="more" width={tileW} label={t('home.more')} hint={t('home.moreHint')} onPress={() => router.push('/sports')} />
             </ScrollView>
           </View>
 
