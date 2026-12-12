@@ -16,6 +16,7 @@ const PROMO_PHOTO: Record<HomePromo['photo'], number> = {
   badminton: require('../../../assets/photos/live-badminton.jpg') as number,
   pickleball: require('../../../assets/photos/live-pickleball.jpg') as number,
   cricket: require('../../../assets/photos/live-cricket.jpg') as number,
+  volleyball: require('../../../assets/photos/live-volleyball.jpg') as number,
 };
 
 /**

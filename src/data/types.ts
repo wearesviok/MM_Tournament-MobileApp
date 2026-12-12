@@ -259,7 +259,7 @@ export type HomePromo = {
   title: string;
   subtitle: string;
   cta: string;
-  photo: 'trophy' | 'football' | 'badminton' | 'pickleball' | 'cricket';
+  photo: 'trophy' | 'football' | 'badminton' | 'pickleball' | 'cricket' | 'volleyball';
   colors: { bg: string; fg: string; accent: string; accentFg: string; badgeBg?: string; badgeFg?: string };
   /** product: "₹1,999" / "₹2,899" struck through. */
   price?: string;

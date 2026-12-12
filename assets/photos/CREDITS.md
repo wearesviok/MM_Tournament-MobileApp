@@ -6,6 +6,10 @@
 | live-football.jpg | Waldemar Brandt | https://unsplash.com/photos/iiwYpGkbDgM |
 | live-badminton.jpg | Muktasim Azlan | https://unsplash.com/photos/rjWfNR_AC5g |
 | live-pickleball.jpg | Laura Tang | https://unsplash.com/photos/9AwSPN41C8U |
+| live-volleyball.jpg | daniil kazorin | https://unsplash.com/photos/WTRbDbQbJHU |
+
+assets/images/live/volleyball.jpg (Live card venue, 1400×876 crop) is the same
+photo, not navy-graded like the owner-supplied ones.
 
 Design-phase placeholders for Live cards (one per sport). Phase 2 should use
 match / venue photos from the API.

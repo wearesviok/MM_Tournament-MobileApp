@@ -13,6 +13,7 @@ export const SPORT_PHOTO: Partial<Record<Sport, number>> = {
   football: require('../../../assets/photos/live-football.jpg') as number,
   badminton: require('../../../assets/photos/live-badminton.jpg') as number,
   pickleball: require('../../../assets/photos/live-pickleball.jpg') as number,
+  volleyball: require('../../../assets/photos/live-volleyball.jpg') as number,
 };
 
 /**
