@@ -306,7 +306,7 @@ export async function listTournaments(p: ListParams): Promise<ListResult> {
       (!p.dateFrom || t.startDate >= p.dateFrom) &&
       (!p.dateTo || t.startDate <= p.dateTo) &&
       (!p.sport || t.sport === p.sport) &&
-      (!q || t.name.toLowerCase().includes(q) || t.venue.name.toLowerCase().includes(q) || t.venue.area.toLowerCase().includes(q)) &&
+      (!q || [t.name, t.sport, t.organiser.name, t.venue.name, t.venue.area].some((s) => s.toLowerCase().includes(q))) &&
       (!f.solo || t.entryMode !== 'team') &&
       (!f.beginner || t.level === 'Beginner friendly' || t.level === 'All levels') &&
       (!f.prize20k || t.prizePool >= 20000) &&

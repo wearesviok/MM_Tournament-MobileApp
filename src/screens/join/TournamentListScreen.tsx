@@ -11,7 +11,7 @@ import { useSelectAnim } from '@/components/ui/useSelectAnim';
 import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, T } from '@/screens/onboarding/kit';
 import { listTournaments, type JoinTournamentItem, type ListParams, type ListResult } from '@/services/tournaments';
-import { HelloHeader } from './HelloHeader';
+import { TournamentHeader } from './HelloHeader';
 import { UpNext } from './my';
 import { PageDots } from '@/components/ui/PageDots';
 import { useJoin } from '@/state/join';
@@ -47,7 +47,7 @@ function useDebounced<V>(v: V, ms: number) {
 }
 
 /**
- * Tournaments tab: Hello header + title on blue, then (on a
+ * Tournaments tab: Tournaments header on white, then (on a
  * cool sheet) the live map, search, sport chips, quick filters, Featured and
  * the list. Range, date, sport, search and filters all drive map + list.
  */
@@ -167,19 +167,14 @@ export function TournamentListScreen() {
 
   const header = (
     <View>
-      {/* ── blue top ── */}
-      <View style={[styles.blue, { paddingTop: insets.top + 14 }]} onLayout={(e) => (blueH.current = e.nativeEvent.layout.height)}>
-        <HelloHeader
-          searchLabel="Search tournaments"
+      {/* ── white top ── */}
+      <View style={[styles.top, { paddingTop: insets.top + 12 }]} onLayout={(e) => (blueH.current = e.nativeEvent.layout.height)}>
+        <TournamentHeader
           onSearch={() => {
             listRef.current?.scrollToOffset({ offset: Math.max(0, searchY.current - 80), animated: true });
             setTimeout(() => searchRef.current?.focus(), 250);
           }}
         />
-
-        <T size={32} w={900} color={jt.white} lh={33} style={styles.title} accessibilityRole="header">
-          Tournaments
-        </T>
       </View>
 
       {/* ── cool sheet ── */}
@@ -353,7 +348,7 @@ export function TournamentListScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <FlatList
         ref={listRef}
         data={rows}
@@ -385,16 +380,14 @@ export function TournamentListScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: jt.blue },
+  root: { flex: 1, backgroundColor: jt.white },
   list: { flex: 1, backgroundColor: jt.cool },
   flex: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
-  blue: {
-    backgroundColor: jt.blue,
-    paddingHorizontal: 16,
-    paddingBottom: 26 + 28,
+  top: {
+    backgroundColor: jt.white,
+    paddingBottom: 18 + 28,
   },
-  title: { marginTop: 20 },
   sheet: {
     backgroundColor: jt.cool,
     borderTopLeftRadius: 30,
