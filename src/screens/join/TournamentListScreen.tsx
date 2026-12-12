@@ -16,7 +16,7 @@ import { UpNext } from './my';
 import { PageDots } from '@/components/ui/PageDots';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
-import { fontFamily, jt } from '@/theme';
+import { ch, fontFamily, jt } from '@/theme';
 import { nextRange, presetRange } from './format';
 import { FeaturedCard, featuredClosesIn, FiltersSheet, ListSkeleton, SectionRow, select, SortSheet, sortLabel, TournamentRow } from './parts';
 import { CORE_SPORTS, isActiveSport } from '@/data/types';
@@ -47,7 +47,7 @@ function useDebounced<V>(v: V, ms: number) {
 }
 
 /**
- * Tournaments tab: Tournaments header on white, then (on a
+ * Tournaments tab: Hello header on white, "Tournaments" title, then (on a
  * cool sheet) the live map, search, sport chips, quick filters, Featured and
  * the list. Range, date, sport, search and filters all drive map + list.
  */
@@ -180,11 +180,15 @@ export function TournamentListScreen() {
       {/* ── cool sheet ── */}
       <View style={styles.sheet}>
         <>
+          {/* Page title, same style as "Challenge" on the Challenges page. */}
+          <T size={34} w={800} color={ch.text} accessibilityRole="header" style={styles.pageTitle}>
+            Tournaments
+          </T>
           {!!upcoming?.length && <UpNext list={upcoming} onPress={() => router.push({ pathname: '/my-tournaments', params: { sub: 'upcoming' } })} />}
           <View
             style={styles.searchRow}
             onLayout={(e) => {
-              searchY.current = blueH.current - 28 + e.nativeEvent.layout.y;
+              searchY.current = blueH.current + e.nativeEvent.layout.y;
             }}
           >
             <View style={styles.search}>
@@ -381,18 +385,16 @@ export function TournamentListScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: jt.white },
-  list: { flex: 1, backgroundColor: jt.cool },
+  list: { flex: 1, backgroundColor: ch.page },
   flex: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
   top: {
     backgroundColor: jt.white,
-    paddingBottom: 18 + 28,
+    paddingBottom: 14,
   },
+  pageTitle: { fontFamily: fontFamily.bodyHeavyItalic, lineHeight: 40, marginTop: 18, paddingHorizontal: 20 },
   sheet: {
-    backgroundColor: jt.cool,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    marginTop: -28,
+    backgroundColor: ch.page,
     paddingBottom: 4,
   },
   searchRow: {

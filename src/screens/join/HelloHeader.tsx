@@ -6,15 +6,13 @@ import { data, useAsync, type Area } from '@/data';
 import { useJoin } from '@/state/join';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
-import { colors } from '@/theme';
 import { AreaSheet } from './parts';
 
 export const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 
 /**
- * Tournaments module header on white (same structure as the Home header):
- * avatar → Profile · "Tournaments" + tagline + area picker · search ·
- * notifications (lime unread dot on the navy bell).
+ * Tournaments header on white, same as Home and Challenges: avatar → Profile ·
+ * "Hello {name}" + area picker · search · notifications.
  */
 export function TournamentHeader({ onSearch }: { onSearch: () => void }) {
   const { user, isGuest } = useSession();
@@ -33,10 +31,7 @@ export function TournamentHeader({ onSearch }: { onSearch: () => void }) {
         area={j.area}
         place={j.placeLabel}
         unread={unread}
-        title="Tournaments"
-        tagline="Discover • Compete • Win"
         searchLabel="Search tournaments"
-        dotColor={colors.lime}
         onLight
         onAvatar={() => (isGuest ? requireAuth('account', () => router.push('/profile')) : router.push('/profile'))}
         onLocation={() => setAreaOpen(true)}
