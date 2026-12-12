@@ -21,7 +21,7 @@ type IconKind = 'home' | 'trophy' | 'swords' | 'play' | 'users' | 'badge';
  */
 export const TABS: Record<string, { label: TKey; icon: IconKind }> = {
   index: { label: 'tabs.home', icon: 'home' },
-  tournaments: { label: 'tabs.tournament', icon: 'trophy' },
+  tournaments: { label: 'tabs.tournaments', icon: 'trophy' },
   challenges: { label: 'tabs.challenge', icon: 'swords' },
   highlights: { label: 'tabs.highlights', icon: 'play' },
 };
