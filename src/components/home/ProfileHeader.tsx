@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
@@ -24,6 +25,8 @@ export function ProfileHeader({
   onLight,
   place,
   searchLabel,
+  avatar,
+  avatarLabel,
 }: {
   name: string;
   isGuest: boolean;
@@ -39,16 +42,22 @@ export function ProfileHeader({
   place?: string;
   /** Accessible name of the search button (default "Search"). */
   searchLabel?: string;
+  /** Replaces the default initial with a 54 pt badge (Squad shows the user's own badge). */
+  avatar?: ReactNode;
+  /** Accessible name of the avatar button when `avatar` is given. */
+  avatarLabel?: string;
 }) {
   const { t } = useT();
   return (
     <View style={styles.row}>
-      <PressableScale onPress={onAvatar} accessibilityRole="button" accessibilityLabel={isGuest ? t('home.signInA11y') : t('home.accountA11y')} hitSlop={4}>
+      <PressableScale onPress={onAvatar} accessibilityRole="button" accessibilityLabel={avatarLabel ?? (isGuest ? t('home.signInA11y') : t('home.accountA11y'))} hitSlop={4}>
         {/* White circle with a clean 2 pt Deep Navy outline (no lime ring); same 64 pt footprint as before. */}
         <View style={styles.avatarWrap}>
           <View style={styles.avatarRing}>
             <View style={styles.avatar}>
-              {isGuest ? (
+              {avatar ? (
+                avatar
+              ) : isGuest ? (
                 <Ionicons name="person" size={26} color={colors.blue} />
               ) : (
                 <Text variant="v2BodyBold" color="blue" maxFontSizeMultiplier={1}>
@@ -103,7 +112,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 6 },
   avatarWrap: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: `0px 2px 8px ${colors.shadowSoft}` },
   avatarRing: { borderRadius: 29, borderWidth: 2, borderColor: colors.blue },
-  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   col: { flex: 1, minWidth: 0, marginLeft: 10 },
   loc: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2, alignSelf: 'flex-start', maxWidth: '100%' },
   locText: { fontSize: 13, flexShrink: 1 },

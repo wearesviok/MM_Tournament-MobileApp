@@ -7,12 +7,14 @@ export default function TabsLayout() {
   return (
     <Tabs tabBar={(props) => <FloatingDockTabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
       {/* Dock order: Home → Tournament → Challenge → Highlights, then the Profile circle. The Players tab route
-          (teams) is kept but has no dock shortcut; Home's Squad card opens /players. */}
+          (teams) is kept but has no dock shortcut; Home's Squad card opens /players (Squad), which sits here so
+          the dock shows on it too. */}
       <Tabs.Screen name="index" />
       <Tabs.Screen name="tournaments" />
       <Tabs.Screen name="challenges" />
       <Tabs.Screen name="highlights" />
       <Tabs.Screen name="teams" />
+      <Tabs.Screen name="players" />
       <Tabs.Screen name="passport" />
     </Tabs>
   );

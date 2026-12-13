@@ -34,8 +34,9 @@ const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${M
 
 const PAD = 14;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
-/** Explore sports: the app's four sports, all in one row (no directory link while there are only four). */
+/** Explore sports: the app's sports (CORE_SPORTS), all in one row. */
 const TILE_SPORTS: readonly Sport[] = CORE_SPORTS;
+const SPORT_TILE_MIN = 61;
 
 /**
  * Home v2 (390 pt base): Maidaan Blue hero (profile header, lime slash,
@@ -66,7 +67,9 @@ export function HomeScreen() {
   const clubs = useMemo<Group[]>(() => (groups.status === 'success' ? groups.data.filter((g) => !sport || g.sport === sport) : []), [groups, sport]);
 
   const cardW = (width - PAD * 2 - 16) / 2;
-  const tileW = Math.floor((width - PAD * 2 - (TILE_SPORTS.length - 1) * SPORT_TILE.gap) / TILE_SPORTS.length);
+  // All tiles in one row where they fit; on small phones (under ~375 pt) each keeps room for its
+  // longest name ("Badminton") and the row scrolls instead of truncating labels.
+  const tileW = Math.max(SPORT_TILE_MIN, Math.floor((width - PAD * 2 - (TILE_SPORTS.length - 1) * SPORT_TILE.gap) / TILE_SPORTS.length));
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
   const st = stats.status === 'success' ? stats.data : undefined;
@@ -192,15 +195,14 @@ export function HomeScreen() {
             />
             <ActionCard
               width={cardW}
-              art="organise"
-              title={t('home.organiseTitle')}
-              description={t('home.organiseBody')}
-              metaValue={countLabel(st?.tournamentsThisMonth)}
-              metaLabel={t('home.metaThisMonth')}
+              art="venues"
+              title={t('home.venuesTitle')}
+              description={t('home.venuesBody')}
+              metaValue={countLabel(st?.availableVenues)}
+              metaLabel={t('home.metaVenues')}
               metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
-              hint={isGuest ? t('home.signInHint') : undefined}
-              onPress={organise}
+              // No venues page yet: say so instead of opening nothing.
+              onPress={() => toast.show(t('home.venuesSoon'))}
             />
           </View>
 

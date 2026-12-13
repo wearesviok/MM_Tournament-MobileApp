@@ -1,3 +1,4 @@
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 /// <reference types="jest" />
 import {
   autoGround,
@@ -158,11 +159,12 @@ describe('team challenges', () => {
     expect(rankTeams(teams, 'cricket', { ...DEFAULT_FILTERS, withinKm: null, level: 'advanced' }, KAKKANAD, 'mine').map((x) => x.id)).toEqual(['far', 'near', 'mine']);
   });
 
-  it('the four app sports only, interest sport first, 5 sample teams each', async () => {
-    expect(RANKED_SPORTS).toEqual(['football', 'cricket', 'badminton', 'volleyball']);
-    expect(sportFilterOrder('badminton')).toEqual(['badminton', 'football', 'cricket', 'volleyball']);
+  it('the five app sports only, interest sport first, 5 sample teams each', async () => {
+    expect(RANKED_SPORTS).toEqual(['football', 'cricket', 'badminton', 'volleyball', 'pickleball']);
+    expect(sportFilterOrder('badminton')).toEqual(['badminton', 'football', 'cricket', 'volleyball', 'pickleball']);
     expect(sportFilterOrder('kabaddi')[0]).toBe('football');
-    expect(interestSport(['kabaddi', 'pickleball', 'cycling'])).toBeUndefined();
+    expect(interestSport(['kabaddi', 'pickleball', 'cycling'])).toBe('pickleball');
+    expect(interestSport(['kabaddi', 'cycling'])).toBeUndefined();
     expect(interestSport(['kabaddi', 'volleyball'])).toBe('volleyball');
     for (const s of RANKED_SPORTS) {
       const r = await topTeams(s, { ...DEFAULT_FILTERS, withinKm: null });

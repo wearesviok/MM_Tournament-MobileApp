@@ -21,6 +21,7 @@ const FORMATS: Record<string, string[]> = {
   football: ['5-a-side · 2×20 min', '7-a-side · 2×25 min'],
   badminton: ['Singles · best of 3', 'Doubles · best of 3'],
   volleyball: ['6-a-side · best of 3 sets', '6-a-side · best of 5 sets'],
+  pickleball: ['Doubles · games to 11', 'Singles · games to 11'],
 };
 const TIMES = ['06:30', '07:00', '16:30', '18:00', '19:00'];
 const nextDays = (n: number) => Array.from({ length: n }, (_, i) => toDay(new Date(Date.now() + (i + 1) * 86400000)));

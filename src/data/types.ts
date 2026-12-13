@@ -20,7 +20,7 @@ export type Sport =
  * The sports the app runs today (owner, Dec 2026): the ONE list every picker, filter and feed reads.
  * Other sports stay in the types and mock data, hidden; add one here to switch it back on.
  */
-export const CORE_SPORTS = ['football', 'cricket', 'badminton', 'volleyball'] as const satisfies readonly Sport[];
+export const CORE_SPORTS = ['football', 'cricket', 'badminton', 'volleyball', 'pickleball'] as const satisfies readonly Sport[];
 export type CoreSport = (typeof CORE_SPORTS)[number];
 export const isActiveSport = (id?: string): id is CoreSport => !!id && (CORE_SPORTS as readonly string[]).includes(id);
 /** Keep only items whose `sport` is switched on. */
@@ -237,7 +237,8 @@ export type HomeStats = {
   openTournaments?: number;
   activeTeams?: number;
   playersNearby?: number;
-  tournamentsThisMonth?: number;
+  /** Grounds and turfs listed for booking (the Venues card). */
+  availableVenues?: number;
   /** Unread notifications for the signed-in user (0/absent for guests). */
   unreadNotifications?: number;
   /** DEV-only sample counts: the UI shows a "Sample" tag. */

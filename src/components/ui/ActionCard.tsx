@@ -8,7 +8,7 @@ import { PressableScale } from './Pressable';
 import { Skeleton, SkeletonGroup } from './Skeleton';
 import { Text } from './Text';
 
-export type ActionArtKind = 'join' | 'challenge' | 'players' | 'organise';
+export type ActionArtKind = 'join' | 'challenge' | 'players' | 'venues';
 
 /**
  * Home action card (owner spec, Dec 2026): a square, navy gradient card with a thin light
@@ -25,7 +25,8 @@ const LOOK: Record<ActionArtKind, { image: number; aspect: number; fade: boolean
   join: { image: require('../../../assets/images/cards/trophy.png') as number, aspect: 480 / 511, fade: false, icon: 'trophy-outline' },
   challenge: { image: require('../../../assets/images/cards/players.png') as number, aspect: 480 / 518, fade: false, icon: 'sword-cross' },
   players: { image: require('../../../assets/images/cards/player17.png') as number, aspect: 480 / 360, fade: true, icon: 'account-group-outline' },
-  organise: { image: require('../../../assets/images/cards/clipboard.png') as number, aspect: 480 / 328, fade: false, icon: 'calendar-month-outline' },
+  // Floodlit mini ground with a lime location pin (owner's art, cut out of its app-icon background).
+  venues: { image: require('../../../assets/images/cards/venues.png') as number, aspect: 480 / 354, fade: false, icon: 'map-marker-outline' },
 };
 
 const R = 24;
@@ -180,7 +181,8 @@ export const ActionCard = memo(function ActionCard({
               {metaValue}
             </Text>
             {!!statLabel && (
-              <Text variant="v2Body" color="onBlue" numberOfLines={1} style={styles.statLabel} maxFontSizeMultiplier={1}>
+              // Up to 2 lines: a two-word label ("available / venues") stays narrow so the picture keeps the column beside it.
+              <Text variant="v2Body" color="onBlue" numberOfLines={2} style={styles.statLabel} maxFontSizeMultiplier={1}>
                 {statLabel}
               </Text>
             )}

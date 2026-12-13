@@ -39,6 +39,7 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
   createTournament: 'clipboard',
   sendChallenge: 'flash',
   joinGroup: 'people-circle',
+  squad: 'shield',
   account: 'person-circle',
 };
 

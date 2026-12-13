@@ -13,7 +13,7 @@ import { ob } from '@/theme';
 import { BackButton, CatalogGlyph, CtaRow, Kicker, Progress, Screen, SIDE, Sub, T, Title } from './kit';
 import { SkillSheet } from './SkillSheet';
 
-/** The app's four sports (CORE_SPORTS): pick any of them. */
+/** The app's five sports (CORE_SPORTS): pick any of them. */
 const MAX = ACTIVE_CATALOG.length;
 const GAP = 10;
 
@@ -56,7 +56,7 @@ function SportTileOb({ sport, level, width, onPress }: { sport: CatalogSport; le
   );
 }
 
-/** Profile 2 of 2: the app's four sports in a 2 × 2 grid; pick one or more, each with a skill level. */
+/** Profile 2 of 2: the app's sports in a 2-column grid; pick one or more, each with a skill level. */
 export function SportsStep() {
   const { width } = useWindowDimensions();
   const ob_ = useOnboarding();
@@ -131,7 +131,7 @@ export function SportsStep() {
       footer={<CtaRow label="Complete the profile" onPress={complete} disabled={!sports.length || saving} />}
     >
       <Title size={30}>Pick your sports</Title>
-      <Sub>Football, cricket, badminton or volleyball: pick one or more, with your skill level</Sub>
+      <Sub>Football, cricket, badminton, volleyball or pickleball: pick one or more, with your skill level</Sub>
 
       <T size={14} w={800} style={styles.count} accessibilityLiveRegion="polite">
         Sports: {sports.length}/{MAX} Selected
@@ -151,7 +151,7 @@ export function SportsStep() {
 const styles = StyleSheet.create({
   head: { gap: 16 },
   count: { marginTop: 22 },
-  grid: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
+  grid: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: GAP },
   tile: { height: 112, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, gap: 6 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   tileCircle: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },

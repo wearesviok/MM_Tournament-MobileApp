@@ -106,6 +106,19 @@ const ALL_GROUNDS: Ground[] = [
     floodlit: false,
     mapKey: 'thrippunithura',
   },
+  {
+    id: 'g-aluva-riverside',
+    name: 'Aluva Riverside Turf',
+    area: 'Aluva',
+    landmark: 'Near Aluva Manappuram',
+    sports: ['football', 'cricket', 'volleyball'],
+    surface: 'Artificial turf + sand volleyball court',
+    pricePerHour: 1100,
+    rating: 4.4,
+    distanceKm: 14.6,
+    floodlit: true,
+    mapKey: 'aluva',
+  },
 ];
 
 /** Grounds list only the sports the app runs today; a ground with none of them is hidden. */

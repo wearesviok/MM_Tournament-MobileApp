@@ -107,17 +107,14 @@ export const mockDataService: DataService = {
 
   getHomeStats(area) {
     const fees = tournaments.filter((t) => t.status === 'registration-open' && t.entryFee > 0).map((t) => t.entryFee);
-    const now = new Date();
-    const thisMonth = tournaments.filter((t) => {
-      const d = new Date(t.startDate);
-      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-    }).length;
     const stats: HomeStats = {
       minEntryFee: fees.length ? Math.min(...fees) : undefined,
       openTournaments: tournaments.filter((t) => t.status === 'registration-open').length,
+      // Same list as listGrounds.
+      availableVenues: grounds.length,
       // No endpoint for these yet: DEV-only sample counts, flagged and tagged in the UI.
       ...(__DEV__
-        ? { activeTeams: 25 + (area.length % 7), playersNearby: 140 + area.length * 3, tournamentsThisMonth: thisMonth, unreadNotifications: 2, isSample: true }
+        ? { activeTeams: 25 + (area.length % 7), playersNearby: 140 + area.length * 3, unreadNotifications: 2, isSample: true }
         : {}),
     };
     return respond(stats, {});
