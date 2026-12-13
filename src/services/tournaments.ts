@@ -1,5 +1,7 @@
 import type { Area } from '@/data/types';
 import { activeOnly, isActiveSport } from '@/data/types';
+import type { PublishedTournament } from '@/organise/types';
+import { organise } from '@/services/organise';
 
 /**
  * Join-a-tournament service. DESIGN PHASE: typed mock with fake latency.
@@ -292,13 +294,55 @@ const todayIso = () => iso(0);
 export const spotsLeft = (t: JoinTournament) => Math.max(0, t.slotsTotal - t.slotsFilled);
 export const isClosed = (t: JoinTournament, now = Date.now()) => new Date(t.registrationClosesAt).getTime() <= now;
 
+/** Organiser tournaments open on their own public page (src/screens/organise/PublicTournamentScreen). */
+export const isOrganiserTournamentId = (id: string) => id.startsWith('trn_');
+
+/** A tournament published by a verified organisation (Organise module), in the Explore shape. */
+const LEVEL: Record<string, Level> = { 'All levels': 'All levels', Beginner: 'Beginner friendly', Intermediate: 'Intermediate+', Advanced: 'Intermediate+' };
+function fromOrganiser(t: PublishedTournament): JoinTournament | null {
+  if (!t.venue) return null;
+  return {
+    id: t.id,
+    name: t.name,
+    sport: t.sport,
+    organiser: { name: t.orgName, verified: true },
+    startDate: t.startDate,
+    endDate: t.endDate === t.startDate ? undefined : t.endDate,
+    startTime: '07:00',
+    reportMinutesBefore: 30,
+    venue: t.venue,
+    format: t.format,
+    entryMode: t.mode === 'individual' ? 'solo' : t.mode,
+    squadMin: Math.min(t.teamSize, t.squadSize),
+    squadMax: t.squadSize,
+    fee: t.fee,
+    feeUnit: t.feeUnit,
+    slotsTotal: t.maxTeams,
+    slotsFilled: t.entriesCount,
+    prizePool: t.prizePool,
+    prizeSplit: t.prizeSplit,
+    level: LEVEL[t.skill] ?? 'Open',
+    registrationClosesAt: new Date(`${t.regClose}T23:59:00`).toISOString(),
+    featured: false,
+    rules: t.rules,
+    registeredPreview: t.preview.map((initials) => ({ initials, color: '#0B1633' })),
+  };
+}
+/** Mock tournaments plus the ones organisations published (and MM approved), once registration has opened. */
+async function allTournaments(): Promise<JoinTournament[]> {
+  const today = todayIso();
+  const published = await organise.publishedTournaments().catch(() => [] as PublishedTournament[]);
+  const extra = published.filter((t) => t.regOpen <= today && isActiveSport(t.sport)).map(fromOrganiser);
+  return [...DB, ...extra.filter((t): t is JoinTournament => !!t)];
+}
+
 // ── endpoints ──────────────────────────────────────────────────────────────
 /** TODO(api): GET /tournaments?lat&lng&rangeKm&dateFrom&dateTo&sport&q&filters&sort&page */
 export async function listTournaments(p: ListParams): Promise<ListResult> {
   await wait();
   const q = p.q?.trim().toLowerCase();
   const f = p.filters ?? {};
-  const all = DB.map((t) => ({ ...t, distanceKm: haversineKm(p, t.venue) })).filter(
+  const all = (await allTournaments()).map((t) => ({ ...t, distanceKm: haversineKm(p, t.venue) })).filter(
     (t) =>
       spotsLeft(t) > 0 && // full tournaments are hidden (no waitlist yet)
       !isClosed(t) &&
@@ -340,7 +384,7 @@ export async function listTournaments(p: ListParams): Promise<ListResult> {
 /** TODO(api): GET /tournaments/:id */
 export async function getTournament(id: string, from?: LatLng): Promise<JoinTournamentItem | null> {
   await wait(300);
-  const t = DB.find((x) => x.id === id);
+  const t = (await allTournaments()).find((x) => x.id === id);
   if (!t) return null;
   return { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 };
 }
@@ -395,7 +439,7 @@ const code = (name: string) =>
 /** TODO(api): POST /registrations → holds a slot and returns a payment order. */
 export async function registerTournament(input: RegisterInput): Promise<{ registrationId: string; paymentOrder: PaymentOrder }> {
   await wait(500);
-  const t = DB.find((x) => x.id === input.tournamentId);
+  const t = (await allTournaments()).find((x) => x.id === input.tournamentId);
   const forceTaken = (globalThis as { __mmSlotTaken?: boolean }).__mmSlotTaken;
   if (!t || spotsLeft(t) === 0 || forceTaken) throw new SlotTakenError();
   const quote = await getQuote(t, input.mode);
@@ -458,9 +502,10 @@ export async function scheduleReminders(t: JoinTournament): Promise<void> {
 export async function myUpcoming(from?: LatLng): Promise<UpcomingEntry[]> {
   await wait(250);
   const today = todayIso();
+  const all = await allTournaments();
   return REGISTRATIONS.filter((r) => r.paid)
     .map((r) => {
-      const t = DB.find((x) => x.id === r.tournamentId);
+      const t = all.find((x) => x.id === r.tournamentId);
       return t && (t.endDate ?? t.startDate) >= today ? { ...r, tournament: { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 } } : null;
     })
     .filter((x): x is UpcomingEntry => !!x)

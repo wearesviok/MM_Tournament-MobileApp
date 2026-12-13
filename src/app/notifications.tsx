@@ -1,5 +1,3 @@
-import { PlaceholderScreen } from '@/screens/PlaceholderScreen';
+import { NotificationsScreen } from '@/screens/organise/NotificationsScreen';
 
-export default function Route() {
-  return <PlaceholderScreen title="Notifications" back />;
-}
+export default NotificationsScreen;

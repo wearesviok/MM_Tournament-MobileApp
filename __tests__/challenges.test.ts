@@ -1,3 +1,4 @@
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 /// <reference types="jest" />
 import { filterChallenges, isSearching, queryFromParams, rankTeams, rematchState } from '@/screens/challenges/logic';
 import type { Challenge, OpponentState, RankedTeam, Side } from '@/services/challenges';
