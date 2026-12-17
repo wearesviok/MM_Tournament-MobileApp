@@ -6,7 +6,7 @@ import { ActivityIndicator, Image as PlainImage, Pressable, ScrollView, StyleShe
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { AVATAR_IDS, AVATAR_SVG, type AvatarId } from '@/account/avatars';
-import { clampCrop, CROP_START, type Crop } from '@/account/crop';
+import { clampCrop, CROP_START, cropStart, type Crop } from '@/account/crop';
 import { isMinor } from '@/account/details';
 import { fill } from '@/account/format';
 import { initials } from '@/account/lists';
@@ -30,7 +30,9 @@ const PLAYER = require('../../../assets/images/account-player.webp');
 /** 'default', 'art:<id>', 'initials:<colour>' or 'photo:<uri>'. */
 type Pick = string;
 const currentPick = (u: MockUser): Pick => (u.avatar?.kind === 'art' ? `art:${u.avatar.id}` : u.avatar?.kind === 'initials' ? `initials:${u.avatar.color}` : u.photo ? `photo:${u.photo}` : 'default');
-type Draft = { photo: SavedPhoto; w: number; h: number; cut: string | null; showCut: boolean; note: string; crop: Crop };
+/** `w` and `h` belong to the picture on show: the original, or the cut-out trimmed to the player. */
+type Size = { w: number; h: number };
+type Draft = Size & { photo: SavedPhoto; full: Size; cut: (Size & { uri: string }) | null; showCut: boolean; note: string; crop: Crop };
 
 const sizeOf = (uri: string) => new Promise<{ w: number; h: number }>((ok, no) => PlainImage.getSize(uri, (w, h) => (w && h ? ok({ w, h }) : no(new Error('size'))), no));
 
@@ -63,6 +65,7 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
   }
   const shot = useRef<ComponentRef<typeof View>>(null);
   const art = useRef<ComponentRef<typeof View>>(null);
+  const ownCut = user.avatar?.kind === 'cutout';
   const ownPhoto = user.avatar?.kind === 'art' ? undefined : user.photo;
 
   useEffect(() => {
@@ -70,13 +73,13 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
     let alive = true;
     (async () => {
       const saved = await loadPhotos(user.id);
-      const all = ownPhoto && !saved.some((p) => p.uri === ownPhoto) ? [await describePhoto(ownPhoto), ...saved] : saved;
+      const all = ownPhoto && !saved.some((p) => p.uri === ownPhoto) ? [{ ...(await describePhoto(ownPhoto)), cut: ownCut }, ...saved] : saved;
       if (alive) setList(all);
     })();
     return () => {
       alive = false;
     };
-  }, [open, user.id, ownPhoto]);
+  }, [open, user.id, ownPhoto, ownCut]);
 
   const act = (key: string, failed: string, job: () => Promise<unknown>) =>
     run(key, async () => {
@@ -124,21 +127,24 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
       if (photoProblem(photo) === 'type') return setError({ text: P.problem.type });
       const size = await sizeOf(photo.uri).catch(() => null);
       if (!size) return setError({ text: P.problem.unreadable });
-      const d: Draft = { photo, ...size, cut: null, showCut: false, note: P.cropHint, crop: CROP_START };
+      const d: Draft = { photo, ...size, full: size, cut: null, showCut: false, note: P.cropHint, crop: CROP_START };
       setDraft(canCutOut() ? { ...d, note: P.removing } : d);
       if (canCutOut()) await clean(d);
     });
   const clean = async (d: Draft) => {
     const r = await cutOut(d.photo.uri);
-    setDraft((x) => x && { ...x, cut: r.ok ? r.uri : null, showCut: r.ok, note: r.ok ? `${P.removed} ${P.cropHint}` : r.why === 'old-phone' ? P.oldPhone : P.cutFailed });
+    const size = r.ok ? await sizeOf(r.uri).catch(() => null) : null;
+    setDraft((x) => x && (r.ok && size ? withCut(x, { uri: r.uri, ...size }) : { ...x, note: !r.ok && r.why === 'old-phone' ? P.oldPhone : P.cutFailed }));
   };
+  const withCut = (d: Draft, cut: NonNullable<Draft['cut']>): Draft => ({ ...d, w: cut.w, h: cut.h, cut, showCut: true, note: `${P.removed} ${P.cropHint}`, crop: cropStart(cut.w, cut.h, box, true) });
   const swap = () => {
     if (!draft) return;
-    if (draft.showCut || draft.cut) return setDraft({ ...draft, showCut: !draft.showCut, note: draft.showCut ? P.cropHint : `${P.removed} ${P.cropHint}` });
+    if (draft.showCut) return setDraft({ ...draft, ...draft.full, showCut: false, note: P.cropHint, crop: CROP_START });
+    if (draft.cut) return setDraft(withCut(draft, draft.cut));
     setDraft({ ...draft, note: P.removing });
     act('clean', P.cutFailed, () => clean(draft));
   };
-  const shownUri = draft ? (draft.showCut && draft.cut ? draft.cut : draft.photo.uri) : '';
+  const shownUri = draft ? (draft.showCut && draft.cut ? draft.cut.uri : draft.photo.uri) : '';
   const box = Math.min(260, width - 80, Math.max(180, height - insets.top - insets.bottom - 400));
   const saveDraft = () =>
     act('save', P.saveFailed, async () => {
@@ -178,7 +184,7 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
       {draft ? (
         <View style={st.crop}>
           <View>
-            <CropBox uri={shownUri} w={draft.w} h={draft.h} box={box} crop={draft.crop} onCrop={(crop) => setDraft((d) => d && { ...d, crop })} shot={shot} off={!!busy} />
+            <CropBox cut={draft.showCut} uri={shownUri} w={draft.w} h={draft.h} box={box} crop={draft.crop} onCrop={(crop) => setDraft((d) => d && { ...d, crop })} shot={shot} off={!!busy} />
             {busy ? <ActivityIndicator size="large" style={StyleSheet.absoluteFill} color={ac.navy} /> : null}
           </View>
           <AT size={14} color={ac.text2} lh={1.35} style={st.center} accessibilityLiveRegion="polite">
@@ -281,7 +287,7 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
   );
 }
 
-const zoomed = (d: Draft, k: number, box: number) => clampCrop({ ...d.crop, zoom: d.crop.zoom * k }, d.w, d.h, box);
+const zoomed = (d: Draft, k: number, box: number) => clampCrop({ ...d.crop, zoom: d.crop.zoom * k }, d.w, d.h, box, d.showCut);
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <View>

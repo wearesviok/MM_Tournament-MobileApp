@@ -2,7 +2,7 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 /// <reference types="jest" />
 import { Platform } from 'react-native';
 import { AVATAR_IDS, AVATAR_SVG } from '@/account/avatars';
-import { clampCrop, cropSize, MAX_ZOOM } from '@/account/crop';
+import { clampCrop, cropSize, cropStart, MAX_ZOOM } from '@/account/crop';
 import { MAX_PHOTOS, mimeFromUri, photoProblem, withPhoto, type SavedPhoto } from '@/account/photos';
 import { cutOut } from '@/services/cutout';
 import { currentPhotoUri, keepPhotoFile } from '@/services/photoFiles';
@@ -60,11 +60,11 @@ describe('profile photos', () => {
 
 describe('background removal and photo files', () => {
   const mockRemove = jest.requireMock('@six33/react-native-bg-removal').removeBackground as jest.Mock;
-  it('works on the phone, keeps the chosen square, and never goes online', async () => {
+  it('works on the phone, trimmed to the player, and never goes online', async () => {
     Object.defineProperty(Platform, 'Version', { value: '17.4', configurable: true });
     mockRemove.mockResolvedValueOnce('file:///tmp/cut.png');
     expect(await cutOut('file:///a.jpg')).toEqual({ ok: true, uri: 'file:///tmp/cut.png' });
-    expect(mockRemove).toHaveBeenCalledWith('file:///a.jpg', { trim: false });
+    expect(mockRemove).toHaveBeenCalledWith('file:///a.jpg', { trim: true });
   });
   it('older iPhones, Expo Go and failures keep the photo as it is', async () => {
     mockRemove.mockClear();
@@ -99,6 +99,12 @@ describe('choosing a look', () => {
     expect(clampCrop({ zoom: 0.2, x: 500, y: 500 }, 400, 200, 100)).toEqual({ zoom: 1, x: 50, y: 0 });
     expect(clampCrop({ zoom: 9, x: -999, y: 0 }, 100, 100, 100)).toEqual({ zoom: MAX_ZOOM, x: -150, y: 0 });
     expect(cropSize({ zoom: 2, x: 0, y: 0 }, 400, 200, 100)).toEqual({ width: 400, height: 200 });
+  });
+  it('a cut-out player starts head first, can zoom out to the whole body, and never floats', () => {
+    expect(cropStart(100, 300, 100, true)).toEqual({ zoom: 1, x: 0, y: 100 }); // tall: top of the picture at the top
+    expect(clampCrop({ zoom: 0, x: 0, y: 0 }, 100, 300, 100, true).zoom).toBeCloseTo(1 / 3);
+    const wide = clampCrop({ zoom: 0, x: 0, y: -99 }, 300, 150, 100, true);
+    expect(wide.y).toBe(25); // 50 tall in a 100 square: standing on the lower edge
   });
   it('avatars use the three brand colours only', () => {
     expect(AVATAR_IDS).toHaveLength(8);

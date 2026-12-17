@@ -94,8 +94,8 @@ export function BadgeScreen() {
       const bad = photoProblem(p);
       if (bad) return toast.show(dict.account.photo.problem[bad]);
       // Background removed when the phone can do it, else the photo as it is. Uploading a photo clears the icon.
-      const cut = await cutOut(p.uri);
-      const clean = cut.ok ? await describePhoto(cut.uri) : p;
+      const cut = await cutOut(p.uri, false);
+      const clean = cut.ok ? { ...(await describePhoto(cut.uri)), cut: true } : p;
       const next = photoProblem(clean) ? p : clean;
       set({ photoUrl: next.uri, iconId: null }, next);
     } catch {

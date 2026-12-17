@@ -1,7 +1,7 @@
 import { AVATAR_PHOTO } from '@/config/squad';
 
 /** One uploaded profile photo, newest first in the list. */
-export type SavedPhoto = { uri: string; mimeType: string; sizeBytes: number };
+export type SavedPhoto = { uri: string; mimeType: string; sizeBytes: number; /** Background removed: the player stands out of the circle. */ cut?: boolean };
 export const MAX_PHOTOS = 12;
 
 /** Puts a photo first, once, and keeps the newest few. */

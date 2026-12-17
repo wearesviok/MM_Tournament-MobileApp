@@ -11,6 +11,7 @@ import { useT } from '@/i18n';
 import type { MockUser } from '@/state/session';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
+import { POP, PopOut } from './PopOut';
 import { useCountUp } from './useCountUp';
 
 const PLAYER = require('../../../assets/images/account-player.webp');
@@ -58,6 +59,7 @@ export function PlayerVisual({
   const ringTop = 2 + (imgH - round) / 2;
   const [bad, setBad] = useState<string | null>(null);
   const photo = user.photo && user.photo !== bad ? user.photo : null;
+  const standing = !!photo && user.avatar?.kind === 'cutout';
   const letters = !photo && user.avatar?.kind === 'initials' ? user.avatar.color : null;
   const sx = W / 390;
   const played = useCountUp(report.played);
@@ -84,7 +86,13 @@ export function PlayerVisual({
         accessibilityLabel={t('account.photo.heroA11y')}
         style={({ pressed }) => [st.abs, { left: ringLeft, top: ringTop, width: round, height: round, borderRadius: round / 2 }, pressed && st.pressed]}
       >
-        {photo || letters ? (
+        {standing ? (
+          <View style={[st.abs, { top: round * (1 - POP) }]} pointerEvents="none">
+            <PopOut size={round}>
+              <Image source={{ uri: photo! }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setBad(photo)} />
+            </PopOut>
+          </View>
+        ) : photo || letters ? (
           <View style={[st.own, { borderRadius: round / 2 }, letters ? { backgroundColor: letters } : null]}>
             {photo ? (
               <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setBad(photo)} />

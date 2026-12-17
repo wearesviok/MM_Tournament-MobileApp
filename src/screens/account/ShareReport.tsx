@@ -14,6 +14,7 @@ import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { Btn } from './kit';
 import { useBusy } from './pageParts';
+import { POP, PopOut } from './PopOut';
 import { sportLabel } from './SportsScreen';
 
 const HERO = require('../../../assets/images/account-player.webp');
@@ -22,10 +23,10 @@ const W = 360;
 const H = 450;
 const RING = 248;
 
-type CardProps = { who: ShareIdentity; report: Report; sports: string[]; upTo: string };
+type CardProps = { who: ShareIdentity; /** The photo has no background: the player stands out of the ring. */ cut: boolean; report: Report; sports: string[]; upTo: string };
 
 /** Only what may be public: name, sports, totals and the date. Never phone, email, date of birth, MM ID or place. */
-function ShareCard({ who, report, sports, upTo, ref, onReady }: CardProps & { ref: Ref<ComponentRef<typeof View>>; onReady: () => void }) {
+function ShareCard({ who, cut, report, sports, upTo, ref, onReady }: CardProps & { ref: Ref<ComponentRef<typeof View>>; onReady: () => void }) {
   const { dict } = useT();
   const S = dict.account.share;
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -49,9 +50,16 @@ function ShareCard({ who, report, sports, upTo, ref, onReady }: CardProps & { re
         </Defs>
         <Rect width={W} height={H} fill="url(#shareBg)" />
         <Path d="M0 423L123 322H286L360 382M180 322V450" stroke="rgba(255,255,255,0.13)" strokeWidth={2.5} fill="none" />
-        {photo ? null : <Circle cx={229} cy={180} r={RING / 2} stroke={ac.lime} strokeWidth={4} fill="none" />}
+        {photo && !cut ? null : <Circle cx={229} cy={180} r={RING / 2} stroke={ac.lime} strokeWidth={4} fill="none" />}
       </Svg>
       {photo ? null : <Image source={HERO} style={st.hero} resizeMode="contain" onLoad={onReady} />}
+      {photo && cut ? (
+        <View style={st.standing}>
+          <PopOut size={RING} disc={false}>
+            <Image source={{ uri: photo }} style={st.fill} onLoad={onReady} onError={() => setPhotoFailed(true)} />
+          </PopOut>
+        </View>
+      ) : null}
       <Svg width={W} height={246} style={st.fade}>
         <Defs>
           <LinearGradient id="shareFade" x1="0" y1="0" x2="0" y2="1">
@@ -61,7 +69,7 @@ function ShareCard({ who, report, sports, upTo, ref, onReady }: CardProps & { re
         </Defs>
         <Rect width={W} height={246} fill="url(#shareFade)" />
       </Svg>
-      {photo ? <Image source={{ uri: photo }} style={st.photo} onLoad={onReady} onError={() => setPhotoFailed(true)} /> : null}
+      {photo && !cut ? <Image source={{ uri: photo }} style={st.photo} onLoad={onReady} onError={() => setPhotoFailed(true)} /> : null}
       <View style={st.logo}>
         <Logo width={84} />
       </View>
@@ -179,6 +187,8 @@ const st = StyleSheet.create({
   card: { width: W, height: H, backgroundColor: ac.navy, overflow: 'hidden' },
   hero: { position: 'absolute', left: 74, top: 30, width: 308, height: 327 },
   photo: { position: 'absolute', left: (W - 216) / 2, top: 58, width: 216, height: 216, borderRadius: 108, borderWidth: 5, borderColor: ac.lime },
+  standing: { position: 'absolute', left: 229 - RING / 2, top: 180 + RING / 2 - RING * POP },
+  fill: { width: '100%', height: '100%' },
   fade: { position: 'absolute', left: 0, bottom: 0 },
   logo: { position: 'absolute', left: 22, top: 20 },
   foot: { position: 'absolute', left: 22, right: 22, bottom: 16 },

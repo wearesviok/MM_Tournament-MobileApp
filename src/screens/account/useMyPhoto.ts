@@ -19,7 +19,7 @@ export function useMyPhoto() {
   const keep = async (user: MockUser, look: Look) => {
     if (look.kind === 'photo') await rememberPhoto(user.id, look.photo);
     const photo = look.kind === 'photo' || look.kind === 'art' ? look.photo.uri : undefined;
-    const avatar: MockUser['avatar'] = look.kind === 'art' ? { kind: 'art', id: look.id } : look.kind === 'initials' ? { kind: 'initials', color: look.color } : undefined;
+    const avatar: MockUser['avatar'] = look.kind === 'art' ? { kind: 'art', id: look.id } : look.kind === 'initials' ? { kind: 'initials', color: look.color } : look.kind === 'photo' && look.photo.cut ? { kind: 'cutout' } : undefined;
     const next = { ...user, photo, avatar };
     bindSquadSession(squadIdentity(next));
     completeProfile(next);

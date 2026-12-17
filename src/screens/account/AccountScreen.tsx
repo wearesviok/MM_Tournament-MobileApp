@@ -459,7 +459,7 @@ function Main({
         }}
       />
 
-      {a.share ? <ShareReportDialog open={sharing === 'picture'} onClose={endSharing} who={a.share} report={report} sports={a.sports} upTo={upTo} /> : null}
+      {a.share ? <ShareReportDialog open={sharing === 'picture'} onClose={endSharing} who={a.share} cut={user.avatar?.kind === 'cutout'} report={report} sports={a.sports} upTo={upTo} /> : null}
       <ConfirmSheet
         ask={sharing === 'guardian' ? { title: A.share.guardianTitle, body: A.share.guardianBody, action: A.share.guardianGo, run: () => go('/profile/guardian') } : null}
         onClose={endSharing}
