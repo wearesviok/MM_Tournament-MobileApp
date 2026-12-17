@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OfflineError } from '@/data/DataService';
+import { forgetAllPhotos, photosKey } from '@/services/photos';
 import { previewScenario } from '@/data/previewScenario';
 import { type AccountSettings, defaultSettings, type Dob, type Gender, type Guardian, isMinor, type PersonalInfo, shareIdentity, type SkillLevel, type SportEntry, type SportsProfile } from '@/account/details';
 import type { ActivityItem, Certificate, TournamentEntry } from '@/account/lists';
@@ -312,7 +313,8 @@ export async function saveSettings(user: AccountUser, s: AccountSettings): Promi
 /** DELETE /me (after the OTP). Mock: forgets everything this phone keeps for the account. */
 export async function deleteAccount(user: AccountUser): Promise<void> {
   await wait(500);
-  await AsyncStorage.multiRemove([personalKey(user.id), sportsKey(user.id), settingsKey(user.id), cacheKey(user.id), ROLE_KEY]).catch(() => {});
+  await forgetAllPhotos(user.id).catch(() => {});
+  await AsyncStorage.multiRemove([personalKey(user.id), sportsKey(user.id), settingsKey(user.id), cacheKey(user.id), photosKey(user.id), ROLE_KEY]).catch(() => {});
 }
 
 // ---------- My Tournaments (GET /me/tournaments, player entries) ----------

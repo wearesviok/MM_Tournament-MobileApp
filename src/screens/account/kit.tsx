@@ -441,8 +441,8 @@ export function EmptyBlock({ icon, title, sub, action, onAction }: { icon: Icon;
 }
 
 /** Keeps a ref per opener so a closed pop-up can hand focus back. */
-export function usePopup<K extends string>() {
-  const [open, setOpen] = useState<K | null>(null);
+export function usePopup<K extends string>(first: K | null = null) {
+  const [open, setOpen] = useState<K | null>(first);
   const refs = useRef<Partial<Record<K, RNView | null>>>({});
   const opener = (k: K) => (el: RNView | null) => {
     refs.current[k] = el;

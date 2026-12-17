@@ -1,23 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { guardianStatus, isMinor, phoneText, type PersonalInfo } from '@/account/details';
 import { fill, shortDate } from '@/account/format';
-import { initials } from '@/account/lists';
 import { verificationProgress, VERIFY_KEYS, type VerifyItem } from '@/account/model';
 import { dayKey } from '@/account/report';
 import { useT } from '@/i18n';
 import { BadgesCard } from '@/screens/challenges/BadgesCard';
 import { loadPersonal } from '@/services/account';
 import type { MockUser } from '@/state/session';
-import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
-import { AccountPage, Btn, Card, Divider, KVRow, Pill, SectionHead, usePageLoad, VerifiedDot } from './kit';
+import { AccountPage, Btn, Card, Divider, KVRow, Pill, SectionHead, usePageLoad, usePopup, VerifiedDot } from './kit';
+import { MyAvatar } from './MyAvatar';
+import { PhotoSheet } from './PhotoSheet';
 
 /** My Account › Personal Information (board "Account · Personal Information"). */
 export function DetailsScreen({ user }: { user: MockUser }) {
@@ -36,17 +34,13 @@ function Body({ p, user }: { p: PersonalInfo; user: MockUser }) {
   const A = dict.account;
   const D = A.details;
   const toast = useToast();
-  const { completeProfile } = useSession();
+  // From the photo in My Account: opens straight at "Change".
+  const { photo: ask } = useLocalSearchParams<{ photo?: string }>();
+  const pop = usePopup<'photo'>(ask === 'change' ? 'photo' : null);
   const now = new Date();
   const today = dayKey(now);
   const notSet = A.notSet;
 
-  const pickPhoto = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
-    if (res.canceled || !res.assets[0]) return;
-    completeProfile({ ...user, photo: res.assets[0].uri });
-    toast.show(A.saved);
-  };
   const copyId = async () => {
     await Clipboard.setStringAsync(p.mmId);
     toast.show(D.copied);
@@ -61,15 +55,7 @@ function Body({ p, user }: { p: PersonalInfo; user: MockUser }) {
     <>
       {/* Photo */}
       <Card pad style={st.photoCard}>
-        <View style={st.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {p.photo ? (
-            <Image source={{ uri: p.photo }} style={st.avatarImg} contentFit="cover" />
-          ) : (
-            <AT size={22} w={800}>
-              {initials(p.name)}
-            </AT>
-          )}
-        </View>
+        <MyAvatar user={user} size={64} />
         <View style={st.flex}>
           <AT size={16} w={800}>
             {D.photo}
@@ -78,8 +64,9 @@ function Body({ p, user }: { p: PersonalInfo; user: MockUser }) {
             {D.photoSub}
           </AT>
         </View>
-        <Btn label={D.change} a11y={D.photoA11y} onPress={pickPhoto} kind="outline" small />
+        <Btn ref={pop.opener('photo')} label={D.change} a11y={D.photoA11y} onPress={() => pop.setOpen('photo')} kind="outline" small />
       </Card>
+      <PhotoSheet user={user} open={pop.open === 'photo'} onClose={pop.close} />
 
       {/* About you */}
       <SectionHead
@@ -226,18 +213,6 @@ function VerifyRow({ title, sub, item, onVerify }: { title: string; sub: string;
 const st = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   photoCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: ac.lime,
-    borderWidth: 2,
-    borderColor: ac.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  avatarImg: { width: '100%', height: '100%' },
   editBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 4 },
   lockNote: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   vRow: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },

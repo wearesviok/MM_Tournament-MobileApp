@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
@@ -22,6 +21,8 @@ import { AT } from './AccountText';
 import { CalendarDialog, MonthButton, ReportBox, WeekStrip } from './DateReport';
 import { AccountRow, ExpandCard } from './ExpandCard';
 import { OfflineNote } from './kit';
+import { MyAvatar } from './MyAvatar';
+import { PhotoSheet } from './PhotoSheet';
 import { PlayerVisual } from './PlayerVisual';
 import { ConfirmSheet } from './pageParts';
 import { ShareReportDialog } from './ShareReport';
@@ -71,10 +72,6 @@ const ROLE_ICON: Record<AccountRole, Icon> = { player: 'person-outline', organis
 /** Both expandable cards start closed and keep their state while the app is open (coming back from a page included). */
 const expanded = { role: false, manage: false };
 
-const initialsOf = (name: string) => {
-  const p = name.trim().split(/\s+/).filter(Boolean);
-  return ((p[0]?.[0] ?? '') + (p.length > 1 ? (p.at(-1)?.[0] ?? '') : '')).toUpperCase();
-};
 
 /** Return screen-reader focus to the control that opened a pop-up. */
 const focusBack = (ref: React.RefObject<RNView | null>) =>
@@ -165,6 +162,7 @@ export function AccountScreen({ user }: { user: MockUser }) {
     <Page insets={insets} refreshing={refreshing} onRefresh={refresh}>
       {load.stale ? <OfflineNote savedAt={load.savedAt} /> : null}
       <Main
+        user={user}
         a={a}
         role={role}
         today={today}
@@ -244,6 +242,7 @@ function Page({ insets, refreshing, onRefresh, children }: { insets: { top: numb
 }
 
 function Main({
+  user,
   a,
   role,
   today,
@@ -262,6 +261,7 @@ function Main({
   calOpen,
   closeCalendar,
 }: {
+  user: MockUser;
   a: AccountOverview;
   role: AccountRole;
   today: DayKey;
@@ -294,6 +294,8 @@ function Main({
   const go = (href: Href) => router.push(href);
   const [sharing, setSharing] = useState<'picture' | 'guardian' | null>(null);
   const shareRef = useRef<RNView>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const heroRef = useRef<RNView>(null);
   const endSharing = () => {
     setSharing(null);
     focusBack(shareRef);
@@ -370,14 +372,17 @@ function Main({
     <View style={st.stack}>
       {/* A. Header */}
       <View style={st.head}>
-        <Pressable onPress={() => go('/profile/details')} accessibilityRole="button" accessibilityLabel={t('account.photoA11y')} style={st.avatar}>
-          {a.photo ? (
-            <ImageAvatar uri={a.photo} />
-          ) : (
-            <AT size={17} w={800} maxFontSizeMultiplier={1.2}>
-              {initialsOf(a.name)}
-            </AT>
-          )}
+        <Pressable
+          onPress={() => go('/profile/details?photo=change')}
+          accessibilityRole="button"
+          accessibilityLabel={t('account.photoA11y')}
+          hitSlop={4}
+          style={({ pressed }) => [st.avatarTap, pressed && st.avatarPressed]}
+        >
+          <MyAvatar user={user} size={50} />
+          <View style={st.avatarCam}>
+            <Ionicons name="camera" size={12} color={ac.navy} />
+          </View>
         </Pressable>
         <Pressable
           ref={nameRef}
@@ -443,7 +448,16 @@ function Main({
       <ReportBox line={line} sub={sub} onPress={onBox} showToday={selected < today && hasAny} onToday={() => setSelected(today)} />
 
       {/* F. Player visual + matches played + meter + Share */}
-      <PlayerVisual report={report} upTo={upTo} sports={a.sports} onMatches={() => go('/profile/matches')} onShare={() => setSharing(a.share ? 'picture' : 'guardian')} shareRef={shareRef} />
+      <PlayerVisual user={user} onPhoto={() => setPhotoOpen(true)} photoRef={heroRef} report={report} upTo={upTo} sports={a.sports} onMatches={() => go('/profile/matches')} onShare={() => setSharing(a.share ? 'picture' : 'guardian')} shareRef={shareRef} />
+
+      <PhotoSheet
+        user={user}
+        open={photoOpen}
+        onClose={() => {
+          setPhotoOpen(false);
+          focusBack(heroRef);
+        }}
+      />
 
       {a.share ? <ShareReportDialog open={sharing === 'picture'} onClose={endSharing} who={a.share} report={report} sports={a.sports} upTo={upTo} /> : null}
       <ConfirmSheet
@@ -503,10 +517,6 @@ function Main({
   );
 }
 
-function ImageAvatar({ uri }: { uri: string }) {
-  return <Image source={{ uri }} style={st.avatarImg} contentFit="cover" accessible={false} />;
-}
-
 function LoadError({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: () => void }) {
   const { t } = useT();
   return (
@@ -554,18 +564,9 @@ const st = StyleSheet.create({
   content: { paddingHorizontal: 14 },
   stack: { gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 2,
-    borderColor: ac.navy,
-    backgroundColor: ac.lime,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  avatarImg: { width: 46, height: 46, borderRadius: 23 },
+  avatarTap: { width: 54, height: 54, justifyContent: 'center' },
+  avatarPressed: { opacity: 0.75 },
+  avatarCam: { position: 'absolute', right: -1, bottom: -1, width: 22, height: 22, borderRadius: 11, backgroundColor: ac.lime, borderWidth: 2, borderColor: ac.white, alignItems: 'center', justifyContent: 'center' },
   who: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   shrink: { flexShrink: 1 },

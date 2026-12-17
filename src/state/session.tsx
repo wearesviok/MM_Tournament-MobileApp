@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Area, Role, Sport } from '@/data/types';
+import { currentPhotoUri } from '@/services/photoFiles';
 import type { Dob, Gender, ProfileSport } from '@/services/auth';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
@@ -15,6 +16,8 @@ export type MockUser = {
   sports: { sport: Sport; position?: string }[];
   /** Profile photo URL, when the user has one (shown in the dock). */
   photo?: string;
+  /** Set when the player chose a built-in avatar (`photo` then holds its picture) or initials on a colour. */
+  avatar?: { kind: 'art'; id: string } | { kind: 'initials'; color: string };
   /** From onboarding (About you + Pick your sports). */
   phone?: string;
   dob?: Dob;
@@ -76,7 +79,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const timeout = setTimeout(() => alive && setHydrated(true), 1500);
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
-        if (alive && raw) setState({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>), lang: 'en' });
+        if (!alive || !raw) return;
+        const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>), lang: 'en' as const };
+        if (saved.user?.photo) saved.user = { ...saved.user, photo: currentPhotoUri(saved.user.photo) };
+        setState(saved);
       })
       .catch(() => {})
       .finally(() => {

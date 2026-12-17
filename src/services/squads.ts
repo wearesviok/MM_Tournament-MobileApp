@@ -14,7 +14,7 @@ import type { PlayerQuery, SquadQuery } from '@/squad/types';
  */
 
 /** Who is calling (from the session). Phase 2: from the verified access token, server-side. */
-export type SquadIdentity = { id: string; name: string; sports: { sport: string; position?: string; skill?: string }[]; /** Under 18, from the date of birth (which is never sent). */ minor?: boolean } | null;
+export type SquadIdentity = { id: string; name: string; sports: { sport: string; position?: string; skill?: string }[]; /** Under 18, from the date of birth (which is never sent). */ minor?: boolean; /** In-app backend only: the photo on this phone. */ photo?: string } | null;
 let identity: SquadIdentity = null;
 let authToken: string | null = null;
 /** The session user as the Squad service needs them. */
@@ -24,9 +24,11 @@ export const squadIdentity = (user: {
   dob?: Dob | null;
   skills?: { sport: string; level: string }[];
   sports: { sport: string; position?: string }[];
+  photo?: string;
 }): NonNullable<SquadIdentity> => ({
   id: user.id,
   name: user.name,
+  photo: isMinor(user.dob ?? null, new Date()) ? undefined : user.photo,
   minor: isMinor(user.dob ?? null, new Date()),
   sports: user.skills?.length ? user.skills.map((k) => ({ sport: k.sport, skill: k.level })) : user.sports.map((x) => ({ sport: x.sport, position: x.position })),
 });
@@ -58,7 +60,7 @@ function inApp(): SquadClient {
       await squadServerReady();
       await wait(LATENCY);
       if (identity) {
-        await squadServer.syncUser({ id: identity.id, name: identity.name, minor: identity.minor, sports: identity.sports as never });
+        await squadServer.syncUser({ id: identity.id, name: identity.name, minor: identity.minor, photo: identity.photo, sports: identity.sports as never });
         await feedChallengeResults(identity.id);
       }
       const fn = squadServer[name] as (ctx: Ctx, ...a: unknown[]) => Promise<unknown>;

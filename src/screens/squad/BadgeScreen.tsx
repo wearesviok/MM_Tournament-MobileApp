@@ -1,14 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { router, usePreventRemove } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { photoProblem, type SavedPhoto } from '@/account/photos';
 import { PageBackground } from '@/components/ui/PageBackground';
-import { AVATAR_ICONS, AVATAR_PHOTO, initialsColorOn, LIME_NAME_COLOR, NAME_COLORS, nameColorName, sportLabel } from '@/config/squad';
+import { AVATAR_ICONS, initialsColorOn, LIME_NAME_COLOR, NAME_COLORS, nameColorName, sportLabel } from '@/config/squad';
+import { useT } from '@/i18n';
+import { useMyPhoto } from '@/screens/account/useMyPhoto';
 import { T } from '@/screens/onboarding/kit';
+import { cutOut } from '@/services/cutout';
+import { keepPhotoFile } from '@/services/photoFiles';
+import { describePhoto, pickPhoto as pickSavedPhoto } from '@/services/photos';
 import { squadErrorText, squads } from '@/services/squads';
 import { sportTiers } from '@/squad/tiers';
 import type { AvatarUpdate, PlayerProfile, UserAvatar } from '@/squad/types';
@@ -20,8 +25,7 @@ import { availabilityStatus, playerBadges } from './cards';
 import { EmptyNote, ErrorNote, Label, Loading, PAGE_PAD, sq, SubHeader, useSquadSession } from './kit';
 import { card, SquadCard } from './SquadCard';
 
-type NewPhoto = { uri: string; mimeType: string; sizeBytes: number };
-type Draft = { avatar: UserAvatar; newPhoto: NewPhoto | null };
+type Draft = { avatar: UserAvatar; newPhoto: SavedPhoto | null };
 
 /** Ask before leaving with unsaved changes (window.confirm on web, where Alert has no buttons). */
 function confirmDiscard(run: () => void) {
@@ -37,20 +41,15 @@ function confirmDiscard(run: () => void) {
   ]);
 }
 
-const mimeFromUri = (uri: string) => {
-  const m = /^data:(image\/[a-z+.-]+)[;,]/i.exec(uri);
-  if (m) return m[1]!.toLowerCase();
-  const ext = /\.([a-z0-9]+)(?:\?|$)/i.exec(uri)?.[1]?.toLowerCase();
-  return ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'heic' ? 'image/heic' : 'image/jpeg';
-};
-
 /** "Your badge": photo or icon, plus a name colour. Preview is the user's own squad card, live. */
 export function BadgeScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { requireAuth } = useLoginGate();
   const { me, isGuest } = useSquadSession();
-  const { hydrated } = useSession();
+  const { hydrated, user } = useSession();
+  const { dict } = useT();
+  const { keep } = useMyPhoto();
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -85,22 +84,20 @@ export function BadgeScreen() {
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => confirmDiscard(repeat));
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/players'));
-  const set = (avatar: Partial<UserAvatar>, newPhoto?: NewPhoto | null) => setDraft((d) => (d ? { avatar: { ...d.avatar, ...avatar }, newPhoto: newPhoto === undefined ? d.newPhoto : newPhoto } : d));
+  const set = (avatar: Partial<UserAvatar>, newPhoto?: SavedPhoto | null) => setDraft((d) => (d ? { avatar: { ...d.avatar, ...avatar }, newPhoto: newPhoto === undefined ? d.newPhoto : newPhoto } : d));
 
   const pickPhoto = async () => {
     setPicking(true);
     try {
-      const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
-      const a = res.canceled ? null : res.assets[0];
-      if (!a) return;
-      const mimeType = (a.mimeType ?? mimeFromUri(a.uri)).toLowerCase();
-      let sizeBytes = a.fileSize ?? 0;
-      if (!sizeBytes) sizeBytes = await fetch(a.uri).then((r) => r.blob()).then((b) => b.size).catch(() => 0);
-      if (!(AVATAR_PHOTO.mimeTypes as readonly string[]).includes(mimeType)) return toast.show('Pick a JPEG, PNG, WebP or HEIC photo.');
-      if (!sizeBytes) return toast.show("Couldn't read that photo. Try another one.");
-      if (sizeBytes >= AVATAR_PHOTO.maxBytes) return toast.show('That photo is over 5 MB. Pick a smaller one.');
-      // Uploading a photo clears the icon.
-      set({ photoUrl: a.uri, iconId: null }, { uri: a.uri, mimeType, sizeBytes });
+      const p = await pickSavedPhoto();
+      if (!p) return;
+      const bad = photoProblem(p);
+      if (bad) return toast.show(dict.account.photo.problem[bad]);
+      // Background removed when the phone can do it, else the photo as it is. Uploading a photo clears the icon.
+      const cut = await cutOut(p.uri);
+      const clean = cut.ok ? await describePhoto(cut.uri) : p;
+      const next = photoProblem(clean) ? p : clean;
+      set({ photoUrl: next.uri, iconId: null }, next);
     } catch {
       toast.show("Couldn't open your photos.");
     } finally {
@@ -112,12 +109,18 @@ export function BadgeScreen() {
     if (!draft || !original) return;
     const patch: AvatarUpdate = {};
     if (draft.avatar.nameColor !== original.nameColor) patch.nameColor = draft.avatar.nameColor;
-    if (draft.newPhoto) patch.photo = draft.newPhoto;
+    if (draft.newPhoto) patch.photo = null; // filled in below, once it is safe in the app's folder
     else if (!draft.avatar.photoUrl && original.photoUrl) patch.photo = null;
     if (draft.avatar.iconId !== original.iconId && !draft.newPhoto) patch.iconId = draft.avatar.iconId;
     setSaving(true);
     try {
+      if (draft.newPhoto) patch.photo = await keepPhotoFile(draft.newPhoto);
       await squads.updateMyAvatar(patch);
+      // The same photo shows on My Account and the bottom bar.
+      const initialsNow = !draft.avatar.photoUrl && !draft.avatar.iconId;
+      if (user && patch.photo) await keep(user, { kind: 'photo', photo: patch.photo });
+      else if (user && patch.iconId) await keep(user, { kind: 'default' });
+      else if (user && initialsNow && (patch.photo === null || patch.nameColor)) await keep(user, { kind: 'initials', color: draft.avatar.nameColor });
       toast.show('Badge saved');
       allowLeave();
       back();

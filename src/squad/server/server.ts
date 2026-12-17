@@ -541,7 +541,7 @@ export function createSquadServer(opts: SquadServerOptions) {
     store: s,
 
     /** Identity sync: the backend creates/updates the local user from the token's claims (mock: from the session). */
-    async syncUser(input: { id: string; name: string; minor?: boolean; location?: SquadLocation; sports?: { sport: string; position?: string; skill?: SquadSkill }[] }) {
+    async syncUser(input: { id: string; name: string; minor?: boolean; /** The app's own profile photo, for a badge that has no photo or icon yet. */ photo?: string; location?: SquadLocation; sports?: { sport: string; position?: string; skill?: SquadSkill }[] }) {
       const id = str(input.id, 'id', { min: 1, max: 64 });
       const name = str(input.name || 'Player', 'name', { min: 1, max: 60 });
       const existing = s.users.get(id);
@@ -551,6 +551,7 @@ export function createSquadServer(opts: SquadServerOptions) {
           existing.minor = input.minor;
           if (input.minor) existing.privacy = { ...MINOR_PRIVACY };
         }
+        if (input.photo && !existing.avatar.photoUrl && !existing.avatar.iconId) existing.avatar = { ...existing.avatar, photoUrl: input.photo };
         return lite(existing, id);
       }
       const u: UserRow = {
@@ -560,7 +561,7 @@ export function createSquadServer(opts: SquadServerOptions) {
         availability: 'open_to_invitations',
         lastActiveAt: now(),
         privacy: input.minor ? { ...MINOR_PRIVACY } : { profile: 'public', messages: 'everyone', showStats: true },
-        avatar: { photoUrl: null, iconId: null, nameColor: defaultNameColor(id) },
+        avatar: { photoUrl: input.photo ?? null, iconId: null, nameColor: defaultNameColor(id) },
         minor: !!input.minor,
         createdAt: now(),
       };
