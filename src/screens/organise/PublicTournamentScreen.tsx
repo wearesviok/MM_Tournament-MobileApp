@@ -13,6 +13,7 @@ import { Btn, Card, EmptyNote, ErrorNote, Loading, NavyFill, Pill, sq } from '@/
 import { errorText, isOrganiseError, organise } from '@/services/organise';
 import { useToast } from '@/state/toast';
 import { fontFamily } from '@/theme';
+import { HeaderMenu } from '@/screens/support/parts';
 import { Banner, dateLabel, inr, Input, KV, Segments, useOrganiseSession } from './kit';
 import { MatchRow, TableView } from './matchParts';
 
@@ -99,9 +100,12 @@ export function PublicTournamentScreen() {
             <Pressable onPress={() => router.back()} style={styles.round} accessibilityRole="button" accessibilityLabel="Back">
               <Ionicons name="chevron-back" size={22} color={sq.white} />
             </Pressable>
-            <Pressable onPress={share} style={styles.round} accessibilityRole="button" accessibilityLabel="Share tournament">
-              <Ionicons name="share-social-outline" size={20} color={sq.white} />
-            </Pressable>
+            <View style={styles.heroBtns}>
+              <Pressable onPress={share} style={styles.round} accessibilityRole="button" accessibilityLabel="Share tournament">
+                <Ionicons name="share-social-outline" size={20} color={sq.white} />
+              </Pressable>
+              <HeaderMenu light about={{ type: 'tournament', id: t.id, label: t.basics.name }} />
+            </View>
           </View>
           <View style={styles.pills}>
             <Pill label={sportName(t.basics.sport)} tone="lime" />
@@ -618,6 +622,7 @@ const styles = StyleSheet.create({
   hero: { paddingHorizontal: 18, paddingBottom: 22, gap: 8, overflow: 'hidden' },
   dim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(11,22,51,0.72)' },
   heroBar: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },
+  heroBtns: { flexDirection: 'row', gap: 10 },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
   backLight: { width: 40, height: 40, borderRadius: 20, backgroundColor: sq.grey, alignItems: 'center', justifyContent: 'center', marginLeft: 18 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

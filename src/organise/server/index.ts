@@ -18,7 +18,21 @@ const save = () => {
     AsyncStorage.setItem(ORGANISE_STORAGE_KEY, JSON.stringify(store.data)).catch(() => {});
   }, 150);
 };
-export const organiseServer = createOrganiseServer({ store, onChange: save });
+/** Listeners told after every change (the app's notification centre refreshes from here in in-app mode). */
+const listeners = new Set<() => void>();
+export const onOrganiseChange = (fn: () => void) => {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+};
+export const organiseServer = createOrganiseServer({
+  store,
+  onChange: () => {
+    save();
+    for (const fn of listeners) fn();
+  },
+});
 
 let ready: Promise<void> | null = null;
 export const organiseServerReady = () =>

@@ -1,3 +1,3 @@
-import { OrganisationFormScreen } from '@/screens/organise/OrganisationFormScreen';
+import { OrgRegisterScreen } from '@/screens/organise/OrgRegisterScreen';
 
-export default OrganisationFormScreen;
+export default OrgRegisterScreen;

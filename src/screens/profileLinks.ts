@@ -5,7 +5,7 @@ export type ProfileLink = {
   key: 'myTournaments' | 'myChallenges' | 'challengeHistory';
   label: string;
   icon: ComponentProps<typeof Ionicons>['name'];
-  href: '/my-tournaments' | '/my-challenges' | '/challenge-history';
+  href: '/profile/tournaments' | '/my-challenges' | '/challenge-history';
 };
 
 /**
@@ -15,7 +15,7 @@ export type ProfileLink = {
 export function profileLinks(isGuest: boolean, t: (k: 'profile.myTournaments' | 'profile.myChallenges' | 'profile.challengeHistory') => string): ProfileLink[] {
   if (isGuest) return [];
   return [
-    { key: 'myTournaments', label: t('profile.myTournaments'), icon: 'trophy-outline', href: '/my-tournaments' },
+    { key: 'myTournaments', label: t('profile.myTournaments'), icon: 'trophy-outline', href: '/profile/tournaments' },
     { key: 'myChallenges', label: t('profile.myChallenges'), icon: 'flash-outline', href: '/my-challenges' },
     { key: 'challengeHistory', label: t('profile.challengeHistory'), icon: 'time-outline', href: '/challenge-history' },
   ];

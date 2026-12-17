@@ -22,3 +22,9 @@ Corporate banner collage (Home, "Corporate Sports Events"), 480×640 crops:
 | corp-badminton.jpg | Glen Carrie | https://unsplash.com/photos/H3DPSERMnpk |
 | corp-basketball.jpg | Danny Lines | https://unsplash.com/photos/7yfKErZo5ro |
 | corp-athletics.jpg | Lysander Yuen | https://unsplash.com/photos/LKaN_tqplEw |
+
+My Account player picture (`assets/images/account-player.webp`, 600×636, player with the navy ring):
+
+| File | Credit | Source |
+|---|---|---|
+| account-player.webp | To confirm with the Mera Maidaan team | Supplied with the My Account design (Dec 2026) |

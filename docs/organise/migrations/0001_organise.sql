@@ -91,7 +91,7 @@ create table tournaments (
                          check (status in ('draft','submitted','under_review','changes_required','approved','rejected','published','suspended')),
   last_step              smallint not null default 0 check (last_step between 0 and 7),
   -- Wizard sections, stored as validated JSON (see src/organise/types.ts).
-  basics                 jsonb not null,
+  basics                 jsonb not null,  -- name, sport, category, poster, posterSource (ai | upload), posterText {title, tagline}, description …
   format                 jsonb not null,
   schedule               jsonb not null,
   registration           jsonb not null,
@@ -294,3 +294,117 @@ create index notifications_user_idx on notifications (user_id, at desc);
 
 -- Payments: entry fees are marked paid by the organiser in this phase (entries.paid); a payments table with the
 -- gateway order id, amount and status replaces it when online payment is added.
+
+-- ---------- Organiser type: individuals and organisations, one flow from the start page ----------
+-- Organisation types: 8, registration certificate optional for school, college and other.
+alter table organisations drop constraint if exists organisations_type_check;
+alter table organisations add constraint organisations_type_check
+  check (type in ('club','academy','association','federation','school','college','event_company','other'));
+alter table organisations add column rep_self boolean not null default false; -- the signed-in user registers as representative
+alter table organisations alter column rep_id_type set default '';
+alter table organisations alter column rep_id_number set default '';
+
+-- The two checks MM runs on an organisation. The organisation is verified only when both are.
+create table organisation_verifications (
+  id          text primary key,
+  org_id      text not null references organisations(id) on delete cascade,
+  "check"     text not null check ("check" in ('organisation','representative')),
+  status      text not null default 'pending' check (status in ('pending','in_review','verified','changes_required','rejected')),
+  note        text not null default '',
+  reviewer    text,
+  updated_at  timestamptz not null default now(),
+  unique (org_id, "check")
+);
+create index organisation_verifications_open_idx on organisation_verifications (status) where status in ('pending','in_review');
+
+-- An individual organiser (not an organisation). Their tournaments are always MM Managed.
+create table individual_profiles (
+  id               text primary key,
+  user_id          text not null unique,
+  name             text not null,
+  photo_url        text,
+  phone            text not null,
+  email            text not null default '',
+  address          text not null,
+  district         text not null,
+  local_body       text not null,
+  identity_method  text check (identity_method in ('digilocker','upload')),
+  identity_status  text not null default 'none' check (identity_status in ('none','pending','verified','rejected')),
+  identity_ref     text,
+  identity_file    text,
+  identity_at      timestamptz,
+  identity_note    text,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now()
+);
+create index individual_profiles_pending_idx on individual_profiles (identity_status) where identity_status = 'pending';
+
+-- Venues and tournaments belong to an organisation, an individual profile, or (venues) Mera Maidaan.
+alter table venues drop constraint if exists venues_org_id_fkey;
+alter table venues add column owner_type text not null default 'org' check (owner_type in ('org','individual','mm'));
+alter table venues add column courts integer check (courts > 0);
+alter table tournaments drop constraint if exists tournaments_org_id_fkey;
+alter table tournaments add column organiser_kind text not null default 'organisation' check (organiser_kind in ('organisation','individual'));
+-- org_id holds the organisation id, or the individual profile id when organiser_kind = 'individual'.
+alter table tournaments drop constraint if exists tournaments_management_model_check;
+alter table tournaments add constraint tournaments_management_model_check check (management_model in ('organisation','supported','mm_organised','mm_managed'));
+alter table tournaments add constraint tournaments_individual_mm_managed check (organiser_kind = 'organisation' or management_model = 'mm_managed');
+
+-- MM Managed requests: quotation scope and validity, then the signed agreement.
+alter table service_requests drop constraint if exists service_requests_kind_check;
+alter table service_requests add constraint service_requests_kind_check check (kind in ('service','mm_organised','mm_managed'));
+alter table service_requests add column quote_scope text;
+alter table service_requests add column quote_valid_until date;
+alter table service_requests add column agreement_signed_at timestamptz;
+-- Never confirmed before both the quotation and the agreement are accepted.
+alter table service_requests add constraint service_requests_mm_managed_agreement
+  check (kind <> 'mm_managed' or status not in ('confirmed','assigned','in_progress','completed') or agreement_signed_at is not null);
+
+-- ---------- Organiser verification in Profile + notifications ----------
+-- Each notification records its event (org_submitted, org_verified, org_needs_changes, identity_verified,
+-- identity_failed, tournament_check_passed, venue_check_update, quotation_sent, tournament_approved,
+-- tournament_needs_changes) and the icon tone the list shows.
+alter table notifications add column event text;
+alter table notifications add column tone text check (tone in ('ok','wait','info','bad'));
+-- Profile › "Verification updates" (push + in-app), on by default.
+create table notification_prefs (
+  user_id              text primary key,
+  verification_updates boolean not null default true
+);
+-- Expo push tokens, one row per device, for the real push service.
+create table push_tokens (
+  token      text primary key,
+  user_id    text not null,
+  platform   text not null check (platform in ('ios','android')),
+  updated_at timestamptz not null default now()
+);
+create index push_tokens_user_idx on push_tokens (user_id);
+
+-- ---------- Help & support ----------
+create table support_requests (
+  id            text primary key,
+  number        text not null unique,           -- "S-1001", shown to people
+  user_id       text not null,
+  topic         text not null check (topic in ('general','problem','payment','tournament','account')),
+  about_type    text check (about_type in ('tournament','team','match')),
+  about_id      text,
+  about_label   text,                           -- kept so the request reads the same after a rename
+  status        text not null default 'sent' check (status in ('sent','replied','closed')),
+  closed_by     text check (closed_by in ('user','support')),
+  diagnostics   jsonb,                          -- 'problem' only: app version, OS, phone model, last screen
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  last_read_at  timestamptz
+);
+create index support_requests_user_idx on support_requests (user_id, updated_at desc);
+create index support_requests_queue_idx on support_requests (status, updated_at desc);
+create table support_messages (
+  id          text primary key,
+  request_id  text not null references support_requests(id) on delete cascade,
+  sender      text not null check (sender in ('user','support')),
+  body        text not null check (char_length(body) between 1 and 1000),
+  attachments jsonb not null default '[]',      -- private storage keys; served as signed URLs
+  created_at  timestamptz not null default now()
+);
+create index support_messages_request_idx on support_messages (request_id, created_at);
+-- Ownership: the service layer returns only the caller's own requests (others answer 404); support staff use the admin API.

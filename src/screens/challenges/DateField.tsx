@@ -11,7 +11,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const DOW = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 /** Web: a calendar popover (the native picker has no web version). Phones use DateField.native.tsx. */
-export function DateField({ label, value, min, max, onChange }: DateFieldProps) {
+export function DateField({ label, value, min, max, onChange, variant, error }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => value.slice(0, 7));
   const show = () => {
@@ -31,7 +31,7 @@ export function DateField({ label, value, min, max, onChange }: DateFieldProps) 
 
   return (
     <>
-      <FieldButton label={label} value={value} onPress={show} />
+      <FieldButton label={label} value={value} onPress={show} variant={variant} error={error} />
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close" />
         <View style={styles.pop} accessibilityLabel={`${label} date`} role="dialog">

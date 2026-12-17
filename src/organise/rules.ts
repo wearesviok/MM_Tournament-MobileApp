@@ -5,7 +5,10 @@
 import {
   AUTH_KINDS,
   catalogueService,
+  DEFAULT_CANCELLATION,
   KERALA_DISTRICTS,
+  MM_TERMS,
+  regOptional,
   MATERIAL_FIELDS,
   RESPONSIBILITIES,
   SCHEDULE_DEFAULTS,
@@ -14,7 +17,7 @@ import {
   type Party,
   type ResponsibilityId,
 } from './config';
-import type { Address, Management, OrganisationInput, OrgTournament, TournamentDraft, TournamentPhase, ValidationIssues, VenueInput } from './types';
+import type { Address, IndividualInput, Identity, Management, OrganisationInput, OrgTournament, TournamentDraft, TournamentPhase, ValidationIssues, VenueInput } from './types';
 
 // ---------- dates (YYYY-MM-DD, local calendar days) ----------
 const toDate = (ymd: string) => {
@@ -30,7 +33,7 @@ export const addDays = (day: string, n: number) => {
 export const daysBetween = (a: string, b: string) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
 export const isYmd = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && ymd(toDate(s)) === s;
 
-/** The suggested dates for a start date (SCHEDULE_DEFAULTS), never before today. */
+/** The suggested dates for a start date (SCHEDULE_DEFAULTS), never before today. Registration opens on approval (today's date as the earliest). */
 export function suggestedSchedule(startDate: string, today: string, days = 1) {
   const before = (n: number) => {
     const d = addDays(startDate, -n);
@@ -39,7 +42,7 @@ export function suggestedSchedule(startDate: string, today: string, days = 1) {
   return {
     startDate,
     endDate: addDays(startDate, Math.max(0, days - 1)),
-    regOpen: before(SCHEDULE_DEFAULTS.regOpen),
+    regOpen: today,
     regClose: before(SCHEDULE_DEFAULTS.regClose),
     teamConfirm: before(SCHEDULE_DEFAULTS.teamConfirm),
     squadDeadline: before(SCHEDULE_DEFAULTS.squadDeadline),
@@ -50,8 +53,15 @@ export function suggestedSchedule(startDate: string, today: string, days = 1) {
 // ---------- defaults ----------
 export const defaultResponsibilities = (party: Party = 'organisation') => Object.fromEntries(RESPONSIBILITIES.map((r) => [r.id, party])) as Record<ResponsibilityId, Party>;
 
-/** A new tournament's draft: sport defaults, the suggested schedule ~45 days out, free entry, organisation managed. */
-export function defaultDraft(sport: string, today: string, contact: { name: string; phone: string; email: string }, orgName = ''): TournamentDraft {
+/** The sport's standard rules, as saved on a tournament when "Standard <sport> rules" is on. */
+export const standardRulesText = (sport: string) => (sportConfig(sport)?.standardRules ?? []).join('\n');
+
+/**
+ * A new tournament's draft. Everything except the name and the venue has a default that passes validation, so step 1
+ * can be completed by filling in only the visible fields: sport defaults, ~45 days out over 2 days, registration
+ * opening on approval and closing 4 days before, free entry, standard rules, MM's terms and cancellation policy.
+ */
+export function defaultDraft(sport: string, today: string, contact: { name: string; phone: string; email: string }): TournamentDraft {
   const cfg = sportConfig(sport) ?? sportConfig('cricket')!;
   const start = addDays(today, 45);
   const s = suggestedSchedule(start, today, 2);
@@ -95,9 +105,20 @@ export function defaultDraft(sport: string, today: string, contact: { name: stri
       documents: ['Player ID proof'],
       collectTeamContacts: true,
       collectPlayerDetails: true,
-      terms: orgName ? `Entries are accepted at the discretion of ${orgName}. Teams must follow the tournament rules and the officials' decisions.` : '',
+      terms: MM_TERMS,
     },
-    prizes: { winner: 0, runnerUp: 0, mvp: '', bestPlayer: '', others: '', paymentInstructions: '', rules: '', terms: '', cancellationPolicy: '', refundPolicy: '' },
+    prizes: {
+      winner: 0,
+      runnerUp: 0,
+      mvp: '',
+      bestPlayer: '',
+      others: '',
+      paymentInstructions: '',
+      rules: standardRulesText(cfg.id),
+      terms: '',
+      cancellationPolicy: DEFAULT_CANCELLATION,
+      refundPolicy: DEFAULT_CANCELLATION,
+    },
     management: { model: 'organisation', responsibilities: defaultResponsibilities(), services: [], brief: null },
   };
 }
@@ -128,12 +149,32 @@ export function organisationIssues(o: OrganisationInput & { documents?: { kind: 
   if (!isEmail(o.email)) out.email = 'Enter the official email address.';
   if (o.representative.name.trim().length < 3) out['representative.name'] = 'Enter the authorised representative’s name.';
   if (!o.representative.designation.trim()) out['representative.designation'] = 'Enter their designation.';
-  if (!o.representative.idType || o.representative.idNumber.trim().length < 4) out['representative.id'] = 'Enter the representative’s ID type and number.';
-  if (o.type !== 'other' && o.type !== 'school' && o.type !== 'college' && !o.registrationNumber.trim()) out.registrationNumber = 'Enter the registration or recognition number.';
+  if (!o.representative.self && (!o.representative.idType || o.representative.idNumber.trim().length < 4))
+    out['representative.id'] = 'Enter the representative’s ID type and number.';
+  if (!regOptional(o.type) && !o.registrationNumber.trim()) out.registrationNumber = 'Enter the registration number.';
   if (o.documents) {
-    if (!o.documents.some((d) => d.kind === 'authorisation')) out.documents = 'Upload the authorisation letter for the representative.';
-    else if (!o.documents.some((d) => d.kind === 'id_proof')) out.documents = 'Upload the representative’s ID proof.';
+    const missing = requiredOrgDocs(o.type).filter((k) => !o.documents!.some((d) => d.kind === k));
+    if (missing.length)
+      out.documents = `Upload the ${missing.map((k) => (k === 'registration' ? 'registration certificate' : 'authorisation letter')).join(' and the ')} to continue`;
   }
+  return out;
+}
+/** The documents an organisation must upload: the registration certificate (unless its type makes it optional) and the authorisation letter. */
+export const requiredOrgDocs = (type: string): ('registration' | 'authorisation')[] => (regOptional(type) ? ['authorisation'] : ['registration', 'authorisation']);
+
+/**
+ * What an individual organiser's profile needs before a request: a profile photo, and identity verified (or an ID
+ * uploaded for MM to check). Returns every problem at once, so the photo and identity errors show together.
+ */
+export function individualIssues(p: IndividualInput & { identity: Identity }): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!p.photo) out.photo = 'Add a profile photo to continue';
+  if (p.name.trim().length < 3) out.name = 'Enter your full name.';
+  if (!isEmail(p.email)) out.email = 'Enter your email address.';
+  if (p.address.trim().length < 5) out.address = 'Enter your address.';
+  if (!(KERALA_DISTRICTS as readonly string[]).includes(p.district)) out.district = 'Pick your district.';
+  if (p.localBody.trim().length < 2) out.localBody = 'Pick your panchayat or municipality.';
+  if (p.identity.status === 'none' || p.identity.status === 'rejected') out.identity = 'Verify your identity to continue';
   return out;
 }
 
@@ -167,7 +208,6 @@ export function tournamentIssues(t: TournamentDraft, today: string): ValidationI
   if (b.name.trim().length < 5) put('basics', 'name', 'Give the tournament a name (at least 5 characters).');
   if (!cfg) put('basics', 'sport', 'Pick a sport.');
   if (!b.category) put('basics', 'category', 'Pick a category.');
-  if (b.description.trim().length < 30) put('basics', 'description', 'Describe the tournament in a few lines (30+ characters).');
   if (b.contactName.trim().length < 2) put('basics', 'contactName', 'Enter the tournament contact person.');
   if (!isPhone(b.contactPhone)) put('basics', 'contactPhone', 'Enter a 10-digit contact number.');
   if (b.contactEmail && !isEmail(b.contactEmail)) put('basics', 'contactEmail', 'Enter a valid email or leave it empty.');
@@ -205,7 +245,7 @@ export function tournamentIssues(t: TournamentDraft, today: string): ValidationI
     if (s.endDate < s.startDate) put('schedule', 'endDate', 'The end date can’t be before the start.');
     if (daysBetween(s.startDate, s.endDate) > SCHEDULE_LIMITS.maxDurationDays) put('schedule', 'endDate', `Up to ${SCHEDULE_LIMITS.maxDurationDays} days long.`);
     if (daysBetween(today, s.startDate) > SCHEDULE_LIMITS.maxLeadDays) put('schedule', 'startDate', 'Start within the next 12 months.');
-    if (s.regOpen < today) put('schedule', 'regOpen', 'Registration can’t open in the past.');
+    // A past opening date just means registration opens on approval.
     if (s.regOpen >= s.regClose) put('schedule', 'regClose', 'Registration must open before it closes.');
     if (s.regClose >= s.startDate) put('schedule', 'regClose', 'Registration must close before the tournament starts.');
     if (s.teamConfirm < s.regClose || s.teamConfirm >= s.startDate) put('schedule', 'teamConfirm', 'Team confirmation falls between registration closing and the start.');
@@ -240,10 +280,11 @@ export function tournamentIssues(t: TournamentDraft, today: string): ValidationI
 export function managementIssues(m: Management, startDate: string, today: string): Record<string, string> {
   const out: Record<string, string> = {};
   const mmRows = RESPONSIBILITIES.filter((r) => m.responsibilities[r.id] === 'mm');
-  if (m.model === 'organisation' && (mmRows.length || m.services.length)) out.model = 'Organisation managed: switch to MM Supported to request MM services.';
   if (m.model === 'supported' && !m.services.length) out.services = 'Pick at least one MM service, or choose Organisation Managed.';
   if (m.model === 'mm_organised' && (!m.brief || m.brief.scope.trim().length < 20)) out.brief = 'Tell MM what you want organised (20+ characters).';
-  for (const r of mmRows) if (r.service && !m.services.some((x) => x.serviceId === r.service)) out[`resp.${r.id}`] = `${r.label} is with MM: add that service.`;
+  // MM Managed: Mera Maidaan handles every row; extras are optional services quoted separately.
+  if (m.model !== 'mm_managed')
+    for (const r of mmRows) if (r.service && !m.services.some((x) => x.serviceId === r.service)) out[`resp.${r.id}`] = `${r.label} is with MM: add that service.`;
   for (const sel of m.services) {
     const svc = catalogueService(sel.serviceId);
     if (!svc || !svc.available) {

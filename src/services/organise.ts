@@ -68,6 +68,8 @@ function http<T>(admin: boolean): T {
 }
 
 export const organise: OrganiseClient = BASE ? http(false) : inApp(false);
+/** True when the Organise API is a real server (HTTP); false for the in-app backend. */
+export const organiseIsRemote = !!BASE;
 /** MM Admin console only. Never shown to ordinary users (the screen is gated, and the server checks the role). */
 export const organiseAdmin: OrganiseAdminClient = BASE ? http(true) : inApp(true);
 export const organiseReady = () => (BASE ? Promise.resolve() : organiseServerReady());

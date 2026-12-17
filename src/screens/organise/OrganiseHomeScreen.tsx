@@ -4,14 +4,18 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MANAGEMENT_MODELS, orgTypeLabel, ROLE_LABEL, sportName } from '@/organise/config';
+import { modelLabel, ORG_CAN_PREPARE, orgTypeLabel, REQUEST_STAGES, ROLE_LABEL, sportName } from '@/organise/config';
 import type { MyOrganisation, OrgDashboard, OrgTournamentSummary } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
 import { Btn, Card, EmptyNote, ErrorNote, H, Loading, SectionLabel, sq, SubHeader } from '@/screens/squad/kit';
 import { canSeeAdminConsole, errorText, organise } from '@/services/organise';
-import { Banner, dateLabel, OrgStatusPill, TournamentStatusPill, useOrganiseSession } from './kit';
+import { dateLabel, TournamentStatusPill, useOrganiseSession } from './kit';
+import { OrganiseStart } from './StartScreen';
 
-/** /organise: your organisations, their verification, venues, members and tournaments. */
+/**
+ * /organise: the start page (board TStart) until you have a tournament; then your tournaments (your own requests as
+ * an individual, and each organisation's), with "New tournament" opening "Who is organising?".
+ */
 export function OrganiseHomeScreen() {
   const insets = useSafeAreaInsets();
   const { me, hydrated } = useOrganiseSession();
@@ -31,6 +35,10 @@ export function OrganiseHomeScreen() {
       .catch((e) => setError(errorText(e)));
   }, [meId]);
   useFocusEffect(load);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/tournaments'));
+  const admin = canSeeAdminConsole() ? () => router.push('/mm-admin') : undefined;
+  if (me && !error && orgs && trns.length === 0) return <OrganiseStart onBack={back} admin={admin} />;
+  const mine = trns.filter((t) => t.organiserKind === 'individual');
 
   return (
     <View style={styles.root}>
@@ -38,7 +46,7 @@ export function OrganiseHomeScreen() {
       <SubHeader
         title="Organise"
         sub="Run verified tournaments on Mera Maidaan"
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/tournaments'))}
+        onBack={back}
         right={
           canSeeAdminConsole() ? (
             <Pressable onPress={() => router.push('/mm-admin')} style={styles.adminBtn} accessibilityRole="button" accessibilityLabel="Open MM Admin console (development)">
@@ -61,57 +69,24 @@ export function OrganiseHomeScreen() {
           <ErrorNote text={error} onRetry={load} />
         ) : !orgs ? (
           <Loading />
-        ) : orgs.length === 0 ? (
-          <Intro />
         ) : (
           <>
+            <Btn icon="add" label="New tournament" onPress={() => router.push('/organise/who')} />
+            {mine.length ? (
+              <View style={styles.stack}>
+                <SectionLabel>Your requests · MM Managed</SectionLabel>
+                {mine.map((t) => (
+                  <TournamentCard key={t.id} t={t} />
+                ))}
+              </View>
+            ) : null}
             {orgs.map((o) => (
               <OrgBlock key={o.id} o={o} trns={trns.filter((t) => t.orgId === o.id)} />
             ))}
-            <Btn kind="outline" icon="add" label="Register another organisation" onPress={() => router.push('/organise/register')} />
+            {orgs.length ? <Btn kind="outline" icon="add" label="Register another organisation" onPress={() => router.push('/organise/register')} /> : null}
           </>
         )}
       </ScrollView>
-    </View>
-  );
-}
-
-function Intro() {
-  return (
-    <View style={styles.stack}>
-      <Card style={styles.introCard}>
-        <H size={22}>Organise with Mera Maidaan</H>
-        <T size={14} color={sq.muted} lh={20}>
-          Register your club, academy, school or association. Once Mera Maidaan verifies it, you can create tournaments, add venues and invite your team.
-        </T>
-        {['Register your organisation', 'Mera Maidaan verifies it', 'Add venues and create tournaments', 'MM approves each tournament, then you publish'].map((s, i) => (
-          <View key={s} style={styles.stepRow}>
-            <View style={styles.stepNum}>
-              <T size={12} w={900} color={sq.navy}>
-                {i + 1}
-              </T>
-            </View>
-            <T size={14} w={700} color={sq.text} style={styles.flex}>
-              {s}
-            </T>
-          </View>
-        ))}
-        <Btn label="Register your organisation" icon="business" onPress={() => router.push('/organise/register')} />
-      </Card>
-      <SectionLabel>Three ways to run it</SectionLabel>
-      {MANAGEMENT_MODELS.map((m) => (
-        <Card key={m.id} style={styles.gap6}>
-          <T size={15} w={800} color={sq.text}>
-            {m.label} ·{' '}
-            <T size={13.5} w={600} color={sq.muted}>
-              {m.short}
-            </T>
-          </T>
-          <T size={13} color={sq.muted} lh={18}>
-            {m.body}
-          </T>
-        </Card>
-      ))}
     </View>
   );
 }
@@ -156,7 +131,9 @@ function Dashboard({ orgId }: { orgId: string }) {
 function OrgBlock({ o, trns }: { o: MyOrganisation; trns: OrgTournamentSummary[] }) {
   const canEdit = o.permissions.includes('manage_org');
   const canCreate = o.permissions.includes('create_tournament');
-  const editable = o.status === 'not_submitted' || o.status === 'changes_required';
+  // Verification status lives in Profile › Organiser accounts; this block is about the organisation's tournaments.
+  const unfinished = o.status === 'not_submitted';
+  const canPrepare = ORG_CAN_PREPARE.includes(o.status);
   return (
     <View style={styles.stack}>
       <Card style={styles.gap10}>
@@ -169,29 +146,15 @@ function OrgBlock({ o, trns }: { o: MyOrganisation; trns: OrgTournamentSummary[]
               {orgTypeLabel(o.type)} · {o.address.city} · You: {ROLE_LABEL[o.myRole].split(' ·')[0]}
             </T>
           </View>
-          <OrgStatusPill s={o.status} />
         </View>
-        {o.status === 'verified' && <Dashboard orgId={o.id} />}
-        {o.status === 'not_submitted' && (
-          <Banner
-            tone="navy"
-            title="Finish and submit for verification"
-            body="Add the representative’s documents, then submit. You can create tournaments once Mera Maidaan verifies the organisation."
-          />
-        )}
-        {(o.status === 'submitted' || o.status === 'under_review') && (
-          <Banner title="Mera Maidaan is verifying your organisation" body="This usually takes 1–2 working days. You can add venues meanwhile." />
-        )}
-        {o.status === 'changes_required' && <Banner tone="red" icon="alert-circle" title="Changes required" body={o.reviewNote} />}
-        {o.status === 'rejected' && <Banner tone="red" icon="close-circle" title="Not verified" body={o.reviewNote} />}
-        {o.status === 'suspended' && <Banner tone="red" icon="ban" title="Suspended by Mera Maidaan" body={o.reviewNote ?? 'Its tournaments are hidden until MM reinstates it.'} />}
+        <Dashboard orgId={o.id} />
         <View style={styles.actions}>
           {canEdit && (
             <Btn
               small
-              kind={editable ? 'primary' : 'outline'}
+              kind={unfinished ? 'primary' : 'outline'}
               icon="create-outline"
-              label={editable ? 'Complete details' : 'Details'}
+              label={unfinished ? 'Complete details' : 'Details'}
               onPress={() => router.push({ pathname: '/organise/register', params: { id: o.id } })}
             />
           )}
@@ -208,19 +171,19 @@ function OrgBlock({ o, trns }: { o: MyOrganisation; trns: OrgTournamentSummary[]
 
       <SectionLabel
         right={
-          canCreate && o.status === 'verified' ? (
-            <Btn small icon="add" label="New tournament" onPress={() => router.push({ pathname: '/organise/new', params: { orgId: o.id } })} />
-          ) : undefined
+          canCreate && canPrepare ? <Btn small icon="add" label="New tournament" onPress={() => router.push({ pathname: '/organise/new', params: { orgId: o.id } })} /> : undefined
         }
       >
         Tournaments
       </SectionLabel>
-      {o.status !== 'verified' && canCreate ? (
-        <T size={13} color={sq.muted} lh={18}>
-          You can create tournaments after Mera Maidaan verifies {o.name}.
-        </T>
+      {canCreate && !canPrepare ? (
+        <Pressable onPress={() => router.push('/profile')} accessibilityRole="link" hitSlop={6}>
+          <T size={13} w={700} color={sq.navy} lh={18}>
+            {unfinished ? `Finish registering ${o.name} to create tournaments.` : `New tournaments for ${o.name} are paused.`} See Profile
+          </T>
+        </Pressable>
       ) : null}
-      {trns.length === 0 && o.status === 'verified' ? <EmptyNote title="No tournaments yet" body="Create one: it saves as a draft until you submit it for MM approval." /> : null}
+      {trns.length === 0 && canPrepare ? <EmptyNote title="No tournaments yet" body="Create one: it saves as a draft until you submit it for MM approval." /> : null}
       {trns.map((t) => (
         <TournamentCard key={t.id} t={t} />
       ))}
@@ -229,10 +192,11 @@ function OrgBlock({ o, trns }: { o: MyOrganisation; trns: OrgTournamentSummary[]
 }
 
 export function TournamentCard({ t, showOrg }: { t: OrgTournamentSummary; showOrg?: boolean }) {
+  const ind = t.organiserKind === 'individual';
   const open = () =>
-    t.status === 'draft' || t.status === 'changes_required'
+    t.status === 'draft' || (t.status === 'changes_required' && !ind)
       ? router.push({ pathname: '/organise/new', params: { id: t.id } })
-      : t.status === 'published'
+      : t.status === 'published' && !ind
         ? router.push({ pathname: '/organise/manage/[id]', params: { id: t.id } })
         : router.push({ pathname: '/organise/tournament/[id]', params: { id: t.id } });
   return (
@@ -250,9 +214,14 @@ export function TournamentCard({ t, showOrg }: { t: OrgTournamentSummary; showOr
         </View>
         <TournamentStatusPill s={t.status} phase={t.phase} />
       </View>
+      {ind && t.stage && t.status !== 'draft' && t.status !== 'changes_required' ? (
+        <T size={12.5} w={700} color={sq.navy}>
+          {modelLabel(t.model)} · {REQUEST_STAGES.find((x) => x.id === t.stage)?.label} →
+        </T>
+      ) : null}
       {t.status === 'draft' ? (
         <T size={12.5} w={700} color={sq.navy}>
-          Continue from step {t.lastStep + 1} of 8 →
+          Continue from step {Math.min(3, Math.max(1, t.lastStep))} of 3 →
         </T>
       ) : null}
       {t.status === 'changes_required' && t.reviewNote ? (
@@ -260,7 +229,7 @@ export function TournamentCard({ t, showOrg }: { t: OrgTournamentSummary; showOr
           MM: {t.reviewNote}
         </T>
       ) : null}
-      {t.status === 'approved' ? (
+      {t.status === 'approved' && !ind ? (
         <T size={12.5} w={700} color={sq.green}>
           Approved by MM: ready to publish →
         </T>
@@ -281,9 +250,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   gap6: { gap: 6 },
   gap10: { gap: 10 },
-  introCard: { gap: 12, padding: 18 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: sq.lime, alignItems: 'center', justifyContent: 'center' },
   rowTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   dash: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

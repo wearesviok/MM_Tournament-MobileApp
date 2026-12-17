@@ -16,6 +16,7 @@ import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
 import { dateSpan, feeUnitLabel, inr, km, time12 } from './format';
+import { HeaderMenu } from '@/screens/support/parts';
 import { select } from './parts';
 
 type MCI = ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -125,23 +126,26 @@ export function TournamentDetailScreen() {
             <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={styles.heroBtn}>
               <Ionicons name="chevron-back" size={22} color={jt.white} />
             </Pressable>
-            <Pressable
-              onPress={() =>
-                requireAuth('save', () => {
-                  select();
-                  setSaved((s) => {
-                    toast.show(s ? 'Removed from your list' : 'Saved to your list');
-                    return !s;
-                  });
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={saved ? 'Remove from saved' : 'Save tournament'}
-              accessibilityState={{ selected: saved }}
-              style={styles.heroBtn}
-            >
-              <Ionicons name={saved ? 'heart' : 'heart-outline'} size={21} color={saved ? jt.lime : jt.white} />
-            </Pressable>
+            <View style={styles.heroBtns}>
+              <HeaderMenu light about={{ type: 'tournament', id: t.id, label: t.name }} />
+              <Pressable
+                onPress={() =>
+                  requireAuth('save', () => {
+                    select();
+                    setSaved((s) => {
+                      toast.show(s ? 'Removed from your list' : 'Saved to your list');
+                      return !s;
+                    });
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={saved ? 'Remove from saved' : 'Save tournament'}
+                accessibilityState={{ selected: saved }}
+                style={styles.heroBtn}
+              >
+                <Ionicons name={saved ? 'heart' : 'heart-outline'} size={21} color={saved ? jt.lime : jt.white} />
+              </Pressable>
+            </View>
           </View>
           <T size={30} w={900} color={jt.white} lh={31} style={styles.mt18} accessibilityRole="header">
             {t.name}
@@ -442,6 +446,7 @@ const styles = StyleSheet.create({
     borderColor: jt.lime10,
   },
   heroTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  heroBtns: { flexDirection: 'row', gap: 10 },
   heroBtn: {
     width: 42,
     height: 42,

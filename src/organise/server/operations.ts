@@ -44,13 +44,23 @@ export type OpsDeps = {
   changed: <T>(x: T) => T;
   notify: (userIds: string[], title: string, body: string, link?: string | null) => void;
   checkFile: (f: FileRef | null, kind: 'document' | 'image') => FileRef | null;
+  /** Organisation-run tournaments: members allowed to create. MM-run ones (MM Organised, MM Managed): MM Admin only. */
+  requireOperator: (ctx: Ctx, t: OrgTournament) => { u: { id: string; name: string } };
+  /** May see the tournament's own screens (organisers, the individual organiser, MM). */
+  viewTournament: (ctx: Ctx, t: OrgTournament) => { role: OrgRole | null };
+  canView: (ctx: Ctx, t: OrgTournament) => boolean;
+  /** The organiser as players see it (an organisation, or Mera Maidaan for MM Managed tournaments). */
+  organiserCard: (t: OrgTournament) => PublicTournament['org'];
+  /** Who hears about registrations and withdrawals. */
+  peopleOf: (t: OrgTournament) => string[];
+  isPublic: (t: OrgTournament) => boolean;
 };
 
 const clone = <T>(x: T): T => structuredClone(x);
 const isInt = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
 export function createOperations(d: OpsDeps) {
-  const { s, iso, today, id, trim, requireUser, requireAdmin, requirePerm, viewOrg, tournamentOr404, audit, changed, notify } = d;
+  const { s, iso, today, id, trim, requireUser, requireAdmin, viewOrg, tournamentOr404, audit, changed, notify } = d;
 
   const entriesOf = (tid: string) =>
     Object.values(s().entries)
@@ -72,7 +82,7 @@ export function createOperations(d: OpsDeps) {
     if (!m || m.tournamentId !== tid) throw new OrganiseError('NOT_FOUND', 'Match not found.');
     return m;
   };
-  const isPublic = (t: OrgTournament) => t.status === 'published' && s().organisations[t.orgId]?.status === 'verified';
+  const { isPublic } = d;
   const requirePublished = (t: OrgTournament) => {
     if (t.status !== 'published') throw new OrganiseError('INVALID_STATUS', 'Publish the tournament first.');
   };
@@ -80,10 +90,6 @@ export function createOperations(d: OpsDeps) {
     approvedOf(tid)
       .filter((e) => !ids || ids.includes(e.id))
       .map((e) => e.captainId);
-  const orgPeople = (orgId: string) =>
-    s()
-      .members.filter((m) => m.orgId === orgId && m.role !== 'viewer')
-      .map((m) => m.userId);
   const link = (tid: string) => `/tournament/${tid}`;
 
   /** Squad size rules: team entries field at least the players on the field and at most the squad size. */
@@ -192,7 +198,7 @@ export function createOperations(d: OpsDeps) {
     },
     async getOps(ctx: Ctx, tid: string): Promise<OpsView> {
       const t = tournamentOr404(tid);
-      const { role } = viewOrg(ctx, t.orgId);
+      const { role } = d.viewTournament(ctx, t);
       return clone({
         tournament: d.tournamentView(t, role),
         entries: entriesOf(tid).sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1)),
@@ -210,7 +216,7 @@ export function createOperations(d: OpsDeps) {
     },
     async reviewEntry(ctx: Ctx, tid: string, entryId: string, action: 'approve' | 'reject', note = ''): Promise<Entry> {
       const t = tournamentOr404(tid);
-      requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       requirePublished(t);
       const e = entryOr404(entryId);
       if (e.tournamentId !== tid) throw new OrganiseError('NOT_FOUND', 'Registration not found.');
@@ -233,7 +239,7 @@ export function createOperations(d: OpsDeps) {
     },
     async markEntryPaid(ctx: Ctx, tid: string, entryId: string, paid: boolean): Promise<Entry> {
       const t = tournamentOr404(tid);
-      requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       const e = entryOr404(entryId);
       e.paid = paid;
       e.updatedAt = iso();
@@ -245,7 +251,12 @@ export function createOperations(d: OpsDeps) {
       const u = requireUser(ctx);
       const e = entryOr404(entryId);
       const t = tournamentOr404(e.tournamentId);
-      const organiser = s().members.some((m) => m.orgId === t.orgId && m.userId === u.id && m.role !== 'viewer');
+      let organiser = true;
+      try {
+        d.requireOperator(ctx, t);
+      } catch {
+        organiser = false;
+      }
       if (!organiser && e.captainId !== u.id) throw new OrganiseError('FORBIDDEN', 'Only the captain or the organisers can change this squad.');
       if (!organiser && today() > t.schedule.squadDeadline) throw new OrganiseError('INVALID_STATUS', 'The squad deadline has passed. Ask the organisers.');
       if (today() > t.schedule.endDate) throw new OrganiseError('INVALID_STATUS', 'The tournament is over.');
@@ -264,13 +275,13 @@ export function createOperations(d: OpsDeps) {
       if (e.status === 'withdrawn') return clone(e);
       e.status = 'withdrawn';
       e.updatedAt = iso();
-      notify(orgPeople(t.orgId), `${e.name} withdrew`, t.basics.name, `/organise/manage/${t.id}`);
+      notify(d.peopleOf(t), `${e.name} withdrew`, t.basics.name, `/organise/manage/${t.id}`);
       return changed(clone(e));
     },
     /** Builds every fixture for the format from the approved entries. Allowed again until a match is played. */
     async generateFixtures(ctx: Ctx, tid: string): Promise<Match[]> {
       const t = tournamentOr404(tid);
-      requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       requirePublished(t);
       const ms = matchesOf(tid);
       if (ms.some((m) => m.summary !== 'Bye' && (m.status === 'completed' || m.status === 'live')))
@@ -291,7 +302,7 @@ export function createOperations(d: OpsDeps) {
     },
     async updateMatch(ctx: Ctx, tid: string, matchId: string, u: MatchUpdate): Promise<Match> {
       const t = tournamentOr404(tid);
-      requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       const m = matchOr404(tid, matchId);
       if (m.status === 'completed' && u.status && u.status !== 'completed') throw new OrganiseError('INVALID_STATUS', 'This match has a result.');
       if (u.status === 'completed') throw new OrganiseError('VALIDATION', 'Record the result to complete a match.');
@@ -322,7 +333,7 @@ export function createOperations(d: OpsDeps) {
     },
     async updateLiveScore(ctx: Ctx, tid: string, matchId: string, live: { home: string; away: string; note: string }): Promise<Match> {
       const t = tournamentOr404(tid);
-      requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       const m = matchOr404(tid, matchId);
       if (!m.homeId || !m.awayId || m.status === 'completed' || m.status === 'cancelled') throw new OrganiseError('INVALID_STATUS', 'This match can’t be scored live.');
       m.status = 'live';
@@ -332,7 +343,7 @@ export function createOperations(d: OpsDeps) {
     /** Enter a result. Unconfirmed results show as provisional and don't count until confirmed. */
     async recordResult(ctx: Ctx, tid: string, matchId: string, r: ResultInput): Promise<Match> {
       const t = tournamentOr404(tid);
-      requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       const m = matchOr404(tid, matchId);
       if (!m.homeId || !m.awayId) throw new OrganiseError('INVALID_STATUS', 'Both sides must be known.');
       if (m.status === 'cancelled') throw new OrganiseError('INVALID_STATUS', 'This match was cancelled.');
@@ -375,7 +386,7 @@ export function createOperations(d: OpsDeps) {
     },
     async postAnnouncement(ctx: Ctx, tid: string, text: string) {
       const t = tournamentOr404(tid);
-      const { u } = requirePerm(ctx, t.orgId, 'create_tournament');
+      const { u } = d.requireOperator(ctx, t);
       requirePublished(t);
       const body = trim(text, 600);
       if (body.length < 5) throw new OrganiseError('VALIDATION', 'Write the announcement.', { text: 'required' });
@@ -387,7 +398,7 @@ export function createOperations(d: OpsDeps) {
     /** Photos, highlight reels and stream links: by the organisers or by MM (media services). */
     async addMedia(ctx: Ctx, tid: string, input: { kind: MediaItem['kind']; title: string; url: string; matchId?: string | null }): Promise<MediaItem> {
       const t = tournamentOr404(tid);
-      const u = d.isAdmin(ctx) ? requireAdmin(ctx) : requirePerm(ctx, t.orgId, 'create_tournament').u;
+      const { u } = d.requireOperator(ctx, t);
       const url = trim(input.url, 500);
       if (!/^(https:\/\/|file:|blob:|data:image\/|seed:)/.test(url)) throw new OrganiseError('VALIDATION', 'Use an https link or pick a photo.', { url: 'invalid' });
       if (!['photo', 'highlight', 'stream'].includes(input.kind)) throw new OrganiseError('VALIDATION', 'Pick the media type.');
@@ -408,7 +419,7 @@ export function createOperations(d: OpsDeps) {
     },
     async removeMedia(ctx: Ctx, tid: string, mediaId: string) {
       const t = tournamentOr404(tid);
-      if (!d.isAdmin(ctx)) requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       s().media = s().media.filter((m) => !(m.id === mediaId && m.tournamentId === tid));
       return changed({ ok: true as const });
     },
@@ -420,7 +431,7 @@ export function createOperations(d: OpsDeps) {
     /** Book a verified official through MM: a service request (quoted, confirmed and assigned by MM like any other). */
     async bookOfficial(ctx: Ctx, tid: string, officialId: string, matchId: string | null = null): Promise<ServiceRequest> {
       const t = tournamentOr404(tid);
-      requirePerm(ctx, t.orgId, 'create_tournament');
+      d.requireOperator(ctx, t);
       if (!['approved', 'published'].includes(t.status)) throw new OrganiseError('INVALID_STATUS', 'Officials can be booked once MM approves the tournament.');
       const o = officialById(officialId);
       if (!o || !o.sports.includes(t.basics.sport)) throw new OrganiseError('VALIDATION', 'This official doesn’t cover the sport.');
@@ -453,9 +464,8 @@ export function createOperations(d: OpsDeps) {
     // ======================= Players / public =======================
     async publicTournament(ctx: Ctx, tid: string): Promise<PublicTournament> {
       const t = tournamentOr404(tid);
-      const member = !!ctx.userId && s().members.some((m) => m.orgId === t.orgId && m.userId === ctx.userId);
+      const member = d.canView(ctx, t);
       if (!isPublic(t) && !member && !d.isAdmin(ctx)) throw new OrganiseError('NOT_FOUND', 'Tournament not found.');
-      const o = s().organisations[t.orgId]!;
       const es = entriesOf(tid);
       const reg = registrationState(t, ctx.userId);
       const mine = ctx.userId ? (es.find((e) => e.captainId === ctx.userId && e.status !== 'withdrawn') ?? null) : null;
@@ -463,7 +473,7 @@ export function createOperations(d: OpsDeps) {
         id: t.id,
         status: t.status,
         phase: phaseOf(t, today()),
-        org: { id: o.id, name: o.name, logo: o.logo, verified: o.status === 'verified', phone: o.phone, email: o.email, website: o.website, city: o.address.city },
+        org: d.organiserCard(t),
         basics: t.basics,
         format: t.format,
         schedule: t.schedule,
@@ -516,7 +526,7 @@ export function createOperations(d: OpsDeps) {
         updatedAt: iso(),
       };
       s().entries[e.id] = e;
-      notify(orgPeople(t.orgId), `New registration: ${name}`, t.basics.name, `/organise/manage/${tid}`);
+      notify(d.peopleOf(t), `New registration: ${name}`, t.basics.name, `/organise/manage/${tid}`);
       return changed(clone(e));
     },
     async myEntries(ctx: Ctx): Promise<MyEntry[]> {
@@ -580,7 +590,7 @@ export function createOperations(d: OpsDeps) {
           .sort((a, b) => Number(a.status === 'resolved' || a.status === 'dismissed') - Number(b.status === 'resolved' || b.status === 'dismissed') || b.at.localeCompare(a.at))
           .map((c) => {
             const t = s().tournaments[c.tournamentId];
-            return { ...c, tournamentName: t?.basics.name ?? '', orgName: t ? (s().organisations[t.orgId]?.name ?? '') : '' };
+            return { ...c, tournamentName: t?.basics.name ?? '', orgName: t ? d.organiserCard(t).name : '' };
           }),
       );
     },
@@ -609,7 +619,7 @@ export function createOperations(d: OpsDeps) {
             return {
               id: t.id,
               name: t.basics.name,
-              orgName: s().organisations[t.orgId]?.name ?? '',
+              orgName: d.organiserCard(t).name,
               sport: t.basics.sport,
               phase: phaseOf(t, today()),
               entries: approvedOf(t.id).length,

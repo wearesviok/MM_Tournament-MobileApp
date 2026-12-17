@@ -1,10 +1,12 @@
 import { REVIEW_CHECKLIST } from '../config';
 import { addDays, suggestedSchedule, ymd } from '../rules';
-import type { FileRef, OrganisationInput, StepPatch, VenueInput } from '../types';
+import type { FileRef, OrganisationInput, StepPatch, Venue, VenueInput } from '../types';
 import type { Ctx, OrganiseServer } from './server';
 
 const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
 const MEERA: Ctx = { userId: 'MM-204876', name: 'Meera Nair' };
+const ANAND: Ctx = { userId: 'MM-551204', name: 'Anand Krishnan' };
+const RAHUL: Ctx = { userId: 'MM-551301', name: 'Rahul Menon' };
 const ADMIN: Ctx = { userId: 'MM-ADMIN-01', name: 'Mera Maidaan', admin: true };
 const pdf = (name: string): FileRef => ({ uri: `seed://${name}.pdf`, name: `${name}.pdf`, mimeType: 'application/pdf', sizeBytes: 182_000 });
 const ALL_TICKED = Object.fromEntries(REVIEW_CHECKLIST.map((c) => [c.id, true]));
@@ -280,7 +282,192 @@ export async function seedOrganise(server: OrganiseServer) {
     website: '',
     representative: { name: 'Meera Nair', designation: 'Head coach', idType: 'PAN', idNumber: 'ABCPN1234K' },
   });
+  await server.addOrgDocument(MEERA, eba.id, 'registration', pdf('eba-registration'));
   await server.addOrgDocument(MEERA, eba.id, 'authorisation', pdf('eba-authorisation'));
   await server.addOrgDocument(MEERA, eba.id, 'id_proof', pdf('meera-pan'));
   await server.submitOrganisation(MEERA, eba.id);
+
+  await seedOrganisers(server, today);
+}
+
+/** Venues Mera Maidaan lists and suggests on step 1 (badminton courts near Thrippunithura). */
+function mmVenue(id: string, name: string, line: string, city: string, pin: string, lat: number, lng: number, courts: number, sports: string[], facilities: string[]): Venue {
+  return {
+    id,
+    orgId: 'mm',
+    ownerType: 'mm',
+    name,
+    type: 'indoor',
+    ownership: 'external',
+    sports,
+    address: { line, city, district: 'Ernakulam', state: 'Kerala', pin },
+    location: { lat, lng },
+    photos: [],
+    facilities,
+    capacity: null,
+    courts,
+    contactName: 'Mera Maidaan venues desk',
+    contactPhone: '9846012000',
+    authorisation: { kind: 'booking', reference: 'Booked through Mera Maidaan', validUntil: null, document: null },
+    status: 'verified',
+    reviewNote: null,
+    archived: false,
+    createdAt: '2026-11-01T09:00:00.000Z',
+    updatedAt: '2026-11-01T09:00:00.000Z',
+  };
+}
+
+/**
+ * The organiser-type demo: Anand Krishnan organises on his own (one request at "Quotation sent", one not approved),
+ * and Kakkanad Sports Club (both checks verified) has an MM Supported tournament in review.
+ */
+async function seedOrganisers(server: OrganiseServer, today: string) {
+  const data = server.store.data;
+  const rsc = mmVenue(
+    'ven_mm_rsc',
+    'Regional Sports Centre, Kadavanthra',
+    'Kadavanthra',
+    'Kochi',
+    '682020',
+    9.9667,
+    76.2985,
+    6,
+    ['badminton'],
+    ['Wooden courts', 'Changing rooms', 'Parking'],
+  );
+  const hill = mmVenue(
+    'ven_mm_hill',
+    'Hill Palace Indoor Court',
+    'Hill Palace Rd',
+    'Thrippunithura',
+    '682301',
+    9.9526,
+    76.364,
+    2,
+    ['badminton', 'pickleball'],
+    ['Synthetic courts', 'Seating for 120'],
+  );
+  const ghss = mmVenue(
+    'ven_mm_ghss',
+    'Govt. HSS Gymnasium',
+    'Eroor',
+    'Thrippunithura',
+    '682306',
+    9.9637,
+    76.329,
+    3,
+    ['badminton', 'volleyball'],
+    ['Wooden courts', 'Weekends only'],
+  );
+  for (const v of [rsc, hill, ghss]) data.venues[v.id] = v;
+
+  // Anand Krishnan, Thrippunithura: identity verified through DigiLocker.
+  await server.saveIndividualProfile(ANAND, {
+    name: 'Anand Krishnan',
+    photo: { uri: 'https://i.pravatar.cc/240?img=12', name: 'anand.jpg', mimeType: 'image/jpeg', sizeBytes: 84_000 },
+    email: 'anand.k@gmail.com',
+    address: 'Thekkumbhagam, Near St. Mary’s Church',
+    district: 'Ernakulam',
+    localBody: 'Thrippunithura',
+    phone: '+91 94470 55120',
+  });
+  await server.verifyIdentity(ANAND, 'digilocker');
+  // His saved venue, entered by hand as booked; no booking receipt or permission letter was uploaded.
+  const parish = await server.quickVenue(
+    ANAND,
+    {
+      name: 'St. Mary’s Parish Hall court',
+      address: 'Thekkumbhagam, Thrippunithura',
+      pin: '682301',
+      location: { lat: 9.9471, lng: 76.3489 },
+      permission: 'booking',
+      letter: null,
+    },
+    'badminton',
+  );
+
+  const individual = async (name: string, venueId: string, startIn: number, brief: string) => {
+    const t = await server.createIndividualTournament(ANAND, { sport: 'badminton', name });
+    await server.setTournamentVenues(ANAND, t.id, [{ venueId, primary: true }]);
+    const start = addDays(today, startIn);
+    await server.saveTournament(
+      ANAND,
+      t.id,
+      {
+        format: { ...t.format, type: 'knockout', maxTeams: 32 },
+        schedule: { ...t.schedule, ...suggestedSchedule(start, today, 2), regOpen: today },
+        registration: { ...t.registration, feeType: 'paid', fee: 600, feeUnit: 'team' },
+        prizes: { ...t.prizes, winner: 15000, runnerUp: 10000, bestPlayer: 'Best player', paymentInstructions: 'Collected by Mera Maidaan at registration.' },
+        management: { ...t.management, brief: { scope: brief, budget: null, notes: '' } },
+      },
+      2,
+    );
+    await server.submitTournament(ANAND, t.id);
+    await server.adminReviewTournament(ADMIN, t.id, 'start_review');
+    return server.getOrgTournament(ANAND, t.id);
+  };
+  const cup = await individual('Thrippunithura Open Shuttle Cup', hill.id, 27, 'Need 2 courts, evening matches after 5 pm.');
+  const req = cup.requests.find((r) => r.kind === 'mm_managed')!;
+  await server.adminUpdateServiceRequest(ADMIN, req.id, {
+    status: 'quotation_sent',
+    quote: {
+      amount: 38500,
+      note: '',
+      scope: 'Planning, 2 courts × 2 days, 4 umpires, fixtures, live scoring, registration desk, trophies. Photography not included.',
+      validUntil: addDays(today, 15),
+    },
+  });
+  const night = await individual('Parish Hall Doubles Night', parish.id, 34, 'Doubles only, Saturday evening.');
+  await server.adminReviewTournament(
+    ADMIN,
+    night.id,
+    'reject',
+    'The venue permission letter is missing. Please upload a letter from St. Mary’s Parish allowing use of the hall on the tournament dates.',
+  );
+
+  // Kakkanad Sports Club: registered on one screen by Rahul Menon (secretary), both checks verified.
+  const ksc = await server.registerOrganisation(
+    RAHUL,
+    {
+      name: 'Kakkanad Sports Club',
+      type: 'club',
+      logo: null,
+      sports: ['badminton', 'football'],
+      registrationNumber: 'KSC/EKM/204/2019',
+      address: { line: 'Near Civil Station, Kakkanad', city: 'Kochi', district: 'Ernakulam', state: 'Kerala', pin: '682030' },
+      phone: '9847012300',
+      email: 'secretary@kakkanadsc.in',
+      website: '',
+      representative: { name: 'Rahul Menon', designation: 'Secretary', idType: '', idNumber: '', self: true },
+    },
+    [
+      { kind: 'registration', file: pdf('KSC-registration') },
+      { kind: 'authorisation', file: pdf('KSC-authorisation') },
+    ],
+  );
+  await server.adminReviewOrganisation(ADMIN, ksc.id, 'start_review');
+  await server.adminReviewOrganisation(ADMIN, ksc.id, 'verify');
+  const kt = await server.createTournament(RAHUL, ksc.id, { sport: 'badminton', name: 'Kakkanad Club Shuttle Championship' });
+  await server.setTournamentVenues(RAHUL, kt.id, [{ venueId: rsc.id, primary: true }]);
+  const start = addDays(today, 30);
+  const days = [start, addDays(start, 1)];
+  await server.saveTournament(
+    RAHUL,
+    kt.id,
+    {
+      format: { ...kt.format, type: 'knockout', maxTeams: 32 },
+      schedule: { ...kt.schedule, ...suggestedSchedule(start, today, 2) },
+      registration: { ...kt.registration, feeType: 'paid', fee: 500, feeUnit: 'team' },
+      prizes: { ...kt.prizes, winner: 20000, runnerUp: 10000, paymentInstructions: 'Pay by UPI to ksc@upi and share the reference.' },
+      management: {
+        model: 'supported',
+        responsibilities: { ...kt.management.responsibilities, referees: 'mm', scoring: 'mm', fixtures: 'mm' },
+        services: ['referees', 'live_scoring', 'fixtures'].map((serviceId) => ({ serviceId, quantity: 1, dates: days, location: rsc.name, time: '', notes: '' })),
+        brief: null,
+      },
+    },
+    2,
+  );
+  await server.submitTournament(RAHUL, kt.id);
+  await server.adminReviewTournament(ADMIN, kt.id, 'start_review');
 }

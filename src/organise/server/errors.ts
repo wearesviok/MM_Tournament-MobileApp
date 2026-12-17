@@ -12,6 +12,8 @@ export const ORGANISE_ERRORS = {
   LAST_OWNER: 409,
   DUPLICATE_MEMBER: 409,
   CONFLICT: 409,
+  /** Too many new requests in a short time (Help & support: 5 an hour). */
+  RATE_LIMITED: 429,
 } as const;
 export type OrganiseErrorCode = keyof typeof ORGANISE_ERRORS;
 

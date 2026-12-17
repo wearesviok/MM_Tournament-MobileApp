@@ -6,7 +6,7 @@ import { ch } from '@/theme';
 import { FieldButton, fromDate, toDate, type DateFieldProps } from './DateFieldBase';
 
 /** Phones: the native date picker (Android dialog; iOS inline calendar in a sheet with Done). */
-export function DateField({ label, value, min, max, onChange }: DateFieldProps) {
+export function DateField({ label, value, min, max, onChange, variant, error }: DateFieldProps) {
   const [ios, setIos] = useState<Date | null>(null);
   const open = () => {
     if (Platform.OS === 'android') {
@@ -25,7 +25,7 @@ export function DateField({ label, value, min, max, onChange }: DateFieldProps) 
   };
   return (
     <>
-      <FieldButton label={label} value={value} onPress={open} />
+      <FieldButton label={label} value={value} onPress={open} variant={variant} error={error} />
       {Platform.OS === 'ios' && (
         <Modal visible={ios !== null} transparent animationType="fade" onRequestClose={() => setIos(null)}>
           <Pressable style={styles.scrim} onPress={() => setIos(null)} accessibilityLabel="Close" />

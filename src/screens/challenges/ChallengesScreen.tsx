@@ -379,7 +379,7 @@ export function ChallengesScreen() {
           isGuest={isGuest}
           area={j.area}
           unread={unread}
-          onAvatar={() => router.navigate('/(tabs)/passport')}
+          onAvatar={() => (isGuest ? router.navigate('/(tabs)/passport') : router.push('/profile'))}
           onLocation={() => setAreaOpen(true)}
           onSearch={() => searchRef.current?.focus()}
           onNotifications={() => router.push('/notifications')}

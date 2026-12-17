@@ -19,7 +19,7 @@ Every endpoint is `POST {BASE}/organise/{name}`, or `POST {BASE}/organise/admin/
 | FORBIDDEN | 403 | Not a member, the role lacks the permission, or not an MM Admin |
 | NOT_FOUND | 404 | Unknown id |
 | VALIDATION | 422 | `fields` holds `{ path: message }`; tournament paths are `step.field` |
-| ORG_NOT_VERIFIED | 403 | The organisation is not verified or is suspended: no create, submit or publish |
+| ORG_NOT_VERIFIED | 403 | Create and submit need an organisation that is submitted, in review, changes required or verified (`ORG_CAN_PREPARE`). Publish needs verified. |
 | INVALID_STATUS | 409 | The action is not allowed in the current status |
 | LAST_OWNER | 409 | Would remove or demote the last owner |
 | DUPLICATE_MEMBER | 409 | Already a member |
@@ -41,11 +41,87 @@ Every endpoint is `POST {BASE}/organise/{name}`, or `POST {BASE}/organise/admin/
 | getOrganisation | orgId | Members only (MM Admin can also read) |
 | saveOrganisation | input, orgId? | Without `orgId` it creates the organisation (`not_submitted`) and makes you its owner. Locked while submitted or under review. After verification, the name, type, registration number and representative can't be changed. |
 | addOrgDocument / removeOrgDocument | orgId, kind, file / docId | Only in `not_submitted` or `changes_required`. PDF, JPG or PNG, up to 10 MB. |
-| submitOrganisation | orgId | Needs every required field plus the `authorisation` and `id_proof` documents |
+| submitOrganisation | orgId | Needs every required field and the required documents. Opens both checks. |
+| registerOrganisation | input, docs[{ kind, file }], orgId? | The one-screen registration: saves the organisation and its documents, and submits both checks. The registration certificate is optional for School, College / University and Other; the authorisation letter is always required (`Upload the <document> to continue`). With `representative.self` the signed-in user is the representative and needs no separate ID. |
 | addMember | orgId, { userId, name, role } | Needs manage_members. Only an owner can add an owner. |
 | updateMember | orgId, userId, role \| null | `null` removes the member |
 
 Organisation status: `not_submitted → submitted → under_review → verified | changes_required | rejected`.
+MM runs two separate checks (`organisation_verifications`): `organisation` and `representative`, each
+`pending → in_review → verified | changes_required | rejected`. The organisation status follows them: verified only when both are.
+While they are open the organisation can create and submit tournaments, but not publish.
+
+## Profile › Organiser accounts and notifications
+
+| Endpoint | Args | Notes |
+|---|---|---|
+| organiserAccounts | – | `GET /organiser/accounts`. Only the accounts the caller has: their individual organiser profile, then each organisation they belong to. Each has `status` (`verified`, `in_review`, `needs_changes`, `not_submitted`), `detail`, `checks` (organisation details, representative, registration certificate when required, authorisation letter; each `ok`, `wait` or `bad`), `verifiedAt`, the reviewer's `note`, `fix` (the field to highlight on "Fix and resubmit") and `canManage`. |
+| replaceOrgDocument | orgId, kind, file | Swap the registration certificate or authorisation letter while the organisation is in review ("Update documents"). Needs manage_org. MM checks the new file with the review. |
+| notificationPrefs / setNotificationPrefs | – / { verificationUpdates } | Profile › "Verification updates", on by default. When off, verification events are not sent (in-app or push). |
+
+Notification events (`AppNotification.event`, with `tone` `ok`, `wait`, `info` or `bad` for the list icon):
+
+| Event | Title / body | Link |
+|---|---|---|
+| org_submitted | Organisation sent for verification / Usually 1–2 working days. We will let you know. | /profile |
+| org_verified | <org> is verified / Your tournaments can now go live once approved. | /profile |
+| org_needs_changes | <org> needs a change / the reviewer's reason | /profile |
+| identity_verified / identity_failed | Identity verified / Identity not verified | /profile |
+| tournament_check_passed | Tournament details approved / <tournament> passed the details check. | the tournament |
+| venue_check_update, quotation_sent, tournament_approved, tournament_needs_changes | – | the tournament or request |
+
+All except quotation_sent are verification events, which the switch can turn off.
+The app shows new notifications as phone notifications and asks for push permission after the first submission, not on app
+start. In-app mode raises them as local notifications. A real server sends them through Expo push to the tokens in
+`push_tokens`.
+
+## Profile › My tournaments
+
+| Endpoint | Args | Notes |
+|---|---|---|
+| myTournaments | – | `GET /me/tournaments`. Every tournament the caller organises, plus those their team is entered in: `[{ id, name, role: 'organiser' \| 'player', teamName, sport, startDate, endDate, status }]`. `status` is one of `draft`, `in_review`, `quotation_sent`, `needs_changes`, `approved`, `registered`, `confirmed`, `published`, `live`, `completed`. Sorted live and upcoming first, then in review, then drafts, then completed. When the caller both organises and plays in a tournament, it appears once, as organiser. |
+
+The Tournaments tab is Explore only. Profile shows the first three rows; "See all" opens `/profile/tournaments`
+(`meramaidaan://profile/tournaments`) with All · Organising · Playing filters. The old `/my-tournaments` link redirects there.
+In this build, registrations made through Explore come from the tournaments service and the app merges them in. A real
+`/me/tournaments` returns them too.
+
+## Help & support
+
+Any signed-in user (not only organisers). People read and write **only their own** requests: another person's id answers 404, so ids can't be probed. Attachments are private: stored outside the public bucket and returned as short-lived signed URLs in `uri`.
+
+| Endpoint | Client name | Notes |
+| --- | --- | --- |
+| `GET /support/requests` | `supportRequests` | The caller's requests, newest activity first: `{ id, number, topic, about, status, title, unread, … }`. `title` = first line of the first message. |
+| `GET /support/unread` | `supportUnread` | Support replies not opened yet, across all requests (Profile's "<n> replies" pill). |
+| `GET /support/about-options` | `supportAboutOptions` | The caller's tournaments, teams and matches for "About". |
+| `POST /support/requests` | `createSupportRequest` | `{ topic, about, body, attachments, diagnostics }`. Body 1–1000 characters; up to 3 images (JPG/PNG/WEBP/HEIC), 5 MB each. `diagnostics` (app version, OS, phone model, last screen) is kept for `topic: 'problem'` only and dropped otherwise. **5 new requests per user per hour** → `429 RATE_LIMITED`. |
+| `GET /support/requests/:id` | `supportThread` | The request and its messages. |
+| `POST /support/requests/:id/read` | `markSupportRead` | Sets `last_read_at`: its replies stop counting as unread. |
+| `POST /support/requests/:id/messages` | `replySupportRequest` | The user's reply. Status → `sent`; replying to a closed request reopens it. |
+| `POST /support/requests/:id/close` | `closeSupportRequest` | "Yes, close it". |
+| `GET /organise/admin/support` | `adminSupportRequests` | MM support: every request, `sent` first. |
+| `GET /organise/admin/support/:id` | `adminSupportThread` | With the person's name. |
+| `POST /organise/admin/support/:id/messages` | `adminSupportReply` | Status → `replied`; notifies `support_reply` ("Support replied" / first line of the reply → `/support/:id`). |
+| `POST /organise/admin/support/:id/close` | `adminSupportClose` | Status → `closed`; notifies `support_closed` ("Request closed" / "Reply if you still need help."). |
+
+Statuses: `sent` (waiting for Mera Maidaan) · `replied` · `closed`. Support notifications are always sent: Profile's "Verification updates" switch does not cover them. Deep links: `meramaidaan://support`, `meramaidaan://support/<id>`.
+
+## Individual organisers
+
+| Endpoint | Args | Notes |
+|---|---|---|
+| myIndividualProfile | – | Your profile, or `null` |
+| saveIndividualProfile | input & { phone? } | Name, photo, email, address, district, local body. The phone is the verified login number. |
+| verifyIdentity | 'digilocker' \| 'upload', file? | DigiLocker verifies at once (stub); an upload is `pending` until MM reviews it |
+| createIndividualTournament | { sport, name? } | Needs a profile with identity verified or uploaded (`Verify your identity to continue`). Always `mm_managed`. |
+| signAgreement | requestId | After accepting the quotation. Moves the MM Managed request to `confirmed`. |
+| askAboutQuotation | requestId, text | Sends the question to MM Admin |
+
+An individual is not an organisation. Their tournaments use `organiser: { kind: 'individual', profileId }` and are planned,
+approved, published and run by Mera Maidaan only: the individual can't publish, book officials or run operations.
+Request stages (`REQUEST_STAGES`): draft → submitted → under review → quotation sent → awaiting confirmation → confirmed →
+in preparation → live → completed. It is never confirmed before both the quotation and the agreement are accepted.
 A verified organisation can then be `suspended`, and `reinstate` returns it to `verified`.
 
 ## Venues
@@ -55,6 +131,9 @@ A verified organisation can then be `suspended`, and `reinstate` returns it to `
 | listVenues | orgId, includeArchived? | |
 | saveVenue | orgId, input, venueId? | New venues are `pending`. On a verified venue, changing the address, location, ownership or authorisation sends it back to `pending`. An external venue needs a booking or permission reference. |
 | archiveVenue | orgId, venueId, archived | |
+| suggestedVenues | sport, orgId?, dates? {start, end, exceptId?} | Step 1's cards: your saved venues first (`saved`), then MM-listed venues for the sport, nearest to your district first (`km`). Without orgId, the individual's venues. With dates, venues another submitted / approved / published tournament uses on any of those days are left out ("free on your dates"). |
+| generatePoster | {name, sport, startDate, endDate, venue, variant, text?} | Step 1's "Create AI poster": a 16:9 poster (SVG data URI, `image/svg+xml`) from the tournament's details. `variant` gives a new look (Regenerate); `text` {title, tagline} is the organiser's own wording. Saved only when the tournament is saved with `basics.poster` and `basics.posterSource: 'ai'`. Today a template renderer; an image model can replace it behind the same call. |
+| quickVenue | { name, address, pin, location, permission, letter }, sport, orgId? | "Enter a venue myself": saved to your venues as `pending` for MM verification. City and district come from the PIN. `permission: "permission"` needs the letter (`VALIDATION`, field `letter`). |
 
 Venue verification (`pending | verified | rejected`) is separate from organisation verification.
 
@@ -64,12 +143,12 @@ Venue verification (`pending | verified | rejected`) is separate from organisati
 |---|---|---|
 | listOrgTournaments | orgId? | Summaries, with `phase` once published |
 | getOrgTournament | id | Includes `requests` and `audit` |
-| createTournament | orgId, { sport, name? } | Needs create_tournament and a verified organisation. The draft starts with the sport's defaults and the suggested schedule. |
+| createTournament | orgId, { sport, name? } | Needs create_tournament and an organisation in `ORG_CAN_PREPARE`. The draft starts with defaults that pass validation: the sport's format, ~45 days out, registration open on approval and closing 4 days before, free entry, standard rules, MM terms and cancellation policy. |
 | saveTournament | id, patch, step | `patch` holds whole sections. `venues` is ignored. Edits are free in `draft` and `changes_required`, and locked while submitted or under review. In `approved` or `published`, a change to a material field is logged with before and after values and sets `changesPendingReview`. |
 | setTournamentVenues | id, [{ venueId, primary }] | The server stores a snapshot of each venue. Later edits to the venue don't change it. |
 | validateTournament | id | Returns `{ step: { field: message } }` |
-| submitTournament | id | Needs a verified organisation and no issues. Creates a service request per selected service. MM Organised also gets one `mm_organised` request, which stays `requested` until MM quotes it. |
-| publishTournament | id | Only when `approved`. Needs the publish permission. |
+| submitTournament | id | Needs no issues, an organisation in `ORG_CAN_PREPARE` (or an individual with identity verified or uploaded). Creates a service request per selected service, plus one `mm_organised` or `mm_managed` request for those models, which stays `requested` until MM quotes it. |
+| publishTournament | id | Only when `approved`, with the publish permission, both tournament checks passed (tournament details, venue & services) and the organisation verified: `canPublish` on the view. The tournament's `checks` hold only those two; the organisation's own verification is shown in Profile. MM Organised ("We run it") also needs the quotation accepted and the agreement signed. Publishing opens registration on `schedule.regOpen`, or now if that date has passed ("On approval"). Individuals can’t publish. |
 | deleteDraft | id | Drafts only |
 | respondToServiceRequest | requestId, 'accept' \| 'cancel' | Accept a quotation, or cancel before MM confirms |
 | publishedTournaments | – | Public. Published tournaments of verified organisations only, so a suspended organisation's tournaments are hidden. |
@@ -89,13 +168,16 @@ Schedule rules:
 
 | Endpoint | Args | Notes |
 |---|---|---|
-| adminQueue | – | Organisations, venues and tournaments waiting for review, approved tournaments to publish, and open service requests |
-| adminReviewOrganisation | orgId, action, note | Actions: start_review, verify, request_changes, reject, suspend, reinstate. A note is required for request_changes, reject and suspend. |
+| adminQueue | – | Organisation checks, individual IDs, individual requests, organisations, venues and tournaments waiting for review, approved tournaments to publish, and open service requests |
+| adminReviewOrganisation | orgId, action, note | Actions: start_review, verify, request_changes, reject, suspend, reinstate (applied to both checks). A note is required for request_changes, reject and suspend. |
+| adminReviewCheck | checkId, action, note | One organisation check: start_review, verify, request_changes, reject |
+| adminReviewIdentity | profileId, 'verify' \| 'reject', note | An individual's uploaded ID |
+| adminMarkAgreement | requestId | Marks an MM Managed agreement received (as if signed) |
 | adminReviewVenue | venueId, 'verify' \| 'reject', note | |
 | adminGetTournament | id | The tournament, the live venues next to the snapshots, and the rule issues |
-| adminReviewTournament | id, action, note, checklist | `approve` needs every item of `REVIEW_CHECKLIST`, a verified organisation and no rejected venue. `clear_changes` accepts the changes made after approval. |
+| adminReviewTournament | id, action, note, checklist | `approve` needs every item of `REVIEW_CHECKLIST` and no rejected venue; for individuals also a verified identity and a confirmed MM Managed request (quotation and agreement accepted). `reject` on an individual's request sends it back as `changes_required` so they can resubmit. `clear_changes` accepts the changes made after approval. |
 | adminPublishTournament | id | Publish on the organisation's behalf |
-| adminUpdateServiceRequest | requestId, { status, quote?, assignee?, note? } | Allowed moves: requested → quotation_sent (needs a quote) → [organisation accepts] → confirmed → assigned (needs an assignee) → in_progress → completed. Cancel is allowed before in_progress. |
+| adminUpdateServiceRequest | requestId, { status, quote?, assignee?, note? } | Allowed moves: requested → quotation_sent (needs a quote: amount, note, scope?, validUntil?) → [organiser accepts before validUntil] → confirmed → assigned (needs an assignee) → in_progress → completed. An `mm_managed` quote needs the tournament under review, and `confirmed` needs the signed agreement. Cancel is allowed before in_progress. |
 | adminOrgAudit | orgId | |
 
 Every change is written to the audit log: actor, time, action, note and field changes.

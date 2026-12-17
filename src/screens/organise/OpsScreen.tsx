@@ -11,6 +11,7 @@ import { T } from '@/screens/onboarding/kit';
 import { Btn, Card, EmptyNote, ErrorNote, Loading, Pill, sq, SubHeader } from '@/screens/squad/kit';
 import { errorText, organise } from '@/services/organise';
 import { useToast } from '@/state/toast';
+import { HeaderMenu } from '@/screens/support/parts';
 import { Banner, DateField, inr, Input, KV, NumberInput, pickFile, Segments, Select, TournamentStatusPill, useOrganiseSession } from './kit';
 import { MatchRow, sideName, TableView } from './matchParts';
 import { PlayersEditor } from './PublicTournamentScreen';
@@ -77,7 +78,17 @@ export function OpsScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
-      <SubHeader title={t.basics.name} sub="Tournament operations" onBack={() => router.back()} right={<TournamentStatusPill s={t.status} phase={t.phase} />} />
+      <SubHeader
+        title={t.basics.name}
+        sub="Tournament operations"
+        onBack={() => router.back()}
+        right={
+          <View style={styles.headRight}>
+            <TournamentStatusPill s={t.status} phase={t.phase} />
+            <HeaderMenu about={{ type: 'tournament', id: t.id, label: t.basics.name }} />
+          </View>
+        }
+      />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
         {TABS.map((x) => (
           <Pressable
@@ -647,6 +658,7 @@ function MediaTab({ v, busy, run, canManage }: { v: OpsView; busy: string | null
 }
 
 const styles = StyleSheet.create({
+  headRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   root: { flex: 1, backgroundColor: sq.page },
   body: { padding: 18, gap: 12 },
   flex: { flex: 1, minWidth: 0 },

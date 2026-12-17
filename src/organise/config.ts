@@ -9,13 +9,33 @@ export const ORG_TYPES = [
   { id: 'club', label: 'Sports Club' },
   { id: 'academy', label: 'Sports Academy' },
   { id: 'association', label: 'Sports Association' },
-  { id: 'school', label: 'School' },
-  { id: 'college', label: 'College' },
   { id: 'federation', label: 'Sports Federation' },
-  { id: 'other', label: 'Other authorised organisation' },
+  { id: 'school', label: 'School' },
+  { id: 'college', label: 'College / University' },
+  { id: 'event_company', label: 'Event Management Company' },
+  { id: 'other', label: 'Other' },
 ] as const;
 export type OrgType = (typeof ORG_TYPES)[number]['id'];
 export const orgTypeLabel = (id: string) => ORG_TYPES.find((t) => t.id === id)?.label ?? id;
+/** Types for which the registration certificate (and number) is optional. */
+export const REG_OPTIONAL_TYPES: readonly string[] = ['school', 'college', 'other'];
+export const regOptional = (type: string) => REG_OPTIONAL_TYPES.includes(type);
+/** Designations offered for the authorised representative. */
+export const DESIGNATIONS = ['President', 'Secretary', 'Treasurer', 'Director', 'Principal', 'Head of Department', 'Coach', 'Manager', 'Owner'] as const;
+
+/**
+ * An organisation is checked twice, separately: the organisation itself and its authorised representative.
+ * It can prepare and submit tournaments while the checks run, and publish only when both are verified.
+ */
+export const ORG_CHECKS = [
+  { id: 'organisation', label: 'Organisation' },
+  { id: 'representative', label: 'Authorised representative' },
+] as const;
+export type OrgCheck = (typeof ORG_CHECKS)[number]['id'];
+export const CHECK_STATUSES = ['pending', 'in_review', 'verified', 'changes_required', 'rejected'] as const;
+export type CheckStatus = (typeof CHECK_STATUSES)[number];
+/** Organisation statuses that may prepare and submit tournaments (publishing still needs 'verified'). */
+export const ORG_CAN_PREPARE: readonly string[] = ['submitted', 'under_review', 'changes_required', 'verified'];
 
 export const ORG_STATUSES = ['not_submitted', 'submitted', 'under_review', 'changes_required', 'verified', 'rejected', 'suspended'] as const;
 export type OrgStatus = (typeof ORG_STATUSES)[number];
@@ -51,10 +71,90 @@ export const KERALA_DISTRICTS = [
   'Kasaragod',
 ] as const;
 export const STATES = ['Kerala'] as const;
+type District = (typeof KERALA_DISTRICTS)[number];
+
+/** District headquarters, to sort suggested venues by distance from the organiser. */
+export const DISTRICT_CENTRES: Record<District, { lat: number; lng: number }> = {
+  Thiruvananthapuram: { lat: 8.5241, lng: 76.9366 },
+  Kollam: { lat: 8.8932, lng: 76.6141 },
+  Pathanamthitta: { lat: 9.2648, lng: 76.787 },
+  Alappuzha: { lat: 9.4981, lng: 76.3388 },
+  Kottayam: { lat: 9.5916, lng: 76.5222 },
+  Idukki: { lat: 9.8494, lng: 76.971 },
+  Ernakulam: { lat: 9.9816, lng: 76.2999 },
+  Thrissur: { lat: 10.5276, lng: 76.2144 },
+  Palakkad: { lat: 10.7867, lng: 76.6548 },
+  Malappuram: { lat: 11.051, lng: 76.0711 },
+  Kozhikode: { lat: 11.2588, lng: 75.7804 },
+  Wayanad: { lat: 11.6854, lng: 76.132 },
+  Kannur: { lat: 11.8745, lng: 75.3704 },
+  Kasaragod: { lat: 12.4996, lng: 74.9869 },
+};
+
+/** Panchayats and municipalities offered per district ("Other" takes free text). */
+export const LOCAL_BODIES: Record<District, readonly string[]> = {
+  Thiruvananthapuram: ['Thiruvananthapuram Corporation', 'Neyyattinkara', 'Nedumangad', 'Attingal', 'Varkala', 'Kazhakkoottam'],
+  Kollam: ['Kollam Corporation', 'Karunagappally', 'Kottarakkara', 'Punalur', 'Paravur'],
+  Pathanamthitta: ['Pathanamthitta', 'Thiruvalla', 'Adoor', 'Pandalam'],
+  Alappuzha: ['Alappuzha', 'Cherthala', 'Kayamkulam', 'Mavelikkara', 'Chengannur', 'Haripad'],
+  Kottayam: ['Kottayam', 'Changanassery', 'Pala', 'Vaikom', 'Ettumanoor', 'Erattupetta'],
+  Idukki: ['Thodupuzha', 'Kattappana', 'Adimali', 'Munnar', 'Nedumkandam'],
+  Ernakulam: ['Kochi Corporation', 'Thrippunithura', 'Thrikkakara', 'Kalamassery', 'Aluva', 'Perumbavoor', 'Muvattupuzha', 'Angamaly', 'Kothamangalam', 'Maradu'],
+  Thrissur: ['Thrissur Corporation', 'Chalakudy', 'Irinjalakuda', 'Kodungallur', 'Guruvayur', 'Kunnamkulam'],
+  Palakkad: ['Palakkad', 'Ottapalam', 'Shoranur', 'Chittur-Thathamangalam', 'Mannarkkad'],
+  Malappuram: ['Malappuram', 'Manjeri', 'Perinthalmanna', 'Tirur', 'Ponnani', 'Nilambur'],
+  Kozhikode: ['Kozhikode Corporation', 'Vadakara', 'Koyilandy', 'Feroke', 'Ramanattukara'],
+  Wayanad: ['Kalpetta', 'Mananthavady', 'Sulthan Bathery'],
+  Kannur: ['Kannur', 'Thalassery', 'Payyanur', 'Taliparamba', 'Mattannur'],
+  Kasaragod: ['Kasaragod', 'Kanhangad', 'Nileshwaram'],
+};
+
+/**
+ * Kerala PIN code → town and district, by the longest matching prefix. Covers the launch districts well enough to
+ * fill the address in; the organiser can correct it. Phase 2: India Post's PIN directory, served by the backend.
+ */
+const PIN_PREFIXES: readonly (readonly [string, string, District])[] = [
+  ['695', 'Thiruvananthapuram', 'Thiruvananthapuram'],
+  ['6951', 'Attingal', 'Thiruvananthapuram'],
+  ['691', 'Kollam', 'Kollam'],
+  ['6905', 'Karunagappally', 'Kollam'],
+  ['690', 'Kayamkulam', 'Alappuzha'],
+  ['689', 'Thiruvalla', 'Pathanamthitta'],
+  ['6896', 'Pathanamthitta', 'Pathanamthitta'],
+  ['68912', 'Chengannur', 'Alappuzha'],
+  ['688', 'Alappuzha', 'Alappuzha'],
+  ['686', 'Kottayam', 'Kottayam'],
+  ['6866', 'Muvattupuzha', 'Ernakulam'],
+  ['685', 'Thodupuzha', 'Idukki'],
+  ['682', 'Kochi', 'Ernakulam'],
+  ['6823', 'Thrippunithura', 'Ernakulam'],
+  ['683', 'Aluva', 'Ernakulam'],
+  ['6835', 'Perumbavoor', 'Ernakulam'],
+  ['680', 'Thrissur', 'Thrissur'],
+  ['6806', 'Chalakudy', 'Thrissur'],
+  ['678', 'Palakkad', 'Palakkad'],
+  ['679', 'Perinthalmanna', 'Malappuram'],
+  ['6791', 'Ottapalam', 'Palakkad'],
+  ['676', 'Malappuram', 'Malappuram'],
+  ['673', 'Kozhikode', 'Kozhikode'],
+  ['67312', 'Kalpetta', 'Wayanad'],
+  ['67359', 'Sulthan Bathery', 'Wayanad'],
+  ['6706', 'Mananthavady', 'Wayanad'],
+  ['670', 'Kannur', 'Kannur'],
+  ['671', 'Kasaragod', 'Kasaragod'],
+];
+/** Town and district for a 6-digit Kerala PIN, or null when it isn't one we know. */
+export function pinLookup(pin: string): { city: string; district: District } | null {
+  const p = pin.replace(/\s/g, '');
+  if (!/^6[7-9]\d{4}$/.test(p)) return null;
+  let best: (typeof PIN_PREFIXES)[number] | null = null;
+  for (const row of PIN_PREFIXES) if (p.startsWith(row[0]) && (!best || row[0].length > best[0].length)) best = row;
+  return best ? { city: best[1], district: best[2] } : null;
+}
 
 export const ORG_DOC_KINDS = [
-  { id: 'registration', label: 'Registration / recognition certificate' },
-  { id: 'authorisation', label: 'Authorisation letter for the representative' },
+  { id: 'registration', label: 'Registration certificate' },
+  { id: 'authorisation', label: 'Authorisation letter' },
   { id: 'id_proof', label: 'Representative ID proof' },
   { id: 'other', label: 'Other supporting document' },
 ] as const;
@@ -122,6 +222,9 @@ export type SportConfig = {
   individual: boolean;
   /** Tie-break column on the points table. */
   tieBreak: string;
+  /** "Standard <sport> rules": the one-line summary shown on the toggle, and the full text saved on the tournament. */
+  rulesLine: string;
+  standardRules: readonly string[];
   /** Points-table rules and how scores are read. `tieBreakKind` picks a calculator in rules.ts (no sport logic in the core). */
   scoring: Scoring;
 };
@@ -154,6 +257,14 @@ export const TOURNAMENT_SPORTS: readonly SportConfig[] = [
     individual: false,
     tieBreak: 'Net run rate',
     scoring: { win: 2, draw: 1, loss: 0, draws: true, unit: 'runs', tieBreakKind: 'nrr', tieBreakShort: 'NRR', overs: true },
+    rulesLine: 'MCC laws, 10 overs a side · umpires’ decisions are final',
+    standardRules: [
+      'Played under MCC laws, 10 overs a side unless the fixtures say otherwise.',
+      'Each bowler bowls at most 2 overs.',
+      'Teams report 30 minutes before the start; a team more than 15 minutes late forfeits.',
+      'Umpires’ decisions are final.',
+      'Ties are decided by a one-over eliminator.',
+    ],
   },
   {
     id: 'football',
@@ -168,6 +279,14 @@ export const TOURNAMENT_SPORTS: readonly SportConfig[] = [
     individual: false,
     tieBreak: 'Goal difference',
     scoring: { win: 3, draw: 1, loss: 0, draws: true, unit: 'goals', tieBreakKind: 'difference', tieBreakShort: 'GD', overs: false },
+    rulesLine: 'IFAB laws, 7-a-side, 2 × 20 minutes',
+    standardRules: [
+      'Played under IFAB laws, 7-a-side, two halves of 20 minutes.',
+      'Rolling substitutions.',
+      'Teams report 30 minutes before kick-off; a team more than 10 minutes late forfeits.',
+      'The referee’s decisions are final.',
+      'Knockout ties go straight to penalties.',
+    ],
   },
   {
     id: 'badminton',
@@ -182,6 +301,13 @@ export const TOURNAMENT_SPORTS: readonly SportConfig[] = [
     individual: true,
     tieBreak: 'Set ratio',
     scoring: { win: 2, draw: 0, loss: 0, draws: false, unit: 'sets', tieBreakKind: 'ratio', tieBreakShort: 'SR', overs: false },
+    rulesLine: 'BWF, 21 points, best of 3',
+    standardRules: [
+      'Played under BWF laws: rally scoring to 21 points, best of 3 games.',
+      'Players report 15 minutes before their match; more than 10 minutes late is a walkover.',
+      'Feather shuttles are provided by the organiser.',
+      'The umpire’s decisions are final.',
+    ],
   },
   {
     id: 'volleyball',
@@ -196,6 +322,12 @@ export const TOURNAMENT_SPORTS: readonly SportConfig[] = [
     individual: false,
     tieBreak: 'Set ratio',
     scoring: { win: 2, draw: 0, loss: 0, draws: false, unit: 'sets', tieBreakKind: 'ratio', tieBreakShort: 'SR', overs: false },
+    rulesLine: 'FIVB, 25 points, best of 3',
+    standardRules: [
+      'Played under FIVB rules: sets to 25 points, best of 3 (deciding set to 15).',
+      'Teams report 30 minutes before their match.',
+      'The referee’s decisions are final.',
+    ],
   },
   {
     id: 'pickleball',
@@ -210,13 +342,20 @@ export const TOURNAMENT_SPORTS: readonly SportConfig[] = [
     individual: true,
     tieBreak: 'Point difference',
     scoring: { win: 2, draw: 0, loss: 0, draws: false, unit: 'games', tieBreakKind: 'difference', tieBreakShort: 'PD', overs: false },
+    rulesLine: 'USA Pickleball, 11 points, win by 2',
+    standardRules: [
+      'Played under USA Pickleball rules: games to 11, win by 2.',
+      'Players report 15 minutes before their match.',
+      'Paddles must be on the approved list.',
+      'The referee’s decisions are final.',
+    ],
   },
 ];
 export const sportConfig = (id: string) => TOURNAMENT_SPORTS.find((s) => s.id === id);
 export const sportName = (id: string) => sportConfig(id)?.name ?? id;
 export const DURATION_LABEL: Record<DurationUnit, string> = { minutes: 'minutes', overs: 'overs per side', sets: 'sets (best of)', points: 'points per game' };
 
-export const TOURNAMENT_CATEGORIES = ['Open', 'Club', 'Corporate', 'School', 'College', 'Women', 'Junior', 'Veterans'] as const;
+export const TOURNAMENT_CATEGORIES = ['Open', 'Under 19', 'Under 15', 'Women', 'Men', 'Veterans 40+', 'Club', 'Corporate', 'School', 'College'] as const;
 export const AGE_CATEGORIES = ['Open', 'U-11', 'U-14', 'U-17', 'U-19', '35+'] as const;
 export const GENDER_CATEGORIES = ['Open', 'Men', 'Women', 'Mixed'] as const;
 export const SKILL_LEVELS = ['All levels', 'Beginner', 'Intermediate', 'Advanced'] as const;
@@ -227,7 +366,12 @@ export const REGISTRATION_DOCS = ['Player ID proof', 'Age proof', 'School / coll
  * Suggested defaults, in days before the tournament starts. Not universal limits: an authorised organiser can move
  * them, inside the hard rules in rules.ts (order of dates, registration closes before the start).
  */
-export const SCHEDULE_DEFAULTS = { createAtLeast: 30, createAtMost: 90, regOpen: 30, regClose: 7, teamConfirm: 5, squadDeadline: 3, fixturesDate: 2 } as const;
+export const SCHEDULE_DEFAULTS = { createAtLeast: 30, createAtMost: 90, regClose: 4, teamConfirm: 3, squadDeadline: 2, fixturesDate: 1 } as const;
+/** Mera Maidaan's standard terms and cancellation policy: shown to the organiser, not typed. */
+export const MM_TERMS =
+  'Mera Maidaan standard terms: entries are confirmed by the organiser, teams follow the tournament rules and the officials’ decisions, and fees are refunded as per the cancellation policy.';
+export const DEFAULT_CANCELLATION = 'Full refund until registration closes. If the tournament is cancelled, every entry fee is refunded.';
+export const CANCELLATION_LINE = 'refund until registration closes';
 /** Hard limits. */
 export const SCHEDULE_LIMITS = { maxDurationDays: 60, maxLeadDays: 365 } as const;
 
@@ -251,8 +395,60 @@ export const MANAGEMENT_MODELS = [
     short: 'MM runs it',
     body: 'Mera Maidaan plans and runs the tournament for you, under a quotation and service agreement. Not confirmed until MM has assessed the scope.',
   },
+  {
+    id: 'mm_managed',
+    label: 'MM Managed',
+    short: 'Set for individual organisers',
+    body: 'Mera Maidaan plans, approves, publishes and runs your tournament. You send your requirements and follow its status.',
+  },
 ] as const;
 export type ManagementModel = (typeof MANAGEMENT_MODELS)[number]['id'];
+export const modelLabel = (id: string) => MANAGEMENT_MODELS.find((m) => m.id === id)?.label ?? id;
+/** The models an organisation picks from. 'mm_managed' is fixed for individual organisers and never offered to organisations. */
+export const ORG_MODELS = MANAGEMENT_MODELS.filter((m) => m.id !== 'mm_managed');
+/** Run by Mera Maidaan: only MM operates them (registrations, fixtures, results, officials). */
+export const MM_RUN_MODELS: readonly ManagementModel[] = ['mm_organised', 'mm_managed'];
+/** What Mera Maidaan handles for an MM Managed (individual) tournament. */
+export const MM_MANAGED_SCOPE = ['Planning', 'Venue', 'Registration', 'Referees & umpires', 'Fixtures', 'Live scoring', 'Operations', 'Results'] as const;
+/**
+ * The short service checklist on step 2, each mapped to a catalogue service (officials depend on the sport).
+ * Quantities and dates are filled in from the tournament; MM quotes the details.
+ */
+export const QUICK_SERVICES = [
+  { id: 'ref', label: 'Referees & officials' },
+  { id: 'score', label: 'Live scoring' },
+  { id: 'media', label: 'Photography & media' },
+  { id: 'board', label: 'Scoreboard' },
+  { id: 'fix', label: 'Fixtures & points table' },
+  { id: 'infra', label: 'Event infrastructure' },
+  { id: 'med', label: 'Medical & safety' },
+] as const;
+export type QuickServiceId = (typeof QUICK_SERVICES)[number]['id'];
+export const quickServiceId = (q: QuickServiceId, sport: string) =>
+  ({ ref: sport === 'cricket' ? 'umpires' : 'referees', score: 'live_scoring', media: 'photography', board: 'scoreboard', fix: 'fixtures', infra: 'pa_system', med: 'first_aid' })[
+    q
+  ];
+/** Optional extras an individual can add to MM Managed (quoted separately). */
+export const INDIVIDUAL_EXTRAS = [
+  { id: 'media', label: 'Photography & media' },
+  { id: 'infra', label: 'Event infrastructure & support' },
+] as const;
+
+/** An individual organiser's request, as one tracker (derived from the tournament and its MM Managed request). */
+export const REQUEST_STAGES = [
+  { id: 'draft', label: 'Draft' },
+  { id: 'submitted', label: 'Submitted' },
+  { id: 'under_review', label: 'Under review' },
+  { id: 'quotation_sent', label: 'Quotation sent' },
+  { id: 'awaiting_confirmation', label: 'Awaiting confirmation' },
+  { id: 'confirmed', label: 'Confirmed' },
+  { id: 'in_preparation', label: 'In preparation' },
+  { id: 'live', label: 'Live' },
+  { id: 'completed', label: 'Completed' },
+] as const;
+export type RequestStage = (typeof REQUEST_STAGES)[number]['id'];
+export const IDENTITY_STATUSES = ['none', 'pending', 'verified', 'rejected'] as const;
+export type IdentityStatus = (typeof IDENTITY_STATUSES)[number];
 
 /** Who handles each part of the tournament. Organisations pick per row; MM rows become service requests. */
 export const RESPONSIBILITIES = [

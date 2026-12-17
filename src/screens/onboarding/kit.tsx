@@ -109,23 +109,42 @@ export function LongArrow({ color = ob.ink }: { color?: string }) {
   );
 }
 
-/** 120×66 lime arrow button. */
-export function ArrowButton({ onPress, disabled, label }: { onPress: () => void; disabled?: boolean; label: string }) {
+/** Soft neumorphic shadow for the lime arrow on light (white) pages. */
+const SOFT_LIGHT = '6px 6px 14px rgba(150,163,190,0.55), -6px -6px 14px #FFFFFF';
+export type CtaTone = 'dark' | 'light';
+
+/** 120×66 lime arrow button. `tone="light"` adds the soft shadow used on white pages. */
+export function ArrowButton({ onPress, disabled, label, tone = 'dark' }: { onPress: () => void; disabled?: boolean; label: string; tone?: CtaTone }) {
   return (
-    <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={styles.arrowBtn}>
+    <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={[styles.arrowBtn, tone === 'light' && styles.arrowLight]}>
       <LongArrow />
     </PressScale>
   );
 }
 
-/** Bottom CTA row: tracked uppercase label on the left, lime arrow button on the right. */
-export function CtaRow({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+/**
+ * Bottom CTA row: tracked uppercase label on the left, lime arrow button on the right. The label never pushes the
+ * button: it shrinks and truncates to one line. `tone="light"` (white pages): navy 12 / 800 label, letter-spacing 1.5,
+ * and the arrow's soft shadow. The default keeps the onboarding look. `a11yLabel` overrides the button's label.
+ */
+export function CtaRow({ label, onPress, disabled, tone = 'dark', a11yLabel }: { label: string; onPress: () => void; disabled?: boolean; tone?: CtaTone; a11yLabel?: string }) {
+  const light = tone === 'light';
   return (
     <View style={styles.ctaRow}>
-      <T size={12.5} w={800} em={0.2} upper style={disabled ? styles.dim : undefined} accessibilityElementsHidden importantForAccessibility="no">
+      <T
+        size={light ? 12 : 12.5}
+        w={800}
+        em={light ? 1.5 / 12 : 0.2}
+        upper
+        color={light ? '#071B49' : undefined}
+        numberOfLines={1}
+        style={[styles.ctaLabel, disabled ? styles.dim : undefined]}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      >
         {label}
       </T>
-      <ArrowButton onPress={onPress} disabled={disabled} label={label} />
+      <ArrowButton onPress={onPress} disabled={disabled} label={a11yLabel ?? label} tone={tone} />
     </View>
   );
 }
@@ -270,6 +289,8 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.55 },
   arrowBtn: { width: 120, height: 66, borderRadius: 33, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
   ctaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  ctaLabel: { flexShrink: 1, marginRight: 12 },
+  arrowLight: { boxShadow: SOFT_LIGHT },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: ob.white14, alignItems: 'center', justifyContent: 'center' },
   progress: { flexDirection: 'row', gap: 6 },
   seg: { flex: 1, height: 4, borderRadius: 2 },

@@ -132,7 +132,7 @@ export function HomeScreen() {
             isGuest={isGuest}
             area={area}
             unread={unread}
-            onAvatar={() => (isGuest ? requireAuth('account', () => router.navigate('/(tabs)/passport')) : router.navigate('/(tabs)/passport'))}
+            onAvatar={() => (isGuest ? requireAuth('account', () => router.navigate('/(tabs)/passport')) : router.push('/profile'))}
             onLocation={() => setAreaOpen(true)}
             onSearch={() => router.push('/search')}
             onNotifications={() => router.push('/notifications')}

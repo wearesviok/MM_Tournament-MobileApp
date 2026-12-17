@@ -4,6 +4,8 @@ import * as NativeSplash from 'expo-splash-screen';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NotificationBridge } from '@/components/NotificationBridge';
+import { useTrackLastScreen } from '@/services/support';
 import { FontsReadyContext, FontsSettledContext } from '@/state/fontsReady';
 import { JoinProvider } from '@/state/join';
 import { LoginGateProvider } from '@/state/loginGate';
@@ -16,6 +18,7 @@ import { colors, fontAssets, ob } from '@/theme';
 NativeSplash.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
+  useTrackLastScreen();
   const [loaded, error] = useFonts(fontAssets);
   // Font loading must never block the app: treat failure as "ready" with system fonts.
   const fontsSettled = loaded || !!error;
@@ -29,6 +32,7 @@ export default function RootLayout() {
             <ToastProvider>
             <JoinProvider>
             <LoginGateProvider>
+              <NotificationBridge />
               <Stack
                 screenOptions={{
                   headerShown: false,

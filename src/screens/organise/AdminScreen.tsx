@@ -4,12 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AUTH_KINDS, MANAGEMENT_MODELS, officialById, ORG_DOC_KINDS, orgTypeLabel, REVIEW_CHECKLIST, SERVICE_STATUS_LABEL, sportName, type ComplaintStatus, type ServiceStatus } from '@/organise/config';
-import type { AdminQueue, OrgAction, OrgTournamentView, TournamentAction, ValidationIssues, Venue } from '@/organise/types';
+import { AUTH_KINDS, modelLabel, officialById, ORG_CHECKS, ORG_DOC_KINDS, orgTypeLabel, REVIEW_CHECKLIST, SERVICE_STATUS_LABEL, sportName, type ComplaintStatus, type ServiceStatus } from '@/organise/config';
+import type { AdminQueue, CheckAction, OrgAction, OrgTournamentView, TournamentAction, ValidationIssues, Venue } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
 import { Btn, Card, EmptyNote, ErrorNote, Loading, Pill, sq, SubHeader } from '@/screens/squad/kit';
 import { canSeeAdminConsole, errorText, organiseAdmin } from '@/services/organise';
 
+import { AdminSupportPanel } from '@/screens/support/AdminSupportPanel';
 import { useToast } from '@/state/toast';
 import { Banner, dateLabel, inr, Input, KV, NumberInput, OrgStatusPill, Segments, ServiceStatusPill, TournamentStatusPill, VenueStatusPill } from './kit';
 
@@ -17,9 +18,12 @@ type Monitor = Awaited<ReturnType<typeof organiseAdmin.adminMonitor>>;
 type Complaints = Awaited<ReturnType<typeof organiseAdmin.adminComplaints>>;
 type AuditLog = Awaited<ReturnType<typeof organiseAdmin.adminAudit>>;
 
-type Tab = 'organisations' | 'venues' | 'tournaments' | 'publishing' | 'services' | 'monitor' | 'complaints' | 'audit';
+type Tab = 'checks' | 'identities' | 'requests' | 'organisations' | 'venues' | 'tournaments' | 'publishing' | 'services' | 'monitor' | 'complaints' | 'support' | 'audit';
 type Queue = AdminQueue['counts'];
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'checks', label: 'Org checks' },
+  { id: 'identities', label: 'Individual IDs' },
+  { id: 'requests', label: 'Individual requests' },
   { id: 'organisations', label: 'Organisations' },
   { id: 'venues', label: 'Venues' },
   { id: 'tournaments', label: 'Tournaments' },
@@ -27,6 +31,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'services', label: 'Services' },
   { id: 'monitor', label: 'Live' },
   { id: 'complaints', label: 'Complaints' },
+  { id: 'support', label: 'Support' },
   { id: 'audit', label: 'Audit log' },
 ];
 const NEXT: Partial<Record<ServiceStatus, ServiceStatus[]>> = {
@@ -42,11 +47,12 @@ const NEXT: Partial<Record<ServiceStatus, ServiceStatus[]>> = {
 export function AdminScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>('organisations');
+  const [tab, setTab] = useState<Tab>('checks');
   const [q, setQ] = useState<AdminQueue | null>(null);
   const [monitor, setMonitor] = useState<Monitor | null>(null);
   const [complaints, setComplaints] = useState<Complaints | null>(null);
   const [auditLog, setAuditLog] = useState<AuditLog | null>(null);
+  const [supportWaiting, setSupportWaiting] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -60,11 +66,12 @@ export function AdminScreen() {
     organiseAdmin
       .adminQueue()
       .then(setQ)
-      .then(() => Promise.all([organiseAdmin.adminMonitor(), organiseAdmin.adminComplaints(), organiseAdmin.adminAudit()]))
-      .then(([m, c, a]) => {
+      .then(() => Promise.all([organiseAdmin.adminMonitor(), organiseAdmin.adminComplaints(), organiseAdmin.adminAudit(), organiseAdmin.adminSupportRequests()]))
+      .then(([m, c, a, sr]) => {
         setMonitor(m);
         setComplaints(c);
         setAuditLog(a);
+        setSupportWaiting(sr.filter((r) => r.status === 'sent').length);
       })
       .catch((e) => setError(errorText(e)));
   }, [allowed]);
@@ -106,7 +113,7 @@ export function AdminScreen() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
         {TABS.map((x) => {
           const on = x.id === tab;
-          const n = x.id in (q?.counts ?? {}) ? (q?.counts[x.id as keyof Queue] ?? 0) : x.id === 'complaints' ? openComplaints : x.id === 'monitor' ? liveCount : 0;
+          const n = x.id in (q?.counts ?? {}) ? (q?.counts[x.id as keyof Queue] ?? 0) : x.id === 'complaints' ? openComplaints : x.id === 'monitor' ? liveCount : x.id === 'support' ? supportWaiting : 0;
           return (
             <Pressable
               key={x.id}
@@ -140,6 +147,95 @@ export function AdminScreen() {
         <Loading />
       ) : (
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
+          {tab === 'checks' &&
+            (q.checks.length ? (
+              q.checks.map((c) => (
+                <Card key={c.id} style={styles.gap8}>
+                  <Head
+                    title={`${c.orgName} · ${ORG_CHECKS.find((x) => x.id === c.check)?.label ?? c.check}`}
+                    sub={c.detail}
+                    right={<Pill label={c.status.replace('_', ' ')} tone="amber" />}
+                    onPress={() => toggle(c.id)}
+                    open={open === c.id}
+                  />
+                  {open === c.id && (
+                    <>
+                      <T size={12.5} color={sq.muted} lh={17}>
+                        Each check is decided on its own. The organisation is verified when both pass; until then it can prepare and submit tournaments but not
+                        publish.
+                      </T>
+                      <Input label="Note to the organisation" multiline value={note} onChange={setNote} hint="Required to ask for changes or reject." />
+                      <Actions<CheckAction>
+                        busy={busy}
+                        keyPrefix={c.id}
+                        items={[
+                          ...(c.status === 'pending' ? [['start_review', 'Start review', 'outline'] as const] : []),
+                          ['verify', 'Verify', 'primary'],
+                          ['request_changes', 'Ask for changes', 'outline'],
+                          ['reject', 'Reject', 'danger'],
+                        ]}
+                        onPress={(a) => run(`${c.id}${a}`, () => organiseAdmin.adminReviewCheck(c.id, a, note), 'Check updated')}
+                      />
+                    </>
+                  )}
+                </Card>
+              ))
+            ) : (
+              <EmptyNote title="No organisation checks waiting" />
+            ))}
+
+          {tab === 'identities' &&
+            (q.identities.length ? (
+              q.identities.map((p) => (
+                <Card key={p.id} style={styles.gap8}>
+                  <Head
+                    title={p.name}
+                    sub={`${p.localBody}, ${p.district} · ${p.phone}${p.requests ? ` · ${p.requests} request${p.requests > 1 ? 's' : ''}` : ''}`}
+                    right={<Pill label="ID uploaded" tone="amber" />}
+                    onPress={() => toggle(p.id)}
+                    open={open === p.id}
+                  />
+                  {open === p.id && (
+                    <>
+                      <KV k="Method" v={p.identity.method === 'digilocker' ? 'DigiLocker' : 'Uploaded ID'} />
+                      <KV k="Document" v={p.identity.file?.name ?? p.identity.ref ?? '—'} />
+                      <KV k="Email" v={p.email || '—'} />
+                      <Input label="Note to the organiser" multiline value={note} onChange={setNote} hint="Required to reject." />
+                      <Actions<'verify' | 'reject'>
+                        busy={busy}
+                        keyPrefix={p.id}
+                        items={[
+                          ['verify', 'Verify identity', 'primary'],
+                          ['reject', 'Reject', 'danger'],
+                        ]}
+                        onPress={(a) => run(`${p.id}${a}`, () => organiseAdmin.adminReviewIdentity(p.id, a, note), 'Identity updated')}
+                      />
+                    </>
+                  )}
+                </Card>
+              ))
+            ) : (
+              <EmptyNote title="No IDs waiting" />
+            ))}
+
+          {tab === 'requests' &&
+            (q.requests.length ? (
+              q.requests.map((t) => (
+                <Card key={t.id} style={styles.gap8}>
+                  <Head
+                    title={t.name}
+                    sub={`${t.organiserName} · ${sportName(t.sport)} · ${dateLabel(t.startDate)}`}
+                    right={t.requestStatus ? <ServiceStatusPill s={t.requestStatus} /> : <TournamentStatusPill s={t.status} />}
+                    onPress={() => toggle(t.id)}
+                    open={open === t.id}
+                  />
+                  {open === t.id && <RequestPanel t={t} busy={busy} note={note} setNote={setNote} run={run} />}
+                </Card>
+              ))
+            ) : (
+              <EmptyNote title="No individual requests waiting" />
+            ))}
+
           {tab === 'organisations' &&
             (q.organisations.length ? (
               q.organisations.map((o) => (
@@ -360,6 +456,8 @@ export function AdminScreen() {
               <EmptyNote title="Nothing logged yet" />
             ))}
 
+          {tab === 'support' && <AdminSupportPanel onChange={load} />}
+
           {tab === 'services' &&
             (q.services.length ? (
               q.services.map((r) => (
@@ -422,6 +520,74 @@ function Actions<A extends string>({
 
 type Run = (key: string, fn: () => Promise<unknown>, done: string) => Promise<void>;
 
+const plusDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * An individual's MM Managed request: review → quotation (amount, scope, validity) → the organiser accepts → MM marks
+ * the agreement received (or they sign it) → confirmed → assign officials → approve → publish. Never confirmed
+ * before both the quotation and the agreement are accepted (the server enforces it too).
+ */
+function RequestPanel({ t, busy, note, setNote, run }: { t: AdminQueue['requests'][number]; busy: string | null; note: string; setNote: (s: string) => void; run: Run }) {
+  const [amount, setAmount] = useState(0);
+  const [scope, setScope] = useState('Planning, venue, registration, officials, fixtures, live scoring, operations and results.');
+  const [validUntil, setValidUntil] = useState(plusDays(14));
+  const [assignee, setAssignee] = useState('');
+  const rid = t.requestId;
+  const rs = t.requestStatus;
+  return (
+    <View style={styles.gap8}>
+      <KV k="Stage" v={`${t.status.replace('_', ' ')} · request ${rs ? SERVICE_STATUS_LABEL[rs].toLowerCase() : 'not created'}`} />
+      {rid && rs === 'requested' && t.status === 'under_review' ? (
+        <>
+          <NumberInput label="Quotation amount" prefix="₹" value={amount} onChange={setAmount} />
+          <Input label="Scope" multiline value={scope} onChange={setScope} />
+          <Input label="Valid until (YYYY-MM-DD)" value={validUntil} onChange={setValidUntil} />
+          <Btn
+            small
+            label="Send quotation"
+            busy={busy === `${rid}q`}
+            onPress={() => run(`${rid}q`, () => organiseAdmin.adminUpdateServiceRequest(rid, { status: 'quotation_sent', quote: { amount, note, scope, validUntil } }), 'Quotation sent')}
+          />
+        </>
+      ) : null}
+      {rid && rs === 'requested' && t.status === 'submitted' ? (
+        <T size={12.5} color={sq.muted}>
+          Start the review below before sending a quotation.
+        </T>
+      ) : null}
+      {rs === 'quotation_sent' ? (
+        <T size={12.5} color={sq.muted}>
+          Waiting for the organiser to accept the quotation.
+        </T>
+      ) : null}
+      {rid && rs === 'accepted' ? (
+        <Btn small label="Mark agreement received" busy={busy === `${rid}a`} onPress={() => run(`${rid}a`, () => organiseAdmin.adminMarkAgreement(rid), 'Agreement received · confirmed')} />
+      ) : null}
+      {rid && rs === 'confirmed' ? (
+        <>
+          <Input label="Officials assigned" value={assignee} onChange={setAssignee} hint="e.g. 2 BWF-certified umpires, 1 scorer" />
+          <Btn
+            small
+            kind="outline"
+            label="Assign officials"
+            busy={busy === `${rid}s`}
+            onPress={() => run(`${rid}s`, () => organiseAdmin.adminUpdateServiceRequest(rid, { status: 'assigned', assignee, note }), 'Officials assigned')}
+          />
+        </>
+      ) : null}
+      {t.status === 'approved' ? (
+        <Btn small label="Publish" busy={busy === `${t.id}pub`} onPress={() => run(`${t.id}pub`, () => organiseAdmin.adminPublishTournament(t.id), 'Published')} />
+      ) : (
+        <TournamentReview id={t.id} note={note} setNote={setNote} busy={busy} run={run} />
+      )}
+    </View>
+  );
+}
+
 function TournamentReview({ id, note, setNote, busy, run }: { id: string; note: string; setNote: (s: string) => void; busy: string | null; run: Run }) {
   const [t, setT] = useState<(OrgTournamentView & { liveVenues: Venue[]; issues: ValidationIssues }) | null>(null);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -444,7 +610,7 @@ function TournamentReview({ id, note, setNote, busy, run }: { id: string; note: 
       <KV k="Dates" v={`${dateLabel(t.schedule.startDate)} – ${dateLabel(t.schedule.endDate)} · reg. ${dateLabel(t.schedule.regOpen)}–${dateLabel(t.schedule.regClose)}`} />
       <KV k="Fee" v={t.registration.feeType === 'free' ? 'Free' : `${inr(t.registration.fee)} per ${t.registration.feeUnit}`} />
       <KV k="Prizes" v={`${inr(t.prizes.winner)} / ${inr(t.prizes.runnerUp)}`} />
-      <KV k="Model" v={MANAGEMENT_MODELS.find((m) => m.id === t.management.model)!.label} />
+      <KV k="Model" v={modelLabel(t.management.model)} />
       {t.venues.map((s) => {
         const live = t.liveVenues.find((v) => v.id === s.venueId);
         return (

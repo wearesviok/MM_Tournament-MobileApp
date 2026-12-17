@@ -316,6 +316,29 @@ export async function pickFile(kind: 'document' | 'image'): Promise<FileRef | nu
   return { uri: a.uri, name: a.fileName ?? `${kind}.${mimeType.split('/')[1] ?? 'jpg'}`, mimeType, sizeBytes: a.fileSize ?? 400_000 };
 }
 
+/** A poster from the library, cropped to 16:9 (the tournament page banner). */
+export async function pickPoster(): Promise<FileRef | null> {
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true, aspect: [16, 9] });
+  if (res.canceled || !res.assets[0]) return null;
+  const a = res.assets[0];
+  const mimeType = a.mimeType ?? 'image/jpeg';
+  return { uri: a.uri, name: a.fileName ?? `poster.${mimeType.split('/')[1] ?? 'jpg'}`, mimeType, sizeBytes: a.fileSize ?? 500_000 };
+}
+
+/** A square-cropped photo from the camera or the library (the individual organiser's face photo). */
+export async function pickPhoto(source: 'camera' | 'library'): Promise<FileRef | null> {
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [1, 1] };
+  if (source === 'camera') {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) return null;
+  }
+  const res = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  if (res.canceled || !res.assets[0]) return null;
+  const a = res.assets[0];
+  const mimeType = a.mimeType ?? 'image/jpeg';
+  return { uri: a.uri, name: a.fileName ?? `photo.${mimeType.split('/')[1] ?? 'jpg'}`, mimeType, sizeBytes: a.fileSize ?? 300_000 };
+}
+
 export function FileRow({ label, file, onPick, onRemove, error }: { label: string; file: FileRef | null; onPick: () => void; onRemove?: () => void; error?: string }) {
   return (
     <View style={[styles.fileRow, !!error && styles.inputErr]}>

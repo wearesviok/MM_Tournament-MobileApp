@@ -420,3 +420,38 @@ export const ch = {
   booked: '#9AA3BC', // booked / disabled ground rows
   fadedRed: '#D9545C', // ✕ remove icon on a Pending card
 } as const;
+
+/** My Account (owner spec, Dec 2026): about 60% white, 30% navy, 10% lime. Lime only as a fill or on navy; red only for
+ * log out, delete, rejected and unread dots. */
+export const ac = {
+  pageTop: palette.white,
+  pageBottom: '#EEF2F8',
+  navy: palette.navyLaunch, // #0B1633
+  lime: palette.lime500, // #D7FF00
+  text2: '#5A6688', // secondary text (5.8:1 on white)
+  icon: '#5B6B8C',
+  tint: '#E8EDFB',
+  border: '#E3E8F5',
+  white: palette.white,
+  red: '#C62828',
+  redTint: '#FDECEC',
+  unread: '#E24B4A',
+  dockIcon: '#C4CCDE',
+  meterTrack: '#263253',
+  meterLost: '#5B6B8C',
+  court: '#D3DBEC',
+  scrim: 'rgba(11,22,51,0.55)',
+  onNavyMuted: '#C4CCDE',
+  radioOff: '#A9B1C5',
+  segOff: '#DCE1EC',
+  /** Raised stat card and its pressed (lime, pushed-in) look. */
+  statRaised: '-5px -5px 10px #FFFFFF, 6px 6px 13px rgba(38,56,104,0.38), inset 1.5px 1.5px 3px rgba(150,172,232,0.34), inset -2px -2px 5px rgba(0,0,0,0.5)',
+  statRaisedOuter: '-5px -5px 10px #FFFFFF, 6px 6px 13px rgba(38,56,104,0.38)',
+  statPressed: '-3px -3px 7px #FFFFFF, 3px 3px 7px rgba(38,56,104,0.25), inset 3px 3px 6px rgba(96,116,0,0.5), inset -2px -2px 5px rgba(255,255,255,0.6)',
+  statPressedOuter: '-3px -3px 7px #FFFFFF, 3px 3px 7px rgba(38,56,104,0.25)',
+  card: '0px 2px 10px rgba(11,22,51,0.05)',
+  expandInset: 'inset 0px 2px 4px rgba(4,9,26,0.55), inset 0px -1px 1px rgba(120,146,220,0.28)',
+  expandDrop: '0px 4px 10px rgba(11,22,51,0.2)',
+  dock: '0px 10px 24px rgba(11,22,51,0.28)',
+  label: '0px 2px 8px rgba(11,22,51,0.14)',
+} as const;

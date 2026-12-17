@@ -38,9 +38,12 @@ describe('organise · seed', () => {
 });
 
 describe('organise · gating and permissions', () => {
-  it('unverified organisations cannot create, submit or publish', async () => {
-    const { server, eba } = await setup();
-    expect(await fails(server.createTournament(MEERA, eba.id, { sport: 'badminton' }))).toBe('ORG_NOT_VERIFIED');
+  it('organisations in review prepare and submit, but only verified ones publish; unsubmitted ones cannot create', async () => {
+    const { server, eba, kcc } = await setup();
+    const draft = await server.createTournament(MEERA, eba.id, { sport: 'badminton', name: 'Edappally Junior Open' });
+    expect(draft.status).toBe('draft');
+    const fresh = await server.saveOrganisation(STRANGER, { ...kcc, name: 'Not Yet Submitted Club' });
+    expect(await fails(server.createTournament(STRANGER, fresh.id, { sport: 'cricket' }))).toBe('ORG_NOT_VERIFIED');
   });
   it('suspending an organisation blocks creation and hides its tournaments from Explore', async () => {
     const { server, kcc } = await setup();
@@ -68,7 +71,7 @@ describe('organise · gating and permissions', () => {
     expect(await fails(server.updateMember(ARUN, kcc.id, ARUN.userId!, null))).toBe('LAST_OWNER');
     expect(await fails(server.addMember(ARUN, kcc.id, { userId: 'MM-310001', name: 'x', role: 'viewer' }))).toBe('DUPLICATE_MEMBER');
   });
-  it('organisation submission requires the authorisation letter and ID proof', async () => {
+  it('organisation submission requires the registration certificate and authorisation letter', async () => {
     const { server, kcc } = await setup();
     const o = await server.saveOrganisation(STRANGER, { ...kcc, name: 'New Club' });
     const e = (await server.submitOrganisation(STRANGER, o.id).then(null, (x: OrganiseError) => x)) as OrganiseError;
@@ -98,7 +101,8 @@ describe('organise · tournament lifecycle', () => {
   it('edits are locked while MM reviews; drafts with issues cannot be submitted', async () => {
     const { server, byName } = await setup();
     expect(await fails(server.saveTournament(ARUN, byName('Corporate Cricket Premier League').id, { prizes: undefined }))).toBe('INVALID_STATUS');
-    expect(await fails(server.submitTournament(ARUN, byName('InfoPark Sevens League').id))).toBe('VALIDATION');
+    const unnamed = await server.createTournament(ARUN, (await server.myOrganisations(ARUN))[0]!.id, { sport: 'football' });
+    expect(await fails(server.submitTournament(ARUN, unnamed.id))).toBe('VALIDATION');
   });
   it('a material change after publishing is logged with before / after and flagged for review', async () => {
     const { server, byName } = await setup();
@@ -141,7 +145,8 @@ describe('organise · rules', () => {
   const today = ymd(new Date(2026, 11, 13));
   it('suggested schedule follows the defaults', () => {
     const s = suggestedSchedule(addDays(today, 45), today, 2);
-    expect(s).toMatchObject({ regOpen: addDays(today, 15), regClose: addDays(today, 38), fixturesDate: addDays(today, 43), endDate: addDays(today, 46) });
+    // Registration opens on approval (today at the earliest) and closes 4 days before the start.
+    expect(s).toMatchObject({ regOpen: today, regClose: addDays(today, 41), fixturesDate: addDays(today, 44), endDate: addDays(today, 46) });
   });
   it('flags schedule ordering problems', async () => {
     const { server, byName } = await setup();
