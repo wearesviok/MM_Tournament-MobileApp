@@ -185,14 +185,20 @@ export async function seedSquads(server: SquadServer) {
     await server.respondFriendRequest(as('MM-482913'), id, true);
   }
 
+  // Social: two followers (one followed back) and one more the demo user follows.
+  await server.followPlayer(as('MM-310005'), 'MM-482913');
+  await server.followPlayer(as('MM-310001'), 'MM-482913');
+  await server.followPlayer(as('MM-482913'), 'MM-310001');
+  await server.followPlayer(as('MM-482913'), 'MM-660392');
+
   // Verified results only count. Pending/disputed ones are recorded and ignored by every stat.
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
   let n = 0;
-  const res = (squadId: string, sport: string, opponent: string, outcome: 'won' | 'lost' | 'draw', score: string, lineup: string[], daysAgo: number, status: 'verified' | 'pending' | 'disputed' = 'verified') =>
-    server.recordMatchResult({ externalId: `seed-${++n}`, sport, squadId, opponent, outcome, score, lineup, playedAt: day(daysAgo), status });
+  const res = (squadId: string, sport: string, opponent: string, outcome: 'won' | 'lost' | 'draw', score: string, lineup: string[], daysAgo: number, status: 'verified' | 'pending' | 'disputed' = 'verified', playerOfMatch?: string) =>
+    server.recordMatchResult({ externalId: `seed-${++n}`, sport, squadId, opponent, outcome, score, lineup, playedAt: day(daysAgo), status, playerOfMatch });
   const S = ['MM-482913', 'MM-310001', 'MM-310002'];
   await res(strikers.id, 'cricket', 'Warriors CC', 'won', '142/6 – 118 all out', S, 30);
-  await res(strikers.id, 'cricket', 'Fort Kochi CC', 'won', '160/4 – 157/9', S, 21);
+  await res(strikers.id, 'cricket', 'Fort Kochi CC', 'won', '160/4 – 157/9', S, 21, 'verified', 'MM-482913');
   await res(strikers.id, 'cricket', 'Edappally Eagles', 'lost', '120 all out – 121/3', S, 14);
   await res(strikers.id, 'cricket', 'InfoPark Techies XI', 'won', '178/5 – 150/8', S, 7);
   await res(strikers.id, 'cricket', 'Thrippunithura Tuskers', 'won', '133/7 – 99 all out', S, 2, 'pending');
@@ -202,7 +208,7 @@ export async function seedSquads(server: SquadServer) {
   await res(eagles.id, 'cricket', 'Aluva Panthers', 'draw', '140/8 – 140/9', E, 5);
   const W = ['MM-310005', 'MM-310008', 'MM-310009', 'MM-310016', 'MM-482913'];
   await res(waves.id, 'football', 'Marine Drive United', 'won', '3–1', W, 20);
-  await res(waves.id, 'football', 'Fort Kochi Harbour FC', 'won', '2–0', W, 13);
+  await res(waves.id, 'football', 'Fort Kochi Harbour FC', 'won', '2–0', W, 13, 'verified', 'MM-482913');
   await res(waves.id, 'football', 'Edappally City FC', 'draw', '1–1', W, 6);
   await res(waves.id, 'football', 'Kaloor Stadium XI', 'won', '4–2', W.slice(0, 4), 3, 'disputed');
   const A = ['MM-310006', 'MM-310007', 'MM-310010', 'MM-310018', 'MM-310019'];

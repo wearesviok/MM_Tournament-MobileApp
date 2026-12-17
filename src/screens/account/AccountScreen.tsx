@@ -21,7 +21,10 @@ import { LogoutDialog, RoleSheet } from './AccountDialogs';
 import { AT } from './AccountText';
 import { CalendarDialog, MonthButton, ReportBox, WeekStrip } from './DateReport';
 import { AccountRow, ExpandCard } from './ExpandCard';
+import { OfflineNote } from './kit';
 import { PlayerVisual } from './PlayerVisual';
+import { ConfirmSheet } from './pageParts';
+import { ShareReportDialog } from './ShareReport';
 import { StatCards } from './StatCards';
 
 type RNView = ComponentRef<typeof View>;
@@ -53,6 +56,12 @@ const ROW_HREF: Partial<Record<RowId, Href>> = {
   sports: '/profile/sports',
   tournaments: '/profile/tournaments',
   matches: '/profile/matches',
+  performance: '/profile/performance',
+  teams: '/profile/teams',
+  awards: '/profile/awards',
+  challenges: '/profile/challenges',
+  social: '/profile/social',
+  payments: '/profile/payments',
   notifications: '/notifications',
   settings: '/profile/settings',
   help: '/support',
@@ -154,7 +163,7 @@ export function AccountScreen({ user }: { user: MockUser }) {
   };
   return (
     <Page insets={insets} refreshing={refreshing} onRefresh={refresh}>
-      {load.stale ? <OfflineNote /> : null}
+      {load.stale ? <OfflineNote savedAt={load.savedAt} /> : null}
       <Main
         a={a}
         role={role}
@@ -283,6 +292,12 @@ function Main({
   const v = verifyText(A, a.verification);
   const verified = a.verification.player.state === 'verified';
   const go = (href: Href) => router.push(href);
+  const [sharing, setSharing] = useState<'picture' | 'guardian' | null>(null);
+  const shareRef = useRef<RNView>(null);
+  const endSharing = () => {
+    setSharing(null);
+    focusBack(shareRef);
+  };
 
   // Report box and the calendar's day summary.
   const { played, scheduled } = dayEntry(rec, selected);
@@ -323,7 +338,7 @@ function Main({
         ? A.calendar.hint
         : A.calendar.hintNew;
 
-  const openStat = (id: StatId) => go(id === 'tournaments' ? '/profile/tournaments' : id === 'challenges' ? '/my-challenges' : '/profile/matches');
+  const openStat = (id: StatId) => go(id === 'tournaments' ? '/profile/tournaments' : id === 'challenges' ? '/profile/challenges' : id === 'awards' ? '/profile/awards' : '/profile/performance');
 
   const tagText = (id: RowId) => {
     const tag = rowTag(id, a);
@@ -427,8 +442,14 @@ function Main({
       <WeekStrip selected={selected} matchDays={days} onPick={setSelected} />
       <ReportBox line={line} sub={sub} onPress={onBox} showToday={selected < today && hasAny} onToday={() => setSelected(today)} />
 
-      {/* F. Player visual + matches played + meter (Share comes in its own phase) */}
-      <PlayerVisual report={report} upTo={upTo} sports={a.sports} onMatches={() => go('/profile/matches')} />
+      {/* F. Player visual + matches played + meter + Share */}
+      <PlayerVisual report={report} upTo={upTo} sports={a.sports} onMatches={() => go('/profile/matches')} onShare={() => setSharing(a.share ? 'picture' : 'guardian')} shareRef={shareRef} />
+
+      {a.share ? <ShareReportDialog open={sharing === 'picture'} onClose={endSharing} who={a.share} report={report} sports={a.sports} upTo={upTo} /> : null}
+      <ConfirmSheet
+        ask={sharing === 'guardian' ? { title: A.share.guardianTitle, body: A.share.guardianBody, action: A.share.guardianGo, run: () => go('/profile/guardian') } : null}
+        onClose={endSharing}
+      />
 
       {/* G. Verification */}
       {!v.complete ? (
@@ -464,7 +485,7 @@ function Main({
         <ExpandCard icon={ROLE_ICON[role]} title={A.card[role]} sub={A.card.roleSub} tag={todo ? fill(A.card.todo, { n: todo }) : null} open={openRole} onToggle={toggleRole}>
           {roleRows(role, ACCOUNT_PHASE).map(row)}
         </ExpandCard>
-        <ExpandCard icon="options-outline" title={A.card.management} sub={A.card.managementSub} open={openManage} onToggle={toggleManage}>
+        <ExpandCard icon="options-outline" title={A.card.management} sub={ACCOUNT_PHASE === 'p2' ? A.card.managementSubPay : A.card.managementSub} open={openManage} onToggle={toggleManage}>
           {managementRows(ACCOUNT_PHASE).map(row)}
         </ExpandCard>
       </View>
@@ -484,18 +505,6 @@ function Main({
 
 function ImageAvatar({ uri }: { uri: string }) {
   return <Image source={{ uri }} style={st.avatarImg} contentFit="cover" accessible={false} />;
-}
-
-function OfflineNote() {
-  const { t } = useT();
-  return (
-    <View style={st.note} accessibilityRole="alert">
-      <Ionicons name="cloud-offline-outline" size={18} color={ac.navy} />
-      <AT size={13} w={600} style={st.flex}>
-        {t('account.offline')}
-      </AT>
-    </View>
-  );
 }
 
 function LoadError({ kind, onRetry }: { kind: 'offline' | 'error'; onRetry: () => void }) {
@@ -576,7 +585,6 @@ const st = StyleSheet.create({
   seg: { flex: 1, height: 7, borderRadius: 4 },
   cards: { gap: 12, marginTop: 4 },
   logout: { marginTop: 12, minHeight: 52, borderRadius: 26, backgroundColor: ac.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
-  note: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: ac.tint, marginBottom: 10 },
   err: { alignItems: 'center', gap: 12, paddingVertical: 80 },
   center: { textAlign: 'center' },
   retry: { minHeight: 48, paddingHorizontal: 28, borderRadius: 24, backgroundColor: ac.navy, alignItems: 'center', justifyContent: 'center' },

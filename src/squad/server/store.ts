@@ -6,6 +6,7 @@ import type {
   MessagePermission,
   ProfileVisibility,
   Recruitment,
+  ReportReason,
   SquadLocation,
   SquadStatus,
   SquadVisibility,
@@ -28,6 +29,8 @@ export type UserRow = {
   privacy: { profile: ProfileVisibility; messages: MessagePermission; showStats: boolean };
   /** Badge: photo (256 px) → built-in icon → initials on the name colour. See config NAME_COLORS / AVATAR_ICONS. */
   avatar: UserAvatar;
+  /** Under 18 (from the account's date of birth, which never reaches this module). */
+  minor: boolean;
   createdAt: number;
 };
 export type PlayerSportRow = { userId: string; sport: string; position: string; skill: SquadSkill; createdAt: number };
@@ -109,6 +112,11 @@ export type LinkUseRow = {
 };
 /** One row per unordered pair: UNIQUE (user_low, user_high). */
 export type FriendRow = { low: string; high: string; requestedBy: string; status: 'pending' | 'accepted'; createdAt: number };
+/** One way: `follower` follows `target`. UNIQUE (follower, target). */
+export type FollowRow = { follower: string; target: string; createdAt: number };
+/** UNIQUE (by, target). Hides both people from each other while it exists. */
+export type BlockRow = { by: string; target: string; createdAt: number };
+export type ReportRow = { id: string; by: string; target: string; reason: ReportReason; note: string; createdAt: number };
 export type ResultRow = MatchResultInput & { id: string; recordedAt: number };
 
 export type Clock = { now: () => number };
@@ -125,6 +133,9 @@ export function createStore(clock: Clock = { now: () => Date.now() }) {
     links: new Map<string, LinkRow>(),
     linkUses: [] as LinkUseRow[],
     friends: [] as FriendRow[],
+    follows: [] as FollowRow[],
+    blocks: [] as BlockRow[],
+    reports: [] as ReportRow[],
     results: new Map<string, ResultRow>(),
     seq: 0,
   };

@@ -10,7 +10,10 @@ import {
   isSquadSport,
   isValidLocation,
   positionsFor,
+  RANKING,
+  REPORT_REASONS,
   SKILL_LEVELS,
+  WIN_MILESTONES,
   SQUAD_CATEGORIES,
   SQUAD_LIMITS,
   SQUAD_POINTS,
@@ -26,6 +29,7 @@ import type {
   AvatarUpdate,
   CreateSquadInput,
   FriendCard,
+  FollowLists,
   FriendLists,
   FriendStatus,
   Invitation,
@@ -35,6 +39,8 @@ import type {
   MatchHistoryItem,
   MatchResultInput,
   MessagePermission,
+  MyRanking,
+  MyResult,
   MySquadsOverview,
   Page,
   PageQuery,
@@ -44,6 +50,7 @@ import type {
   PlayerSportStats,
   ProfileVisibility,
   RedeemResult,
+  ReportReason,
   SquadCard,
   SquadDetail,
   SquadLocation,
@@ -80,6 +87,8 @@ export type Ctx = { userId: string | null };
 
 const DAY = 86_400_000;
 const MANAGE_ROLES: readonly SquadRole[] = ['admin', 'captain'];
+/** Under-18 profiles start private: only connections and squadmates see the details. */
+const MINOR_PRIVACY = { profile: 'members', messages: 'friends', showStats: false } as const;
 const INVITE_ROLES: readonly SquadRole[] = ['admin', 'captain', 'vice_captain'];
 
 export const initialsOf = (name: string) =>
@@ -175,7 +184,19 @@ export function createSquadServer(opts: SquadServerOptions) {
     if (sq.status !== 'active') throw new SquadError('SQUAD_ARCHIVED', 'This squad is no longer active.');
     return sq;
   };
-  const lite = (u: UserRow): UserLite => ({ id: u.id, name: u.name, initials: initialsOf(u.name), avatar: { ...u.avatar } });
+  /** Under 18: everyone else sees the first name only and no photo. */
+  const lite = (u: UserRow, viewer: string | null = null): UserLite => {
+    const guarded = u.minor && viewer !== u.id;
+    const name = guarded ? (u.name.trim().split(/\s+/)[0] ?? u.name) : u.name;
+    return { id: u.id, name, initials: initialsOf(name), avatar: guarded ? { ...u.avatar, photoUrl: null } : { ...u.avatar } };
+  };
+  /** Either one blocked the other: both disappear from each other. */
+  const isBlocked = (a: string | null, b: string) => !!a && s.blocks.some((x) => (x.by === a && x.target === b) || (x.by === b && x.target === a));
+  const visibleUserOr404 = (viewer: string | null, id: string) => {
+    const u = userOr404(id);
+    if (isBlocked(viewer, u.id)) throw new SquadError('NOT_FOUND', 'This player is not available.');
+    return u;
+  };
   const roleIn = (squadId: string, userId: string | null) => (userId ? (activeMember(s, squadId, userId)?.role ?? null) : null);
   const requireRole = (squadId: string, userId: string, roles: readonly SquadRole[], what: string) => {
     const r = roleIn(squadId, userId);
@@ -200,8 +221,9 @@ export function createSquadServer(opts: SquadServerOptions) {
   // ---------- stats (VERIFIED results only) ----------
   const verified = () => [...s.results.values()].filter((r) => r.status === 'verified');
   const points = SQUAD_POINTS;
-  function playerStats(userId: string, sport: string) {
-    const rs = verified().filter((r) => r.sport === sport && r.lineup.includes(userId));
+  /** `asOf`: only results played up to that moment (for "up 3 since last week"). */
+  function playerStats(userId: string, sport: string, asOf = Infinity) {
+    const rs = verified().filter((r) => r.sport === sport && r.lineup.includes(userId) && Date.parse(r.playedAt) <= asOf);
     const wins = rs.filter((r) => r.outcome === 'won').length;
     const draws = rs.filter((r) => r.outcome === 'draw').length;
     const losses = rs.filter((r) => r.outcome === 'lost').length;
@@ -262,11 +284,16 @@ export function createSquadServer(opts: SquadServerOptions) {
   const related = (viewer: string | null, target: string) => !!viewer && (friendStatus(viewer, target) === 'friends' || shareSquad(viewer, target));
   const detailsVisible = (viewer: string | null, t: UserRow) =>
     viewer === t.id || t.privacy.profile === 'public' || (t.privacy.profile === 'members' && related(viewer, t.id));
+  /** Under 18: adults (and guests) they are not connected to can't find, follow, ask, invite or message them. */
+  const ageBlocked = (viewer: string | null, t: UserRow) =>
+    t.minor && viewer !== t.id && !(viewer && s.users.get(viewer)?.minor) && friendStatus(viewer, t.id) !== 'friends';
+  const follows = (a: string | null, b: string) => !!a && s.follows.some((f) => f.follower === a && f.target === b);
+  const canFollowUser = (viewer: string | null, t: UserRow) => !!viewer && viewer !== t.id && !isBlocked(viewer, t.id) && !ageBlocked(viewer, t) && t.privacy.profile !== 'private';
   const canMessageUser = (viewer: string | null, t: UserRow) =>
-    !!viewer && viewer !== t.id && (t.privacy.messages === 'everyone' || (t.privacy.messages === 'friends' && friendStatus(viewer, t.id) === 'friends'));
+    !!viewer && viewer !== t.id && !isBlocked(viewer, t.id) && !ageBlocked(viewer, t) && (t.privacy.messages === 'everyone' || (t.privacy.messages === 'friends' && friendStatus(viewer, t.id) === 'friends'));
   /** Squads the viewer may invite `target` into right now (role, room, not already in it, sport fits). */
   const invitableSquads = (viewer: string | null, t: UserRow) => {
-    if (!viewer || viewer === t.id || t.availability === 'not_available') return [];
+    if (!viewer || viewer === t.id || t.availability === 'not_available' || isBlocked(viewer, t.id) || ageBlocked(viewer, t)) return [];
     const tSports = sportsOf(s, t.id).map((p) => p.sport);
     return s.members
       .filter((m) => m.userId === viewer && m.status === 'active' && INVITE_ROLES.includes(m.role))
@@ -281,27 +308,28 @@ export function createSquadServer(opts: SquadServerOptions) {
     const st = hide ? { matches: 0, wins: 0, draws: 0, losses: 0, points: 0, recentMatches90d: 0, lastMatchAt: null } : playerStats(t.id, sport);
     return { sport, position: ps.position, skill: ps.skill, ...st, rank: hide ? null : rank };
   }
-  const playerRanks = (sport: string, loc: { state?: string; district?: string; city?: string } = {}) =>
+  const playerRanks = (sport: string, loc: { state?: string; district?: string; city?: string } = {}, asOf = Infinity) =>
     rankMap(
       s.playerSports
         .filter((p) => p.sport === sport)
         .map((p) => s.users.get(p.userId)!)
         .filter((u) => u && inLocation(u.location, loc) && u.privacy.showStats)
-        .map((u) => ({ id: u.id, active: u.lastActiveAt, ...playerStats(u.id, sport) })),
+        .map((u) => ({ id: u.id, active: u.lastActiveAt, ...playerStats(u.id, sport, asOf) })),
     );
 
   /** Every sport of a player (max 3), ranked within each sport; for the badges on cards. */
   const allSportStats = (viewer: string | null, t: UserRow, ranks?: Map<string, Map<string, number>>) =>
     sportsOf(s, t.id).map((p) => sportStatsFor(viewer, t, p.sport, (ranks?.get(p.sport) ?? playerRanks(p.sport)).get(t.id) ?? null));
 
+  const locationFor = (viewer: string | null, u: UserRow): SquadLocation => (ageBlocked(viewer, u) ? { state: u.location.state, district: '', city: '' } : u.location);
   /** A player row: `sport` is the row's sport (first in `sports`); every other sport follows for the badges. */
   function playerCard(viewer: string | null, u: UserRow, sport: string, rankOf: (sport: string) => number | null): PlayerCard {
     const all = sportsOf(s, u.id).map((p) => sportStatsFor(viewer, u, p.sport, rankOf(p.sport)));
     const row: PlayerSportStats = all.find((p) => p.sport === sport) ??
       all[0] ?? { sport, position: '', skill: 'beginner', matches: 0, wins: 0, draws: 0, losses: 0, points: 0, recentMatches90d: 0, lastMatchAt: null, rank: null };
     return {
-      ...lite(u),
-      location: u.location,
+      ...lite(u, viewer),
+      location: locationFor(viewer, u),
       availability: u.availability,
       lastActiveAt: new Date(u.lastActiveAt).toISOString(),
       sport: row,
@@ -343,7 +371,7 @@ export function createSquadServer(opts: SquadServerOptions) {
       location: sq.location,
       visibility: sq.visibility,
       status: sq.status,
-      captain: cap ? lite(cap) : null,
+      captain: cap ? lite(cap, viewer) : null,
       members: memberCount(sq),
       maxMembers: sq.maxMembers,
       slots: e.slots,
@@ -365,7 +393,7 @@ export function createSquadServer(opts: SquadServerOptions) {
     const list: SquadMember[] = ms
       .map((m) => {
         const mu = s.users.get(m.userId)!;
-        return { ...lite(mu), role: m.role, position: m.position, joinedAt: new Date(m.joinedAt).toISOString(), sports: allSportStats(viewer, mu) };
+        return { ...lite(mu, viewer), role: m.role, position: m.position, joinedAt: new Date(m.joinedAt).toISOString(), sports: allSportStats(viewer, mu) };
       })
       .sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role) || a.joinedAt.localeCompare(b.joinedAt));
     const openPositions = sq.requiredPositions
@@ -446,7 +474,7 @@ export function createSquadServer(opts: SquadServerOptions) {
     return {
       id: i.id,
       squad: { id: sq.id, name: sq.name, initials: initialsOf(sq.name), color: sq.color, logo: sq.logo, sport: sq.sport, location: sq.location, members: memberCount(sq), maxMembers: sq.maxMembers },
-      invitee: lite(s.users.get(i.userId)!),
+      invitee: lite(s.users.get(i.userId)!, i.userId),
       invitedBy: lite(s.users.get(i.invitedBy)!),
       position: i.position,
       message: i.message,
@@ -513,13 +541,17 @@ export function createSquadServer(opts: SquadServerOptions) {
     store: s,
 
     /** Identity sync: the backend creates/updates the local user from the token's claims (mock: from the session). */
-    async syncUser(input: { id: string; name: string; location?: SquadLocation; sports?: { sport: string; position?: string; skill?: SquadSkill }[] }) {
+    async syncUser(input: { id: string; name: string; minor?: boolean; location?: SquadLocation; sports?: { sport: string; position?: string; skill?: SquadSkill }[] }) {
       const id = str(input.id, 'id', { min: 1, max: 64 });
       const name = str(input.name || 'Player', 'name', { min: 1, max: 60 });
       const existing = s.users.get(id);
       if (existing) {
         existing.name = name;
-        return lite(existing);
+        if (input.minor !== undefined && input.minor !== existing.minor) {
+          existing.minor = input.minor;
+          if (input.minor) existing.privacy = { ...MINOR_PRIVACY };
+        }
+        return lite(existing, id);
       }
       const u: UserRow = {
         id,
@@ -527,8 +559,9 @@ export function createSquadServer(opts: SquadServerOptions) {
         location: isValidLocation(input.location) ? input.location! : { state: 'Kerala', district: 'Ernakulam', city: 'Kochi' },
         availability: 'open_to_invitations',
         lastActiveAt: now(),
-        privacy: { profile: 'public', messages: 'everyone', showStats: true },
+        privacy: input.minor ? { ...MINOR_PRIVACY } : { profile: 'public', messages: 'everyone', showStats: true },
         avatar: { photoUrl: null, iconId: null, nameColor: defaultNameColor(id) },
+        minor: !!input.minor,
         createdAt: now(),
       };
       s.users.set(id, u);
@@ -542,7 +575,7 @@ export function createSquadServer(opts: SquadServerOptions) {
           createdAt: now(),
         });
       }
-      return lite(u);
+      return lite(u, id);
     },
 
     // ---------------- Find Players ----------------
@@ -560,9 +593,9 @@ export function createSquadServer(opts: SquadServerOptions) {
       const rows = s.playerSports
         .filter((p) => p.sport === q.sport)
         .map((p) => ({ p, u: s.users.get(p.userId)! }))
-        .filter(({ u }) => u && detailsVisible(viewer, u) && inLocation(u.location, loc))
+        .filter(({ u }) => u && !isBlocked(viewer, u.id) && !ageBlocked(viewer, u) && detailsVisible(viewer, u) && inLocation(u.location, loc))
         .filter(({ p, u }) => (!q.position || p.position === q.position) && (!q.availability || u.availability === q.availability) && (!q.skill || p.skill === q.skill))
-        .filter(({ u }) => !text || u.name.toLowerCase().includes(text))
+        .filter(({ u }) => !text || lite(u, viewer).name.toLowerCase().includes(text) || u.id.toLowerCase().includes(text))
         .map(({ u }) => playerCard(viewer, u, q.sport, (sport) => (sport === q.sport ? ranks : rankFor(sport)).get(u.id) ?? null))
         .sort((a, b) => byStanding({ id: a.id, wins: a.sport.wins, points: a.sport.points, active: Date.parse(a.lastActiveAt) }, { id: b.id, wins: b.sport.wins, points: b.sport.points, active: Date.parse(b.lastActiveAt) }));
       return paginate(rows, q);
@@ -570,7 +603,7 @@ export function createSquadServer(opts: SquadServerOptions) {
 
     async getPlayer(ctx: Ctx, id: string): Promise<PlayerProfile> {
       const viewer = ctx.userId && s.users.has(ctx.userId) ? ctx.userId : null;
-      const u = userOr404(id);
+      const u = visibleUserOr404(viewer, id);
       const isSelf = viewer === u.id;
       if (!isSelf && u.privacy.profile === 'private') throw new SquadError('NOT_FOUND', 'This profile is private.');
       const visible = detailsVisible(viewer, u);
@@ -594,21 +627,21 @@ export function createSquadServer(opts: SquadServerOptions) {
       for (const p of sports) {
         const wins = mine.filter((r) => r.sport === p.sport && r.outcome === 'won').sort((a, b) => a.playedAt.localeCompare(b.playedAt));
         const milestone = (n: number, title: string) => wins[n - 1] && achievements.push({ id: `${p.sport}-${n}`, title, sport: p.sport, earnedAt: wins[n - 1]!.playedAt });
-        milestone(1, 'First verified win');
-        milestone(5, '5 verified wins');
-        milestone(10, '10 verified wins');
+        for (const n of WIN_MILESTONES) milestone(n, n === 1 ? 'First verified win' : `${n} verified wins`);
         if (p.rank === 1) achievements.push({ id: `${p.sport}-top`, title: `#1 ${squadSport(p.sport)?.name} player`, sport: p.sport, earnedAt: new Date(now()).toISOString() });
       }
       return {
-        ...lite(u),
+        ...lite(u, viewer),
         isSelf,
-        location: u.location,
+        location: locationFor(viewer, u),
         availability: u.availability,
         lastActiveAt: new Date(u.lastActiveAt).toISOString(),
         friend: friendStatus(viewer, u.id),
         canMessage: canMessageUser(viewer, u),
         canInvite: invitableSquads(viewer, u).length > 0,
         detailsVisible: visible,
+        iFollow: follows(viewer, u.id),
+        canFollow: canFollowUser(viewer, u),
         sports: visible ? sports : [],
         history: visible && showStats ? history : [],
         achievements: visible && showStats ? achievements : [],
@@ -631,7 +664,11 @@ export function createSquadServer(opts: SquadServerOptions) {
       if (patch.privacy) {
         const p = patch.privacy;
         if (p.profile !== undefined) u.privacy.profile = oneOf(p.profile, ['public', 'members', 'private'] as const, 'profile');
-        if (p.messages !== undefined) u.privacy.messages = oneOf(p.messages, ['everyone', 'friends', 'nobody'] as const, 'messages');
+        if (p.messages !== undefined) {
+          const messages = oneOf(p.messages, ['everyone', 'friends', 'nobody'] as const, 'messages');
+          if (u.minor && messages === 'everyone') throw new SquadError('FORBIDDEN', 'Under 18, only your connections can message you.');
+          u.privacy.messages = messages;
+        }
         if (p.showStats !== undefined) u.privacy.showStats = !!p.showStats;
       }
       return api.getPlayer(ctx, u.id);
@@ -737,8 +774,9 @@ export function createSquadServer(opts: SquadServerOptions) {
     },
     async sendFriendRequest(ctx: Ctx, targetId: string): Promise<FriendStatus> {
       const u = requireUser(ctx);
-      const t = userOr404(targetId);
+      const t = visibleUserOr404(u.id, targetId);
       if (t.id === u.id) throw new SquadError('VALIDATION', "You can't add yourself.");
+      if (ageBlocked(u.id, t) && friendStatus(u.id, t.id) !== 'incoming') throw new SquadError('FORBIDDEN', 'This player is under 18 and only takes requests from other young players.');
       if (t.privacy.profile === 'private') throw new SquadError('NOT_FOUND', 'This profile is private.');
       return withLocks([`friend:${[u.id, t.id].sort().join(':')}`], async () => {
         await roundTrip();
@@ -774,12 +812,145 @@ export function createSquadServer(opts: SquadServerOptions) {
       return 'none';
     },
 
+    /** Ends an accepted connection, for both. Following is separate and stays. */
+    async removeFriend(ctx: Ctx, targetId: string): Promise<FriendStatus> {
+      const u = requireUser(ctx);
+      const f = friendRow(u.id, targetId);
+      if (!f || f.status !== 'accepted') throw new SquadError('NOT_FOUND', "You're not connected to this player.");
+      s.friends.splice(s.friends.indexOf(f), 1);
+      return 'none';
+    },
+
+    // ---------------- Following (one way, no approval) ----------------
+    async listFollows(ctx: Ctx): Promise<FollowLists> {
+      const u = requireUser(ctx);
+      const ranks = new Map<string, Map<string, number>>();
+      const rankFor = (sport: string) => ranks.get(sport) ?? ranks.set(sport, playerRanks(sport)).get(sport)!;
+      const view = (id: string) => {
+        const t = s.users.get(id)!;
+        return playerCard(u.id, t, sportsOf(s, id)[0]?.sport ?? '', (x) => rankFor(x).get(id) ?? null);
+      };
+      const rows = s.follows.filter((f) => s.users.has(f.follower) && s.users.has(f.target)).sort((a, b) => b.createdAt - a.createdAt);
+      return {
+        followers: rows.filter((f) => f.target === u.id).map((f) => ({ ...view(f.follower), iFollow: follows(u.id, f.follower) })),
+        following: rows.filter((f) => f.follower === u.id).map((f) => view(f.target)),
+      };
+    },
+    async followPlayer(ctx: Ctx, targetId: string): Promise<{ following: boolean }> {
+      const u = requireUser(ctx);
+      const t = visibleUserOr404(u.id, targetId);
+      if (t.id === u.id) throw new SquadError('VALIDATION', "You can't follow yourself.");
+      if (follows(u.id, t.id)) return { following: true };
+      if (!canFollowUser(u.id, t)) throw new SquadError('FORBIDDEN', "You can't follow this player.");
+      if (s.follows.filter((f) => f.follower === u.id && f.createdAt > now() - DAY).length >= 100)
+        throw new SquadError('RATE_LIMITED', 'You have followed a lot of players today. Try again tomorrow.');
+      s.follows.push({ follower: u.id, target: t.id, createdAt: now() });
+      return { following: true };
+    },
+    async unfollowPlayer(ctx: Ctx, targetId: string): Promise<{ following: boolean }> {
+      const u = requireUser(ctx);
+      s.follows = s.follows.filter((f) => !(f.follower === u.id && f.target === targetId));
+      return { following: false };
+    },
+
+    // ---------------- Block and report ----------------
+    async listBlocked(ctx: Ctx): Promise<{ id: string; name: string }[]> {
+      const u = requireUser(ctx);
+      return s.blocks
+        .filter((b) => b.by === u.id && s.users.has(b.target))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map((b) => ({ id: b.target, name: lite(s.users.get(b.target)!, u.id).name }));
+    },
+    /** Ends the connection, follows and pending invitations both ways. Neither can find, message or follow the other. */
+    async blockPlayer(ctx: Ctx, targetId: string): Promise<{ blocked: boolean }> {
+      const u = requireUser(ctx);
+      const t = userOr404(targetId);
+      if (t.id === u.id) throw new SquadError('VALIDATION', "You can't block yourself.");
+      if (!s.blocks.some((b) => b.by === u.id && b.target === t.id)) s.blocks.push({ by: u.id, target: t.id, createdAt: now() });
+      const pair = (a: string, b: string) => (a === u.id && b === t.id) || (a === t.id && b === u.id);
+      s.friends = s.friends.filter((f) => !pair(f.low, f.high));
+      s.follows = s.follows.filter((f) => !pair(f.follower, f.target));
+      s.invitations.forEach((i) => i.status === 'pending' && pair(i.invitedBy, i.userId) && Object.assign(i, { status: 'cancelled', respondedAt: now() }));
+      return { blocked: true };
+    },
+    async unblockPlayer(ctx: Ctx, targetId: string): Promise<{ blocked: boolean }> {
+      const u = requireUser(ctx);
+      s.blocks = s.blocks.filter((b) => !(b.by === u.id && b.target === targetId));
+      return { blocked: false };
+    },
+    /** Private: the reported player is never told. Goes to the Mera Maidaan team. */
+    async reportPlayer(ctx: Ctx, targetId: string, input: { reason: ReportReason; note?: string }): Promise<{ id: string }> {
+      const u = requireUser(ctx);
+      const t = userOr404(targetId);
+      if (t.id === u.id) throw new SquadError('VALIDATION', "You can't report yourself.");
+      const reason = oneOf(input?.reason, REPORT_REASONS, 'reason');
+      const note = input.note ? str(input.note, 'note', { max: 500 }) : '';
+      if (s.reports.filter((r) => r.by === u.id && r.createdAt > now() - DAY).length >= 10) throw new SquadError('RATE_LIMITED', 'You have sent a lot of reports today. Try again tomorrow.');
+      const id = newId(s, 'rep');
+      s.reports.push({ id, by: u.id, target: t.id, reason, note, createdAt: now() });
+      return { id };
+    },
+
+    // ---------------- My Account ----------------
+    /** Every result the caller played in, newest first. Verified ones count; the rest only show as waiting. */
+    async myResults(ctx: Ctx): Promise<MyResult[]> {
+      const u = requireUser(ctx);
+      return [...s.results.values()]
+        .filter((r) => r.lineup.includes(u.id) && r.status !== 'cancelled')
+        .sort((a, b) => b.playedAt.localeCompare(a.playedAt))
+        .map((r) => ({
+          id: r.id,
+          externalId: r.externalId,
+          sport: r.sport,
+          playedAt: r.playedAt,
+          status: r.status,
+          source: r.source ?? 'challenge',
+          squadName: r.squadId ? (s.squads.get(r.squadId)?.name ?? null) : (r.us ?? null),
+          tournamentName: r.tournamentName ?? null,
+          venue: r.venue ?? null,
+          opponent: r.opponent,
+          outcome: r.outcome,
+          score: r.score,
+          playerOfMatch: r.playerOfMatch === u.id,
+        }));
+    },
+    /** The caller's rank per sport, in their city and district. Hidden players ("Show my ranking" off) are not ranked. */
+    async myRankings(ctx: Ctx): Promise<MyRanking[]> {
+      const u = requireUser(ctx);
+      const before = now() - RANKING.changeDays * DAY;
+      return sportsOf(s, u.id).flatMap((p) => {
+        const played = playerStats(u.id, p.sport).matches;
+        const matchesNeeded = Math.max(0, RANKING.minMatches - played);
+        const wasRanked = playerStats(u.id, p.sport, before).matches >= RANKING.minMatches;
+        const areas: { scope: 'city' | 'district'; area: string; loc: { state: string; district: string; city?: string } }[] = [
+          { scope: 'city', area: u.location.city, loc: u.location },
+          { scope: 'district', area: u.location.district, loc: { state: u.location.state, district: u.location.district } },
+        ];
+        return areas.map(({ scope, area, loc }): MyRanking => {
+          const rank = matchesNeeded ? null : (playerRanks(p.sport, loc).get(u.id) ?? null);
+          const old = wasRanked ? playerRanks(p.sport, loc, before).get(u.id) : undefined;
+          return { sport: p.sport, scope, area, rank, change: rank === null ? null : old === undefined ? 'new' : old - rank, matchesNeeded };
+        });
+      });
+    },
+    /** "See my profile as others do": exactly what someone who is not connected gets; null when they can't open it. */
+    async myPublicProfile(ctx: Ctx): Promise<PlayerProfile | null> {
+      const u = requireUser(ctx);
+      return u.privacy.profile === 'private' ? null : api.getPlayer({ userId: null }, u.id);
+    },
+
     // ---------------- Messaging (existing Messages module via the port) ----------------
     async openDirectMessage(ctx: Ctx, targetId: string) {
       const u = requireUser(ctx);
-      const t = userOr404(targetId);
-      if (!canMessageUser(u.id, t)) throw new SquadError('MESSAGING_FORBIDDEN', `${t.name} isn't accepting messages from you.`);
-      return { conversationId: messaging.openDirect(u.id, t.id), title: t.name };
+      const t = visibleUserOr404(u.id, targetId);
+      if (!canMessageUser(u.id, t)) throw new SquadError('MESSAGING_FORBIDDEN', `${lite(t, u.id).name} isn't accepting messages from you.`);
+      return { conversationId: messaging.openDirect(u.id, t.id), title: lite(t, u.id).name };
+    },
+    /** Service-to-service: may `senderId` still write in their direct chat with `otherId`? (blocked, or under 18 and no longer connected) */
+    chatAllowed(senderId: string, otherId: string) {
+      const other = s.users.get(otherId);
+      const me = s.users.get(senderId);
+      return !other || !me || (!isBlocked(senderId, otherId) && !ageBlocked(senderId, other) && !ageBlocked(otherId, me));
     },
     /** Members: the squad's group chat. Non-members: a direct chat with the captain, public squads only. */
     async messageSquad(ctx: Ctx, squadId: string) {
@@ -790,6 +961,7 @@ export function createSquadServer(opts: SquadServerOptions) {
       const cap = captainOf(sq);
       if (!cap) throw new SquadError('NOT_FOUND', 'This squad has no captain to message.');
       if (cap.id === u.id) throw new SquadError('VALIDATION', "You're this squad's captain.");
+      if (isBlocked(u.id, cap.id) || ageBlocked(u.id, cap)) throw new SquadError('MESSAGING_FORBIDDEN', "This squad's captain isn't accepting messages from you.");
       return { conversationId: messaging.openDirect(u.id, cap.id), title: `${cap.name} · ${sq.name}`, kind: 'direct' as const };
     },
 

@@ -118,6 +118,14 @@ export const SQUAD_POINTS = {
   player: { won: 3, draw: 1, lost: 0 },
 } as const;
 
+/** Player rankings on My Performance: matches needed before a rank shows, and how far back "Up 3" looks. Change here. */
+export const RANKING = { minMatches: 3, changeDays: 7 } as const;
+/** Verified wins that earn an achievement (public profile). The first ones also drive My Account's milestones. */
+export const WIN_MILESTONES = [1, 5, 10, 25, 50, 100, 250] as const;
+export const REPORT_REASONS = ['harassment', 'fake', 'cheating', 'photo', 'other'] as const;
+/** Public link to a player's profile. */
+export const PLAYER_LINK_BASE = 'https://meramaidaan.app/squad/player/';
+
 /** Public base URL for invite links (opens the app via the `meramaidaan` scheme / universal link). */
 export const INVITE_LINK_BASE = 'https://meramaidaan.app/squad/join/';
 

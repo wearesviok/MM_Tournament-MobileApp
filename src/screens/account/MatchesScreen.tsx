@@ -15,7 +15,13 @@ import { AT } from './AccountText';
 import { AccountPage, Btn, Card, Divider, EmptyBlock, Pill, SectionHead, TabChips, usePageLoad } from './kit';
 import { sportLabel } from './SportsScreen';
 
-const openMatch = (id: string) => router.push({ pathname: '/match/[id]', params: { id } });
+/** The challenge or tournament a match belongs to; null when there is no page for it (then no link shows). */
+const matchPage = (m: { challengeId?: string; tournamentId?: string }) =>
+  m.challengeId
+    ? () => router.push({ pathname: '/challenge/[id]', params: { id: m.challengeId! } })
+    : m.tournamentId
+      ? () => router.push({ pathname: '/tournament/[id]', params: { id: m.tournamentId! } })
+      : null;
 const openDirections = (venue: string) => Linking.openURL(directionsUrl(venue)).catch(() => {});
 
 /** My Account › My Matches: Upcoming, Live, Completed (verified results only count). */
@@ -105,6 +111,7 @@ function NextMatch({ m, today, live }: { m: ScheduledMatch; today: string; live?
   const n = daysUntil(m.date, today);
   const when = live ? M.liveNow : n <= 0 ? M.today : n === 1 ? M.tomorrow : fill(M.inDays, { n });
   const them = m.them ?? M.opponentTbd;
+  const open = matchPage(m);
   return (
     <View style={st.next}>
       <View style={st.nextTop}>
@@ -131,7 +138,7 @@ function NextMatch({ m, today, live }: { m: ScheduledMatch; today: string; live?
         {[sportLabel(m.sport), m.venue ?? m.detail].filter(Boolean).join(' · ')}
       </AT>
       <View style={st.nextBtns}>
-        <Btn label={M.details} onPress={() => openMatch(m.id)} kind="lime" style={st.flex} />
+        {open ? <Btn label={M.details} onPress={open} kind="lime" style={st.flex} /> : null}
         {m.venue ? <Btn label={M.directions} icon="navigate-outline" onPress={() => openDirections(m.venue!)} kind="outline" outlineColor={ac.white} style={st.flex} /> : null}
       </View>
     </View>
@@ -141,8 +148,9 @@ function NextMatch({ m, today, live }: { m: ScheduledMatch; today: string; live?
 function LaterCard({ m }: { m: ScheduledMatch }) {
   const { dict } = useT();
   const A = dict.account;
+  const open = matchPage(m);
   return (
-    <Pressable onPress={() => openMatch(m.id)} accessibilityRole="button" accessibilityLabel={`${m.title}. ${whenText(A, m)}. ${m.detail}`}>
+    <Pressable onPress={open ?? undefined} disabled={!open} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={`${m.title}. ${whenText(A, m)}. ${m.detail}`}>
       <Card pad style={st.row}>
         <View style={st.dateBox}>
           <AT size={12} w={700} color={ac.text2}>
@@ -160,7 +168,7 @@ function LaterCard({ m }: { m: ScheduledMatch }) {
             {[whenText(A, m), m.detail].join(' · ')}
           </AT>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={ac.icon} />
+        {open ? <Ionicons name="chevron-forward" size={18} color={ac.icon} /> : null}
       </Card>
     </Pressable>
   );
@@ -170,6 +178,7 @@ function ResultCard({ m, today, full, waiting }: { m: PlayerMatch; today: string
   const { dict } = useT();
   const A = dict.account;
   const M = A.matches;
+  const open = matchPage(m);
   const outcome = m.outcome === 'won' ? M.won : m.outcome === 'drawn' ? M.drew : M.lost;
   const meta = [shortDate(A, m.date, today), sportLabel(m.sport), m.tournamentName ?? A.report.challenge].join(' · ');
   return (
@@ -232,13 +241,15 @@ function ResultCard({ m, today, full, waiting }: { m: PlayerMatch; today: string
           })}
         </View>
       ) : null}
-      {!waiting ? (
+      {!waiting && (open || m.reportUrl) ? (
         <View style={st.linksWrap}>
           <Divider />
           <View style={st.links}>
-            <Pressable onPress={() => openMatch(m.id)} accessibilityRole="button" accessibilityLabel={`${M.details}, ${m.opponent}`} style={st.link}>
-              <AT size={15} w={700}>{`${M.details} ›`}</AT>
-            </Pressable>
+            {open ? (
+              <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${M.details}, ${m.opponent}`} style={st.link}>
+                <AT size={15} w={700}>{`${M.details} ›`}</AT>
+              </Pressable>
+            ) : null}
             {m.reportUrl ? (
               <Pressable onPress={() => Linking.openURL(m.reportUrl!).catch(() => {})} accessibilityRole="link" style={st.link}>
                 <AT size={15} w={700}>{`${M.report} ›`}</AT>

@@ -65,7 +65,13 @@ export function NotificationsScreen() {
         title="Notifications"
         sub={unread ? `${unread} new` : undefined}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        right={unread ? <Btn small kind="ghost" label="Mark all read" onPress={() => markRead().catch(() => {})} /> : undefined}
+        right={
+          me ? (
+            <Pressable onPress={() => router.push('/profile/settings')} accessibilityRole="button" accessibilityLabel={N.settings} style={styles.gear}>
+              <Ionicons name="settings-outline" size={21} color={fk.navy} />
+            </Pressable>
+          ) : undefined
+        }
       />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}>
         {!hydrated ? (
@@ -81,46 +87,66 @@ export function NotificationsScreen() {
           <Loading />
         ) : !shown.length ? (
           tab === 'all' ? (
-            <EmptyNote title="You’re all caught up" body="Verification updates, tournament checks and registrations show up here." />
+            <EmptyNote title={N.emptyTitle} body={N.emptySub} action={N.settings} onAction={() => router.push('/profile/settings')} />
           ) : (
             <EmptyNote title={N.nothing} />
           )
         ) : (
-          shown.map((n) => {
-            const tone = TONE[n.tone ?? 'info'];
-            return (
-              <Pressable
-                key={n.id}
-                onPress={() => open(n)}
-                accessibilityRole="button"
-                accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}. ${n.body}. ${when(n.at)}`}
-                style={({ pressed }) => [styles.item, !n.read && styles.unread, pressed && styles.pressed]}
-              >
-                <View style={[styles.icon, { backgroundColor: tone.bg }]}>
-                  <Ionicons name={tone.icon} size={18} color={tone.fg} />
-                </View>
-                <View style={styles.flex}>
-                  <View style={styles.top}>
-                    <T size={15} w={800} color={fk.navy} style={styles.flex} numberOfLines={2}>
-                      {n.title}
+          <>
+            {[
+              { title: N.new, items: shown.filter((n) => !n.read) },
+              { title: N.earlier, items: shown.filter((n) => n.read) },
+            ].map((g) =>
+              g.items.length ? (
+                <View key={g.title} style={styles.group}>
+                  <View style={styles.groupHead}>
+                    <T size={16} w={800} color={fk.navy} accessibilityRole="header">
+                      {g.title}
                     </T>
-                    <T size={12} w={600} color={fk.label}>
-                      {when(n.at)}
-                    </T>
-                    {!n.read ? <View style={styles.dot} /> : null}
+                    {g.title === N.new ? <Btn small kind="ghost" label={N.markAll} onPress={() => markRead().catch(() => {})} /> : null}
                   </View>
-                  {n.body ? (
-                    <T size={13} w={500} color={fk.meta} lh={18} numberOfLines={3}>
-                      {n.body}
-                    </T>
-                  ) : null}
+                  {g.items.map((n) => (
+                    <NotificationRow key={n.id} n={n} onOpen={open} />
+                  ))}
                 </View>
-              </Pressable>
-            );
-          })
+              ) : null,
+            )}
+          </>
         )}
       </ScrollView>
     </View>
+  );
+}
+
+function NotificationRow({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
+  const tone = TONE[n.tone ?? 'info'];
+  return (
+    <Pressable
+      onPress={() => onOpen(n)}
+      accessibilityRole="button"
+      accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}. ${n.body}. ${when(n.at)}`}
+      style={({ pressed }) => [styles.item, !n.read && styles.unread, pressed && styles.pressed]}
+    >
+      <View style={[styles.icon, { backgroundColor: tone.bg }]}>
+        <Ionicons name={tone.icon} size={18} color={tone.fg} />
+      </View>
+      <View style={styles.flex}>
+        <View style={styles.top}>
+          <T size={15} w={800} color={fk.navy} style={styles.flex} numberOfLines={2}>
+            {n.title}
+          </T>
+          <T size={12} w={600} color={fk.label}>
+            {when(n.at)}
+          </T>
+          {!n.read ? <View style={styles.dot} /> : null}
+        </View>
+        {n.body ? (
+          <T size={13} w={500} color={fk.meta} lh={18} numberOfLines={3}>
+            {n.body}
+          </T>
+        ) : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -175,6 +201,9 @@ const styles = StyleSheet.create({
   unread: { backgroundColor: fk.white, borderColor: fk.line },
   pressed: { opacity: 0.85 },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  group: { gap: 8, marginBottom: 8 },
+  groupHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  gear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: fk.blue },
 });

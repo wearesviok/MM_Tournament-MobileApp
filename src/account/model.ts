@@ -1,3 +1,4 @@
+import type { ShareIdentity } from './details';
 import type { AccountRecord } from './report';
 
 /**
@@ -15,6 +16,8 @@ export const VERIFY_KEYS: VerifyKey[] = ['mobile', 'email', 'player', 'age'];
 
 /** What GET /me/account returns for the main page (private fields such as date of birth are not in it). */
 export type AccountOverview = {
+  /** Name and photo for the share picture; null when a guardian has to consent first. */
+  share: ShareIdentity | null;
   mmId: string;
   name: string;
   photo?: string;
@@ -30,7 +33,7 @@ export type AccountOverview = {
 
 /** Build phase: P0 rows first; P1 and P2 rows appear only after approval. */
 export type Phase = 'p0' | 'p1' | 'p2';
-export const ACCOUNT_PHASE: Phase = 'p0';
+export const ACCOUNT_PHASE: Phase = 'p2';
 const atLeast = (phase: Phase, min: Phase) => ['p0', 'p1', 'p2'].indexOf(phase) >= ['p0', 'p1', 'p2'].indexOf(min);
 
 export type RowId =

@@ -7,6 +7,7 @@ import { AccessibilityInfo, findNodeHandle, Platform, Pressable, RefreshControl,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
+import { savedWhen } from '@/account/format';
 import { useT } from '@/i18n';
 import { useSession, type MockUser } from '@/state/session';
 import { ac } from '@/theme';
@@ -33,14 +34,15 @@ export const focusBack = (ref: React.RefObject<RNView | null>) =>
 export const goBackToAccount = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
 
 // ---------- Loading with the last saved copy ----------
-const pageCache = (key: string) => `mm.accountpage.v1:${key}`;
-export type PageLoad<T> = { data: T | null; stale: boolean; failed: 'offline' | 'error' | null; reload: () => Promise<void>; refreshing: boolean; refresh: () => Promise<void> };
+const pageCache = (key: string) => `mm.accountpage.v2:${key}`;
+export type PageLoad<T> = { data: T | null; stale: boolean; /** When the copy shown offline was saved. */ savedAt?: number; failed: 'offline' | 'error' | null; reload: () => Promise<void>; refreshing: boolean; refresh: () => Promise<void> };
 
 /** Loads on focus; keeps the last good answer on the phone and shows it (marked stale) when offline. */
 /** `depKey`: reload when it changes (for example the user's name after an edit). */
 export function usePageLoad<T>(key: string, loader: () => Promise<T>, depKey = ''): PageLoad<T> {
   const [data, setData] = useState<T | null>(null);
   const [stale, setStale] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | undefined>();
   const [failed, setFailed] = useState<'offline' | 'error' | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const reload = useCallback(async () => {
@@ -49,13 +51,15 @@ export function usePageLoad<T>(key: string, loader: () => Promise<T>, depKey = '
       const d = await loader();
       setData(d);
       setStale(false);
-      AsyncStorage.setItem(pageCache(key), JSON.stringify(d)).catch(() => {});
+      AsyncStorage.setItem(pageCache(key), JSON.stringify({ at: Date.now(), data: d })).catch(() => {});
     } catch (e) {
       const offline = e instanceof Error && e.name === 'OfflineError';
       if (offline) {
         const raw = await AsyncStorage.getItem(pageCache(key)).catch(() => null);
         if (raw) {
-          setData(JSON.parse(raw) as T);
+          const saved = JSON.parse(raw) as { at: number; data: T };
+          setData(saved.data);
+          setSavedAt(saved.at);
           setStale(true);
           return;
         }
@@ -74,7 +78,7 @@ export function usePageLoad<T>(key: string, loader: () => Promise<T>, depKey = '
     await reload();
     setRefreshing(false);
   };
-  return { data, stale, failed, reload, refreshing, refresh };
+  return { data, stale, savedAt, failed, reload, refreshing, refresh };
 }
 
 // ---------- Page ----------
@@ -93,7 +97,7 @@ export function AccountPage({
   backA11y?: string;
   children?: ReactNode;
   /** When given: skeleton while loading, error + Retry, offline note over the last saved copy. */
-  load?: Pick<PageLoad<unknown>, 'data' | 'stale' | 'failed' | 'reload' | 'refreshing' | 'refresh'>;
+  load?: Pick<PageLoad<unknown>, 'data' | 'stale' | 'savedAt' | 'failed' | 'reload' | 'refreshing' | 'refresh'>;
   skeleton?: ReactNode;
   right?: ReactNode;
   footer?: ReactNode;
@@ -129,7 +133,7 @@ export function AccountPage({
         keyboardShouldPersistTaps="handled"
         refreshControl={load ? <RefreshControl refreshing={load.refreshing} onRefresh={load.refresh} /> : undefined}
       >
-        {load?.stale ? <OfflineNote /> : null}
+        {load?.stale ? <OfflineNote savedAt={load.savedAt} /> : null}
         {body}
       </ScrollView>
       {footer}
@@ -137,13 +141,14 @@ export function AccountPage({
   );
 }
 
-export function OfflineNote() {
-  const { t } = useT();
+export function OfflineNote({ savedAt }: { savedAt?: number }) {
+  const { t, dict } = useT();
+  const text = savedAt ? t('account.offlineAt', { when: savedWhen(dict.account, savedAt) }) : t('account.offlineSaved');
   return (
     <View style={st.offline} accessibilityRole="alert">
       <Ionicons name="cloud-offline-outline" size={18} color={ac.navy} />
       <AT size={13} w={600} style={st.flex}>
-        {t('account.offlineSaved')}
+        {text}
       </AT>
     </View>
   );
@@ -387,19 +392,17 @@ export const Btn = forwardRef<
   );
 });
 
-export type PillKind = 'verified' | 'approved' | 'pending' | 'review' | 'bad' | 'muted' | 'todo';
-/** Status pill. Red only for rejected / failed; lime never as text on white. */
+export type PillKind = 'verified' | 'approved' | 'pending' | 'review' | 'bad' | 'muted' | 'done' | 'todo' | 'lime';
+/** Status pill: lime = good, tint = waiting or neutral, navy = finished, red = rejected or failed. Always with a word. */
 export function Pill({ kind, label }: { kind: PillKind; label: string }) {
   const s =
-    kind === 'verified' || kind === 'approved'
+    kind === 'verified' || kind === 'approved' || kind === 'lime'
       ? { bg: ac.lime, fg: ac.navy }
-      : kind === 'pending' || kind === 'review'
-        ? { bg: '#FFF1D6', fg: '#7A4A00' }
-        : kind === 'bad'
-          ? { bg: ac.redTint, fg: ac.red }
-          : kind === 'todo'
-            ? { bg: ac.navy, fg: ac.white }
-            : { bg: '#EEF1F7', fg: ac.text2 };
+      : kind === 'bad'
+        ? { bg: ac.redTint, fg: ac.red }
+        : kind === 'todo' || kind === 'done'
+          ? { bg: ac.navy, fg: ac.white }
+          : { bg: ac.tint, fg: ac.navy };
   return (
     <View style={[st.pill, { backgroundColor: s.bg }]}>
       {kind === 'verified' || kind === 'approved' ? <Ionicons name="checkmark" size={13} color={ac.navy} /> : null}

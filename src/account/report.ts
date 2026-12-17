@@ -28,6 +28,9 @@ export type PlayerMatch = {
   score?: string;
   playerOfMatch?: boolean;
   stats?: { label: string; us: number; them: number }[];
+  /** Opens the challenge or tournament this match belongs to. */
+  challengeId?: string;
+  tournamentId?: string;
   /** Match report from the organiser or the scorer (TODO(api)). */
   reportUrl?: string;
 };
@@ -47,6 +50,8 @@ export type ScheduledMatch = {
   them?: string;
   /** For Directions. */
   venue?: string;
+  challengeId?: string;
+  tournamentId?: string;
 };
 
 /** Something with a date that counts up to a day: a finished tournament, an award. */

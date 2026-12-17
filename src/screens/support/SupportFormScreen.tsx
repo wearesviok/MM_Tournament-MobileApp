@@ -22,17 +22,17 @@ const ABOUT_KIND: Record<SupportAboutType, string> = { tournament: 'Tournament',
 
 /**
  * /support/new: one form for every topic (board THelpForm). `topic`, and for "Get help" on a tournament
- * `aboutType`/`aboutId`/`aboutLabel`, come as params. What is typed is kept as a draft until it is sent.
+ * `aboutType`/`aboutId`/`aboutLabel`, come as params; `text` starts the message (a payment's reference). What is typed is kept as a draft until it is sent.
  */
 export function SupportFormScreen() {
-  const p = useLocalSearchParams<{ topic?: string; aboutType?: string; aboutId?: string; aboutLabel?: string }>();
+  const p = useLocalSearchParams<{ topic?: string; aboutType?: string; aboutId?: string; aboutLabel?: string; text?: string }>();
   useOrganiseSession();
   const toast = useToast();
   const preset: SupportAbout | null =
     p.aboutId && (p.aboutType === 'tournament' || p.aboutType === 'team' || p.aboutType === 'match') ? { type: p.aboutType, id: p.aboutId, label: p.aboutLabel ?? '' } : null;
   const [topic, setTopic] = useState<SupportTopic>(SUPPORT_TOPIC_IDS.includes(p.topic as SupportTopic) ? (p.topic as SupportTopic) : 'general');
   const [about, setAbout] = useState<SupportAbout | null>(preset);
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(p.text ?? '');
   const [photos, setPhotos] = useState<FileRef[]>([]);
   const [options, setOptions] = useState<SupportAbout[] | null>(null);
   const [sheet, setSheet] = useState<'topic' | 'about' | null>(null);
@@ -55,7 +55,8 @@ export function SupportFormScreen() {
     loadSupportDraft(topic).then((d) => {
       if (!live) return;
       if (d) {
-        setBody(d.body);
+        // Opened about a payment: its reference comes first, then whatever an older draft said.
+        setBody(p.text && !d.body.startsWith(p.text) ? `${p.text}${d.body}`.slice(0, SUPPORT_LIMITS.messageMax) : d.body);
         setPhotos(d.photos);
         if (!preset) setAbout(d.about);
       }

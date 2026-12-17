@@ -83,6 +83,40 @@ export type MatchHistoryItem = {
   points: number;
 };
 
+/** One of the caller's own results, verified or not: the single source for every My Account number. */
+export type MyResult = {
+  id: string;
+  /** The source's id (a challenge id when it came from Challenges). */
+  externalId: string;
+  sport: string;
+  playedAt: string;
+  status: ResultStatus;
+  source: 'challenge' | 'tournament';
+  squadName: string | null;
+  tournamentName: string | null;
+  venue: string | null;
+  opponent: string;
+  outcome: 'won' | 'lost' | 'draw';
+  score: string;
+  playerOfMatch: boolean;
+};
+export type RankArea = 'city' | 'district';
+/** The caller's rank among players of a sport in their area, with the change over the last week. */
+export type MyRanking = {
+  sport: string;
+  scope: RankArea;
+  area: string;
+  /** null until the player has RANKING.minMatches verified matches in the sport. */
+  rank: number | null;
+  /** Places gained (+) or dropped (−) in RANKING.changeDays; 'new' when not ranked then. */
+  change: number | 'new' | null;
+  matchesNeeded: number;
+};
+
+export type ReportReason = 'harassment' | 'fake' | 'cheating' | 'photo' | 'other';
+/** Followers (they follow the caller) and following (the caller follows them). One way, separate from friends. */
+export type FollowLists = { followers: (PlayerCard & { iFollow: boolean })[]; following: PlayerCard[] };
+
 export type Achievement = { id: string; title: string; sport: string; earnedAt: string };
 
 export type PlayerProfile = UserLite & {
@@ -99,6 +133,10 @@ export type PlayerProfile = UserLite & {
   history: MatchHistoryItem[];
   achievements: Achievement[];
   squads: { id: string; name: string; sport: string; role: SquadRole; position: string | null }[];
+  /** The viewer follows this player. */
+  iFollow: boolean;
+  /** The viewer may follow them (never adults a player under 18 is not connected to, nor the other way round). */
+  canFollow: boolean;
   /** Only for the player themself. */
   privacy?: { profile: ProfileVisibility; messages: MessagePermission; showStats: boolean };
 };
@@ -276,4 +314,12 @@ export type MatchResultInput = {
   /** Players credited (verified line-up). For individual matches: the player. */
   lineup: string[];
   status: ResultStatus;
+  /** Default 'challenge'. */
+  source?: 'challenge' | 'tournament';
+  tournamentName?: string;
+  venue?: string;
+  /** Our side's name when it isn't one of the squads here. */
+  us?: string;
+  /** The Player of the Match's id, when one was picked. */
+  playerOfMatch?: string;
 };

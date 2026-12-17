@@ -1,23 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { OfflineError } from '@/data/DataService';
 import { previewScenario } from '@/data/previewScenario';
-import {
-  defaultSettings,
-  isMinor,
-  type AccountSettings,
-  type Dob,
-  type Gender,
-  type Guardian,
-  type PersonalInfo,
-  type SkillLevel,
-  type SportEntry,
-  type SportsProfile,
-} from '@/account/details';
+import { type AccountSettings, defaultSettings, type Dob, type Gender, type Guardian, isMinor, type PersonalInfo, shareIdentity, type SkillLevel, type SportEntry, type SportsProfile } from '@/account/details';
 import type { ActivityItem, Certificate, TournamentEntry } from '@/account/lists';
 import type { AccountOverview, AccountRole, Verification } from '@/account/model';
-import { addDays, dayKey, type AccountRecord, type MatchOutcome, type PlayerMatch } from '@/account/report';
+import { allAwards, type Award } from '@/account/awards';
+import { toAnswer } from '@/account/challenges';
+import { addDays, dayKey, type AccountRecord, type PlayerMatch, type ScheduledMatch } from '@/account/report';
+import { en } from '@/i18n/en';
 import { organise } from '@/services/organise';
+import { bindSquadSession, squadIdentity, squads, squadsIsRemote } from '@/services/squads';
+import { allMyTeamChallenges, canManageResult, groundById, myTeams, type TeamChallengeRow } from '@/services/teamChallenges';
 import { myCompleted, myUpcoming } from '@/services/tournaments';
+import type { MyResult } from '@/squad/types';
 
 /**
  * My Account data. DESIGN PHASE: a typed mock with the same shape the real `GET /me/account` will return
@@ -36,93 +31,12 @@ export type AccountUser = {
   sports: { sport: string; position?: string }[];
   skills?: { sport: string; level: string }[];
 };
-export type AccountLoad = { data: AccountOverview; stale: boolean };
+/** `savedAt`: when the copy shown offline was saved. */
+export type AccountLoad = { data: AccountOverview; stale: boolean; savedAt?: number };
 
-const cacheKey = (userId: string) => `mm.account.v1:${userId}`;
+const cacheKey = (userId: string) => `mm.account.v3:${userId}`;
 const ROLE_KEY = 'mm.account.role.v1';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** Sample season (development only), relative to today so the calendar always has something to show. */
-type Sample = [daysAgo: number, outcome: MatchOutcome, challenge: boolean, opponent: string, sportSlot: 0 | 1];
-const SAMPLE_RESULTS: Sample[] = [
-  [165, 'lost', true, 'Aluva XI', 1],
-  [151, 'won', false, 'Edappally Smash', 0],
-  [137, 'won', true, 'Kaloor Smashers', 0],
-  [123, 'lost', false, 'Vyttila Rovers', 1],
-  [116, 'won', true, 'Fort Kochi Aces', 0],
-  [102, 'drawn', false, 'Tripunithura Titans', 1],
-  [88, 'won', false, 'Vypin Shuttlers', 0],
-  [75, 'won', true, 'Aluva Aces', 0],
-  [68, 'lost', false, 'Kaloor FC', 1],
-  [60, 'won', false, 'Marine Drive Smash', 0],
-  [54, 'won', true, 'Edappally FC', 1],
-  [46, 'lost', false, 'Kochi Shuttlers', 0],
-  [39, 'won', true, 'Vypin Shuttlers', 0],
-  [32, 'won', false, 'Kaloor Smashers', 0],
-  [25, 'drawn', true, 'Edappally FC', 1],
-  [19, 'won', false, 'Vyttila Rovers', 0],
-  [5, 'lost', true, 'Aluva XI', 1],
-  [2, 'won', true, 'Fort Kochi Aces', 0],
-];
-
-function sampleRecord(sports: string[], today: string): AccountRecord {
-  const sport = (slot: 0 | 1) => sports[slot] ?? sports[0] ?? 'badminton';
-  const matches: PlayerMatch[] = SAMPLE_RESULTS.map(([ago, outcome, challenge, opponent, slot], i) => ({
-    id: `pm-${i}`,
-    date: addDays(today, -ago),
-    time: challenge ? '18:30' : '09:00',
-    sport: sport(slot),
-    source: challenge ? 'challenge' : 'tournament',
-    opponent,
-    outcome,
-    verified: true,
-    tournamentName: challenge ? undefined : 'Ernakulam Winter Cup',
-    us: slot === 0 ? 'Team Smash' : 'Kakkanad Strikers',
-    venue: challenge ? 'Kadavanthra Indoor Court' : 'Regional Sports Centre, Kadavanthra',
-  }));
-  // The latest result has its full details (score, Player of the Match, statistics).
-  const last = matches.at(-1)!;
-  Object.assign(last, {
-    score: '21–18, 15–21, 21–17',
-    playerOfMatch: true,
-    stats: [
-      { label: 'Points', us: 60, them: 53 },
-      { label: 'Smash winners', us: 14, them: 9 },
-      { label: 'Errors', us: 11, them: 16 },
-    ],
-  });
-  // One result still waiting for the other captain: shown nowhere in the totals until it is verified.
-  matches.push({
-    id: 'pm-unverified',
-    date: addDays(today, -1),
-    time: '19:00',
-    sport: sport(0),
-    source: 'challenge',
-    opponent: 'Kadavanthra Kings',
-    outcome: 'won',
-    verified: false,
-  });
-  return {
-    matches,
-    upcoming: [
-      {
-        id: 'up-1',
-        date: addDays(today, 2),
-        time: '18:30',
-        sport: sport(0),
-        source: 'challenge',
-        title: 'Team Smash vs Kaloor Smashers',
-        detail: 'Kadavanthra Indoor Court',
-        us: 'Team Smash',
-        them: 'Kaloor Smashers',
-        venue: 'Kadavanthra Indoor Court, Kochi',
-      },
-      { id: 'up-2', date: addDays(today, 30), sport: sport(0), source: 'tournament', title: 'Kochi Shuttle Open, Round 1', detail: 'Opponent to be drawn', us: 'Team Smash' },
-    ],
-    tournaments: [88, 60, 19].map((ago, i) => ({ id: `t-${i}`, date: addDays(today, -ago) })),
-    awards: [116, 88, 60, 39, 19, 2].map((ago, i) => ({ id: `a-${i}`, date: addDays(today, -ago) })),
-  };
-}
 
 const EMPTY_RECORD: AccountRecord = { matches: [], upcoming: [], tournaments: [], awards: [] };
 
@@ -132,19 +46,101 @@ async function rolesFor(): Promise<AccountRole[]> {
   return orgs.length ? ['player', 'organiser'] : ['player'];
 }
 
-async function build(user: AccountUser, fresh: boolean): Promise<AccountOverview> {
-  const sample = __DEV__ && !fresh;
-  const sports = user.sports.map((s) => s.sport);
+/** Makes every Squad call run as this player, and puts their saved privacy settings in force. */
+const hydrated = new Set<string>();
+export async function asPlayer(user: AccountUser) {
+  bindSquadSession(squadIdentity(user));
+  // A real server keeps these; the in-app one starts fresh on every launch.
+  if (squadsIsRemote || hydrated.has(user.id)) return;
+  hydrated.add(user.id);
+  const raw = await AsyncStorage.getItem(settingsKey(user.id)).catch(() => null);
+  if (!raw) return;
+  const saved = JSON.parse(raw) as Partial<AccountSettings>;
+  await squads
+    .updateMyProfile({ privacy: { ...(saved.publicProfile === undefined ? {} : { profile: saved.publicProfile ? 'public' : 'members' }), ...(saved.showRanking === undefined ? {} : { showStats: saved.showRanking }) } })
+    .catch(() => {});
+}
+
+const localTime = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const playerMatch = (r: MyResult): PlayerMatch => {
+  const at = new Date(r.playedAt);
+  return {
+    id: r.id,
+    date: dayKey(at),
+    time: localTime(at),
+    sport: r.sport,
+    source: r.source,
+    opponent: r.opponent,
+    outcome: r.outcome === 'draw' ? 'drawn' : r.outcome,
+    verified: r.status === 'verified',
+    us: r.squadName ?? undefined,
+    venue: r.venue ?? undefined,
+    tournamentName: r.tournamentName ?? undefined,
+    score: r.score || undefined,
+    playerOfMatch: r.playerOfMatch || undefined,
+    // Fed from Challenges as "<challenge id>:<player id>" (services/squads).
+    challengeId: r.source === 'challenge' && r.externalId.includes(':') ? r.externalId.split(':')[0] : undefined,
+  };
+};
+
+export type AccountData = { record: AccountRecord; entries: TournamentEntry[]; challenges: TeamChallengeRow[]; awards: Award[] };
+const NO_DATA: AccountData = { record: EMPTY_RECORD, entries: [], challenges: [], awards: [] };
+
+/**
+ * The player's one record: verified results from the Squad backend (squad matches and challenges), official tournament
+ * finishes, and what is booked next. Every My Account page starts from this, so no two pages can disagree.
+ */
+export async function loadAccountData(user: AccountUser): Promise<AccountData> {
+  await asPlayer(user);
+  const [results, entries, challenges, teams] = await Promise.all([squads.myResults(), tournamentEntries(), allMyTeamChallenges(), myTeams()]);
   const today = dayKey(new Date());
+  const teamName = new Map(teams.map((x) => [String(x.id), x.name]));
+  const matches = results.map(playerMatch);
+  const booked: ScheduledMatch[] = challenges
+    .filter((c) => c.category !== 'fitness' && (c.status === 'accepted' || c.status === 'match_day'))
+    .map((c) => {
+      const us = teamName.get(String(c.fromTeamId)) ?? user.name;
+      const venue = groundById(c.groundId).name;
+      return { id: c.id, challengeId: c.id, date: c.date, time: c.time, sport: c.sport, source: 'challenge', title: `${us} vs ${c.opponent.name}`, detail: venue, us, them: c.opponent.name, venue };
+    });
+  const tournamentsNext: ScheduledMatch[] = entries
+    .filter((e) => e.status === 'approved' && e.startDate >= today)
+    .map((e) => ({ id: e.id, tournamentId: e.tournamentId, date: e.startDate, sport: e.sport, source: 'tournament', title: e.name, detail: en.account.matches.opponentTbd, us: e.team ?? user.name }));
+  const awards = allAwards({ matches }, entries);
+  return {
+    record: {
+      matches,
+      upcoming: [...booked, ...tournamentsNext].sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? ''))),
+      tournaments: entries.filter((e) => e.status === 'completed').map((e) => ({ id: e.id, date: e.endDate })),
+      awards: awards.map(({ id, date }) => ({ id, date })),
+    },
+    entries,
+    challenges,
+    awards,
+  };
+}
+
+async function build(user: AccountUser, fresh: boolean): Promise<AccountOverview> {
+  const sports = user.sports.map((s) => s.sport);
+  await asPlayer(user);
+  const [data, mine] = fresh ? [NO_DATA, null] : await Promise.all([loadAccountData(user), squads.mySquads()]);
+  const personal = await readPersonal(user);
   return {
     mmId: user.id,
     name: user.name,
     photo: user.photo,
     roles: fresh ? ['player'] : await rolesFor(),
-    verification: fresh ? { mobile: { state: 'verified' }, email: { state: 'todo' }, player: { state: 'todo' }, age: { state: 'todo' } } : (await readPersonal(user)).verification,
+    verification: fresh ? { mobile: { state: 'verified' }, email: { state: 'todo' }, player: { state: 'todo' }, age: { state: 'todo' } } : personal.verification,
+    share: shareIdentity(personal, new Date()),
     sports,
-    record: sample ? sampleRecord(sports, today) : EMPTY_RECORD,
-    waiting: sample ? { teamInvites: 1, challengesToAnswer: 1, refereeToAccept: 0 } : { teamInvites: 0, challengesToAnswer: 0, refereeToAccept: 0 },
+    record: data.record,
+    waiting: {
+      teamInvites: mine?.invitations.length ?? 0,
+      // Only ones this player may answer (captain or admin of the team, or their own).
+      challengesToAnswer: data.challenges.filter((c) => toAnswer(c) && canManageResult(c)).length,
+      // TODO(api): referees are not linked to an account yet, so the role never shows.
+      refereeToAccept: 0,
+    },
   };
 }
 
@@ -155,12 +151,15 @@ export async function loadAccount(user: AccountUser): Promise<AccountLoad> {
   await wait(350);
   if (scenario === 'offline') {
     const raw = await AsyncStorage.getItem(cacheKey(user.id)).catch(() => null);
-    if (raw) return { data: JSON.parse(raw) as AccountOverview, stale: true };
+    if (raw) {
+      const saved = JSON.parse(raw) as { at: number; data: AccountOverview };
+      return { data: saved.data, stale: true, savedAt: saved.at };
+    }
     throw new OfflineError();
   }
   if (scenario === 'error') throw new Error('Something went wrong on our side.');
   const data = await build(user, scenario === 'empty');
-  if (scenario !== 'empty') AsyncStorage.setItem(cacheKey(user.id), JSON.stringify(data)).catch(() => {});
+  if (scenario !== 'empty') AsyncStorage.setItem(cacheKey(user.id), JSON.stringify({ at: Date.now(), data })).catch(() => {});
   return { data, stale: false };
 }
 
@@ -212,7 +211,8 @@ async function readPersonal(user: AccountUser): Promise<PersonalInfo> {
   };
 }
 
-async function respond<T>(fn: () => Promise<T>, empty?: () => T): Promise<T> {
+/** Loading, offline, error and empty previews (development), and the fake latency. */
+export async function respond<T>(fn: () => Promise<T>, empty?: () => T): Promise<T> {
   const scenario = previewScenario.get();
   if (scenario === 'loading') return new Promise<T>(() => {});
   await wait(300);
@@ -291,15 +291,22 @@ export async function saveSportsProfile(user: AccountUser, p: SportsProfile): Pr
 
 // ---------- Settings & Privacy ----------
 const settingsKey = (id: string) => `mm.settings.v1:${id}`;
+/** Privacy lives on the Squad backend (it enforces it); the rest are this account's own switches. */
 export async function loadSettings(user: AccountUser): Promise<AccountSettings> {
   return respond(async () => {
-    const raw = await AsyncStorage.getItem(settingsKey(user.id)).catch(() => null);
+    await asPlayer(user);
+    const [raw, me, blocked] = await Promise.all([AsyncStorage.getItem(settingsKey(user.id)).catch(() => null), squads.getPlayer(user.id), squads.listBlocked()]);
     const base = defaultSettings(isMinor(user.dob ?? null, new Date()));
-    return raw ? { ...base, ...(JSON.parse(raw) as Partial<AccountSettings>) } : base;
+    const saved = raw ? (JSON.parse(raw) as Partial<AccountSettings>) : {};
+    return { ...base, ...saved, publicProfile: me.privacy?.profile === 'public', showRanking: me.privacy?.showStats ?? base.showRanking, blocked };
   });
 }
 export async function saveSettings(user: AccountUser, s: AccountSettings): Promise<void> {
-  await AsyncStorage.setItem(settingsKey(user.id), JSON.stringify(s));
+  await asPlayer(user);
+  await squads.updateMyProfile({ privacy: { profile: s.publicProfile ? 'public' : 'members', showStats: s.showRanking } });
+  const { blocked: _blocked, ...own } = s;
+  void _blocked;
+  await AsyncStorage.setItem(settingsKey(user.id), JSON.stringify(own));
 }
 
 /** DELETE /me (after the OTP). Mock: forgets everything this phone keeps for the account. */
@@ -317,96 +324,94 @@ const REG_REASON: Record<string, string> = {
 
 const CERT: Record<number, Certificate['kind']> = { 0: 'participation', 1: 'winner', 2: 'runner_up', 3: 'third' };
 
-export async function loadTournamentEntries(): Promise<TournamentEntry[]> {
-  return respond(
-    async () => {
-      const today = dayKey(new Date());
-      const [upcoming, done, mine] = await Promise.all([
-        myUpcoming().catch(() => []),
-        myCompleted(0, 50)
-          .then((r) => r.items)
-          .catch(() => []),
-        organise.myTournaments().catch(() => []),
-      ]);
-      const list: TournamentEntry[] = [];
-      for (const r of upcoming) {
-        const t = r.tournament;
-        const end = t.endDate ?? t.startDate;
-        list.push({
-          id: r.registrationId,
-          tournamentId: r.tournamentId,
-          name: t.name,
-          sport: t.sport,
-          startDate: t.startDate,
-          endDate: end,
-          team: r.teamName ?? (r.playerName && r.playerName !== 'You' ? r.playerName : null),
-          status: r.status === 'confirmed' ? 'approved' : r.status === 'cancelled' ? 'withdrawn' : 'pending',
-          reason: REG_REASON[r.status],
-          refund: r.status === 'cancelled' && r.refund ? `₹${r.refund}` : undefined,
-        });
-      }
-      for (const c of done) {
-        list.push({
-          id: c.registrationId,
-          tournamentId: c.tournament.id,
-          name: c.tournament.name,
-          sport: c.tournament.sport,
-          startDate: c.tournament.endDate,
-          endDate: c.tournament.endDate,
-          team: c.teamName ?? null,
-          status: 'completed',
-          result: c.result.label.charAt(0) + c.result.label.slice(1).toLowerCase(),
-          reason: c.result.summary,
-          // TODO(api): GET /me/certificates. Development sample: a certificate for each placed finish.
-          certificate: __DEV__ && c.result.place ? { kind: CERT[c.result.place]!, url: `https://example.com/certificates/${c.registrationId}.pdf` } : undefined,
-        });
-      }
-      // Organise-run tournaments the player entered (organiser rows belong to Tournament Management).
-      for (const m of mine.filter((x) => x.role === 'player')) {
-        if (list.some((e) => e.tournamentId === m.id)) continue;
-        list.push({
-          id: `org-${m.id}`,
-          tournamentId: m.id,
-          name: m.name,
-          sport: m.sport,
-          startDate: m.startDate,
-          endDate: m.endDate,
-          team: m.teamName,
-          status: m.status === 'completed' || m.endDate < today ? 'completed' : m.status === 'registered' ? 'pending' : 'approved',
-          reason: m.status === 'registered' ? 'Waiting for the organiser' : undefined,
-        });
-      }
-      if (__DEV__) {
-        list.push(
-          {
-            id: 'dev-na',
-            tournamentId: 'dev-na',
-            name: 'Aluva Doubles Night',
-            sport: 'badminton',
-            startDate: addDays(today, 38),
-            endDate: addDays(today, 38),
-            team: null,
-            status: 'not_approved',
-            reason: 'This category is full',
-          },
-          {
-            id: 'dev-wd',
-            tournamentId: 'dev-wd',
-            name: 'Vypin Open',
-            sport: 'badminton',
-            startDate: addDays(today, -5),
-            endDate: addDays(today, -5),
-            team: null,
-            status: 'withdrawn',
-            reason: 'You withdrew',
-            refund: '₹400',
-          },
-        );
-      }
-      return list;
-    },
-    () => [],
-  );
+export const loadTournamentEntries = (): Promise<TournamentEntry[]> => respond(tournamentEntries, () => []);
+
+async function tournamentEntries(): Promise<TournamentEntry[]> {
+  const today = dayKey(new Date());
+  const [upcoming, done, mine] = await Promise.all([
+    myUpcoming().catch(() => []),
+    myCompleted(0, 50)
+      .then((r) => r.items)
+      .catch(() => []),
+    organise.myTournaments().catch(() => []),
+  ]);
+  const list: TournamentEntry[] = [];
+  for (const r of upcoming) {
+    const t = r.tournament;
+    const end = t.endDate ?? t.startDate;
+    list.push({
+      id: r.registrationId,
+      tournamentId: r.tournamentId,
+      name: t.name,
+      sport: t.sport,
+      startDate: t.startDate,
+      endDate: end,
+      team: r.teamName ?? (r.playerName && r.playerName !== 'You' ? r.playerName : null),
+      status: r.status === 'confirmed' ? 'approved' : r.status === 'cancelled' ? 'withdrawn' : 'pending',
+      reason: REG_REASON[r.status],
+      refund: r.status === 'cancelled' && r.refund ? `₹${r.refund}` : undefined,
+    });
+  }
+  for (const c of done) {
+    list.push({
+      id: c.registrationId,
+      tournamentId: c.tournament.id,
+      name: c.tournament.name,
+      sport: c.tournament.sport,
+      startDate: c.tournament.endDate,
+      endDate: c.tournament.endDate,
+      team: c.teamName ?? null,
+      status: 'completed',
+      place: c.result.place,
+      result: c.result.label.charAt(0) + c.result.label.slice(1).toLowerCase(),
+      reason: c.result.summary,
+      // TODO(api): GET /me/certificates. Development sample: a certificate for each placed finish.
+      certificate: __DEV__ && c.result.place ? { kind: CERT[c.result.place]!, url: `https://example.com/certificates/${c.registrationId}.pdf` } : undefined,
+    });
+  }
+  // Organise-run tournaments the player entered (organiser rows belong to Tournament Management).
+  for (const m of mine.filter((x) => x.role === 'player')) {
+    if (list.some((e) => e.tournamentId === m.id)) continue;
+    list.push({
+      id: `org-${m.id}`,
+      tournamentId: m.id,
+      name: m.name,
+      sport: m.sport,
+      startDate: m.startDate,
+      endDate: m.endDate,
+      team: m.teamName,
+      status: m.status === 'completed' || m.endDate < today ? 'completed' : m.status === 'registered' ? 'pending' : 'approved',
+      reason: m.status === 'registered' ? 'Waiting for the organiser' : undefined,
+    });
+  }
+  if (__DEV__) {
+    list.push(
+      {
+        id: 'dev-na',
+        tournamentId: 'dev-na',
+        name: 'Aluva Doubles Night',
+        sport: 'badminton',
+        startDate: addDays(today, 38),
+        endDate: addDays(today, 38),
+        team: null,
+        status: 'not_approved',
+        reason: 'This category is full',
+      },
+      {
+        id: 'dev-wd',
+        tournamentId: 'dev-wd',
+        name: 'Vypin Open',
+        sport: 'badminton',
+        startDate: addDays(today, -5),
+        endDate: addDays(today, -5),
+        team: null,
+        status: 'withdrawn',
+        reason: 'You withdrew',
+        refund: '₹400',
+      },
+    );
+  }
+  return list;
 }
 
 // ---------- Notifications › Activity ----------

@@ -35,6 +35,15 @@ The contract between the app (`src/services/squads.ts`) and the backend. Types: 
 | POST / DELETE | `/friends/{id}/request` | user | Sends a request, never adds instantly. A mutual request makes friends. Rate-limited. |
 | POST | `/friends/{id}/accept` · `/reject` | user | |
 | GET | `/friends` | user | My Squads → Players: `{ incoming, sent, friends }`, each a `FriendCard` (a `PlayerCard` with all the player's sports, `lastActiveAt` and the squads they play for that the viewer may see). `incoming` and `sent` newest first; `friends` most recently active first. `DELETE /friends/{id}/request` also disconnects an accepted connection, on both sides. |
+| DELETE | `/friends/{id}` | user | Ends a connection, both sides. The other player is not told. |
+| GET | `/follows` | user | `{followers, following}`, newest first. Each follower carries `iFollow`. |
+| PUT / DELETE | `/follows/{id}` | user | Idempotent. `FORBIDDEN` for a private profile and across the under-18 line. 100 new follows a day. |
+| GET | `/blocks` | user | `[{id, name}]`, players the caller blocked. |
+| PUT / DELETE | `/blocks/{id}` | user | Blocking ends the connection, follows and pending invitations, both ways. Until undone, each gets `NOT_FOUND` for the other and cannot message, follow or invite. Unblocking restores nothing. |
+| POST | `/squad/players/{id}/report` | user | `{reason, note?}`; `reason` is `harassment`, `fake`, `cheating`, `photo` or `other`. Goes to the Mera Maidaan team; the player is never told. 10 a day. |
+| GET | `/squad/me/results` | user | Every result the caller played in (`MyResult`), any status, newest first. The single source for all My Account numbers; only `verified` ones count. |
+| GET | `/squad/me/rankings` | user | Per sport, in the caller's city and district. `rank` is null below 3 verified matches (`matchesNeeded` says how many are left). `change` compares with 7 days ago. |
+| GET | `/squad/me/public-profile` | user | What someone who is not connected sees; null for a private profile. |
 | GET | `/squads?sport&state&district&city&category&visibility&lookingForPlayers&minSlots&q&page&pageSize` | anyone | Active, non-empty squads. Private squads are listed but join by invitation only. |
 | POST | `/squads` | user | Creator joins as admin. Checks the 5-squad limit, the sport limit and a unique name per sport and city. Creates the group chat. |
 | GET | `/squads/{id}` | anyone | `memberList` is null for non-members of a private squad. |
@@ -61,6 +70,10 @@ The contract between the app (`src/services/squads.ts`) and the backend. Types: 
 | POST | `/squad/results` (internal) | service | `MatchResultInput`, idempotent by `externalId`. Feeds stats from verified results. |
 
 Guests who open a link see the preview. Joining sends them through sign-up or login, and they come back to the same `/squad/join/{token}` page to redeem.
+
+## Players under 18
+
+The client sends `minor: true`, never the date of birth (the backend should work it out from the verified one). A minor's profile starts with `profile=members`, `messages=friends` and `showStats=false`. Others get the first name only, with no photo. Adults and guests who are not connected to them also get no city or district, do not find them in player lists, and cannot message, follow, invite or send a request. Under-18 players cannot set messages to `everyone`.
 
 ## Badges and sport tiers
 

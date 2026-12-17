@@ -7,6 +7,7 @@ import {
   makePrimary,
   PRIVATE_FIELDS,
   publicView,
+  shareIdentity,
   showChangePassword,
   validEmail,
   validPhone,
@@ -158,5 +159,17 @@ describe('Notifications tabs', () => {
     expect(notifTab('org_verified')).toBeNull();
     expect(notifTab('support_reply')).toBeNull();
     expect(notifTab(null)).toBeNull();
+  });
+});
+
+describe('share picture', () => {
+  const kid = person({ dob: { dd: '01', mm: '01', yyyy: '2012' } });
+  it('carries the name and photo only', () => {
+    expect(shareIdentity(person(), NOW)).toEqual({ name: 'Anu Mary Joseph', photo: 'https://example.com/p.jpg' });
+  });
+  it('under 18: nothing until a guardian consents, then first name and no photo', () => {
+    expect(shareIdentity(kid, NOW)).toBeNull();
+    const ok = { ...kid, guardian: { name: 'Mary', relation: 'Mother', phone: '9447000000', consent: true } };
+    expect(shareIdentity(ok, NOW)).toEqual({ name: 'Anu', photo: undefined });
   });
 });

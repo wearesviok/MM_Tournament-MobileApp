@@ -125,7 +125,7 @@ describe('my account · report totals', () => {
 });
 
 const overview = (over: Partial<AccountOverview> = {}): AccountOverview => ({
-  mmId: 'MM-000001',
+  mmId: 'MM-000001', share: { name: 'Anu' },
   name: 'Test Player',
   roles: ['player'],
   verification: { mobile: { state: 'verified' }, email: { state: 'todo' }, player: { state: 'verified' }, age: { state: 'verified' } },

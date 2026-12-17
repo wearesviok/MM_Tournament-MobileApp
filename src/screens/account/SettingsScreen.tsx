@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/Chip';
 import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
 import { loadSettings, saveSettings } from '@/services/account';
+import { squads } from '@/services/squads';
 import { useSession, type MockUser } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
@@ -24,7 +25,7 @@ export function SettingsScreen({ user }: { user: MockUser }) {
   const [local, setLocal] = useState<AccountSettings | null>(null);
   const s = local ?? load.data;
   return (
-    <AccountPage title={dict.account.settingsPage.title} load={load}>
+    <AccountPage title={dict.account.settingsPage.title} load={load} footer={__DEV__ && !s ? <PreviewStates /> : undefined}>
       {s ? <Body s={s} user={user} onChange={setLocal} /> : null}
       {__DEV__ ? <PreviewStates /> : null}
     </AccountPage>
@@ -49,6 +50,14 @@ function Body({ s, user, onChange }: { s: AccountSettings; user: MockUser; onCha
       await saveSettings(user, next);
     } catch {
       onChange(before);
+      toast.show(A.couldNotSave);
+    }
+  };
+  const unblock = async (id: string) => {
+    try {
+      await squads.unblockPlayer(id);
+      onChange({ ...s, blocked: s.blocked.filter((x) => x.id !== id) });
+    } catch {
       toast.show(A.couldNotSave);
     }
   };
@@ -139,7 +148,7 @@ function Body({ s, user, onChange }: { s: AccountSettings; user: MockUser; onCha
               <AT size={16} w={700} style={st.flex}>
                 {b.name}
               </AT>
-              <Btn label={P.unblock} a11y={`${P.unblock} ${b.name}`} onPress={() => commit({ ...s, blocked: s.blocked.filter((x) => x.id !== b.id) })} kind="outline" small />
+              <Btn label={P.unblock} a11y={`${P.unblock} ${b.name}`} onPress={() => unblock(b.id)} kind="outline" small />
             </View>
           ))
         )}

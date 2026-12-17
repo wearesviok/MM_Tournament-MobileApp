@@ -65,6 +65,16 @@ export function publicView(p: PersonalInfo, now: Date) {
   };
 }
 
+/**
+ * The name and photo the share picture may carry. Under 18: first name, no photo, and null until a guardian consents.
+ */
+export type ShareIdentity = { name: string; photo?: string };
+export function shareIdentity(p: PersonalInfo, now: Date): ShareIdentity | null {
+  if (guardianStatus(p, now) === 'needed') return null;
+  const { name, photo } = publicView(p, now);
+  return { name, photo };
+}
+
 /** "94470 55120" → "+91 94470 55120". */
 export const phoneText = (phone: string | null) =>
   phone

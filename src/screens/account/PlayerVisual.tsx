@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { useEffect } from 'react';
+import { useEffect, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -24,13 +24,15 @@ export function PlayerVisual({
   sports,
   onMatches,
   onShare,
+  shareRef,
 }: {
   report: Report;
   upTo: string;
   sports: string[];
   onMatches: () => void;
-  /** Share my report: hidden until there is one verified match (and until the share packages are approved). */
+  /** Share my report: hidden until there is one verified match. */
   onShare?: () => void;
+  shareRef?: Ref<ComponentRef<typeof View>>;
 }) {
   const { t } = useT();
   const { width } = useWindowDimensions();
@@ -89,7 +91,7 @@ export function PlayerVisual({
       </View>
 
       {onShare && report.played > 0 ? (
-        <Pressable onPress={onShare} accessibilityRole="button" accessibilityLabel={t('account.shareA11y')} style={st.share}>
+        <Pressable ref={shareRef} onPress={onShare} accessibilityRole="button" accessibilityLabel={t('account.shareA11y')} style={st.share}>
           <View style={st.shareDot}>
             <Ionicons name="share-social-outline" size={17} color={ac.lime} />
           </View>

@@ -30,6 +30,14 @@
     "plugins": [
       "expo-router",
       "expo-notifications",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Mera Maidaan saves your report picture to your photos when you tap Save.",
+          "granularPermissions": []
+        }
+      ],
       [
         "expo-image-picker",
         {

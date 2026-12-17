@@ -9,7 +9,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { initialsColorOn, SQUAD_LIMITS, SQUAD_SPORTS } from '@/config/squad';
 import { select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
-import { bindSquadSession, squads } from '@/services/squads';
+import { bindSquadSession, squadIdentity, squads } from '@/services/squads';
 import type { PlayerProfile } from '@/squad/types';
 import { useSession } from '@/state/session';
 import { ch, fontFamily } from '@/theme';
@@ -75,26 +75,7 @@ export const LIMIT_MESSAGE = `You're in ${SQUAD_LIMITS.maxSquadsPerUser} squads,
 /** Binds the signed-in player to the Squad service and returns the session bits screens need. */
 export function useSquadSession() {
   const { user, isGuest } = useSession();
-  const who = useMemo(
-    () =>
-      !isGuest && user
-        ? {
-            id: user.id,
-            name: user.name,
-            sports: (user.skills?.length
-              ? user.skills.map((k) => ({ sport: k.sport, skill: k.level }))
-              : user.sports.map((x) => ({
-                  sport: x.sport as string,
-                  position: x.position,
-                }))) as {
-              sport: string;
-              position?: string;
-              skill?: string;
-            }[],
-          }
-        : null,
-    [isGuest, user],
-  );
+  const who = useMemo(() => (!isGuest && user ? squadIdentity(user) : null), [isGuest, user]);
   // Bound during render so the very first request of a screen already carries the caller.
   bindSquadSession(who);
   return { me: who, isGuest: !who };

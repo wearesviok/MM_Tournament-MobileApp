@@ -1,4 +1,6 @@
+import { isMinor, type Dob } from '@/account/details';
 import { messaging } from '@/messaging';
+import { challengeResultsFeed } from '@/services/teamChallenges';
 import type { Message, MessagesPage, ConversationSummary } from '@/messaging/port';
 import { squadServer, squadServerReady, SquadError, type Ctx, type SquadServer } from '@/squad/server';
 import type { SquadErrorCode } from '@/squad/server/errors';
@@ -12,20 +14,42 @@ import type { PlayerQuery, SquadQuery } from '@/squad/types';
  */
 
 /** Who is calling (from the session). Phase 2: from the verified access token, server-side. */
-export type SquadIdentity = { id: string; name: string; sports: { sport: string; position?: string; skill?: string }[] } | null;
+export type SquadIdentity = { id: string; name: string; sports: { sport: string; position?: string; skill?: string }[]; /** Under 18, from the date of birth (which is never sent). */ minor?: boolean } | null;
 let identity: SquadIdentity = null;
 let authToken: string | null = null;
+/** The session user as the Squad service needs them. */
+export const squadIdentity = (user: {
+  id: string;
+  name: string;
+  dob?: Dob | null;
+  skills?: { sport: string; level: string }[];
+  sports: { sport: string; position?: string }[];
+}): NonNullable<SquadIdentity> => ({
+  id: user.id,
+  name: user.name,
+  minor: isMinor(user.dob ?? null, new Date()),
+  sports: user.skills?.length ? user.skills.map((k) => ({ sport: k.sport, skill: k.level })) : user.sports.map((x) => ({ sport: x.sport, position: x.position })),
+});
 export const bindSquadSession = (who: SquadIdentity, token: string | null = null) => {
   identity = who;
   authToken = token;
 };
 
-type Endpoints = Omit<SquadServer, 'store' | 'syncUser' | 'recordMatchResult'>;
+type Endpoints = Omit<SquadServer, 'store' | 'syncUser' | 'recordMatchResult' | 'chatAllowed'>;
 type Strip<F> = F extends (ctx: Ctx, ...args: infer A) => infer R ? (...args: A) => R : never;
 export type SquadClient = { [K in keyof Endpoints]: Strip<Endpoints[K]> };
 
 const LATENCY = 220;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * Challenge results flow into the Squad backend, so there is one record of what a player played: rankings, profiles and
+ * My Account all read it. Idempotent by challenge id (a corrected or disputed result replaces the row). With a real
+ * server this runs between the services; the app never does it.
+ */
+async function feedChallengeResults(userId: string) {
+  for (const r of challengeResultsFeed()) await squadServer.recordMatchResult({ ...r, externalId: `${r.externalId}:${userId}`, squadId: null, lineup: [userId] });
+}
 
 function inApp(): SquadClient {
   const call =
@@ -33,12 +57,15 @@ function inApp(): SquadClient {
     async (...args: unknown[]) => {
       await squadServerReady();
       await wait(LATENCY);
-      if (identity) await squadServer.syncUser({ id: identity.id, name: identity.name, sports: identity.sports as never });
+      if (identity) {
+        await squadServer.syncUser({ id: identity.id, name: identity.name, minor: identity.minor, sports: identity.sports as never });
+        await feedChallengeResults(identity.id);
+      }
       const fn = squadServer[name] as (ctx: Ctx, ...a: unknown[]) => Promise<unknown>;
       // Copy so screens can never mutate the backend's rows.
       return structuredClone(await fn({ userId: identity?.id ?? null }, ...args));
     };
-  const names = Object.keys(squadServer).filter((k) => !['store', 'syncUser', 'recordMatchResult'].includes(k)) as (keyof Endpoints)[];
+  const names = Object.keys(squadServer).filter((k) => !['store', 'syncUser', 'recordMatchResult', 'chatAllowed'].includes(k)) as (keyof Endpoints)[];
   return Object.fromEntries(names.map((n) => [n, call(n)])) as unknown as SquadClient;
 }
 
@@ -97,6 +124,17 @@ const httpClient: SquadClient = {
   respondFriendRequest: (u, accept) => http('POST', `/friends/${id(u)}/${accept ? 'accept' : 'reject'}`),
   cancelFriendRequest: (u) => http('DELETE', `/friends/${id(u)}/request`),
   listFriends: () => http('GET', '/friends'),
+  removeFriend: (u) => http('DELETE', `/friends/${id(u)}`),
+  listFollows: () => http('GET', '/follows'),
+  followPlayer: (u) => http('PUT', `/follows/${id(u)}`),
+  unfollowPlayer: (u) => http('DELETE', `/follows/${id(u)}`),
+  listBlocked: () => http('GET', '/blocks'),
+  blockPlayer: (u) => http('PUT', `/blocks/${id(u)}`),
+  unblockPlayer: (u) => http('DELETE', `/blocks/${id(u)}`),
+  reportPlayer: (u, b) => http('POST', `/squad/players/${id(u)}/report`, b),
+  myResults: () => http('GET', '/squad/me/results'),
+  myRankings: () => http('GET', '/squad/me/rankings'),
+  myPublicProfile: () => http('GET', '/squad/me/public-profile'),
   openDirectMessage: (u) => http('POST', `/squad/players/${id(u)}/message`),
   messageSquad: (sq) => http('POST', `/squads/${id(sq)}/message`),
   listSquads: (q: SquadQuery = {}) => http('GET', `/squads${qs(q)}`),
@@ -127,6 +165,8 @@ const httpClient: SquadClient = {
   invitableSquadsFor: (u) => http('GET', `/squad/players/${id(u)}/invitable-squads`),
 };
 
+/** True when a real backend answers (it keeps the data and feeds results itself). */
+export const squadsIsRemote = !!BASE;
 export const squads: SquadClient = BASE ? httpClient : inApp();
 
 /** Conversations through the Messages integration layer (one messaging system). */
@@ -144,6 +184,9 @@ export const squadMessages = {
   async send(conversationId: string, text: string, clientMessageId: string): Promise<Message> {
     await wait(150);
     if (!identity) throw new SquadError('UNAUTHORIZED', 'Log in to send messages.');
+    // Blocked (or an adult no longer connected to a player under 18): the old chat stays readable, nothing new is sent.
+    const other = /^direct:(.+):(.+)$/.exec(messaging.getConversation(conversationId, identity.id).key ?? '')?.slice(1).find((x) => x !== identity!.id);
+    if (other && !squadServer.chatAllowed(identity.id, other)) throw new SquadError('MESSAGING_FORBIDDEN', "You can't message this player.");
     return structuredClone(messaging.send(conversationId, { id: identity.id, name: identity.name }, text, clientMessageId));
   },
   me: () => identity?.id ?? null,

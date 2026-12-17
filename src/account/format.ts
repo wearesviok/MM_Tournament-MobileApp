@@ -1,7 +1,7 @@
 import type { Dictionary } from '@/i18n/en';
 import type { Verification } from './model';
 import { verificationProgress } from './model';
-import { parseDay, type DayKey, type ScheduledMatch } from './report';
+import { dayKey, parseDay, type DayKey, type ScheduledMatch } from './report';
 
 /** Date and label wording for My Account. Every word comes from the dictionary. */
 type A = Dictionary['account'];
@@ -26,6 +26,14 @@ export function dayLabel(a: A, k: DayKey, hasMatch: boolean) {
 export function clock(time: string) {
   const [h = 0, m = 0] = time.split(':').map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}
+/** When an offline copy was saved: "today, 6:30 pm" or "17 Dec, 6:30 pm". */
+export function savedWhen(a: A, at: number, now = new Date()) {
+  const d = new Date(at);
+  const time = clock(`${d.getHours()}:${d.getMinutes()}`);
+  const day = dayKey(d);
+  const today = dayKey(now);
+  return `${day === today ? a.report.today.toLowerCase() : shortDate(a, day, today)}, ${time}`;
 }
 /** "Sat 19 Dec, 6:30 pm" (no time when it is not set yet). */
 export function whenText(a: A, m: Pick<ScheduledMatch, 'date' | 'time'>) {

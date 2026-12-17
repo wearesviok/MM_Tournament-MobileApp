@@ -1,7 +1,7 @@
 import type { SkillLevel } from '@/components/ui/SkillLevel';
 import { TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { GROUNDS } from './challenges';
-import { advance, complete, matchStart, type Score, type TeamStatus } from './challengeLifecycle';
+import { advance, complete, matchStart, outcomeOf, type Score, type TeamStatus } from './challengeLifecycle';
 import { haversineKm, type LatLng } from './tournaments';
 
 /**
@@ -390,6 +390,27 @@ let HISTORY: TeamChallengeRow[] = (
 /** Applies the time-based lifecycle changes (TODO(api): the server's scheduler does this). */
 function tick(now = Date.now()) {
   HISTORY = HISTORY.map((r) => advance(r.pointsWin === undefined ? withStakes(r) : r, now));
+}
+
+/** Sports with a final score between two sides (fitness has none). */
+const RESULT_SPORTS = new Set(['football', 'cricket', 'badminton', 'volleyball', 'pickleball']);
+/** Results of the player's challenges for the shared results record (see services/squads): verified, waiting or disputed. */
+export function challengeResultsFeed() {
+  if (!SAMPLE) return [];
+  tick();
+  const team = new Map(Object.values(MY_TEAMS).map((x) => [String(x.id), x.name]));
+  return HISTORY.filter((r) => r.score && RESULT_SPORTS.has(r.sport) && ['completed', 'awaiting_confirm', 'result_pending', 'disputed'].includes(r.status)).map((r) => ({
+    externalId: r.id,
+    sport: r.sport,
+    playedAt: new Date(matchStart(r)).toISOString(),
+    opponent: r.opponent.name,
+    outcome: r.outcome ?? outcomeOf(r.score!, r.sport),
+    score: `${r.score!.us}–${r.score!.them}`,
+    status: r.status === 'completed' ? ('verified' as const) : r.status === 'disputed' ? ('disputed' as const) : ('pending' as const),
+    source: 'challenge' as const,
+    venue: groundById(r.groundId).name,
+    us: team.get(String(r.fromTeamId)),
+  }));
 }
 
 /** One challenge (Challenge details). TODO(api): GET /challenges/:id. */

@@ -60,6 +60,8 @@ export type TournamentEntry = {
   status: EntryStatus;
   /** Why it is pending, not approved, cancelled or withdrawn. */
   reason?: string;
+  /** Final place, when it was 1st to 3rd. */
+  place?: number | null;
   /** Completed: "Runner-up", "Quarter-final". */
   result?: string;
   played?: number;

@@ -11,6 +11,7 @@ import { useOnNotification } from '@/services/notifyCenter';
 import { organise } from '@/services/organise';
 import { refreshSupportUnread } from '@/services/support';
 import { SUPPORT_REPLY_TIME, SUPPORT_TOPICS, topicOf } from '@/support/config';
+import { Faq } from './Faq';
 import { NavRow, SupportStatusPill } from './parts';
 
 /** /support (mm://support): pick a topic, or open one of your requests. */
@@ -69,6 +70,8 @@ export function SupportHomeScreen() {
             <NavRow key={t.id} icon={t.icon} title={t.title} line={t.line} onPress={() => start(t.id)} divider={i > 0} />
           ))}
         </View>
+
+        <Faq />
 
         {list?.length ? (
           <>
