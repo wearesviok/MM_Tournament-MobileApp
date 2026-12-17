@@ -14,7 +14,7 @@ export function MyAvatar({ user, size }: { user: MockUser; size: number }) {
   return (
     <View style={[st.box, { width: size, height: size, borderRadius: size / 2, backgroundColor: bg }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {user.photo && user.photo !== bad ? (
-        <Image source={{ uri: user.photo }} style={user.avatar?.kind === 'cutout' ? st.cut : StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setBad(user.photo ?? null)} />
+        <Image source={{ uri: user.photo }} style={user.avatar?.kind === 'cutout' ? (user.avatar.whole ? st.whole : st.cut) : StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setBad(user.photo ?? null)} />
       ) : (
         <AT size={Math.round(size * 0.34)} w={800} color={initialsColorOn(bg)} maxFontSizeMultiplier={1.2}>
           {initials(user.name)}
@@ -27,4 +27,6 @@ const st = StyleSheet.create({
   box: { borderWidth: 2, borderColor: ac.navy, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   // A little headroom for a player without a background.
   cut: { position: 'absolute', bottom: 0, left: '4%', width: '92%', height: '92%' },
+  // The whole body, with whatever is held, inside the circle.
+  whole: { position: 'absolute', top: '10%', left: '11%', width: '78%', height: '78%' },
 });

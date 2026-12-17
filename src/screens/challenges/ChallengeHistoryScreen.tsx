@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, SectionList, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { T } from '@/screens/onboarding/kit';
@@ -91,6 +92,7 @@ export function ShowPill({ s }: { s: ShowStatus }) {
  */
 export function ChallengeHistoryScreen() {
   const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const narrow = useWindowDimensions().width < 360;
   const [rows, setRows] = useState<TeamChallengeRow[] | null>(null);
   const [today, setToday] = useState('');
@@ -327,7 +329,7 @@ export function ChallengeHistoryScreen() {
             </T>
           ) : undefined
         }
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingBottom: dockSpace }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       />
@@ -345,6 +347,7 @@ export function ChallengeHistoryScreen() {
           setSheet(false);
         }}
       />
+      <AppDock />
     </View>
   );
 }

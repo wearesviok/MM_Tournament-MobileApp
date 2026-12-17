@@ -5,7 +5,7 @@ import {
   dayKey,
   hasDraws,
   matchDays,
-  meterLayout,
+  METER_TRACK, meterLayout,
   nextMatch,
   reportFor,
   sinceThen,
@@ -106,7 +106,7 @@ describe('my account · report totals', () => {
   it('only losses: the meter is all "lost", the other labels are hidden', () => {
     const r = reportFor(rec({ matches: [m('l1', '2026-12-01', 'lost'), m('l2', '2026-12-02', 'lost')] }), TODAY, TODAY);
     const meter = meterLayout(r);
-    expect(meter.heights).toEqual({ lost: 248, drawn: 0, won: 0 });
+    expect(meter.heights).toEqual({ lost: METER_TRACK, drawn: 0, won: 0 });
     expect(meter.labels.map((l) => l.key)).toEqual(['lost']);
   });
 

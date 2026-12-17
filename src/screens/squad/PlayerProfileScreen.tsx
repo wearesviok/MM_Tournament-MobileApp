@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { TIER_STYLE, AVAILABILITY, AVAILABILITY_LABEL, positionsFor, ROLE_LABEL, SKILL_LABEL, SKILL_LEVELS, SQUAD_LIMITS, SQUAD_SPORTS, sportLabel, type Availability, type SquadSkill } from '@/config/squad';
 import { T } from '@/screens/onboarding/kit';
@@ -20,7 +20,7 @@ const AVAIL_TONE = { available: 'green', open_to_invitations: 'lime', not_availa
 
 /** A player's profile: per-sport stats (never mixed), match history, achievements, squads, availability. Privacy respected by the API. */
 export function PlayerProfileScreen({ id: rawId }: { id: string }) {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const toast = useToast();
   const { me } = useSquadSession();
   const id = rawId === 'me' ? (me?.id ?? '') : rawId;
@@ -67,7 +67,7 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}>
+      <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: dockSpace }}>
         <SquadHeader kicker={self ? 'Your profile' : 'Player'} title={p.name}>
           <View style={styles.hero}>
             {self ? (
@@ -223,6 +223,7 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
       ) : null}
       {self ? <SportSheet state={sportSheet} have={p.sports.map((s) => s.sport)} onClose={() => setSportSheet(null)} onDone={load} /> : null}
       {actions.sheet}
+      <AppDock />
     </View>
   );
 }

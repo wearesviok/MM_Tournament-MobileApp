@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { forwardRef, useCallback, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { savedWhen } from '@/account/format';
@@ -12,6 +13,7 @@ import { useT } from '@/i18n';
 import { useSession, type MockUser } from '@/state/session';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
+import { ShareIcon } from './ShareIcon';
 
 /** Shared parts of the My Account child pages (board "Account" child boards). */
 
@@ -104,6 +106,7 @@ export function AccountPage({
 }) {
   const { t } = useT();
   const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const body = !load ? children : load.data !== null ? children : load.failed ? <LoadError kind={load.failed} onRetry={load.reload} /> : (skeleton ?? <ListSkeleton />);
   return (
     <View style={st.root}>
@@ -129,7 +132,7 @@ export function AccountPage({
         {right}
       </View>
       <ScrollView
-        contentContainerStyle={[st.body, { paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[st.body, { paddingBottom: dockSpace + 8 }]}
         keyboardShouldPersistTaps="handled"
         refreshControl={load ? <RefreshControl refreshing={load.refreshing} onRefresh={load.refresh} /> : undefined}
       >
@@ -137,6 +140,7 @@ export function AccountPage({
         {body}
       </ScrollView>
       {footer}
+      <AppDock />
     </View>
   );
 }
@@ -366,6 +370,7 @@ export const Btn = forwardRef<
 >(function Btn({ label, onPress, kind = 'navy', small, disabled, busy, icon, style, a11y, outlineColor }, ref) {
   const c = BTN[kind];
   const border = outlineColor ?? c.border;
+  const fg = kind === 'outline' && outlineColor ? outlineColor : c.fg;
   return (
     <Pressable
       ref={ref}
@@ -384,8 +389,8 @@ export const Btn = forwardRef<
         style,
       ]}
     >
-      {icon ? <Ionicons name={icon} size={small ? 16 : 18} color={kind === 'outline' && outlineColor ? outlineColor : c.fg} /> : null}
-      <AT size={small ? 14 : 15} w={700} color={kind === 'outline' && outlineColor ? outlineColor : c.fg} numberOfLines={1}>
+      {icon === 'share' ? <ShareIcon size={small ? 16 : 18} color={fg} /> : icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
+      <AT size={small ? 14 : 15} w={700} color={fg} numberOfLines={1}>
         {label}
       </AT>
     </Pressable>

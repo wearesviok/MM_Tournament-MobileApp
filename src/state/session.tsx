@@ -17,7 +17,7 @@ export type MockUser = {
   /** Profile photo URL, when the user has one (shown in the dock). */
   photo?: string;
   /** Set when the player chose a built-in avatar (`photo` then holds its picture) or initials on a colour, or when `photo` has no background. */
-  avatar?: { kind: 'art'; id: string } | { kind: 'initials'; color: string } | { kind: 'cutout' };
+  avatar?: { kind: 'art'; id: string } | { kind: 'initials'; color: string } | { kind: 'cutout'; /** The whole body: nothing is cut off by the circle. */ whole?: boolean };
   /** From onboarding (About you + Pick your sports). */
   phone?: string;
   dob?: Dob;

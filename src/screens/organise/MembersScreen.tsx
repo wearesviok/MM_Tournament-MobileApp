@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { ORG_ROLES, ROLE_LABEL, ROLE_PERMISSIONS, type OrgRole } from '@/organise/config';
 import type { MyOrganisation, OrgMember } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
@@ -23,7 +23,7 @@ const roleHint = (r: OrgRole) =>
 
 /** /organise/members?orgId: who can act for the organisation, and their role. */
 export function MembersScreen() {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const { me } = useOrganiseSession();
   const toast = useToast();
@@ -77,7 +77,7 @@ export function MembersScreen() {
       ) : !org ? (
         <Loading />
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: dockSpace }]} keyboardShouldPersistTaps="handled">
           {org.members.map((m) => (
             <Card key={m.userId} style={styles.row}>
               <View style={styles.flex}>
@@ -123,6 +123,7 @@ export function MembersScreen() {
         onPick={(v) => editing && change(editing, v === 'remove' ? null : v)}
         onClose={() => setEditing(null)}
       />
+      <AppDock />
     </View>
   );
 }

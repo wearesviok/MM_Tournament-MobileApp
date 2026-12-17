@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { POP } from '@/account/pop';
 import { ac } from '@/theme';
-
-/** How much taller than the circle a standing player is: the same as in account-player.webp. */
-export const POP = 1.136;
 
 /**
  * A player with no background, standing in front of the navy circle: head and shoulders rise above it, and the body is
- * cut along its lower edge. `size` is the circle. `children` is a square, `size * POP` wide, that fills the shape.
+ * cut along its lower edge. `whole`: the whole body, with nothing cut off. `size` is the circle. `children` is a square, `size * POP` wide, that fills the shape.
  */
-export function PopOut({ size, children, disc = true }: { size: number; children: ReactNode; /** False when the circle is drawn by the caller. */ disc?: boolean }) {
+export function PopOut({ size, children, whole, disc = true }: { whole?: boolean; size: number; children: ReactNode; /** False when the circle is drawn by the caller. */ disc?: boolean }) {
   const tall = size * POP;
   const hole = size * 0.49;
   return (
@@ -19,7 +17,7 @@ export function PopOut({ size, children, disc = true }: { size: number; children
           <View style={{ width: hole, height: hole, borderRadius: hole / 2, backgroundColor: ac.white }} />
         </View>
       ) : null}
-      <View style={[st.clip, { borderBottomLeftRadius: size / 2, borderBottomRightRadius: size / 2 }]}>
+      <View style={[st.clip, whole ? st.open : { borderBottomLeftRadius: size / 2, borderBottomRightRadius: size / 2 }]}>
         <View style={{ position: 'absolute', top: 0, left: (size - tall) / 2, width: tall, height: tall }}>{children}</View>
       </View>
     </View>
@@ -28,4 +26,5 @@ export function PopOut({ size, children, disc = true }: { size: number; children
 const st = StyleSheet.create({
   disc: { position: 'absolute', left: 0, bottom: 0, backgroundColor: ac.navy, alignItems: 'center', justifyContent: 'center' },
   clip: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  open: { overflow: 'visible' },
 });

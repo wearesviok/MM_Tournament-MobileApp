@@ -21,13 +21,15 @@ export type BottomSheetProps = {
   handleStyle?: StyleProp<ViewStyle>;
   /** Drag the handle / top of the sheet down to close. */
   swipeToClose?: boolean;
+  /** A full-screen step drawn over the sheet, in the same modal (two modals at once can freeze iOS). */
+  overlay?: ReactNode;
 };
 
 /**
  * Modal bottom sheet: scrim tap / Android back / × to dismiss.
  * Slides up (fade only under Reduce Motion).
  */
-export function BottomSheet({ visible, onClose, children, title, hideClose, accessibilityLabel, scrimColor, sheetStyle, handleStyle, swipeToClose }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, children, title, hideClose, accessibilityLabel, scrimColor, sheetStyle, handleStyle, swipeToClose, overlay }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(visible);
@@ -76,7 +78,9 @@ export function BottomSheet({ visible, onClose, children, title, hideClose, acce
         </Animated.View>
         <Animated.View
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm }, sheetStyle, sheet]}
-          accessibilityViewIsModal
+          accessibilityViewIsModal={!overlay}
+          accessibilityElementsHidden={!!overlay}
+          importantForAccessibility={overlay ? 'no-hide-descendants' : 'auto'}
           accessibilityLabel={accessibilityLabel ?? title}
         >
           {swipeToClose ? (
@@ -104,6 +108,7 @@ export function BottomSheet({ visible, onClose, children, title, hideClose, acce
           )}
           {children}
         </Animated.View>
+        {overlay ? <View style={StyleSheet.absoluteFill}>{overlay}</View> : null}
       </View>
     </Modal>
   );

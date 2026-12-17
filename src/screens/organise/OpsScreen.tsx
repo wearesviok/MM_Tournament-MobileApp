@@ -3,7 +3,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { MATCH_STATUS_LABEL, OFFICIALS, sportConfig, type MatchStatus, type OfficialRole } from '@/organise/config';
 import type { Entry, EntryPlayer, Match, OpsView } from '@/organise/types';
@@ -27,7 +27,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 /** /organise/manage/[id]: running a published tournament (entries, fixtures, matches, results, media, updates). */
 export function OpsScreen() {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { id } = useLocalSearchParams<{ id: string }>();
   useOrganiseSession();
   const toast = useToast();
@@ -112,7 +112,7 @@ export function OpsScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: dockSpace }]} keyboardShouldPersistTaps="handled">
         {t.status !== 'published' ? <Banner title="Not published yet" body="Registrations, fixtures and results open once the tournament is published." /> : null}
 
         {tab === 'overview' && <Overview v={v} busy={busy} run={run} canManage={canManage} />}
@@ -180,6 +180,7 @@ export function OpsScreen() {
 
       {match ? <MatchSheet m={match} v={v} names={names} onClose={() => setMatch(null)} run={run} busy={busy} /> : null}
       {squadOf ? <SquadEditSheet e={squadOf} onClose={() => setSquadOf(null)} run={run} busy={busy} /> : null}
+      <AppDock />
     </View>
   );
 }

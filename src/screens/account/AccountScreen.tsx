@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { clock, fill, shortDate, sportName, verifyText, whenText } from '@/account/format';
 import { ACCOUNT_PHASE, managementRows, pickRole, roleRows, rowTag, todoCount, type AccountOverview, type AccountRole, type RowId, type StatId } from '@/account/model';
@@ -15,10 +16,9 @@ import { useNotificationCenter } from '@/services/notifyCenter';
 import { refreshSupportUnread, useSupportUnread } from '@/services/support';
 import { useSession, type MockUser } from '@/state/session';
 import { ac } from '@/theme';
-import { ACCOUNT_DOCK_SPACE, AccountDock } from './AccountDock';
 import { LogoutDialog, RoleSheet } from './AccountDialogs';
 import { AT } from './AccountText';
-import { CalendarDialog, MonthButton, ReportBox, WeekStrip } from './DateReport';
+import { CalendarDialog, ReportBox, WeekStrip } from './DateReport';
 import { AccountRow, ExpandCard } from './ExpandCard';
 import { OfflineNote } from './kit';
 import { MyAvatar } from './MyAvatar';
@@ -216,6 +216,7 @@ export function AccountScreen({ user }: { user: MockUser }) {
 }
 
 function Page({ insets, refreshing, onRefresh, children }: { insets: { top: number; bottom: number }; refreshing: boolean; onRefresh: () => void; children: React.ReactNode }) {
+  const dockSpace = useTabBarSpace();
   return (
     <View style={st.root}>
       <StatusBar style="dark" />
@@ -231,12 +232,12 @@ function Page({ insets, refreshing, onRefresh, children }: { insets: { top: numb
         </Svg>
       </View>
       <ScrollView
-        contentContainerStyle={[st.content, { paddingTop: insets.top + 16, paddingBottom: ACCOUNT_DOCK_SPACE + insets.bottom }]}
+        contentContainerStyle={[st.content, { paddingTop: insets.top + 16, paddingBottom: dockSpace }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {children}
       </ScrollView>
-      <AccountDock />
+      <AppDock />
     </View>
   );
 }
@@ -439,15 +440,11 @@ function Main({
         {A.title}
       </AT>
 
-      {/* C. Four stat cards */}
-      <StatCards values={{ tournaments: report.tournaments, challenges: report.challenges, winRate: report.winRate, awards: report.awards }} onOpen={openStat} />
-
-      {/* D + E. Date, week strip, report */}
-      <MonthButton ref={monthRef} selected={selected} onPress={onCalendar} />
-      <WeekStrip selected={selected} matchDays={days} onPick={setSelected} />
+      {/* C + D. Week strip with the calendar icon, report */}
+      <WeekStrip selected={selected} matchDays={days} onPick={setSelected} onCalendar={onCalendar} calendarRef={monthRef} />
       <ReportBox line={line} sub={sub} onPress={onBox} showToday={selected < today && hasAny} onToday={() => setSelected(today)} />
 
-      {/* F. Player visual + matches played + meter + Share */}
+      {/* E. Player visual + matches played + meter + Share */}
       <PlayerVisual user={user} onPhoto={() => setPhotoOpen(true)} photoRef={heroRef} report={report} upTo={upTo} sports={a.sports} onMatches={() => go('/profile/matches')} onShare={() => setSharing(a.share ? 'picture' : 'guardian')} shareRef={shareRef} />
 
       <PhotoSheet
@@ -459,13 +456,13 @@ function Main({
         }}
       />
 
-      {a.share ? <ShareReportDialog open={sharing === 'picture'} onClose={endSharing} who={a.share} cut={user.avatar?.kind === 'cutout'} report={report} sports={a.sports} upTo={upTo} /> : null}
+      {a.share ? <ShareReportDialog open={sharing === 'picture'} onClose={endSharing} who={a.share} cut={user.avatar?.kind === 'cutout'} whole={user.avatar?.kind === 'cutout' && user.avatar.whole} report={report} sports={a.sports} upTo={upTo} /> : null}
       <ConfirmSheet
         ask={sharing === 'guardian' ? { title: A.share.guardianTitle, body: A.share.guardianBody, action: A.share.guardianGo, run: () => go('/profile/guardian') } : null}
         onClose={endSharing}
       />
 
-      {/* G. Verification */}
+      {/* F. Verification */}
       {!v.complete ? (
         <Pressable
           onPress={() => go('/profile/details')}
@@ -493,6 +490,9 @@ function Main({
           </View>
         </Pressable>
       ) : null}
+
+      {/* G. Four stat cards, for the chosen day */}
+      <StatCards values={{ tournaments: report.tournaments, challenges: report.challenges, winRate: report.winRate, awards: report.awards }} onOpen={openStat} />
 
       {/* H. The role's card, I. Account Management */}
       <View style={st.cards}>
@@ -547,14 +547,14 @@ function AccountSkeleton() {
         <Skeleton width={46} height={46} r={23} />
       </View>
       <Skeleton width="65%" height={40} style={st.mt6} />
+      <Skeleton height={62} r={13} />
+      <Skeleton height={64} r={16} />
+      <Skeleton height={300} r={20} />
       <View style={st.skGrid}>
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} width="47%" height={60} r={18} />
         ))}
       </View>
-      <Skeleton height={72} r={13} />
-      <Skeleton height={64} r={16} />
-      <Skeleton height={300} r={20} />
     </SkeletonGroup>
   );
 }

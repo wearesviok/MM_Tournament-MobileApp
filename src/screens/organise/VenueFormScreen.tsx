@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { AUTH_KINDS, FACILITIES, KERALA_DISTRICTS, TOURNAMENT_SPORTS, VENUE_TYPES, type VenueOwnership } from '@/organise/config';
 import { addDays, venueIssues, ymd } from '@/organise/rules';
 import type { Venue, VenueInput } from '@/organise/types';
@@ -31,7 +31,7 @@ const EMPTY: VenueInput = {
 
 /** /organise/venue?orgId[&id]: add or edit a venue. Changing the address, location or authorisation sends it back to MM. */
 export function VenueFormScreen() {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { orgId, id } = useLocalSearchParams<{ orgId: string; id?: string }>();
   useOrganiseSession();
   const toast = useToast();
@@ -116,7 +116,7 @@ export function VenueFormScreen() {
           <ErrorNote text={error} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: dockSpace }]} keyboardShouldPersistTaps="handled">
           {venue?.status === 'verified' && (
             <Banner tone="green" icon="shield-checkmark" title="Verified venue" body="Changing the address, map location or authorisation sends it to Mera Maidaan again." />
           )}
@@ -249,6 +249,7 @@ export function VenueFormScreen() {
           <Btn label={venue ? 'Save venue' : 'Add venue'} onPress={save} busy={busy} />
         </ScrollView>
       )}
+      <AppDock />
     </View>
   );
 }

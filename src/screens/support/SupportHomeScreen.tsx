@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import type { SupportRequestSummary, SupportTopic } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
 import { fk, FlowHeader } from '@/screens/organise/flowKit';
@@ -16,7 +16,7 @@ import { NavRow, SupportStatusPill } from './parts';
 
 /** /support (mm://support): pick a topic, or open one of your requests. */
 export function SupportHomeScreen() {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { me } = useOrganiseSession();
   const [list, setList] = useState<SupportRequestSummary[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -59,7 +59,7 @@ export function SupportHomeScreen() {
       <StatusBar style="dark" />
       <FlowHeader title="Help & support" sub={SUPPORT_REPLY_TIME} onBack={() => router.back()} />
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={[styles.body, { paddingBottom: dockSpace }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={fk.navy} />}
       >
         <T size={12} w={800} color={fk.label} em={0.1} upper accessibilityRole="header">
@@ -99,6 +99,7 @@ export function SupportHomeScreen() {
           </>
         ) : null}
       </ScrollView>
+      <AppDock />
     </View>
   );
 }

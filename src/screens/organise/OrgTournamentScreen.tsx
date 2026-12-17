@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { DURATION_LABEL, formatLabel, sportConfig } from '@/organise/config';
 import type { AuditEntry, OrgTournamentView, ServiceRequest, StatusCheck } from '@/organise/types';
 import { CtaRow, T } from '@/screens/onboarding/kit';
@@ -83,6 +84,7 @@ const CHECK_COPY: Partial<Record<StatusCheck['id'], { title: string; sub: string
  */
 export function OrgTournamentScreen() {
   const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { id } = useLocalSearchParams<{ id: string }>();
   useOrganiseSession();
   const toast = useToast();
@@ -198,7 +200,7 @@ export function OrgTournamentScreen() {
       <StatusBar style="dark" />
       <FlowHeader title={name} sub={`${sport} · ${t.org.name}`} onBack={() => router.back()} right={<HeaderMenu about={{ type: 'tournament', id: t.id, label: name }} />} />
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: bar ? 120 + insets.bottom : 32 + insets.bottom }]}
+        contentContainerStyle={[styles.body, { paddingBottom: bar ? 120 + insets.bottom : dockSpace }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={fk.navy} />}
       >
         <StatusCard t={t} state={state} fixes={fixes.length} />
@@ -254,7 +256,9 @@ export function OrgTournamentScreen() {
             </T>
           </Pressable>
         </View>
-      ) : null}
+      ) : (
+        <AppDock />
+      )}
     </View>
   );
 }

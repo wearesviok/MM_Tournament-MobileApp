@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Header } from '@/components/ui/Header';
 import { PressableScale } from '@/components/ui/Pressable';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
@@ -33,6 +34,7 @@ function GuestProfile() {
   const { t, dict } = useT();
   const scenario = usePreviewScenario();
   const pathname = usePathname();
+  const dockSpace = useTabBarSpace();
 
   return (
     <View style={styles.root}>
@@ -54,7 +56,7 @@ function GuestProfile() {
           </View>
         }
       />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: dockSpace }]}>
         <View style={styles.guestHead}>
           <View style={styles.avatar}>
             <Ionicons name="person" size={32} color={colors.textMuted} />
@@ -97,6 +99,7 @@ function GuestProfile() {
           </View>
         </Card>
       </ScrollView>
+      <AppDock />
     </View>
   );
 }

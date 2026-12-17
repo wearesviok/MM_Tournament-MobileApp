@@ -14,7 +14,8 @@ import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { Btn } from './kit';
 import { useBusy } from './pageParts';
-import { POP, PopOut } from './PopOut';
+import { POP } from '@/account/pop';
+import { PopOut } from './PopOut';
 import { sportLabel } from './SportsScreen';
 
 const HERO = require('../../../assets/images/account-player.webp');
@@ -23,10 +24,10 @@ const W = 360;
 const H = 450;
 const RING = 248;
 
-type CardProps = { who: ShareIdentity; /** The photo has no background: the player stands out of the ring. */ cut: boolean; report: Report; sports: string[]; upTo: string };
+type CardProps = { who: ShareIdentity; /** The photo has no background: the player stands out of the ring. */ cut: boolean; whole?: boolean; report: Report; sports: string[]; upTo: string };
 
 /** Only what may be public: name, sports, totals and the date. Never phone, email, date of birth, MM ID or place. */
-function ShareCard({ who, cut, report, sports, upTo, ref, onReady }: CardProps & { ref: Ref<ComponentRef<typeof View>>; onReady: () => void }) {
+function ShareCard({ who, cut, whole, report, sports, upTo, ref, onReady }: CardProps & { ref: Ref<ComponentRef<typeof View>>; onReady: () => void }) {
   const { dict } = useT();
   const S = dict.account.share;
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -55,7 +56,7 @@ function ShareCard({ who, cut, report, sports, upTo, ref, onReady }: CardProps &
       {photo ? null : <Image source={HERO} style={st.hero} resizeMode="contain" onLoad={onReady} />}
       {photo && cut ? (
         <View style={st.standing}>
-          <PopOut size={RING} disc={false}>
+          <PopOut size={RING} whole={whole} disc={false}>
             <Image source={{ uri: photo }} style={st.fill} onLoad={onReady} onError={() => setPhotoFailed(true)} />
           </PopOut>
         </View>
@@ -75,7 +76,7 @@ function ShareCard({ who, cut, report, sports, upTo, ref, onReady }: CardProps &
       </View>
       <View style={st.foot}>
         <View style={st.total}>
-          <AT size={88} w={800} condensed color={ac.lime} lh={0.92} allowFontScaling={false}>
+          <AT size={88} w={800} condensed color={ac.lime} lh={1.2} allowFontScaling={false} style={st.totalNum}>
             {report.played}
           </AT>
           <AT size={19} w={800} condensed color={ac.white} em={0.6} lh={1.1} allowFontScaling={false} style={st.totalWord}>
@@ -169,7 +170,7 @@ export function ShareReportDialog({ open, onClose, ...card }: CardProps & { open
                 <ShareCard ref={ref} {...card} onReady={() => setReady(true)} />
               </View>
             </View>
-            <Btn label={S.share} icon="share-social-outline" kind="lime" onPress={share} busy={busy === 'share'} disabled={!ready || !!busy} />
+            <Btn label={S.share} icon="share" kind="lime" onPress={share} busy={busy === 'share'} disabled={!ready || !!busy} />
             <Btn label={saved ? S.saved : S.save} icon={saved ? 'checkmark' : 'download-outline'} onPress={save} busy={busy === 'save'} disabled={!ready || !!busy || saved} />
             <AT size={13} color={ac.text2} lh={1.35} style={st.note} accessibilityLiveRegion="polite">
               {note?.text ?? (saved ? S.saved : S.privacy)}
@@ -193,6 +194,8 @@ const st = StyleSheet.create({
   logo: { position: 'absolute', left: 22, top: 20 },
   foot: { position: 'absolute', left: 22, right: 22, bottom: 16 },
   total: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  // Full line height, or iPhones cut the top of the digits; the margin takes the extra space back.
+  totalNum: { marginBottom: -13 },
   totalWord: { marginBottom: 9 },
   name: { marginTop: 4 },
   nums: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 9, paddingTop: 7, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)' },

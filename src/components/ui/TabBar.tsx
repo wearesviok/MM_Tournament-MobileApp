@@ -7,10 +7,12 @@ import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View, t
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { router, usePathname } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useT, type TKey } from '@/i18n';
 import { useSession } from '@/state/session';
 import { colors } from '@/theme';
+import { dockSection } from './dockSection';
 import { Text } from './Text';
 
 type IconKind = 'home' | 'trophy' | 'swords' | 'play' | 'users' | 'badge';
@@ -149,7 +151,22 @@ function usePressScale() {
  * lime icon + white label) and a separate glass circle for Profile / Passport (initials,
  * photo or a badge icon for guests). Hides with the keyboard.
  */
-export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+function DockBar({
+  active,
+  profileOn,
+  profileLabel,
+  onTab,
+  onTabLongPress,
+  onProfile,
+}: {
+  /** The tab to light up, if any (a key of TABS). */
+  active: string | null;
+  profileOn: boolean;
+  profileLabel: string;
+  onTab: (name: string) => void;
+  onTabLongPress?: (name: string) => void;
+  onProfile: () => void;
+}) {
   const { bottom } = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const { t } = useT();
@@ -157,9 +174,7 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
   const { user, isGuest } = useSession();
   const kbOpen = useKeyboardOpen();
 
-  const activeKey = state.routes[state.index]?.key;
-  const tabs = state.routes.filter((r) => TABS[r.name]);
-  const passport = state.routes.find((r) => r.name === PASSPORT);
+  const tabs = Object.keys(TABS);
 
   // Natural width of each active label, measured off-screen so it is never truncated.
   const [labelW, setLabelW] = useState<number[]>(() => tabs.map(() => 0));
@@ -182,23 +197,20 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
   }, [kbOpen, hidden, reduced]);
   const hideStyle = useAnimatedStyle(() => ({ opacity: 1 - hidden.value, transform: [{ translateY: hidden.value * (DOCK_HEIGHT + 24) }] }));
 
-  const press = (key: string, focused: boolean) => {
-    if (!focused && Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-    // Screens can listen to tabPress (e.g. scroll to top when the active tab is tapped again).
-    const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
-    if (!focused && !event.defaultPrevented) navigateToTab(key);
+  const tick = (on: boolean) => {
+    if (!on && Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
   };
 
   return (
     <Animated.View pointerEvents={kbOpen ? 'none' : 'box-none'} style={[styles.wrap, { bottom: dockOffset(bottom) }, hideStyle]}>
       <Glass style={styles.pill}>
         <View style={styles.row} accessibilityRole="tablist">
-          {tabs.map((route, i) => {
-            const cfg = TABS[route.name]!;
-            const focused = route.key === activeKey;
+          {tabs.map((name, i) => {
+            const cfg = TABS[name]!;
+            const focused = name === active;
             return (
               <PillTab
-                key={route.key}
+                key={name}
                 label={t(cfg.label)}
                 icon={cfg.icon}
                 focused={focused}
@@ -207,8 +219,11 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
                 labelW={labelW[i] || 64}
                 showLabel={showLabel(i)}
                 reduced={reduced}
-                onPress={() => press(route.key, focused)}
-                onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+                onPress={() => {
+                  tick(focused);
+                  onTab(name);
+                }}
+                onLongPress={() => onTabLongPress?.(name)}
                 onMeasure={(w) => setLabelW((prev) => (prev[i] === w ? prev : tabs.map((_, j) => (j === i ? w : (prev[j] ?? 0)))))}
               />
             );
@@ -216,17 +231,64 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
         </View>
       </Glass>
 
-      {passport && (
-        <PassportButton
-          focused={passport.key === activeKey}
-          isGuest={isGuest || !user}
-          name={user?.name}
-          photo={user?.photo}
-          label={t('tabs.passportA11y')}
-          onPress={() => press(passport.key, passport.key === activeKey)}
-        />
-      )}
+      <PassportButton
+        focused={profileOn}
+        isGuest={isGuest || !user}
+        name={user?.name}
+        photo={user?.photo}
+        label={profileLabel}
+        onPress={() => {
+          tick(profileOn);
+          onProfile();
+        }}
+      />
     </Animated.View>
+  );
+}
+
+/** The dock of the tabs navigator. */
+export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+  const { t } = useT();
+  const active = state.routes[state.index]?.name ?? null;
+  const press = (name: string) => {
+    const key = state.routes.find((r) => r.name === name)?.key;
+    if (!key) return;
+    // Screens can listen to tabPress (e.g. scroll to top when the active tab is tapped again).
+    const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
+    if (name !== active && !event.defaultPrevented) navigateToTab(key);
+  };
+  return (
+    <DockBar
+      active={active}
+      profileOn={active === PASSPORT}
+      profileLabel={t('tabs.passportA11y')}
+      onTab={press}
+      onTabLongPress={(name) => emitter.emit({ type: 'tabLongPress', target: state.routes.find((r) => r.name === name)?.key })}
+      onProfile={() => press(PASSPORT)}
+    />
+  );
+}
+
+/**
+ * The same dock for pages outside the tabs (My Account, Notifications…). Put it last in the page and pad the scroll
+ * content with useTabBarSpace(). Pages with their own fixed bottom button or message box don't have it.
+ */
+export function AppDock() {
+  const { t } = useT();
+  // The page's own path: a page underneath must not change its highlight when another opens on top.
+  const [path] = useState(usePathname());
+  const section = dockSection(path);
+  const inAccount = section === 'profile';
+  return (
+    <DockBar
+      active={section}
+      profileOn={inAccount}
+      profileLabel={inAccount ? t('account.dock.myAccount') : t('tabs.passportA11y')}
+      onTab={(name) => router.dismissTo(name === 'index' ? '/(tabs)' : `/(tabs)/${name as 'tournaments' | 'challenges' | 'highlights'}`)}
+      onProfile={() => {
+        if (path !== '/profile') router.dismissTo(inAccount ? '/profile' : '/(tabs)/passport');
+      }}
+    />
   );
 }
 

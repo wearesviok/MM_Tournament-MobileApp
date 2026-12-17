@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
 import { pageBucket } from '@/services/challengeLifecycle';
@@ -23,6 +24,7 @@ type Sub = 'team' | 'active' | 'history';
 /** My Challenges (from Profile / Passport): Team (every team challenge, Withdraw / Undo), Active (upcoming + pending) and History (with Rematch). */
 export function MyChallengesScreen() {
   const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const params = useLocalSearchParams<{ sub?: string }>();
   const { isGuest, user } = useSession();
   const { requireAuth } = useLoginGate();
@@ -139,11 +141,12 @@ export function MyChallengesScreen() {
           )
         }
         ListHeaderComponent={header}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingBottom: dockSpace }}
         showsVerticalScrollIndicator={false}
         style={styles.list}
       />
       {team.dialog}
+      <AppDock />
     </View>
   );
 }

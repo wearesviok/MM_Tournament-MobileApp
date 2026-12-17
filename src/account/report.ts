@@ -153,7 +153,7 @@ export function nextMatch(rec: AccountRecord, today: DayKey): ScheduledMatch | n
 /** First day with a counted result (before it every total is zero). */
 export const firstMatchDay = (rec: AccountRecord): DayKey | null => rec.matches.filter(counts).reduce<DayKey | null>((a, m) => (a && a < m.date ? a : m.date), null);
 
-export const METER_TRACK = 248;
+export const METER_TRACK = 222;
 const LABEL_H = 26;
 const LABEL_STEP = 31;
 

@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { fill } from '@/account/format';
 import { NOTIF_TABS, notifTab, type ActivityItem, type NotifTab } from '@/account/lists';
 import { useT } from '@/i18n';
@@ -34,7 +34,7 @@ const TONE: Record<NotificationTone, { icon: keyof typeof Ionicons.glyphMap; fg:
 
 /** /notifications (board TNotifs): verification and tournament updates. Tap marks read and opens the linked screen. */
 export function NotificationsScreen() {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { me, hydrated } = useOrganiseSession();
   const { list, unread } = useNotificationCenter();
   useFocusEffect(useCallback(() => void refreshNotifications(), []));
@@ -73,7 +73,7 @@ export function NotificationsScreen() {
           ) : undefined
         }
       />
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}>
+      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: dockSpace }]}>
         {!hydrated ? (
           <Loading />
         ) : !me ? (
@@ -114,6 +114,7 @@ export function NotificationsScreen() {
           </>
         )}
       </ScrollView>
+      <AppDock />
     </View>
   );
 }

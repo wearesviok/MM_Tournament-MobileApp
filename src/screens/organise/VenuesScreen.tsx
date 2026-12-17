@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { AUTH_KINDS, sportName, venueTypeLabel } from '@/organise/config';
 import type { MyOrganisation, Venue } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
@@ -13,7 +13,7 @@ import { useOrganiseSession, VenueStatusPill } from './kit';
 
 /** /organise/venues?orgId: the organisation's own and external venues, each verified by MM on its own. */
 export function VenuesScreen() {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   useOrganiseSession();
   const toast = useToast();
@@ -55,7 +55,7 @@ export function VenuesScreen() {
       ) : !venues ? (
         <Loading />
       ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}>
+        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: dockSpace }]}>
           <T size={13} color={sq.muted} lh={18}>
             Add the grounds you own and the ones you book. Mera Maidaan checks each venue and your right to use it, separately from your organisation’s verification.
           </T>
@@ -106,6 +106,7 @@ export function VenuesScreen() {
           ) : null}
         </ScrollView>
       )}
+      <AppDock />
     </View>
   );
 }

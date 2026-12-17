@@ -1,7 +1,10 @@
 import { AVATAR_PHOTO } from '@/config/squad';
+import type { PhotoEdit } from './photoEdit';
 
 /** One uploaded profile photo, newest first in the list. */
-export type SavedPhoto = { uri: string; mimeType: string; sizeBytes: number; /** Background removed: the player stands out of the circle. */ cut?: boolean };
+export type SavedPhoto = { uri: string; mimeType: string; sizeBytes: number; /** Background removed: the player stands out of the circle. */ cut?: boolean; /** With `cut`: the whole body, shown without cutting anything off. */ whole?: boolean; /** The untouched upload and how it was edited, to change it later. */ from?: { uri: string; mimeType: string; edit: PhotoEdit } };
+/** Every file a saved photo needs. */
+export const filesOf = (p: SavedPhoto) => (p.from ? [p.uri, p.from.uri] : [p.uri]);
 export const MAX_PHOTOS = 12;
 
 /** Puts a photo first, once, and keeps the newest few. */

@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { modelLabel, ORG_CAN_PREPARE, orgTypeLabel, REQUEST_STAGES, ROLE_LABEL, sportName } from '@/organise/config';
 import type { MyOrganisation, OrgDashboard, OrgTournamentSummary } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
@@ -17,7 +17,7 @@ import { OrganiseStart } from './StartScreen';
  * an individual, and each organisation's), with "New tournament" opening "Who is organising?".
  */
 export function OrganiseHomeScreen() {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { me, hydrated } = useOrganiseSession();
   const [orgs, setOrgs] = useState<MyOrganisation[] | null>(null);
   const [trns, setTrns] = useState<OrgTournamentSummary[]>([]);
@@ -55,7 +55,7 @@ export function OrganiseHomeScreen() {
           ) : undefined
         }
       />
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}>
+      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: dockSpace }]}>
         {!hydrated ? (
           <Loading />
         ) : !me ? (
@@ -87,6 +87,7 @@ export function OrganiseHomeScreen() {
           </>
         )}
       </ScrollView>
+      <AppDock />
     </View>
   );
 }

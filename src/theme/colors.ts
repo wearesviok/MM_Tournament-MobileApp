@@ -436,7 +436,6 @@ export const ac = {
   red: '#C62828',
   redTint: '#FDECEC',
   unread: '#E24B4A',
-  dockIcon: '#C4CCDE',
   meterTrack: '#263253',
   meterLost: '#5B6B8C',
   court: '#D3DBEC',
@@ -452,6 +451,5 @@ export const ac = {
   card: '0px 2px 10px rgba(11,22,51,0.05)',
   expandInset: 'inset 0px 2px 4px rgba(4,9,26,0.55), inset 0px -1px 1px rgba(120,146,220,0.28)',
   expandDrop: '0px 4px 10px rgba(11,22,51,0.2)',
-  dock: '0px 10px 24px rgba(11,22,51,0.28)',
   label: '0px 2px 8px rgba(11,22,51,0.14)',
 } as const;

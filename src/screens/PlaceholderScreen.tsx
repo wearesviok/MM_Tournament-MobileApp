@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { useTabBarSpace } from '@/components/ui/TabBar';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { Header } from '@/components/ui/Header';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
@@ -16,7 +16,7 @@ export function PlaceholderScreen({ titleKey, title, back, tab }: { titleKey?: T
   const tabSpace = useTabBarSpace();
   const label = title ?? (titleKey ? t(titleKey) : '');
   return (
-    <View style={[styles.root, tab && { paddingBottom: tabSpace }]}>
+    <View style={[styles.root, { paddingBottom: tabSpace }]}>
       <StatusBar style="light" />
       <Header
         leading={
@@ -33,6 +33,7 @@ export function PlaceholderScreen({ titleKey, title, back, tab }: { titleKey?: T
         }
       />
       <EmptyState size="screen" icon="construct-outline" title={t('placeholder.comingSoon')} body={t('placeholder.body')} />
+      {tab ? null : <AppDock />}
     </View>
   );
 }

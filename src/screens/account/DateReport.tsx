@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { forwardRef, useMemo, useState, type ComponentRef } from 'react';
+import { forwardRef, useMemo, useState, type ComponentRef, type Ref } from 'react';
 import { Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayLabel, monthTitle } from '@/account/format';
@@ -10,24 +10,42 @@ import { AT } from './AccountText';
 
 type RNView = ComponentRef<typeof View>;
 
-/** "December 2026" + calendar icon: opens the calendar pop-up. */
-export const MonthButton = forwardRef<RNView, { selected: DayKey; onPress: () => void }>(function MonthButton({ selected, onPress }, ref) {
+/** Calendar icon at the end of the week, with the selected day's month under it: opens the calendar pop-up. */
+const CalendarButton = forwardRef<RNView, { selected: DayKey; onPress: () => void }>(function CalendarButton({ selected, onPress }, ref) {
   const { t, dict } = useT();
   const d = parseDay(selected);
-  const month = monthTitle(dict.account, d.getFullYear(), d.getMonth());
+  const otherYear = d.getFullYear() !== new Date().getFullYear();
   return (
-    <Pressable ref={ref} onPress={onPress} accessibilityRole="button" accessibilityLabel={t('account.openCalendar', { month })} style={st.month} hitSlop={4}>
-      <Ionicons name="calendar-outline" size={20} color={ac.navy} />
-      <AT size={16} w={800}>
-        {month}
+    <Pressable
+      ref={ref}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('account.openCalendar', { month: monthTitle(dict.account, d.getFullYear(), d.getMonth()) })}
+      style={({ pressed }) => [st.calOpen, pressed && st.calOpenPressed]}
+      hitSlop={4}
+    >
+      <Ionicons name="calendar-outline" size={21} color={ac.navy} />
+      <AT size={12} w={700} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+        {`${dict.account.monthsShort[d.getMonth()]}${otherYear ? ` ${String(d.getFullYear()).slice(2)}` : ''}`}
       </AT>
-      <Ionicons name="chevron-down" size={16} color={ac.navy} />
     </Pressable>
   );
 });
 
-/** Monday–Sunday. Selected day = navy shield, lime dot = match day; swipe sideways to change week. */
-export function WeekStrip({ selected, matchDays, onPick }: { selected: DayKey; matchDays: Set<DayKey>; onPick: (k: DayKey) => void }) {
+/** Monday–Sunday. Selected day = navy shield, lime dot = match day; swipe sideways to change week. The calendar icon comes last. */
+export function WeekStrip({
+  selected,
+  matchDays,
+  onPick,
+  onCalendar,
+  calendarRef,
+}: {
+  selected: DayKey;
+  matchDays: Set<DayKey>;
+  onPick: (k: DayKey) => void;
+  onCalendar: () => void;
+  calendarRef?: Ref<RNView>;
+}) {
   const { dict } = useT();
   const start = weekStart(selected);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -47,14 +65,16 @@ export function WeekStrip({ selected, matchDays, onPick }: { selected: DayKey; m
       {days.map((k, i) => (
         <DayCell key={k} k={k} short={dict.account.weekdaysShort[i]!} on={k === selected} match={matchDays.has(k)} onPress={() => onPick(k)} />
       ))}
+      <CalendarButton ref={calendarRef} selected={selected} onPress={onCalendar} />
     </View>
   );
 }
 
+const DAY_H = 62;
 function DayCell({ k, short, on, match, onPress }: { k: DayKey; short: string; on: boolean; match: boolean; onPress: () => void }) {
   const { dict } = useT();
   const [w, setW] = useState(0);
-  const H = 72;
+  const H = DAY_H;
   // Shield: rounded top, sides down to 84 %, point at the bottom centre.
   const shield = w ? `M0 13Q0 0 13 0H${w - 13}Q${w} 0 ${w} 13V${H * 0.84}L${w / 2} ${H}L0 ${H * 0.84}Z` : '';
   return (
@@ -71,10 +91,10 @@ function DayCell({ k, short, on, match, onPress }: { k: DayKey; short: string; o
           <Path d={shield} fill={ac.navy} />
         </Svg>
       ) : null}
-      <AT size={25} w={800} condensed color={on ? ac.white : ac.text2} style={st.dayNum}>
+      <AT size={22} w={800} condensed color={on ? ac.white : ac.text2} style={st.dayNum} maxFontSizeMultiplier={1.2}>
         {parseDay(k).getDate()}
       </AT>
-      <AT size={12} w={500} color={on ? ac.white : ac.text2}>
+      <AT size={12} w={500} color={on ? ac.white : ac.text2} numberOfLines={1} maxFontSizeMultiplier={1.2}>
         {short}
       </AT>
       {match ? <View style={st.dot} /> : null}
@@ -229,11 +249,12 @@ export function CalendarDialog({
 }
 
 const st = StyleSheet.create({
-  month: { alignSelf: 'flex-start', minHeight: 44, marginTop: 2, marginLeft: 2, marginBottom: -4, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  week: { flexDirection: 'row', gap: 3 },
-  day: { flex: 1, height: 72, paddingBottom: 9, alignItems: 'center', justifyContent: 'center' },
-  dayNum: { lineHeight: 28 },
-  dot: { position: 'absolute', top: -2, right: 5, width: 11, height: 11, borderRadius: 6, backgroundColor: ac.lime, borderWidth: 2, borderColor: ac.navy },
+  week: { flexDirection: 'row', gap: 2, marginTop: 8 },
+  calOpen: { width: 46, height: 52, marginLeft: 6, borderRadius: 13, backgroundColor: ac.tint, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  calOpenPressed: { opacity: 0.7 },
+  day: { flex: 1, height: DAY_H, paddingBottom: 8, alignItems: 'center', justifyContent: 'center' },
+  dayNum: { lineHeight: 26 },
+  dot: { position: 'absolute', top: -2, right: 3, width: 11, height: 11, borderRadius: 6, backgroundColor: ac.lime, borderWidth: 2, borderColor: ac.navy },
   report: {
     marginTop: 4,
     minHeight: 64,

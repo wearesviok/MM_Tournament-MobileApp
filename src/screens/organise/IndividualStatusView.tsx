@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { REQUEST_STAGES, sportName, type RequestStage } from '@/organise/config';
 import type { OrgTournamentView, ServiceRequest } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
@@ -29,7 +29,7 @@ const short = (iso?: string | null) => (iso ? dateLabel(iso.slice(0, 10)).replac
  * ask a question), then the agreement. Only Mera Maidaan confirms, publishes and runs it; nothing here publishes.
  */
 export function IndividualStatusView({ t, reload }: { t: OrgTournamentView; reload: () => void }) {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const req = t.requests.find((r) => r.kind === 'mm_managed') ?? null;
   const stage = t.stage ?? 'draft';
   const at = REQUEST_STAGES.findIndex((x) => x.id === stage);
@@ -48,7 +48,7 @@ export function IndividualStatusView({ t, reload }: { t: OrgTournamentView; relo
         onBack={back}
         right={<StatusPill label={stageLabel} tone={sentBack ? 'red' : (STAGE_TONE[stage] ?? 'amber')} />}
       />
-      <ScrollView contentContainerStyle={[ks.body, { paddingBottom: insets.bottom + 40 }]}>
+      <ScrollView contentContainerStyle={[ks.body, { paddingBottom: dockSpace }]}>
         <Card style={st.head}>
           <Title size={20}>{t.basics.name || 'Untitled tournament'}</Title>
           <Meta>
@@ -130,6 +130,7 @@ export function IndividualStatusView({ t, reload }: { t: OrgTournamentView; relo
       ) : stage === 'draft' ? (
         <Footer onBack={back} label="Continue request" onNext={() => router.push({ pathname: '/organise/new', params: { id: t.id } })} />
       ) : null}
+      <AppDock />
     </View>
   );
 }

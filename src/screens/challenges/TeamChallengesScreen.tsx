@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { T } from '@/screens/onboarding/kit';
@@ -52,6 +53,7 @@ function FilterChip({ label, on, open, onPress }: { label: string; on: boolean; 
 export function TeamChallengesScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const { centre } = useJoin();
   const { user } = useSession();
   // Phase-one sports only: the player's interest sport first (selected), else Cricket.
@@ -159,7 +161,7 @@ export function TeamChallengesScreen() {
         </View>
       </View>
 
-      <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+      <ScrollView style={styles.flex} contentContainerStyle={{ paddingBottom: dockSpace }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
         {/* Top teams */}
         <View style={styles.section}>
           <View style={styles.sectionRow}>
@@ -286,6 +288,7 @@ export function TeamChallengesScreen() {
       </ScrollView>
 
       <TeamChallengePopup target={target} sport={sport} myTeam={sportTeam} centre={centre} onClose={() => setTarget(null)} onSent={() => undefined} onView={viewMine} />
+      <AppDock />
     </View>
   );
 }

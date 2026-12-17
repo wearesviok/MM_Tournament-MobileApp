@@ -11,7 +11,9 @@ import { useT } from '@/i18n';
 import type { MockUser } from '@/state/session';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
-import { POP, PopOut } from './PopOut';
+import { POP } from '@/account/pop';
+import { PopOut } from './PopOut';
+import { ShareIcon } from './ShareIcon';
 import { useCountUp } from './useCountUp';
 
 const PLAYER = require('../../../assets/images/account-player.webp');
@@ -24,7 +26,7 @@ const CIRCLE = 500 / 600;
 /**
  * account-player.webp in the centre over faint court lines until the player picks a photo, avatar
  * or initials, which then fill the same navy circle. The whole circle opens "Choose Profile Photo". Bottom left: the
- * verified matches played up to the selected day (→ My Matches). Right: the lost / drawn / won meter with its labels.
+ * verified matches played up to the selected day (→ My Matches). Right: the lost / drawn / won meter with its labels, and Share under it.
  */
 export function PlayerVisual({
   user,
@@ -88,7 +90,7 @@ export function PlayerVisual({
       >
         {standing ? (
           <View style={[st.abs, { top: round * (1 - POP) }]} pointerEvents="none">
-            <PopOut size={round}>
+            <PopOut size={round} whole={user.avatar?.kind === 'cutout' && user.avatar.whole}>
               <Image source={{ uri: photo! }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setBad(photo)} />
             </PopOut>
           </View>
@@ -144,7 +146,7 @@ export function PlayerVisual({
       {onShare && report.played > 0 ? (
         <Pressable ref={shareRef} onPress={onShare} accessibilityRole="button" accessibilityLabel={t('account.shareA11y')} style={st.share}>
           <View style={st.shareDot}>
-            <Ionicons name="share-social-outline" size={17} color={ac.lime} />
+            <ShareIcon size={18} color={ac.lime} />
           </View>
         </Pressable>
       ) : null}
@@ -190,10 +192,12 @@ const st = StyleSheet.create({
   own: { width: '100%', height: '100%', overflow: 'hidden', backgroundColor: ac.navy, borderWidth: 8, borderColor: ac.navy, alignItems: 'center', justifyContent: 'center' },
   cam: { position: 'absolute', width: 34, height: 34, borderRadius: 17, backgroundColor: ac.lime, borderWidth: 2.5, borderColor: ac.white, alignItems: 'center', justifyContent: 'center' },
   played: { position: 'absolute', left: 16, bottom: 8 },
-  big: { lineHeight: 66, textShadowColor: ac.white, textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
+  // Full line height: phones cut the top off a line shorter than the font (browsers don't). The margins take the extra
+  // space back; the padding gives the glow room on Android.
+  big: { lineHeight: 92, marginBottom: -13, paddingHorizontal: 12, marginHorizontal: -12, textShadowColor: ac.white, textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } },
   playedRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 6 },
   glowS: { textShadowColor: ac.white, textShadowRadius: 6, textShadowOffset: { width: 0, height: 0 } },
-  meter: { position: 'absolute', right: 14, top: 10, width: 34, height: 296, paddingTop: 8, paddingHorizontal: 9, paddingBottom: 40, borderRadius: 17, backgroundColor: ac.navy },
+  meter: { position: 'absolute', right: 14, top: 10, width: 34, height: METER_TRACK + 48, paddingTop: 8, paddingHorizontal: 9, paddingBottom: 40, borderRadius: 17, backgroundColor: ac.navy },
   track: { height: METER_TRACK, borderRadius: 8, overflow: 'hidden', backgroundColor: ac.meterTrack },
   meterIcon: { position: 'absolute', left: 0, right: 0, bottom: 12, alignItems: 'center' },
   labels: { position: 'absolute', right: 54, top: 18, height: METER_TRACK },
@@ -210,6 +214,7 @@ const st = StyleSheet.create({
     gap: 4,
   },
   labelWon: { backgroundColor: ac.lime },
-  share: { position: 'absolute', right: 52, bottom: 4, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  shareDot: { width: 36, height: 36, borderRadius: 18, backgroundColor: ac.navy, boxShadow: '0px 4px 10px rgba(11,22,51,0.22)', alignItems: 'center', justifyContent: 'center' },
+  // Right under the meter, on the same centre line, with a 10 pt gap.
+  share: { position: 'absolute', right: 9, bottom: -1, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  shareDot: { width: 34, height: 34, borderRadius: 17, backgroundColor: ac.navy, boxShadow: '0px 4px 10px rgba(11,22,51,0.22)', alignItems: 'center', justifyContent: 'center' },
 });

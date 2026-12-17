@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { positionsFor, ROLE_LABEL, SQUAD_LIMITS, sportLabel, type SquadRole } from '@/config/squad';
 import { T } from '@/screens/onboarding/kit';
@@ -33,7 +34,7 @@ const PREVIEW_MEMBERS = 4;
 type Manage = { invites: Invitation[]; requests: JoinRequest[]; link: InviteLink | null };
 
 export function SquadDetailScreen({ id }: { id: string }) {
-  const insets = useSafeAreaInsets();
+  const dockSpace = useTabBarSpace();
   const toast = useToast();
   const { me } = useSquadSession();
   const [d, setD] = useState<SquadDetail | null>(null);
@@ -111,7 +112,7 @@ export function SquadDetailScreen({ id }: { id: string }) {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 110 }} style={styles.scroll}>
+      <ScrollView contentContainerStyle={{ paddingBottom: dockSpace }} style={styles.scroll}>
         <Header d={d} onShare={() => actions.share(d)} onEdit={d.can.manage ? () => router.push({ pathname: '/squad/[id]/edit', params: { id: d.id } }) : undefined} />
         <View style={styles.body}>
           {archived ? <ErrorNote text="This squad is archived: it has no members." /> : null}
@@ -418,6 +419,7 @@ export function SquadDetailScreen({ id }: { id: string }) {
       />
       <LinkSheet visible={linkSheet} d={d} onClose={() => setLinkSheet(false)} onCreate={(input) => act('link', () => squads.createInviteLink(d.id, input), 'New invite link ready')} />
       {actions.positionsSheet}
+      <AppDock />
     </View>
   );
 }
