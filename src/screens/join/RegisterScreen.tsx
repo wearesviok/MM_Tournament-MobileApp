@@ -21,6 +21,7 @@ import {
   registerTournament,
   scheduleReminders,
   searchPartners,
+  RegistrationClosedError,
   SlotTakenError,
   startPayment,
   type JoinTournamentItem,
@@ -188,8 +189,8 @@ export function RegisterScreen() {
       scheduleReminders(t).catch(() => {});
       router.replace({ pathname: '/registered/[id]', params: { id: registrationId } });
     } catch (e) {
-      if (e instanceof SlotTakenError) {
-        toast.show('Sorry, this filled up');
+      if (e instanceof SlotTakenError || e instanceof RegistrationClosedError) {
+        toast.show(e instanceof SlotTakenError ? 'Sorry, this filled up' : 'Registration has closed');
         j.bump();
         if (router.canGoBack()) router.back();
         else router.replace({ pathname: '/tournament/[id]', params: { id: t.id } });

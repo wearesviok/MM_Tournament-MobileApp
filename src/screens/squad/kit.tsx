@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useEffectEvent, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,7 +40,7 @@ export const sq = {
 } as const;
 
 /** Side padding of the Squad pages. */
-export const PAGE_PAD = 18;
+export const PAGE_PAD = 20;
 /** Space between blocks on the Squad page (header parts, search, chips, sections). */
 export const BLOCK_GAP = 14;
 /** Space between list rows (cards). */
@@ -70,6 +70,16 @@ export const page = StyleSheet.create({
 export const pageBottom = (dockSpace: number) => ({
   paddingBottom: dockSpace + 28,
 });
+/** The page's top part scrolls with each list, edge to edge inside the list's own side padding. */
+export const SquadTop = ({ children }: { children: ReactNode }) => <View style={topStyle}>{children}</View>;
+const topStyle = { marginHorizontal: -PAGE_PAD, marginTop: -BLOCK_GAP };
+/** A section opens from its top, so the tab just pressed stays in view. */
+export function useFromTop(on: boolean, toTop: () => void) {
+  const go = useEffectEvent(toTop);
+  useEffect(() => {
+    if (on) go();
+  }, [on]);
+}
 export const LIMIT_MESSAGE = `You're in ${SQUAD_LIMITS.maxSquadsPerUser} squads, the maximum. Leave one to create, join or accept another.`;
 
 /** Binds the signed-in player to the Squad service and returns the session bits screens need. */

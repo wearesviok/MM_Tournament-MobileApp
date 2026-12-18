@@ -1,15 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MyAvatar } from '@/components/ui/MyAvatar';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
+import { useUnreadChats } from '@/screens/messages/useChats';
+import { T } from '@/screens/onboarding/kit';
+import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { colors, touch } from '@/theme';
 
 /**
- * Hero profile header: navy-outlined avatar · "Hello Guest" + location · Search and
+ * Hero profile header: navy-outlined avatar · "Hello Guest" + location · Messages (unread count) and
  * Notifications (unread dot: red on light Home, lime on dark). No logo text.
  */
 /** Grows the 18 pt area row to a 44 pt touch target. */
@@ -22,11 +26,9 @@ export function ProfileHeader({
   unread,
   onAvatar,
   onLocation,
-  onSearch,
   onNotifications,
   onLight,
   place,
-  searchLabel,
   avatar,
 }: {
   name: string;
@@ -35,19 +37,18 @@ export function ProfileHeader({
   unread: number;
   onAvatar: () => void;
   onLocation: () => void;
-  onSearch: () => void;
   onNotifications: () => void;
   /** Dark text and icons for light pages (Home on white). */
   onLight?: boolean;
   /** Location text; default "{area}, {city}". */
   place?: string;
-  /** Accessible name of the search button (default "Search"). */
-  searchLabel?: string;
   /** Replaces my profile picture with a 54 pt badge (Squad: the icon the player picked for squad cards). */
   avatar?: ReactNode;
 }) {
   const { t } = useT();
   const { user } = useSession();
+  const { requireAuth } = useLoginGate();
+  const chats = useUnreadChats();
   return (
     <View style={styles.row}>
       <PressableScale onPress={onAvatar} accessibilityRole="button" accessibilityLabel={isGuest ? t('home.signInA11y') : t('home.accountA11y')} hitSlop={4}>
@@ -81,7 +82,7 @@ export function ProfileHeader({
           <Ionicons name="chevron-down" size={14} color={onLight ? colors.blue : colors.lime} />
         </PressableScale>
       </View>
-      <RoundButton icon="search" label={searchLabel ?? t('home.search')} onPress={onSearch} onLight={onLight} />
+      <RoundButton icon="chatbubble-ellipses-outline" label={chats ? t('home.messagesUnread', { n: chats }) : t('home.messages')} count={chats} onPress={() => requireAuth('squad', () => router.push('/messages'))} onLight={onLight} />
       <RoundButton
         icon="notifications-outline"
         label={unread ? t('home.notificationsUnread', { n: unread }) : t('home.notifications')}
@@ -93,7 +94,7 @@ export function ProfileHeader({
   );
 }
 
-function RoundButton({ icon, label, dot, onPress, onLight }: { icon: 'search' | 'notifications-outline'; label: string; dot?: boolean; onPress: () => void; onLight?: boolean }) {
+function RoundButton({ icon, label, dot, count = 0, onPress, onLight }: { icon: 'chatbubble-ellipses-outline' | 'notifications-outline'; label: string; dot?: boolean; count?: number; onPress: () => void; onLight?: boolean }) {
   // 44 pt visual circle inside a 44 pt touch target. On the light Home it is a plain Deep Navy
   // circle with a white icon and a faint neutral shadow (no lime ring or glow).
   return (
@@ -101,6 +102,13 @@ function RoundButton({ icon, label, dot, onPress, onLight }: { icon: 'search' | 
       <View style={[styles.round, onLight && styles.roundLight]}>
         <Ionicons name={icon} size={20} color={colors.onBlue} />
         {dot && <View style={[styles.dot, onLight && styles.dotLight]} />}
+        {count > 0 && (
+          <View style={styles.count}>
+            <T size={11} w={800} color={colors.onBlue} maxFontSizeMultiplier={1}>
+              {count > 9 ? '9+' : count}
+            </T>
+          </View>
+        )}
       </View>
     </PressableScale>
   );
@@ -117,6 +125,7 @@ const styles = StyleSheet.create({
   hit: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.onBlueFaint, alignItems: 'center', justifyContent: 'center' },
   roundLight: { backgroundColor: colors.blue, boxShadow: `0px 2px 8px ${colors.shadowSoft}` },
+  count: { position: 'absolute', top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 3, borderWidth: 2, borderColor: colors.surface, backgroundColor: colors.live, alignItems: 'center', justifyContent: 'center' },
   dotLight: { backgroundColor: colors.live },
   dot: { position: 'absolute', top: 9, right: 10, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.lime },
 });

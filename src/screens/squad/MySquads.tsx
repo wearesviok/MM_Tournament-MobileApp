@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { UserBadge } from '@/components/ui/UserBadge';
@@ -13,7 +13,7 @@ import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { usePlayerActions } from './actions';
 import { playerBadges, squadBadges } from './cards';
-import { BLOCK_GAP, EmptyNote, ErrorNote, Label, LIMIT_MESSAGE, Loading, page, PAGE_PAD, pageBottom, sq } from './kit';
+import { BLOCK_GAP, EmptyNote, ErrorNote, Label, LIMIT_MESSAGE, Loading, page, PAGE_PAD, pageBottom, sq, SquadTop, useFromTop } from './kit';
 import { card, SquadCard, SquadCrest } from './SquadCard';
 
 export type MineTab = 'squads' | 'players';
@@ -24,11 +24,13 @@ const openSquad = (id: string) => router.push({ pathname: '/squad/[id]', params:
 const placeLine = (f: FriendCard) => [sportLabel(f.sport.sport), f.sport.position, f.location.city].filter(Boolean).join(' · ');
 
 /**
- * My Squads, with two inner tabs under a fixed switch:
+ * My Squads, with two inner tabs under a switch:
  * Squads (invitations first, then my squads) and Players (connection requests, requests sent, my players).
- * Each inner tab scrolls on its own, so switching keeps both scroll positions.
+ * The page's top part and the switch scroll with each tab's list.
  */
 export function MySquads({
+  pageTop,
+  on,
   data,
   friends,
   error,
@@ -38,6 +40,8 @@ export function MySquads({
   onTab,
   onFindPlayers,
 }: {
+  pageTop: ReactNode;
+  on: boolean;
   data: MySquadsOverview | null;
   friends: FriendLists | null;
   error: string | null;
@@ -48,23 +52,30 @@ export function MySquads({
   onFindPlayers: () => void;
 }) {
   const { requireAuth } = useLoginGate();
+  const dock = useTabBarSpace();
 
   if (isGuest)
     return (
-      <View style={[page.content, page.stack]}>
+      <ScrollView contentContainerStyle={[page.content, page.stack, pageBottom(dock)]} showsVerticalScrollIndicator={false}>
+        <SquadTop>{pageTop}</SquadTop>
         <EmptyNote title="Your squads live here" body="Sign in to create a squad, answer invitations and manage your team." action="Sign in" onAction={() => requireAuth('squad')} />
-      </View>
+      </ScrollView>
     );
 
+  const top = (
+    <SquadTop>
+      {pageTop}
+      <InnerTabs value={tab} onChange={onTab} squads={data?.limits.squads ?? null} players={friends?.friends.length ?? null} playersDot={(friends?.incoming.length ?? 0) > 0} />
+    </SquadTop>
+  );
   return (
     <View style={styles.root}>
-      <InnerTabs value={tab} onChange={onTab} squads={data?.limits.squads ?? null} players={friends?.friends.length ?? null} playersDot={(friends?.incoming.length ?? 0) > 0} />
       <View style={styles.root}>
         <View style={[StyleSheet.absoluteFill, tab !== 'squads' && styles.hidden]} pointerEvents={tab === 'squads' ? 'auto' : 'none'} aria-hidden={tab !== 'squads'}>
-          <SquadsTab data={data} error={error} reload={reload} />
+          <SquadsTab top={top} on={on && tab === 'squads'} data={data} error={error} reload={reload} />
         </View>
         <View style={[StyleSheet.absoluteFill, tab !== 'players' && styles.hidden]} pointerEvents={tab === 'players' ? 'auto' : 'none'} aria-hidden={tab !== 'players'}>
-          <PlayersTab friends={friends} mySports={data?.mySports.map((x) => x.sport) ?? []} error={error} reload={reload} onFindPlayers={onFindPlayers} />
+          <PlayersTab top={top} on={on && tab === 'players'} friends={friends} mySports={data?.mySports.map((x) => x.sport) ?? []} error={error} reload={reload} onFindPlayers={onFindPlayers} />
         </View>
       </View>
     </View>
@@ -151,13 +162,16 @@ function useAct(reload: () => void) {
   return { busy, act, toast };
 }
 
-function SquadsTab({ data, error, reload }: { data: MySquadsOverview | null; error: string | null; reload: () => void }) {
+function SquadsTab({ top, on, data, error, reload }: { top: ReactNode; on: boolean; data: MySquadsOverview | null; error: string | null; reload: () => void }) {
   const dockSpace = useTabBarSpace();
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useFromTop(on, () => list.current?.scrollTo({ y: 0, animated: false }));
   const { busy, act, toast } = useAct(reload);
   const atLimit = !!data && data.limits.squads >= data.limits.maxSquads;
   return (
-    <ScrollView contentContainerStyle={[page.content, pageBottom(dockSpace)]} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={list} contentContainerStyle={[page.content, pageBottom(dockSpace)]} showsVerticalScrollIndicator={false}>
       <View style={page.stack}>
+        {top}
         {error ? (
           <ErrorNote text={error} onRetry={reload} />
         ) : !data ? (
@@ -262,12 +276,16 @@ function playsFor(f: FriendCard, mySports: string[]) {
 }
 
 function PlayersTab({
+  top,
+  on,
   friends,
   mySports,
   error,
   reload,
   onFindPlayers,
 }: {
+  top: ReactNode;
+  on: boolean;
   friends: FriendLists | null;
   mySports: string[];
   error: string | null;
@@ -275,12 +293,15 @@ function PlayersTab({
   onFindPlayers: () => void;
 }) {
   const dockSpace = useTabBarSpace();
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useFromTop(on, () => list.current?.scrollTo({ y: 0, animated: false }));
   const { busy, act } = useAct(reload);
   const actions = usePlayerActions(reload);
   const empty = !!friends && friends.incoming.length + friends.sent.length + friends.friends.length === 0;
   return (
-    <ScrollView contentContainerStyle={[page.content, pageBottom(dockSpace)]} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={list} contentContainerStyle={[page.content, pageBottom(dockSpace)]} showsVerticalScrollIndicator={false}>
       <View style={page.stack}>
+        {top}
         {error ? (
           <ErrorNote text={error} onRetry={reload} />
         ) : !friends ? (

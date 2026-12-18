@@ -67,10 +67,10 @@ function samples(user: AccountUser): Pick<FitnessState, 'challenges' | 'others'>
   const t = today();
   const my: Member = { id: user.id, name: user.name, initials: initials(user.name), state: 'joined' };
   const p = (id: string, name: string, ini: string): Member => ({ id, name, initials: ini, state: 'joined' });
-  const meera = p('smp-meera', 'Meera K.', 'MK');
-  const rahul = p('smp-rahul', 'Rahul M.', 'RM');
-  const fathima = p('smp-fathima', 'Fathima K.', 'FK');
-  const dev = p('smp-dev-s', 'Dev S.', 'DS');
+  const meera = p('MM-310012', 'Meera Krishnan', 'MK');
+  const rahul = p('MM-310003', 'Rahul Menon', 'RM');
+  const fathima = p('MM-310011', 'Fathima Rahman', 'FR');
+  const dev = p('MM-310023', 'Dev S.', 'DS');
   const anjali = p('smp-anjali', 'Anjali N.', 'AN');
   const log = (values: number[], manual = false): Log => Object.fromEntries(values.map((v, i) => [addDays(t, i - values.length + 1), manual ? { verified: 0, manual: v } : { verified: v, manual: 0 }]));
   const base = { sample: true, createdAt: Date.now() - 4 * 86400000 } as const;

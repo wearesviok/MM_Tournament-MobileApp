@@ -3,12 +3,12 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommunityBubbles } from '@/components/home/CommunityBubbles';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
 import { EarnRewards } from '@/components/home/EarnRewards';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { ActionCard } from '@/components/ui/ActionCard';
+import { PageTop } from '@/components/ui/PageTop';
 import { PageBackground } from '@/components/ui/PageBackground';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +21,7 @@ import { SPORT_TILE, SportTile } from '@/components/ui/SportTile';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { TournamentCard, TournamentCardSkeleton } from '@/components/ui/TournamentCard';
+import { FEATURES } from '@/config/features';
 import { data, useAsync, type Area, type Group, type HomePromo, type Match, type Sport, type Tournament } from '@/data';
 import { CORE_SPORTS } from '@/data/types';
 import { useT } from '@/i18n';
@@ -48,7 +49,6 @@ export function HomeScreen() {
   const { t } = useT();
   const { area, setArea, isGuest, user } = useSession();
   const { requireAuth } = useLoginGate();
-  const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
   const toast = useToast();
@@ -81,6 +81,11 @@ export function HomeScreen() {
   const openClub = useCallback((id: string) => router.push({ pathname: '/groups/[id]', params: { id } }), []);
   const joinClub = useCallback((id: string) => requireAuth('joinGroup', () => router.push({ pathname: '/groups/[id]', params: { id } })), [requireAuth]);
   const organise = useCallback(() => requireAuth('createTournament', () => router.push('/organise')), [requireAuth]);
+  // Corporate events are arranged by our team: the support form opens with the subject filled in.
+  const bookCorporate = useCallback(
+    () => requireAuth('account', () => router.push({ pathname: '/support/new', params: { topic: 'general', text: t('home.corporateInquiry') } })),
+    [requireAuth, t],
+  );
   const toggleSport = useCallback((sp: Sport) => {
     setSport((cur) => (cur === sp ? null : sp));
     setTourPage(0);
@@ -109,6 +114,19 @@ export function HomeScreen() {
     <View style={styles.root}>
       <StatusBar style="dark" />
       <PageBackground />
+      {/* Stays in place while the page scrolls. */}
+      <PageTop>
+        <ProfileHeader
+          name={firstName}
+          isGuest={isGuest}
+          area={area}
+          unread={unread}
+          onAvatar={() => requireAuth('account', () => router.push('/profile'))}
+          onLocation={() => setAreaOpen(true)}
+          onNotifications={() => router.push('/notifications')}
+          onLight
+        />
+      </PageTop>
       <ScrollView
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabSpace }}
@@ -125,21 +143,6 @@ export function HomeScreen() {
           />
         }
       >
-        {/* Header (the old hero headline, tagline and athlete arch are gone). */}
-        <View style={{ paddingTop: insets.top + 12 }}>
-          <ProfileHeader
-            name={firstName}
-            isGuest={isGuest}
-            area={area}
-            unread={unread}
-            onAvatar={() => requireAuth('account', () => router.push('/profile'))}
-            onLocation={() => setAreaOpen(true)}
-            onSearch={() => router.push('/search')}
-            onNotifications={() => router.push('/notifications')}
-            onLight
-          />
-        </View>
-
         {/* ===== Content on the solid background ===== */}
         <View style={styles.sheet}>
           {/* 3 · Live + promos carousel (no heading): live matches mixed with upcoming
@@ -232,7 +235,7 @@ export function HomeScreen() {
               {t('home.swipeToExplore')}
             </Text>
             {feed.status === 'loading' ? (
-              <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={[styles.bleedContent, styles.rowGap]}>
                 <TournamentCardSkeleton width={tourW} />
                 <TournamentCardSkeleton width={tourW} />
               </ScrollView>
@@ -272,48 +275,52 @@ export function HomeScreen() {
           </View>
 
           {/* 7 · Clubs & communities (reference: "Find your sports community") */}
-          <View style={styles.section}>
-            <View style={styles.communityHead}>
-              <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
-                {t('home.clubs')}
-              </Text>
-              <PressableScale
-                onPress={() => router.push('/groups')}
-                accessibilityRole="link"
-                accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`}
-                style={styles.viewAll}
-                hitSlop={4}
-              >
-                <Text variant="v2BodyBold" color="blue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
-                  {t('home.viewAll')} ›
+          {FEATURES.clubs ? (
+            <View style={styles.section}>
+              <View style={styles.communityHead}>
+                <Text variant="liveTitle" color="ink" accessibilityRole="header" numberOfLines={2} style={styles.flex} maxFontSizeMultiplier={1.2}>
+                  {t('home.clubs')}
                 </Text>
-              </PressableScale>
-            </View>
-            <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
-              {t('home.clubsSub')}
-            </Text>
-            {groups.status === 'error' ? (
-              <RetryRow label={t('home.sectionError')} onRetry={groups.reload} />
-            ) : groups.status === 'loading' || communities.length > 0 ? (
-              <CommunityBubbles groups={communities} loading={groups.status === 'loading'} width={width} pad={PAD} onOpen={openClub} onJoin={joinClub} />
-            ) : (
-              <View style={styles.blueCard}>
-                <Text variant="v2Section" color="onBlue" numberOfLines={2} style={styles.flex}>
-                  {t('home.exploreClubsTitle')}
-                </Text>
-                <Button label={t('home.exploreClubsBtn')} size="sm" onPress={() => router.push('/groups')} />
+                <PressableScale
+                  onPress={() => router.push('/groups')}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`}
+                  style={styles.viewAll}
+                  hitSlop={4}
+                >
+                  <Text variant="v2BodyBold" color="blue" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+                    {t('home.viewAll')} ›
+                  </Text>
+                </PressableScale>
               </View>
-            )}
-          </View>
+              <Text variant="v2Body" color="muted" numberOfLines={2} style={styles.communitySub}>
+                {t('home.clubsSub')}
+              </Text>
+              {groups.status === 'error' ? (
+                <RetryRow label={t('home.sectionError')} onRetry={groups.reload} />
+              ) : groups.status === 'loading' || communities.length > 0 ? (
+                <CommunityBubbles groups={communities} loading={groups.status === 'loading'} width={width} pad={PAD} onOpen={openClub} onJoin={joinClub} />
+              ) : (
+                <View style={styles.blueCard}>
+                  <Text variant="v2Section" color="onBlue" numberOfLines={2} style={styles.flex}>
+                    {t('home.exploreClubsTitle')}
+                  </Text>
+                  <Button label={t('home.exploreClubsBtn')} size="sm" onPress={() => router.push('/groups')} />
+                </View>
+              )}
+            </View>
+          ) : null}
 
           {/* 7b · Earn More Rewards (refer / shop / steps), after the community section */}
-          <View style={styles.section}>
-            <EarnRewards width={width} pad={PAD} />
-          </View>
+          {FEATURES.rewards ? (
+            <View style={styles.section}>
+              <EarnRewards width={width} pad={PAD} />
+            </View>
+          ) : null}
 
           {/* 8 · Corporate sports events (last) */}
           <View style={styles.section}>
-            <CorporateBanner onBook={() => router.push('/corporate')} />
+            <CorporateBanner onBook={bookCorporate} />
           </View>
         </View>
       </ScrollView>
@@ -375,7 +382,7 @@ const styles = StyleSheet.create({
   center: { alignSelf: 'center' },
   sheet: {
     padding: PAD,
-    paddingTop: 18,
+    paddingTop: 10,
   },
   // 16 pt gap: room for the neumorphic cards' soft shadows.
   // marginTop: sits a little lower under the live carousel dots (owner request, Dec 2026).

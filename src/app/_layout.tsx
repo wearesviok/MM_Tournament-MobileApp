@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ChallengeBridge } from '@/components/ChallengeBridge';
 import { NotificationBridge } from '@/components/NotificationBridge';
+import { MiniPlayer } from '@/screens/highlights/MiniPlayer';
 import { useTrackLastScreen } from '@/services/support';
 import { FontsReadyContext, FontsSettledContext } from '@/state/fontsReady';
 import { JoinProvider } from '@/state/join';
@@ -48,9 +49,11 @@ export default function RootLayout() {
                 <Stack.Screen name="onboarding" options={{ animation: 'none', gestureEnabled: false, contentStyle: { backgroundColor: ob.blue } }} />
                 <Stack.Screen name="(tabs)" options={{ animation: 'none', gestureEnabled: false }} />
                 <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="highlights/watch" options={{ animation: 'fade', animationDuration: 200 }} />
                 <Stack.Screen name="tournament/map" options={{ animation: 'fade' }} />
                 <Stack.Screen name="registered/[id]" options={{ gestureEnabled: false, contentStyle: { backgroundColor: ob.blue } }} />
               </Stack>
+              <MiniPlayer />
             </LoginGateProvider>
             </JoinProvider>
             </ToastProvider>

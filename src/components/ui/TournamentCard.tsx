@@ -32,7 +32,7 @@ const prizeAmount = (tr: Tournament) => tr.prizes.join(' ').match(/₹[\d,]+/)?.
  */
 export const TournamentCard = memo(function TournamentCard({ tournament: tr, width, onPress }: { tournament: Tournament; width: number; onPress: (id: string) => void }) {
   const { t } = useT();
-  const venue = groundById(tr.groundId)?.name ?? tr.area;
+  const venue = tr.venueName ?? groundById(tr.groundId)?.name ?? tr.area;
   const status = statusOf(tr);
   const statusText = status === 'open' ? t('home.statusOpen') : status === 'filling' ? t('home.statusFilling') : t('home.statusClosed');
   const eyebrow = `${tr.isMeraMaidaanRun ? t('home.eyebrowMM') : t('home.eyebrowClub')} · ${statusText}`;

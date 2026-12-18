@@ -46,7 +46,7 @@ export type JoinTournament = {
 /** A list item: the tournament plus its distance from the search centre. */
 export type JoinTournamentItem = JoinTournament & { distanceKm: number };
 
-export type QuickFilters = { solo?: boolean; beginner?: boolean; prize20k?: boolean; maxFee?: number; level?: Level; entry?: 'team' | 'solo' };
+export type QuickFilters = { prize20k?: boolean; maxFee?: number; level?: Level; entry?: 'team' | 'solo' };
 export type SortKey = 'soonest' | 'nearest' | 'fee' | 'prize';
 
 export type ListParams = LatLng & {
@@ -108,6 +108,12 @@ export class SlotTakenError extends Error {
   }
 }
 
+export class RegistrationClosedError extends Error {
+  constructor() {
+    super('Registration has closed');
+  }
+}
+
 /** Area centres (fallback when location is off). */
 export const AREA_CENTRES: Record<Area, LatLng> = {
   Kakkanad: { lat: 10.0159, lng: 76.3419 },
@@ -145,7 +151,13 @@ const RULES = {
 };
 const P = (...pairs: [string, string][]) => pairs.map(([initials, color]) => ({ initials, color }));
 
-let DB: JoinTournament[] = activeOnly([
+/** Entries always close by the report time, so nobody can pay for an event that has already begun. */
+export function closeBeforeStart<T extends Pick<JoinTournament, 'startDate' | 'startTime' | 'reportMinutesBefore' | 'registrationClosesAt'>>(t: T): T {
+  const latest = new Date(`${t.startDate}T${t.startTime}:00`).getTime() - t.reportMinutesBefore * 60000;
+  return new Date(t.registrationClosesAt).getTime() > latest ? { ...t, registrationClosesAt: new Date(latest).toISOString() } : t;
+}
+
+let DB: JoinTournament[] = activeOnly<JoinTournament>([
   {
     id: 'kpl-t10', name: 'Kakkanad Premier League T10', sport: 'cricket', organiser: { name: 'Maidaan Sports Club', verified: true },
     startDate: iso(1), endDate: iso(2), startTime: '07:00', reportMinutesBefore: 30,
@@ -259,7 +271,10 @@ let DB: JoinTournament[] = activeOnly([
     prizePool: 10000, prizeSplit: [6000, 3000, 1000], level: 'Open', registrationClosesAt: closes(3), featured: false, rules: RULES.football,
     registeredPreview: P(['TF', '#0B1633']),
   },
-]);
+]).map(closeBeforeStart);
+
+/** The built-in tournament as it stands now (Home's cards read their fee, prize, dates and spots from here). */
+export const currentTournament = (id: string): JoinTournament | undefined => DB.find((t) => t.id === id);
 
 const MY_TEAMS: MyTeam[] = [
   { id: 'team-strikers', name: 'Kakkanad Strikers', initials: 'KS', color: '#0B1633', sport: 'cricket', players: 11 },
@@ -351,11 +366,9 @@ export async function listTournaments(p: ListParams): Promise<ListResult> {
       (!p.dateTo || t.startDate <= p.dateTo) &&
       (!p.sport || t.sport === p.sport) &&
       (!q || [t.name, t.sport, t.organiser.name, t.venue.name, t.venue.area].some((s) => s.toLowerCase().includes(q))) &&
-      (!f.solo || t.entryMode !== 'team') &&
-      (!f.beginner || t.level === 'Beginner friendly' || t.level === 'All levels') &&
       (!f.prize20k || t.prizePool >= 20000) &&
       (f.maxFee === undefined || t.fee <= f.maxFee) &&
-      (!f.level || t.level === f.level) &&
+      (!f.level || t.level === f.level || (f.level === 'Beginner friendly' && t.level === 'All levels')) &&
       (!f.entry || (f.entry === 'team' ? t.entryMode !== 'solo' : t.entryMode !== 'team')),
   );
   const sort = p.sort ?? 'soonest';
@@ -442,6 +455,7 @@ export async function registerTournament(input: RegisterInput): Promise<{ regist
   const t = (await allTournaments()).find((x) => x.id === input.tournamentId);
   const forceTaken = (globalThis as { __mmSlotTaken?: boolean }).__mmSlotTaken;
   if (!t || spotsLeft(t) === 0 || forceTaken) throw new SlotTakenError();
+  if (isClosed(t)) throw new RegistrationClosedError();
   const quote = await getQuote(t, input.mode);
   const registrationId = `MM-${code(t.name)}-${String(150 + REGISTRATIONS.length + 1).padStart(4, '0')}`;
   const team = input.teamId ? MY_TEAMS.find((m) => m.id === input.teamId) : undefined;

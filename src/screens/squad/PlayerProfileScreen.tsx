@@ -6,21 +6,20 @@ import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { TIER_STYLE, AVAILABILITY, AVAILABILITY_LABEL, positionsFor, ROLE_LABEL, SKILL_LABEL, SKILL_LEVELS, SQUAD_LIMITS, SQUAD_SPORTS, sportLabel, type Availability, type SquadSkill } from '@/config/squad';
 import { T } from '@/screens/onboarding/kit';
-import { PlayerChallengeSheet, type Target } from '@/screens/challenges/PlayerChallengeSheet';
-import { isVerifiedPlayer } from '@/services/challengePlayers';
 import { squadErrorText, squads } from '@/services/squads';
 import type { MessagePermission, PlayerProfile, PlayerSportStats, ProfileVisibility } from '@/squad/types';
 import { useToast } from '@/state/toast';
 import { fontFamily } from '@/theme';
 import { UserBadge } from '@/components/ui/UserBadge';
 import { sportTiers } from '@/squad/tiers';
-import { friendLabel, usePlayerActions } from './actions';
+import { usePlayerActions } from './actions';
+import { PlayerView } from './PlayerView';
 import { SportBadge } from './SquadCard';
 import { Btn, Label, Card, EmptyNote, ErrorNote, Loading, locationLine, OptionSheet, Pill, SectionLabel, sq, SquadHeader, Stat, timeAgo, Toggle, useSquadSession } from './kit';
 
 const AVAIL_TONE = { available: 'green', open_to_invitations: 'lime', not_available: 'grey' } as const;
 
-/** A player's profile: per-sport stats (never mixed), match history, achievements, squads, availability. Privacy respected by the API. */
+/** My own profile with its settings; another player's opens as PlayerView. Privacy respected by the API. */
 export function PlayerProfileScreen({ id: rawId }: { id: string }) {
   const dockSpace = useTabBarSpace();
   const toast = useToast();
@@ -29,7 +28,6 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
   const [p, setP] = useState<PlayerProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sportSheet, setSportSheet] = useState<{ edit?: PlayerSportStats } | null>(null);
-  const [target, setTarget] = useState<Target | null>(null);
   const [sheet, setSheet] = useState<'availability' | 'profile' | 'messages' | null>(null);
 
   const load = useCallback(async () => {
@@ -66,20 +64,16 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
       </View>
     );
 
-  const self = p.isSelf;
+  if (!p.isSelf) return <PlayerView p={p} actions={actions} />;
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
       <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: dockSpace }}>
-        <SquadHeader kicker={self ? 'Your profile' : 'Player'} title={p.name}>
+        <SquadHeader kicker="Your profile" title={p.name}>
           <View style={styles.hero}>
-            {self ? (
-              <Pressable onPress={() => router.push('/squad/badge')} accessibilityRole="button" accessibilityLabel="Your badge: change how you show on squad cards">
-                <UserBadge user={p} size={84} ring={{ width: 4, color: sq.lime }} />
-              </Pressable>
-            ) : (
+            <Pressable onPress={() => router.push('/squad/badge')} accessibilityRole="button" accessibilityLabel="Your badge: change how you show on squad cards">
               <UserBadge user={p} size={84} ring={{ width: 4, color: sq.lime }} />
-            )}
+            </Pressable>
             <View style={styles.flex}>
               <T size={13} w={600} color={sq.mutedOnNavy}>
                 {locationLine(p.location)} · {timeAgo(p.lastActiveAt)}
@@ -91,26 +85,6 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
           </View>
         </SquadHeader>
         <View style={styles.body}>
-          {!self ? (
-            <>
-            <View style={styles.row}>
-              <Btn
-                small
-                flex
-                kind={p.friend === 'incoming' ? 'primary' : 'outline'}
-                icon={p.friend === 'incoming' ? 'checkmark' : 'person-add-outline'}
-                label={friendLabel(p.friend)}
-                accessibilityLabel={p.friend === 'incoming' ? `Accept request from ${p.name}` : undefined}
-                onPress={() => actions.friend(p)}
-                disabled={p.friend === 'friends'}
-                busy={actions.busy === `f:${p.id}`}
-              />
-              <Btn small flex kind="outline" icon="chatbubble-outline" label="Message" onPress={() => actions.message(p)} disabled={!p.canMessage} busy={actions.busy === `m:${p.id}`} />
-              <Btn small flex kind="navy" icon="add-circle-outline" label="Invite" onPress={() => actions.invite(p)} disabled={!p.canInvite} />
-            </View>
-            {p.canInvite && <Btn icon="flash-outline" label={`Challenge ${p.name.split(/\s+/)[0]}`} onPress={() => setTarget({ id: p.id, name: p.name, initials: p.initials, verified: isVerifiedPlayer(p.id), sport: p.sports[0]?.sport, detail: locationLine(p.location) })} />}
-            </>
-          ) : (
             <Card style={styles.gap}>
               <SectionLabel>Availability & privacy</SectionLabel>
               <Row label="Availability" value={AVAILABILITY_LABEL[p.availability]} onPress={() => setSheet('availability')} hint="Only you can set this." />
@@ -118,18 +92,13 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
               <Row label="Who can message me" value={MSG_LABEL[p.privacy!.messages]} onPress={() => setSheet('messages')} />
               <Toggle label="Show my stats" value={p.privacy!.showStats} onChange={(showStats) => save(() => squads.updateMyProfile({ privacy: { showStats } }), 'Privacy updated')} />
             </Card>
-          )}
 
-          {!p.detailsVisible ? (
-            <EmptyNote title="Details are private" body={`${p.name} shares stats, history and squads only with ${PROFILE_LABEL.members.toLowerCase()}.`} />
-          ) : (
-            <>
-              <SectionLabel right={self && p.sports.length < SQUAD_LIMITS.maxSportsPerPlayer ? <Btn small icon="add" label="Add sport" onPress={() => setSportSheet({})} /> : <T size={12} w={700} color={sq.muted}>{`${p.sports.length}/${SQUAD_LIMITS.maxSportsPerPlayer} sports`}</T>}>
+              <SectionLabel right={p.sports.length < SQUAD_LIMITS.maxSportsPerPlayer ? <Btn small icon="add" label="Add sport" onPress={() => setSportSheet({})} /> : <T size={12} w={700} color={sq.muted}>{`${p.sports.length}/${SQUAD_LIMITS.maxSportsPerPlayer} sports`}</T>}>
                 Sports
               </SectionLabel>
               {p.sports.length === 0 ? <EmptyNote title="No sports yet" /> : null}
               {p.sports.map((s) => (
-                <Card key={s.sport} style={styles.gap} onPress={self ? () => setSportSheet({ edit: s }) : undefined} accessibilityLabel={self ? `Edit ${sportLabel(s.sport)}` : undefined}>
+                <Card key={s.sport} style={styles.gap} onPress={() => setSportSheet({ edit: s })} accessibilityLabel={`Edit ${sportLabel(s.sport)}`}>
                   <View style={styles.between}>
                     <View>
                       <T size={16} w={800} color={sq.text}>
@@ -208,20 +177,9 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
                   </Card>
                 ))
               )}
-            </>
-          )}
         </View>
       </ScrollView>
-      <PlayerChallengeSheet
-        target={target}
-        onClose={() => setTarget(null)}
-        onSent={(row) => {
-          setTarget(null);
-          router.push({ pathname: '/challenge/[id]', params: { id: row.id } });
-        }}
-      />
-
-      {self && p.privacy ? (
+      {p.privacy ? (
         <>
           <OptionSheet<Availability> visible={sheet === 'availability'} title="Availability" value={p.availability} onClose={() => setSheet(null)} options={AVAILABILITY.map((a) => ({ label: AVAILABILITY_LABEL[a], v: a }))} onPick={(availability) => save(() => squads.updateMyProfile({ availability }), 'Availability updated')} />
           <OptionSheet<ProfileVisibility>
@@ -235,8 +193,7 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
           <OptionSheet<MessagePermission> visible={sheet === 'messages'} title="Who can message me" value={p.privacy.messages} onClose={() => setSheet(null)} options={(['everyone', 'friends', 'nobody'] as const).map((v) => ({ label: MSG_LABEL[v], v }))} onPick={(messages) => save(() => squads.updateMyProfile({ privacy: { messages } }), 'Privacy updated')} />
         </>
       ) : null}
-      {self ? <SportSheet state={sportSheet} have={p.sports.map((s) => s.sport)} onClose={() => setSportSheet(null)} onDone={load} /> : null}
-      {actions.sheet}
+      <SportSheet state={sportSheet} have={p.sports.map((s) => s.sport)} onClose={() => setSportSheet(null)} onDone={load} />
       <AppDock />
     </View>
   );
@@ -402,7 +359,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
   body: { backgroundColor: sq.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -24, padding: 18, gap: 10 },
-  row: { flexDirection: 'row', gap: 6 },
   gap: { gap: 8 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   statRow: { flexDirection: 'row', backgroundColor: sq.page, borderRadius: 8, paddingVertical: 8 },

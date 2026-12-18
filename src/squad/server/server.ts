@@ -25,6 +25,7 @@ import {
 } from '@/config/squad';
 import type { MessagingPort } from '@/messaging/port';
 import type {
+  ChatRow,
   Achievement,
   AvatarUpdate,
   CreateSquadInput,
@@ -157,6 +158,10 @@ export type SquadServerOptions = { store?: Store; messaging: MessagingPort; cloc
  */
 export function createSquadServer(opts: SquadServerOptions) {
   const s = opts.store ?? createStore(opts.clock);
+  /** Chats with a captain that were opened from their squad ("user|conversation" → squad): listed under that team. */
+  const teamChats = new Map<string, string>();
+  /** Chats with a challenge's opposing team (conversation → team). */
+  const opponentChats = new Map<string, { id: string; name: string; initials: string }>();
   const messaging = opts.messaging;
   const withLocks = createLocks();
   const now = () => s.clock.now();
@@ -945,7 +950,9 @@ export function createSquadServer(opts: SquadServerOptions) {
       const u = requireUser(ctx);
       const t = visibleUserOr404(u.id, targetId);
       if (!canMessageUser(u.id, t)) throw new SquadError('MESSAGING_FORBIDDEN', `${lite(t, u.id).name} isn't accepting messages from you.`);
-      return { conversationId: messaging.openDirect(u.id, t.id), title: lite(t, u.id).name };
+      const conversationId = messaging.openDirect(u.id, t.id);
+      teamChats.delete(`${u.id}|${conversationId}`);
+      return { conversationId, title: lite(t, u.id).name };
     },
     /** Service-to-service: may `senderId` still write in their direct chat with `otherId`? (blocked, or under 18 and no longer connected) */
     chatAllowed(senderId: string, otherId: string) {
@@ -963,7 +970,44 @@ export function createSquadServer(opts: SquadServerOptions) {
       if (!cap) throw new SquadError('NOT_FOUND', 'This squad has no captain to message.');
       if (cap.id === u.id) throw new SquadError('VALIDATION', "You're this squad's captain.");
       if (isBlocked(u.id, cap.id) || ageBlocked(u.id, cap)) throw new SquadError('MESSAGING_FORBIDDEN', "This squad's captain isn't accepting messages from you.");
-      return { conversationId: messaging.openDirect(u.id, cap.id), title: `${cap.name} · ${sq.name}`, kind: 'direct' as const };
+      const conversationId = messaging.openDirect(u.id, cap.id);
+      teamChats.set(`${u.id}|${conversationId}`, sq.id);
+      return { conversationId, title: `${cap.name} · ${sq.name}`, kind: 'direct' as const };
+    },
+    /** Chat with the team I play against in a challenge: one per opponent, reused by later challenges. */
+    async messageOpponent(ctx: Ctx, team: { id: string; name: string; initials: string }) {
+      const u = requireUser(ctx);
+      if (!team?.id || !team.name?.trim()) throw new SquadError('VALIDATION', 'Which team is this for?');
+      const conversationId = messaging.createGroup({ key: `opponent:${u.id}:${team.id}`, title: team.name, memberIds: [u.id] });
+      opponentChats.set(conversationId, { id: team.id, name: team.name, initials: team.initials });
+      return { conversationId, title: team.name, kind: 'group' as const };
+    },
+    /** The Messages page: every chat I am in, newest first. Chats nobody has written in yet are left out, except my squads'. */
+    async listChats(ctx: Ctx): Promise<ChatRow[]> {
+      const u = requireUser(ctx);
+      const rows = messaging.listForUser(u.id).flatMap((c): ChatRow[] => {
+        const otherId = /^direct:(.+):(.+)$/.exec(c.key ?? '')?.slice(1).find((x) => x !== u.id);
+        const other = otherId ? s.users.get(otherId) : undefined;
+        const sq = s.squads.get(c.kind === 'group' ? (c.key ?? '').replace(/^squad:/, '') : (teamChats.get(`${u.id}|${c.id}`) ?? ''));
+        if (c.kind === 'direct' && (!c.lastMessage || !other)) return [];
+        const opponent = opponentChats.get(c.id) ?? null;
+        if ((c.archived || opponent) && !c.lastMessage) return [];
+        const user = other ? lite(other, u.id) : null;
+        const last = c.lastMessage;
+        return [
+          {
+            conversationId: c.id,
+            group: c.kind === 'group' || sq ? 'team' : 'player',
+            title: sq?.name ?? user?.name ?? c.title,
+            user,
+            squad: sq ? { id: sq.id, name: sq.name, initials: initialsOf(sq.name), color: sq.color, logo: sq.logo } : null,
+            opponent,
+            last: last && { text: last.text, senderName: last.senderName, mine: last.senderId === u.id, sentAt: last.sentAt },
+            unread: c.unread,
+          },
+        ];
+      });
+      return rows.sort((a, b) => (b.last?.sentAt ?? '').localeCompare(a.last?.sentAt ?? '') || a.title.localeCompare(b.title));
     },
 
     // ---------------- Explore Teams ----------------

@@ -9,7 +9,7 @@ import { Card } from './Card';
 import { Text } from './Text';
 
 /** 9:16 thumbnail for vertical highlight clips (mock art until real video). */
-export function HighlightThumb({ clip, onPress, width = 148 }: { clip: Highlight; onPress?: () => void; width?: number }) {
+export function HighlightThumb({ clip, by = '', onPress, width = 148 }: { clip: Highlight; by?: string; onPress?: () => void; width?: number }) {
   const { t } = useT();
   const tag = clip.tag === 'goal-of-the-week' ? t('common.goalOfWeek') : clip.tag === 'best-performance' ? t('common.bestPerformance') : null;
   return (
@@ -17,7 +17,7 @@ export function HighlightThumb({ clip, onPress, width = 148 }: { clip: Highlight
       tone="navy"
       onPress={onPress}
       style={[styles.card, { width, height: (width * 16) / 10.5 }]}
-      accessibilityLabel={`${tag ? `${tag}. ` : ''}${clip.title}, ${clip.athleteName}. ${formatDuration(clip.durationSec)}. ${t('common.views', { n: compactNumber(clip.views) })}`}
+      accessibilityLabel={`${tag ? `${tag}. ` : ''}${clip.title}, ${by}. ${formatDuration(clip.durationSec)}. ${t('common.views', { n: compactNumber(clip.views) })}`}
       accessibilityHint="Plays the highlight"
     >
       <SportArt sport={clip.sport} style={StyleSheet.absoluteFill} seed={clip.id.length + clip.views} iconSize={0} />
@@ -38,7 +38,7 @@ export function HighlightThumb({ clip, onPress, width = 148 }: { clip: Highlight
           {clip.title}
         </Text>
         <Text variant="caption" color="onNavySecondary" numberOfLines={1}>
-          {clip.athleteName}
+          {by}
         </Text>
         <View style={styles.row}>
           <Ionicons name="eye-outline" size={12} color={colors.onNavyMuted} />

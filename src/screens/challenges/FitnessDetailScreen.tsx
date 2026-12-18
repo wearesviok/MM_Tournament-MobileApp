@@ -8,11 +8,12 @@ import type { Done } from '@/services/challengeRules';
 import { answerFitnessInvite, cancelFitness, healthName, inviteMembers, leaveFitness, logsFor, previewFitnessReply, removeMember } from '@/services/fitnessChallenges';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
-import { DayChart, FORMAT, ManualPill, rangeOf, SourceCard, Stat, Stats } from './fitnessParts';
+import { Face, hasPage, openPerson, PeopleSheet, ProgressRing } from './detailParts';
+import { DayChart, FORMAT, rangeOf, SourceCard } from './fitnessParts';
 import { useFitnessData } from './FitnessScreen';
 import { PeoplePicker, type Pickable } from './PeoplePicker';
 import { shortDate } from './TeamChallengeList';
-import { Bar, Btn, Card, Confirm, DevReply, Empty, goBack, InfoRow, Muted, Navy, Page, Person, Pill, RoundBtn, Row, Rows, Section, Sheet, useRun } from './ui';
+import { Btn, Card, Chevron, Confirm, DevReply, Empty, goBack, IconDot, InfoRow, Muted, Navy, Page, Person, Pill, RoundBtn, Row, Rows, Section, Sheet, useRun } from './ui';
 
 const nice = (n: number) => num(n >= 100 ? Math.round(n) : Math.round(n * 10) / 10);
 
@@ -22,6 +23,7 @@ export function FitnessDetailScreen() {
   const { s, user, meId, today } = useFitnessData();
   const { busy, run } = useRun();
   const [week, setWeek] = useState(0);
+  const [open, setOpen] = useState<'days' | 'people' | null>(null);
   const [ask, setAsk] = useState<Parameters<typeof Confirm>[0]['ask']>(null);
   const [adding, setAdding] = useState<Pickable[] | null>(null);
   const back = () => goBack('/challenge/fitness');
@@ -49,7 +51,8 @@ export function FitnessDetailScreen() {
   const act = (key: string, f: () => Promise<Done<FitnessChallenge>>, say?: string, ok?: () => void) => run(key, f, ok, say);
   const title = c.name ?? titleOfGoal(c);
   const host = c.members.find((m) => m.id === c.organizerId);
-  const sub = `${c.format === 'group' ? `Group of ${ids.length}` : FORMAT[c.format]} · ${phase === 'active' ? `day ${dayNumber(c, today)} of ${c.days}` : rangeOf(c)}`;
+  const left = c.days - dayNumber(c, today);
+  const sub = `${spec.short} · ${phase === 'active' ? (left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'Last day') : phase === 'finished' ? `Finished ${shortDate(endOf(c), true)}` : rangeOf(c)}`;
 
   // Not in yet (or no longer): the invitation, never other people's numbers.
   if (my?.state !== 'joined')
@@ -74,7 +77,6 @@ export function FitnessDetailScreen() {
   const nothing = solo ? whole.now === 0 : !p.hasVerified;
   return (
     <Page title={title} sub={sub} onBack={back}>
-      {c.sample && !solo && <Muted>Sample challenge for development: the other people&apos;s numbers are made up. Yours are real.</Muted>}
       {phase === 'cancelled' ? (
         <Empty icon="close-circle-outline" title="Cancelled" text={`${mine ? 'You' : host?.name} cancelled this challenge.`} />
       ) : phase === 'upcoming' ? (
@@ -88,41 +90,19 @@ export function FitnessDetailScreen() {
           <Targets goal={day.goal} total={whole.goal} unit={spec.unit} />
         </Navy>
       ) : (
-        <>
-          <Navy>
-            <T size={13} w={700} color={ch.mutedOnNavy}>
-              {phase === 'finished' ? `Finished ${shortDate(endOf(c), true)}` : solo ? 'Today' : 'Today, together'}
+          <Navy style={st.hero}>
+            <ProgressRing pct={pct(whole.now, whole.goal)} />
+            <T size={16} w={800} color={ch.white} align="center">
+              {nice(whole.now)} of {num(whole.goal)} {spec.unit}
             </T>
-            {phase === 'active' && day.now === 0 ? (
-              <Heavy size={30} color={ch.white}>
-                No activity yet
-              </Heavy>
-            ) : (
-              <View style={st.big}>
-                <Heavy size={48} color={ch.white} maxFontSizeMultiplier={1.1}>
-                  {nice(phase === 'finished' ? whole.now : day.now)}
-                </Heavy>
-                <T size={15} w={600} color={ch.mutedOnNavy} style={st.of}>
-                  of {num(phase === 'finished' ? whole.goal : day.goal)} {spec.unit}
-                </T>
-              </View>
-            )}
-            <Bar h={14} pct={phase === 'finished' ? pct(whole.now, whole.goal) : pct(day.now, day.goal)} label={phase === 'finished' ? 'Whole challenge' : "Today's goal"} />
-            {solo && p.today.manual > 0 && phase === 'active' && (
-              <T size={13} w={600} color={ch.mutedOnNavy}>
-                Includes {nice(p.today.manual)} {spec.unit} added by hand
+            {phase === 'active' && (
+              <T size={14} w={600} color={ch.mutedOnNavy} align="center">
+                Today {nice(day.now)} of {num(day.goal)}
               </T>
             )}
-            {whole.now === 0 && <Targets goal={day.goal} total={whole.goal} unit={spec.unit} />}
           </Navy>
-          <Stats>
-            {phase === 'active' ? <Stat label="Left today" value={nice(Math.max(0, day.goal - day.now))} /> : <Stat label="Goal days" value={`${p.metDays} of ${c.days}`} />}
-            <Stat label="Streak" value={`${whole.streak} day${whole.streak === 1 ? '' : 's'}`} />
-            <Stat label="Overall" value={`${Math.floor(pct(whole.now, whole.goal))}%`} />
-          </Stats>
-        </>
       )}
-      {nothing && !connected && (phase === 'active' || phase === 'finished') && (
+      {solo && nothing && !connected && (phase === 'active' || phase === 'finished') && (
         <Card>
           <Heavy size={22}>Connect fitness data</Heavy>
           <Muted size={15}>Your activity then fills in by itself and counts for streaks and rankings. We only ask to read the activity you choose.</Muted>
@@ -131,35 +111,38 @@ export function FitnessDetailScreen() {
       )}
       {nothing && connected && phase === 'active' && <Muted size={14}>{`${healthName} has no ${spec.short.toLowerCase()} activity for these days. If that looks wrong, check that Mera Maidaan may read it in ${healthName}.`}</Muted>}
       {!solo && phase !== 'cancelled' && (
-        <Section title={c.format === 'couple' ? 'You two' : 'Leaderboard'} right={<Muted>{num(p.target)} each</Muted>}>
+        <Section title={c.format === 'couple' ? 'You two' : 'People'} right={<Muted>{ids.length}</Muted>}>
           <Rows>
-            {ranking.map((r) => (
-              <View key={r.member.id} style={st.member}>
-                <T size={18} w={800} color={ch.text} align="center" style={st.rank} accessibilityLabel={r.rank ? `Rank ${r.rank}` : 'Not ranked'}>
-                  {r.rank ?? '–'}
-                </T>
-                <Person id={r.member.id} name={r.member.name} initials={r.member.initials} size={40} />
-                <View style={st.flex}>
-                  <View style={st.line}>
-                    <T size={16} w={700} color={ch.text} numberOfLines={1} style={st.flex}>
-                      {r.member.id === meId ? 'You' : r.member.name}
-                    </T>
-                    <T size={15} w={800} color={ch.text}>
-                      {r.rank ? nice(r.total) : 'No data'}
-                    </T>
-                  </View>
-                  <Bar light h={8} pct={r.pct} label={`${r.member.name}: ${Math.round(r.pct)} percent`} />
-                  {r.manual > 0 && (
-                    <View style={st.manual}>
-                      <ManualPill value={r.manual} activity={c.activity} />
-                    </View>
-                  )}
-                </View>
-                {mine && c.format === 'group' && r.member.id !== meId && phase !== 'finished' && <RoundBtn icon="remove-circle-outline" label={`Remove ${r.member.name}`} onPress={() => setAsk({ title: `Remove ${r.member.name}?`, text: 'Their activity no longer counts for the group.', yes: 'Remove', run: () => act('remove', () => removeMember(user, c.id, r.member.id), `${r.member.name} removed`) })} />}
-              </View>
-            ))}
+            {ranking.map((r) => {
+              const me = r.member.id === meId;
+              const go = !me && hasPage(r.member.id);
+              return (
+                <Row
+                  key={r.member.id}
+                  left={
+                    <>
+                      <T size={16} w={800} color={ch.text} align="center" style={st.rank} accessibilityLabel={r.rank ? `Rank ${r.rank}` : 'Not ranked'}>
+                        {r.rank ?? '–'}
+                      </T>
+                      <Face p={r.member} size={42} />
+                    </>
+                  }
+                  title={me ? 'You' : r.member.name}
+                  sub={r.manual > 0 ? `${nice(r.manual)} added by hand` : undefined}
+                  right={
+                    <>
+                      <T size={15} w={800} color={ch.text}>
+                        {r.rank ? nice(r.total) : 'No data'}
+                      </T>
+                      {go && <Chevron />}
+                    </>
+                  }
+                  onPress={go ? () => openPerson(r.member.id) : undefined}
+                  a11y={`${r.member.name}, ${r.rank ? `rank ${r.rank}, ${nice(r.total)} ${spec.unit}` : 'no data'}`}
+                />
+              );
+            })}
           </Rows>
-          <Muted>Only synced activity counts for the total and rankings.</Muted>
         </Section>
       )}
       {invited.length > 0 && phase !== 'cancelled' && (
@@ -172,36 +155,11 @@ export function FitnessDetailScreen() {
           {mine && invited[0] && <DevReply text={`Reply as ${invited[0].name}, whose phone is not connected yet.`} actions={[{ label: 'Accept', onPress: () => act('dev', () => previewFitnessReply(user, c.id, invited[0]!.id, true)) }, { label: 'Decline', onPress: () => act('dev', () => previewFitnessReply(user, c.id, invited[0]!.id, false)) }]} />}
         </Section>
       )}
-      {(phase === 'active' || phase === 'finished') && (
-        <Section
-          title="Daily progress"
-          right={
-            chart.hasPrev || chart.hasNext ? (
-              <View style={st.two}>
-                <RoundBtn icon="chevron-back" label="Earlier days" disabled={!chart.hasPrev} onPress={() => setWeek((w) => w - 1)} />
-                <RoundBtn icon="chevron-forward" label="Later days" disabled={!chart.hasNext} onPress={() => setWeek((w) => w + 1)} />
-              </View>
-            ) : undefined
-          }
-        >
-          <DayChart bars={chart.bars} goal={day.goal} activity={c.activity} today={today} title={solo ? 'My activity each day' : 'Everyone together each day'} />
-        </Section>
-      )}
-      {(phase === 'active' || phase === 'finished') && (
-        <Section title={solo ? 'Whole challenge' : c.format === 'couple' ? 'Combined goal' : 'Group goal'}>
-          <Card>
-            <View style={st.line}>
-              <T size={16} w={800} color={ch.text} style={st.flex}>
-                {nice(whole.now)} of {num(whole.goal)} {spec.unit}
-              </T>
-              <Muted>{whole.now >= whole.goal ? 'Reached' : `${nice(whole.goal - whole.now)} left`}</Muted>
-            </View>
-            <Bar light pct={pct(whole.now, whole.goal)} label="Whole challenge" />
-            <Muted>
-              {rangeOf(c)} · {phase === 'active' ? 'In progress' : whole.now >= whole.goal ? 'Goal reached' : 'Finished, goal not reached'}
-            </Muted>
-          </Card>
-        </Section>
+      {(phase === 'active' || phase === 'finished' || (phase === 'upcoming' && mine && c.format === 'group' && ids.length > 1)) && (
+        <Rows>
+          {phase !== 'upcoming' && <Row left={<IconDot icon="bar-chart-outline" />} title="Daily progress" sub={whole.streak > 0 ? `${whole.streak} day${whole.streak === 1 ? '' : 's'} in a row` : undefined} right={<Chevron />} onPress={() => setOpen('days')} />}
+          {phase !== 'finished' && mine && c.format === 'group' && ids.length > 1 && <Row left={<IconDot icon="people-outline" />} title="Manage people" right={<Chevron />} onPress={() => setOpen('people')} />}
+        </Rows>
       )}
       {phase !== 'cancelled' && (
         <Section title="Activity source">
@@ -218,6 +176,36 @@ export function FitnessDetailScreen() {
           )}
         </View>
       )}
+      <Sheet visible={open === 'days'} onClose={() => setOpen(null)} title="Daily progress">
+        {(chart.hasPrev || chart.hasNext) && (
+          <View style={st.two}>
+            <RoundBtn icon="chevron-back" label="Earlier days" disabled={!chart.hasPrev} onPress={() => setWeek((w) => w - 1)} />
+            <RoundBtn icon="chevron-forward" label="Later days" disabled={!chart.hasNext} onPress={() => setWeek((w) => w + 1)} />
+          </View>
+        )}
+        <DayChart bars={chart.bars} goal={day.goal} activity={c.activity} today={today} title={solo ? 'My activity each day' : 'Everyone together each day'} />
+        {!solo && <Muted>Only synced activity counts for the total and rankings.</Muted>}
+      </Sheet>
+      <PeopleSheet
+        visible={open === 'people'}
+        onClose={() => setOpen(null)}
+        title="Manage people"
+        list={joined(c)}
+        aside={(p) =>
+          p.id === meId ? null : (
+            <RoundBtn
+              icon="remove-circle-outline"
+              label={`Remove ${p.name}`}
+              onPress={() => {
+                setOpen(null);
+                // iOS shows one sheet at a time: ask once this one has slid away.
+                setTimeout(() => setAsk({ title: `Remove ${p.name}?`, text: 'Their activity no longer counts for the group.', yes: 'Remove', run: () => act('remove', () => removeMember(user, c.id, p.id), `${p.name} removed`) }), 350);
+              }}
+            />
+          )
+        }
+      />
+      {c.sample && !solo && <Muted>Sample challenge for development: the other people&apos;s numbers are made up. Yours are real.</Muted>}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
       <Sheet
         visible={!!adding}
@@ -263,10 +251,6 @@ const st = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   two: { flexDirection: 'row', gap: 10 },
   col: { gap: 10 },
-  big: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' },
-  of: { paddingBottom: 9 },
-  member: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
+  hero: { paddingVertical: 24, gap: 14 },
   rank: { width: 22 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  manual: { flexDirection: 'row', marginTop: 6 },
 });

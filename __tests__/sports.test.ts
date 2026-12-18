@@ -4,7 +4,8 @@ import { CORE_SPORTS, isActiveSport } from '@/data/types';
 import { grounds } from '@/mocks/grounds';
 import { sampleGroups } from '@/mocks/groups';
 import { matches } from '@/mocks/matches';
-import { coaches, highlights, players } from '@/mocks/people';
+import { highlights } from '@/mocks/highlights';
+import { coaches, players } from '@/mocks/people';
 import { tournaments } from '@/mocks/tournaments';
 import { FILTER_SPORTS } from '@/services/challengeBrowse';
 

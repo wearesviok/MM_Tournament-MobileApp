@@ -14,6 +14,7 @@ import { findPlayers, recentOpponents, type ChallengePlayer } from '@/services/c
 import { useSession } from '@/state/session';
 import { ch } from '@/theme';
 import { useMyRows } from './ManageTabs';
+import { Face, openPerson } from './detailParts';
 import { PlayerChallengeSheet, type Target } from './PlayerChallengeSheet';
 import { sportName } from './parts';
 import { Btn, Chevron, ChipRow, Choice, Empty, IconDot, Level, Muted, Page, Person, Pick, Pill, Row, Rows, Search, Section } from './ui';
@@ -112,11 +113,9 @@ export function PlayersScreen() {
               return (
                 <Row
                   key={p.id}
-                  left={
-                    <Pressable onPress={() => router.push({ pathname: '/squad/player/[id]', params: { id: p.id } })} accessibilityRole="button" accessibilityLabel={`Open ${p.name}'s profile`}>
-                      <Person id={p.id} name={p.name} initials={p.initials} size={48} />
-                    </Pressable>
-                  }
+                  onPress={() => openPerson(p.id)}
+                  a11y={`Open ${p.name}'s page`}
+                  left={<Face p={p} size={48} />}
                   title={p.name}
                   verified={p.verified}
                   sub={detail}
@@ -128,7 +127,7 @@ export function PlayersScreen() {
                       </T>
                     </View>
                   }
-                  right={<Btn small kind="navy" label="Challenge" a11y={`Challenge ${p.name}`} onPress={() => setTarget({ ...p, sport, detail: [detail, p.city].filter(Boolean).join(' · ') })} />}
+                  aside={<Btn small kind="navy" label="Challenge" a11y={`Challenge ${p.name}`} onPress={() => setTarget({ ...p, sport, detail: [detail, p.city].filter(Boolean).join(' · ') })} />}
                 />
               );
             })}

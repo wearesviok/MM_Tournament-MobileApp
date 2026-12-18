@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import { memo, useId, useMemo } from 'react';
+import { memo, useId, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
@@ -26,17 +26,18 @@ const VENUE_PHOTO: Partial<Record<Match['sport'], number>> = {
   // assets/images/live/tennis.jpg is stored for when tennis becomes a sport.
 };
 const GENERIC_PHOTO = VENUE_PHOTO.football!;
+export const venuePhoto = (sport: Match['sport']) => VENUE_PHOTO[sport] ?? GENERIC_PHOTO;
 /** background-position: center 40%. */
-const PHOTO_POSITION = { top: '40%', left: '50%' } as const;
+export const PHOTO_POSITION = { top: '40%', left: '50%' } as const;
 const MAXF = 1.15; // fixed-size card: cap font scaling so nothing clips
 
 /** Photo + the readability overlay (dark top, clear middle, dark bottom). */
-function Backdrop({ sport, w, h }: { sport: Match['sport']; w: number; h: number }) {
+function Backdrop({ sport, w, h, video }: { sport: Match['sport']; w: number; h: number; video?: ReactNode }) {
   const id = `lv${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <>
       <Image
-        source={VENUE_PHOTO[sport] ?? GENERIC_PHOTO}
+        source={venuePhoto(sport)}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         contentPosition={PHOTO_POSITION}
@@ -44,6 +45,7 @@ function Backdrop({ sport, w, h }: { sport: Match['sport']; w: number; h: number
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       />
+      {video}
       <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
@@ -61,7 +63,7 @@ function Backdrop({ sport, w, h }: { sport: Match['sport']; w: number; h: number
 }
 
 /** 28 pt crest: logo, or the 3-letter code on the team colour. */
-function Crest({ t, size = 28 }: { t: LiveSide; size?: number }) {
+export function Crest({ t, size = 28 }: { t: LiveSide; size?: number }) {
   const box = { width: size, height: size, borderRadius: size / 2 };
   if (t.logoUrl) return <Image source={{ uri: t.logoUrl }} style={[styles.crest, box]} contentFit="cover" />;
   return (
@@ -207,7 +209,7 @@ function ScoreModule({ m }: { m: LiveCardModel }) {
  * situation in lime) → venue. The whole card is one tap target (Match Centre).
  * Also renders "starting soon" (crests head-to-head, VS) and finished states.
  */
-export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress }: { match: Match; width: number; onPress: (id: string) => void }) {
+export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress, video, hint }: { match: Match; width: number; onPress: (id: string) => void; /** Moving picture over the venue photo. */ video?: ReactNode; hint?: string }) {
   const { t } = useT();
   const m = useMemo(() => toLiveCardModel(match), [match]);
   const h = liveCardHeight(width);
@@ -218,12 +220,12 @@ export const LiveMatchCard = memo(function LiveMatchCard({ match, width, onPress
       pressedScale={0.98}
       accessibilityRole="button"
       accessibilityLabel={m.a11y}
-      accessibilityHint={t('home.matchCentre')}
+      accessibilityHint={hint ?? t('home.matchCentre')}
       style={[styles.card, { width, height: h }]}
     >
       {/* Clip layer: rounds the photo; the outer card keeps its neumorphic shadow unclipped. */}
       <View style={styles.clip}>
-        <Backdrop sport={m.sport} w={width} h={h} />
+        <Backdrop sport={m.sport} w={width} h={h} video={video} />
         <View style={styles.content}>
           <View style={styles.header}>
             <View style={[styles.badge, m.status !== 'live' && styles.badgeOff]}>

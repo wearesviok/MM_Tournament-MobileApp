@@ -10,6 +10,8 @@ type ConvRow = {
   archived: boolean;
   /** Idempotency keys of messages already accepted (retries never duplicate). */
   clientIds: Set<string>;
+  /** Per member: how many of the messages they have seen. */
+  seen: Map<string, number>;
 };
 
 /**
@@ -30,7 +32,7 @@ export function createInAppMessages(): MessagingPort & { reset(): void } {
   const guard = (c: ConvRow, userId: string) => {
     if (!c.members.has(userId)) throw new MessagingError('FORBIDDEN', 'Only members can open this conversation.');
   };
-  const summary = (c: ConvRow): ConversationSummary => {
+  const summary = (c: ConvRow, userId: string): ConversationSummary => {
     const last = c.messages.at(-1);
     return {
       id: c.id,
@@ -38,8 +40,9 @@ export function createInAppMessages(): MessagingPort & { reset(): void } {
       title: c.title,
       key: c.key,
       memberCount: c.members.size,
-      lastMessage: last ? { text: last.text, senderName: last.senderName, sentAt: last.sentAt } : null,
+      lastMessage: last ? { text: last.text, senderId: last.senderId, senderName: last.senderName, sentAt: last.sentAt } : null,
       archived: c.archived,
+      unread: c.messages.slice(c.seen.get(userId) ?? 0).filter((m) => m.senderId !== userId).length,
     };
   };
 
@@ -57,7 +60,7 @@ export function createInAppMessages(): MessagingPort & { reset(): void } {
         return c.id;
       }
       const id = nextId('conv');
-      convs.set(id, { id, kind: 'group', key, title, members: new Set(memberIds), messages: [], archived: false, clientIds: new Set() });
+      convs.set(id, { id, kind: 'group', key, title, members: new Set(memberIds), messages: [], archived: false, clientIds: new Set(), seen: new Map() });
       byKey.set(key, id);
       return id;
     },
@@ -78,7 +81,7 @@ export function createInAppMessages(): MessagingPort & { reset(): void } {
       const existing = byKey.get(key);
       if (existing) return existing;
       const id = nextId('dm');
-      convs.set(id, { id, kind: 'direct', key, title: '', members: new Set([a, b]), messages: [], archived: false, clientIds: new Set() });
+      convs.set(id, { id, kind: 'direct', key, title: '', members: new Set([a, b]), messages: [], archived: false, clientIds: new Set(), seen: new Map() });
       byKey.set(key, id);
       return id;
     },
@@ -88,7 +91,7 @@ export function createInAppMessages(): MessagingPort & { reset(): void } {
     getConversation(id, userId) {
       const c = find(id);
       guard(c, userId);
-      return summary(c);
+      return summary(c, userId);
     },
     listMessages(id, userId, { before, limit = 50 } = {}) {
       const c = find(id);
@@ -118,7 +121,12 @@ export function createInAppMessages(): MessagingPort & { reset(): void } {
       return msg;
     },
     listForUser(userId) {
-      return [...convs.values()].filter((c) => c.members.has(userId)).map(summary);
+      return [...convs.values()].filter((c) => c.members.has(userId)).map((c) => summary(c, userId));
+    },
+    markRead(id, userId) {
+      const c = find(id);
+      guard(c, userId);
+      c.seen.set(userId, c.messages.length);
     },
   };
 }

@@ -2,6 +2,8 @@
 import { byClosestFinish, finishProgress, toLiveCardModel } from '@/components/live/liveCardModel';
 import type { Match } from '@/data/types';
 
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+
 const base: Omit<Match, 'sport' | 'score'> = {
   id: 'm1',
   tournamentId: 'tr-kochi-t20-premier',

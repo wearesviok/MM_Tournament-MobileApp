@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Animated, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Animated, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { PageBackground } from '@/components/ui/PageBackground';
+import { PAGE_TOP_GAP, PageTop } from '@/components/ui/PageTop';
 import { UserBadge } from '@/components/ui/UserBadge';
 import { isSquadSport, SQUAD_LIMITS, SQUAD_SPORT_IDS } from '@/config/squad';
 import { AREAS } from '@/screens/join/HelloHeader';
@@ -36,7 +36,6 @@ const sectionOf = (v?: string): Section | null => (v === 'players' || v === 'tea
 
 export function SquadScreen() {
   const params = useLocalSearchParams<{ section?: string; sport?: string; tab?: string }>();
-  const insets = useSafeAreaInsets();
   const toast = useToast();
   const { requireAuth } = useLoginGate();
   const { me, isGuest } = useSquadSession();
@@ -54,7 +53,6 @@ export function SquadScreen() {
     players: number | null;
     teams: number | null;
   }>({ players: null, teams: null });
-  const searchRef = useRef<ComponentRef<typeof TextInput>>(null);
   const onPlayersTotal = useCallback((n: number) => setCounts((c) => (c.players === n ? c : { ...c, players: n })), []);
   const onTeamsTotal = useCallback((n: number) => setCounts((c) => (c.teams === n ? c : { ...c, teams: n })), []);
 
@@ -108,12 +106,8 @@ export function SquadScreen() {
       if (atLimit) return toast.show(LIMIT_MESSAGE);
       router.push('/squad/create');
     });
-  const onSearch = () => {
-    if (section === 'mine') pick('players');
-    setTimeout(() => searchRef.current?.focus(), section === 'mine' ? 350 : 0);
-  };
 
-  // Sections open on first visit and then stay mounted (hidden), so each keeps its scroll position.
+  // Sections open on first visit and then stay mounted (hidden), so each keeps its search and filters.
   const [opened, setOpened] = useState<Record<Section, boolean>>({
     players: false,
     teams: false,
@@ -138,20 +132,10 @@ export function SquadScreen() {
     if (params.tab === 'players' || params.tab === 'squads') setMineTab(params.tab);
   }
 
-  // The top part is built once here and never scrolls or changes size between sections.
+  // Create + the tab boxes: built once here, they scroll with whichever section is open, so a swipe anywhere moves the page.
   const top = (
     <View>
-      <SquadHello
-        badge={profile?.avatar?.iconId ? <UserBadge user={profile} size={54} /> : null}
-        onAvatar={() => requireAuth('account', () => router.push('/profile'))}
-        onSearch={onSearch}
-        topInset={insets.top}
-        inbox={(overview?.invitations.length ?? 0) + (friends?.incoming.length ?? 0)}
-      />
       <View style={styles.page}>
-        <T size={34} w={800} color="#0B1C46" accessibilityRole="header" style={styles.title}>
-          Squad
-        </T>
         <Pressable
           onPress={() => {
             select();
@@ -208,16 +192,22 @@ export function SquadScreen() {
     <View style={styles.root}>
       <StatusBar style="dark" />
       <PageBackground />
-      {top}
+      <PageTop title="Squad" about="Create teams, find players and bring your squad together.">
+        <SquadHello
+          badge={profile?.avatar?.iconId ? <UserBadge user={profile} size={54} /> : null}
+          onAvatar={() => requireAuth('account', () => router.push('/profile'))}
+          inbox={(overview?.invitations.length ?? 0) + (friends?.incoming.length ?? 0)}
+        />
+      </PageTop>
       <View style={styles.body}>
         <Pane on={section === 'players'} opened={opened.players}>
-          <FindPlayers initialSport={initialSport} searchRef={section === 'teams' ? undefined : searchRef} onTotal={onPlayersTotal} />
+          <FindPlayers pageTop={top} on={section === 'players'} initialSport={initialSport} onTotal={onPlayersTotal} />
         </Pane>
         <Pane on={section === 'teams'} opened={opened.teams}>
-          <ExploreTeams initialSport={isSquadSport(params.sport) ? params.sport : null} searchRef={section === 'teams' ? searchRef : undefined} onTotal={onTeamsTotal} />
+          <ExploreTeams pageTop={top} on={section === 'teams'} initialSport={isSquadSport(params.sport) ? params.sport : null} onTotal={onTeamsTotal} />
         </Pane>
         <Pane on={section === 'mine'} opened={opened.mine}>
-          <MySquads data={overview} friends={friends} error={overviewError} reload={loadOverview} isGuest={isGuest} tab={mineTab} onTab={onMineTab} onFindPlayers={() => pick('players')} />
+          <MySquads pageTop={top} on={section === 'mine'} data={overview} friends={friends} error={overviewError} reload={loadOverview} isGuest={isGuest} tab={mineTab} onTab={onMineTab} onFindPlayers={() => pick('players')} />
         </Pane>
       </View>
     </View>
@@ -226,26 +216,24 @@ export function SquadScreen() {
 
 /** The shared "Hello {first name}" header (as on Challenges and Tournaments) with the user's own badge. */
 /** `inbox`: squad invitations + incoming connection requests, shown on the bell. */
-function SquadHello({ badge, onAvatar, onSearch, topInset, inbox }: { badge: React.ReactNode; onAvatar: () => void; onSearch: () => void; topInset: number; inbox: number }) {
+function SquadHello({ badge, onAvatar, inbox }: { badge: React.ReactNode; onAvatar: () => void; inbox: number }) {
   const { me, isGuest } = useSquadSession();
   const j = useJoin();
   const [areaOpen, setAreaOpen] = useState(false);
   const unread = isGuest ? 0 : inbox;
   const firstName = isGuest || !me ? 'Guest' : (me.name.trim().split(/\s+/)[0] ?? 'Guest');
   return (
-    <View style={[styles.hello, { paddingTop: topInset + 12 }]}>
+    <View>
       <ProfileHeader
         name={firstName}
         isGuest={isGuest}
         area={j.area}
         place={j.placeLabel}
         unread={unread}
-        searchLabel="Search squads and players"
         onLight
         avatar={badge}
         onAvatar={onAvatar}
         onLocation={() => setAreaOpen(true)}
-        onSearch={onSearch}
         onNotifications={() => router.push('/notifications')}
       />
       <AreaSheet
@@ -267,7 +255,7 @@ function SquadHello({ badge, onAvatar, onSearch, topInset, inbox }: { badge: Rea
   );
 }
 
-/** One section under the fixed top. Hidden sections stay mounted (scroll kept) but can't be seen, tapped or read. */
+/** One section. Hidden sections stay mounted but can't be seen, tapped or read. */
 function Pane({ on, opened, children }: { on: boolean; opened: boolean; children: React.ReactNode }) {
   if (!opened) return null;
   return (
@@ -387,13 +375,7 @@ function TabBox({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: lv.pageTop },
   flex: { flex: 1, minWidth: 0 },
-  hello: { paddingBottom: 4 },
-  page: { paddingHorizontal: PAGE_PAD, paddingTop: 14, gap: 14 },
-  title: {
-    fontFamily: fontFamily.bodyHeavyItalic,
-    lineHeight: 40,
-    letterSpacing: -0.5,
-  },
+  page: { paddingHorizontal: PAGE_PAD, paddingTop: PAGE_TOP_GAP, gap: 14 },
   italic: { fontFamily: fontFamily.bodyHeavyItalic },
   pressed: { opacity: 0.88 },
   create: {

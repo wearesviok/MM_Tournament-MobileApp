@@ -34,6 +34,19 @@ export type AvatarUpdate = {
 
 export type UserLite = { id: string; name: string; initials: string; avatar: UserAvatar };
 
+/** One row of the Messages page: a chat with a player, or with a team (my squad's group chat, or one I wrote to). */
+export type ChatRow = {
+  conversationId: string;
+  group: 'player' | 'team';
+  title: string;
+  user: UserLite | null;
+  squad: { id: string; name: string; initials: string; color: string; logo: string | null } | null;
+  /** A team I play against that is not one of the squads here. */
+  opponent: { id: string; name: string; initials: string } | null;
+  last: { text: string; senderName: string; mine: boolean; sentAt: string } | null;
+  unread: number;
+};
+
 // ---------- Players ----------
 export type PlayerSportStats = {
   sport: string;

@@ -30,10 +30,14 @@ import {
   type TeamChallengeRow,
 } from '@/services/teamChallenges';
 import { haversineKm } from '@/services/tournaments';
+import { squadErrorText, squadMessages } from '@/services/squads';
 import { useJoin } from '@/state/join';
+import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
+import { openChat } from '../squad/actions';
+import { useSquadSession } from '../squad/kit';
 import { ShowPill } from './ChallengeHistoryScreen';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
@@ -110,12 +114,15 @@ export function ChallengeDetailsScreen() {
   const insets = useSafeAreaInsets();
   const narrow = useWindowDimensions().width < 360;
   const toast = useToast();
+  const { requireAuth } = useLoginGate();
+  useSquadSession();
   const { user } = useSession();
   const myBadge = useBadge(user?.id ?? 'me');
   const { centre } = useJoin();
   const [row, setRow] = useState<TeamChallengeRow | null | undefined>(undefined);
   const [now, setNow] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [dialog, setDialog] = useState<'remove' | 'withdraw' | null>(null);
   const [sheet, setSheet] = useState<ResultMode | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
@@ -242,6 +249,21 @@ export function ChallengeDetailsScreen() {
       toast.show('Checked in · see you on the ground', undefined, BAR);
     }
   };
+  // Opens the chat that is also listed in Messages: the player, or the other team.
+  const chat = () =>
+    requireAuth('squad', async () => {
+      if (opening) return;
+      setOpening(true);
+      try {
+        const solo = row.category === 'player' || row.category === 'fitness';
+        const c = await (solo ? squadMessages.openPlayer(row.opponent.id) : squadMessages.openOpponent(row.opponent));
+        openChat(c.conversationId, c.title);
+      } catch (e) {
+        toast.show(squadErrorText(e), undefined, BAR);
+      } finally {
+        setOpening(false);
+      }
+    });
   const soon = (what: string) => toast.show(`${what} is coming soon`, undefined, BAR);
 
   return (
@@ -370,7 +392,7 @@ export function ChallengeDetailsScreen() {
           onRemove={() => setDialog('remove')}
           onWithdraw={() => setDialog('withdraw')}
           onDirections={openMaps}
-          onChat={() => soon('Chat')}
+          onChat={chat}
           onCheckIn={checkIn}
           onResult={() => setSheet(row.enteredBy === 'them' ? 'confirm' : 'enter')}
           onRematch={() => router.push({ pathname: '/challenge/team', params: { sport: row.sport, team: row.opponent.id } })}

@@ -1,12 +1,14 @@
 import { grounds } from '@/mocks/grounds';
 import { sampleGroups } from '@/mocks/groups';
 import { matches } from '@/mocks/matches';
-import { coaches, highlights, players } from '@/mocks/people';
-import { teamById } from '@/mocks/teams';
-import { tournaments } from '@/mocks/tournaments';
+import { highlights } from '@/mocks/highlights';
+import { coaches, players } from '@/mocks/people';
+import { teamById, teams } from '@/mocks/teams';
+import { tournaments as baseTournaments } from '@/mocks/tournaments';
+import { currentTournament } from '@/services/tournaments';
 import { OfflineError, type DataService } from './DataService';
 import { previewScenario } from './previewScenario';
-import type { Area, HomeFeed, HomePromo, HomeStats } from './types';
+import type { Area, HomeFeed, HomePromo, HomeStats, Tournament } from './types';
 
 const LATENCY_MS = 450;
 
@@ -22,11 +24,41 @@ async function respond<T>(data: T, empty: T): Promise<T> {
 }
 
 /** Guest-safety filters, mirroring what phase-2 RLS/server must enforce. */
-const publicHighlights = () => highlights.filter((h) => h.approved && h.visibility === 'public');
+const publicHighlights = () => highlights.filter((h) => h.status === 'published' && h.visibility === 'public');
 const publicPlayers = () => players.filter((p) => p.visibility === 'public');
+
+/**
+ * Home's tournaments. One that is also in the Tournaments tab takes its facts from there, so the fee, prize, dates,
+ * venue and spots on Home always match the page it opens. Phase 2: both come from the same endpoint.
+ */
+export function homeTournaments(): Tournament[] {
+  return baseTournaments.map((t) => {
+    const now = currentTournament(t.id);
+    if (!now) return t;
+    const closes = new Date(now.registrationClosesAt);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return {
+      ...t,
+      name: now.name,
+      startDate: now.startDate,
+      endDate: now.endDate ?? now.startDate,
+      registrationCloses: `${closes.getFullYear()}-${pad(closes.getMonth() + 1)}-${pad(closes.getDate())}`,
+      venueName: now.venue.name,
+      entryFee: now.fee,
+      feeUnit: now.feeUnit,
+      slotsTotal: now.slotsTotal,
+      slotsFilled: now.slotsFilled,
+      organiser: now.organiser.name,
+      isMeraMaidaanRun: now.organiser.name.startsWith('Mera Maidaan'),
+      prizes: [`Prize pool ₹${now.prizePool.toLocaleString('en-IN')}`],
+      rules: now.rules,
+    };
+  });
+}
 
 export const mockDataService: DataService = {
   getHomeFeed(area: Area) {
+    const tournaments = homeTournaments();
     const upcoming = tournaments
       .filter((t) => t.status === 'registration-open')
       .sort((a, b) => a.startDate.localeCompare(b.startDate));
@@ -69,7 +101,7 @@ export const mockDataService: DataService = {
 
   listTournaments(q = {}) {
     const s = q.search?.trim().toLowerCase();
-    const list = tournaments.filter(
+    const list = homeTournaments().filter(
       (t) =>
         (!q.sport || t.sport === q.sport) &&
         (!q.area || t.area === q.area) &&
@@ -78,7 +110,7 @@ export const mockDataService: DataService = {
     return respond(list, []);
   },
 
-  getTournament: (id) => respond(tournaments.find((t) => t.id === id) ?? null, null),
+  getTournament: (id) => respond(homeTournaments().find((t) => t.id === id) ?? null, null),
 
   listMatches(q = {}) {
     const list = matches.filter(
@@ -103,9 +135,12 @@ export const mockDataService: DataService = {
     return respond(publicHighlights().filter((h) => !sport || h.sport === sport), []);
   },
 
+  getHighlight: (id) => respond(publicHighlights().find((h) => h.id === id) ?? null, null),
+
   listCoaches: () => respond(coaches, []),
 
   getHomeStats(area) {
+    const tournaments = homeTournaments();
     const fees = tournaments.filter((t) => t.status === 'registration-open' && t.entryFee > 0).map((t) => t.entryFee);
     const stats: HomeStats = {
       minEntryFee: fees.length ? Math.min(...fees) : undefined,
@@ -128,9 +163,13 @@ export const mockDataService: DataService = {
 
   getPlayer: (id) => respond(publicPlayers().find((p) => p.id === id) ?? null, null),
 
+  listPlayers: () => respond(publicPlayers(), []),
+
+  listTeams: () => respond(teams, []),
+
   getTeam: (id) => teamById(id),
 };
 
 /** Synchronous lookup used by cards (static reference data). */
 export const groundById = (id: string) => grounds.find((g) => g.id === id);
-export const tournamentById = (id: string) => tournaments.find((t) => t.id === id);
+export const tournamentById = (id: string) => baseTournaments.find((t) => t.id === id);

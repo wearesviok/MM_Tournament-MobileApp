@@ -38,7 +38,6 @@ const GAP = 8;
 const CARD_H = 70;
 /** At most this many cards; the rest are behind "View all". */
 const MAX_CARDS = 3;
-const HIT = { top: 11, bottom: 11, left: 4, right: 4 };
 const WORD: Record<CardBucket, string> = { pending: 'pending', matchday: 'matchday', upcoming: 'upcoming' };
 
 /** 13 px outline icons with a 2.4 px stroke (icon fonts can't set the stroke). */
@@ -106,9 +105,9 @@ const ownService = (r: TeamChallengeRow) => (r.category === 'open' || r.category
 const today0 = (r: TeamChallengeRow, today: string) => r.status === 'live' || r.date === today;
 
 /**
- * Challenges page → My challenges (no card container): title + Results chip, Pending / Matchday /
+ * Challenges page → My challenges: title + Results chip, then one white outlined box with Pending / Matchday /
  * Upcoming pills (counts across Team, Player, Open and Fitness), split cards (navy type block + white
- * body), at most 3 cards (no inner scroll) + "+n more" / "View all" footer. Results needing you open a sheet.
+ * body), at most 3 cards (no inner scroll) and a one-row "+n more" · "View all" footer. Results needing you open a sheet.
  * `focus` (from "View in My challenges"): open that status and highlight the card for 2 s.
  */
 export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { category: ChallengeCategory; status: CardBucket; id?: string } }) {
@@ -269,100 +268,90 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
         )}
       </View>
 
-      {/* Status: Pending · Matchday · Upcoming (all types) */}
-      <View style={styles.pills} accessibilityLabel="Filter by status">
-        {STATUSES.map((s) => {
-          const on = s.key === status;
-          const t = TONES[s.key];
-          const fg = on ? t.onFill : t.text;
-          const dot = s.key === 'pending' && replyDue;
-          return (
-            <Pressable
-              key={s.key}
-              onPress={() => pick(s.key)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              {...({ 'aria-pressed': on } as object)}
-              accessibilityLabel={`${s.label}, ${counts[s.key]}${dot ? ', a challenge needs your reply' : ''}`}
-              style={[styles.pill, narrow && styles.pillNarrow, on ? { backgroundColor: t.fill, borderColor: t.fill } : { backgroundColor: t.tint, borderColor: t.edge }]}
-            >
-              {/* Small phones (~320 pt): no icon, so all three stay on one row. */}
-              {!narrow && <StatusIcon kind={s.icon} color={fg} />}
-              <T size={13} w={700} color={fg} numberOfLines={1} maxFontSizeMultiplier={1.15}>
-                {s.label}
-              </T>
-              <T size={12} w={800} color={fg} maxFontSizeMultiplier={1.15} style={styles.count}>
-                {counts[s.key]}
-              </T>
-              {dot && <View style={styles.dot} />}
-            </Pressable>
-          );
-        })}
-      </View>
+      <View style={styles.box}>
+        {/* Status: Pending · Matchday · Upcoming (all types) */}
+        <View style={styles.pills} accessibilityLabel="Filter by status">
+          {STATUSES.map((s) => {
+            const on = s.key === status;
+            const t = TONES[s.key];
+            const fg = on ? t.onFill : t.text;
+            const dot = s.key === 'pending' && replyDue;
+            return (
+              <Pressable
+                key={s.key}
+                onPress={() => pick(s.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                {...({ 'aria-pressed': on } as object)}
+                accessibilityLabel={`${s.label}, ${counts[s.key]}${dot ? ', a challenge needs your reply' : ''}`}
+                style={[styles.pill, narrow && styles.pillNarrow, on ? { backgroundColor: t.fill, borderColor: t.fill } : { backgroundColor: t.tint, borderColor: t.edge }]}
+              >
+                {/* Small phones (~320 pt): no icon, so all three stay on one row. */}
+                {!narrow && <StatusIcon kind={s.icon} color={fg} />}
+                <T size={13} w={700} color={fg} numberOfLines={1} maxFontSizeMultiplier={1.15}>
+                  {s.label}
+                </T>
+                <T size={12} w={800} color={fg} maxFontSizeMultiplier={1.15} style={styles.count}>
+                  {counts[s.key]}
+                </T>
+                {dot && <View style={styles.dot} />}
+              </Pressable>
+            );
+          })}
+        </View>
 
-      <Animated.View
-        style={[listAnim, holdH ? { minHeight: holdH } : null]}
-        onLayout={(e) => {
-          if (!switching) listH.current = e.nativeEvent.layout.height;
-        }}
-      >
-        {list.data === null ? (
-          <View style={[styles.list, styles.bleed]}>
-            {[0, 1].map((i) => (
-              <Skeleton key={i} width="100%" height={CARD_H} r={10} />
-            ))}
-          </View>
-        ) : rows.length === 0 ? (
-          <T size={13} w={500} color={ch.muted} align="center" style={styles.empty}>
-            {EMPTY[shown]}
-          </T>
-        ) : (
-          <View style={[styles.list, styles.bleed]}>
-            {top.map((r) => (
-              <Card
-                key={r.id}
-                r={r}
-                bucket={shown}
-                narrow={narrow}
-                highlight={hl === r.id}
-                busy={list.busy || answering !== null}
-                animateExit={!switching}
-                onRemove={remove}
-                onRespond={respond}
-              />
-            ))}
-          </View>
-        )}
-      </Animated.View>
+        <Animated.View
+          style={[listAnim, holdH ? { minHeight: holdH } : null]}
+          onLayout={(e) => {
+            if (!switching) listH.current = e.nativeEvent.layout.height;
+          }}
+        >
+          {list.data === null ? (
+            <View style={[styles.list, styles.bleed]}>
+              {[0, 1].map((i) => (
+                <Skeleton key={i} width="100%" height={CARD_H} r={10} />
+              ))}
+            </View>
+          ) : rows.length === 0 ? (
+            <T size={13} w={500} color={ch.muted} align="center" style={styles.empty}>
+              {EMPTY[shown]}
+            </T>
+          ) : (
+            <View style={[styles.list, styles.bleed]}>
+              {top.map((r) => (
+                <Card
+                  key={r.id}
+                  r={r}
+                  bucket={shown}
+                  narrow={narrow}
+                  highlight={hl === r.id}
+                  busy={list.busy || answering !== null}
+                  animateExit={!switching}
+                  onRemove={remove}
+                  onRespond={respond}
+                />
+              ))}
+            </View>
+          )}
+        </Animated.View>
 
-      {/* Footer: "+n more {status}" + "View all {n} {status} ›" when over 3; else "View all {total} ›". */}
-      <View style={styles.footer}>
-        {more > 0 && (
-          <T size={13} w={600} color={ch.muted} align="center">
-            +{more} more {WORD[shown]}
+        {/* Footer, one row: "+n more {status}" left, "View all {n}" right; with 3 or fewer it opens the whole history. */}
+        <Pressable
+          onPress={more > 0 ? viewStatus : () => router.push('/challenge-history')}
+          accessibilityRole="link"
+          accessibilityLabel={more > 0 ? `View all ${rows.length} ${WORD[shown]} challenges` : `View all ${total} challenges`}
+          style={({ pressed }) => [styles.footer, pressed && styles.pressed]}
+        >
+          <T size={13} w={600} color={ch.muted} style={styles.flex} numberOfLines={1}>
+            {more > 0 ? `+${more} more ${WORD[shown]}` : ''}
           </T>
-        )}
-        {more > 0 ? (
-          <Pressable onPress={viewStatus} accessibilityRole="link" hitSlop={HIT} accessibilityLabel={`View all ${rows.length} ${WORD[shown]} challenges`} style={styles.viewAll}>
-            <T size={14} w={700} color={ch.text}>
-              View all {rows.length} {WORD[shown]}
-            </T>
-            <Ionicons name="chevron-forward" size={16} color={ch.text} />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={() => router.push('/challenge-history')}
-            accessibilityRole="link"
-            hitSlop={HIT}
-            accessibilityLabel={`View all ${total} challenges`}
-            style={styles.viewAll}
-          >
-            <T size={14} w={700} color={ch.text}>
-              View all {total}
-            </T>
-            <Ionicons name="chevron-forward" size={16} color={ch.text} />
-          </Pressable>
-        )}
+          <T size={14} w={700} color={ch.text}>
+            View all {more > 0 ? rows.length : total}
+          </T>
+          <View style={styles.go}>
+            <Ionicons name="chevron-forward" size={15} color={ch.neon} />
+          </View>
+        </Pressable>
       </View>
       <ResultsSheet visible={results} due={due} onClose={() => setResults(false)} onOpen={openResult} />
       {list.dialog}
@@ -482,14 +471,14 @@ function Card({
           accessibilityLabel={`Open details: ${titleOf(r)}`}
           style={({ pressed }) => [styles.main, removable && styles.roomForX, pressed && styles.pressed]}
         >
-          {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} onNavy />}
+          {!narrow && <TeamCrest id={r.opponent.id} name={r.opponent.name} initials={r.opponent.initials} size={34} onNavy />}
           <View style={styles.flex}>
             <T size={15} w={700} color={ch.text} numberOfLines={1}>
               {titleOf(r)}
             </T>
             {/* Pending: direction by arrow only (↙ received / ↗ sent by you). */}
             {bucket === 'pending' ? (
-              <DirLine received={isReceived(r)} rest={detailOf(r, bucket)} />
+              <DirLine short received={isReceived(r)} rest={detailOf(r, bucket)} />
             ) : (
               <T size={13} w={500} color={ch.muted} numberOfLines={1}>
                 <T size={13} w={800} color={WORD_COLOR[word]}>
@@ -508,18 +497,22 @@ function Card({
               disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={`Decline challenge from ${from}`}
-              style={[styles.round, { backgroundColor: ch.grey }, busy && styles.busy]}
+              style={[styles.tap, busy && styles.busy]}
             >
-              <Glyph kind="x" color={ch.navy} />
+              <View style={[styles.round, { backgroundColor: ch.grey }]}>
+                <Glyph kind="x" color={ch.navy} />
+              </View>
             </Pressable>
             <Pressable
               onPress={() => onRespond(r, true)}
               disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={`Accept challenge from ${from}`}
-              style={[styles.round, { backgroundColor: ch.navy }, busy && styles.busy]}
+              style={[styles.tap, busy && styles.busy]}
             >
-              <Glyph kind="check" color={ch.neon} />
+              <View style={[styles.round, { backgroundColor: ch.navy }]}>
+                <Glyph kind="check" color={ch.neon} />
+              </View>
             </Pressable>
           </View>
         )}
@@ -537,14 +530,15 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.75 },
   busy: { opacity: 0.5 },
-  // No card container: the section sits on the page background, aligned with the other sections.
+  box: { backgroundColor: ch.card, borderWidth: 1, borderColor: ch.border, borderRadius: 24, boxShadow: ch.cardShadow, paddingTop: 13, paddingHorizontal: 11 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   resChip: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6 },
   resCount: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, backgroundColor: ch.red, alignItems: 'center', justifyContent: 'center' },
   resCountBig: { minWidth: 28, height: 28, borderRadius: 14 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  pill: { height: 32, borderRadius: 16, borderWidth: 1.5, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  pillNarrow: { paddingHorizontal: 10, gap: 4 },
+  pills: { flexDirection: 'row', gap: 6 },
+  // The three fill the box's width.
+  pill: { flexGrow: 1, flexShrink: 1, height: 32, borderRadius: 16, borderWidth: 1.5, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  pillNarrow: { paddingHorizontal: 5, gap: 4 },
   count: { opacity: 0.85 },
   // 9 px red dot + 2 px white ring.
   dot: { position: 'absolute', top: -3, right: -3, width: 13, height: 13, borderRadius: 6.5, backgroundColor: ch.red, borderWidth: 2, borderColor: ch.white },
@@ -554,7 +548,7 @@ const styles = StyleSheet.create({
   empty: { paddingVertical: 16 },
   card: { flexDirection: 'row', alignItems: 'stretch', gap: 5, height: CARD_H, borderRadius: 10, boxShadow: ch.rowShadow },
   cardHl: { boxShadow: `${ch.rowShadow}, 0 0 0 3px ${ch.neon}` },
-  type: { width: 48, backgroundColor: ch.navy, borderTopLeftRadius: 10, borderBottomLeftRadius: 10, alignItems: 'center', paddingTop: 10, gap: 4 },
+  type: { width: 44, backgroundColor: ch.navy, borderTopLeftRadius: 10, borderBottomLeftRadius: 10, alignItems: 'center', paddingTop: 10, gap: 4 },
   body: {
     flex: 1,
     minWidth: 0,
@@ -565,19 +559,21 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 10,
     borderBottomRightRadius: 10,
     paddingVertical: 9,
-    paddingHorizontal: 12,
+    paddingLeft: 8,
+    paddingRight: 3,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 4,
   },
-  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   roomForX: { marginRight: 24 },
-  answer: { flexDirection: 'row', gap: 8 },
-  round: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  answer: { flexDirection: 'row' },
+  // 32 px circles in larger touch areas that meet each other.
+  tap: { width: 38, height: 48, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   x: { position: 'absolute', top: 0, right: 0, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  // Footer lines 2 px apart; the link keeps a 44 px touch target via hitSlop.
-  footer: { alignItems: 'center', gap: 2, paddingTop: 12, paddingBottom: 10 },
-  viewAll: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 2, paddingHorizontal: 16 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, marginTop: 9, paddingHorizontal: 4, borderTopWidth: 1, borderTopColor: ch.rowDivider },
+  go: { width: 28, height: 28, borderRadius: 14, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },
   // Results sheet
   sheet: { paddingTop: 10, paddingHorizontal: 18, paddingBottom: 28, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   handle: { width: 44, height: 5, backgroundColor: ch.dash, marginBottom: 10 },

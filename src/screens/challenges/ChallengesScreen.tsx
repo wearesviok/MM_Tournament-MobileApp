@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { PageBackground } from '@/components/ui/PageBackground';
+import { PAGE_TOP_GAP, PageTop } from '@/components/ui/PageTop';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { data, useAsync } from '@/data';
@@ -30,12 +30,13 @@ import { MyChallengesCard } from './MyChallengesCard';
 import { useOpenList } from './OpenScreen';
 import { PlayerChallengeSheet, type Target } from './PlayerChallengeSheet';
 import { StartCard } from './StartCard';
+import { openTeam } from './detailParts';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 import { shortDate, TeamCrest } from './TeamChallengeList';
 import { isActiveSport } from '@/data/types';
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
-const PAD = 18;
+const PAD = 20;
 const SECTION = 22;
 
 function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void] {
@@ -91,12 +92,11 @@ function SectionTitle({ title, right }: { title: string; right?: React.ReactNode
 }
 
 /**
- * Challenges (signed in). Every common action is one tap from here. Sections: Challenge
- * again · My challenges · Start a challenge · Open challenges near you. Typing in
+ * Challenges (signed in). Every common action is one tap from here. Sections: Start a
+ * challenge · My challenges · Challenge again · Open challenges near you. Typing in
  * search (or a filter other than sport) swaps the sections for results.
  */
 export function ChallengesScreen() {
-  const insets = useSafeAreaInsets();
   const tabSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
   const toast = useToast();
@@ -105,7 +105,6 @@ export function ChallengesScreen() {
   const params = useLocalSearchParams();
   const query = useMemo(() => queryFromParams(params), [params]);
   const [text, setText] = useState(query.q ?? '');
-  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [areaOpen, setAreaOpen] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
@@ -189,7 +188,24 @@ export function ChallengesScreen() {
     <>
       {mine.failed && !mine.rows && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={mine.reload} />}
 
-      {/* 3–4 · Challenge again */}
+      {/* 3 · Start a challenge */}
+      <View style={styles.section}>
+        <SectionTitle title="Start a challenge" />
+        <View style={styles.startRow}>
+          {START.map((s) => (
+            <StartCard key={s.type} type={s.type} label={s.label} small={small} onPress={() => router.push(s.to)} />
+          ))}
+        </View>
+      </View>
+
+      {/* 4 · My challenges (in place of "Needs you"): accept, results and removal happen here */}
+      {!isGuest && (
+        <View style={styles.section}>
+          <MyChallengesCard sport={interestSport(mySports) ?? TEAM_CHALLENGE_SPORT_IDS[0]!} focus={focus} />
+        </View>
+      )}
+
+      {/* 5 · Challenge again */}
       <View style={styles.section}>
         <SectionTitle
           title="Challenge again"
@@ -202,7 +218,7 @@ export function ChallengesScreen() {
         {/* Up to 5 in one row (equal width); more → the row scrolls sideways, 5 in view. */}
         <ScrollView
           horizontal
-          scrollEnabled={againCount > 5}
+          alwaysBounceHorizontal={false}
           showsHorizontalScrollIndicator={false}
           style={styles.bleed}
           contentContainerStyle={[styles.oppRow, againCount <= 5 && styles.oppRowFit]}
@@ -252,24 +268,7 @@ export function ChallengesScreen() {
         </ScrollView>
       </View>
 
-      {/* 5 · My challenges (in place of "Needs you"): accept, results and removal happen here */}
-      {!isGuest && (
-        <View style={styles.section}>
-          <MyChallengesCard sport={interestSport(mySports) ?? TEAM_CHALLENGE_SPORT_IDS[0]!} focus={focus} />
-        </View>
-      )}
-
-      {/* 6 · Start a challenge */}
-      <View style={styles.section}>
-        <SectionTitle title="Start a challenge" />
-        <View style={styles.startRow}>
-          {START.map((s) => (
-            <StartCard key={s.type} type={s.type} label={s.label} small={small} onPress={() => router.push(s.to)} />
-          ))}
-        </View>
-      </View>
-
-      {/* 7 · Open challenges near you */}
+      {/* 6 · Open challenges near you */}
       <View style={styles.section}>
         <SectionTitle
           title="Open challenges near you"
@@ -297,7 +296,7 @@ export function ChallengesScreen() {
                   <Pressable
                     onPress={() => router.push({ pathname: '/challenge/open/[id]', params: { id: o.id } })}
                     accessibilityRole="link"
-                    accessibilityLabel={`Details: ${o.title}`}
+                    accessibilityLabel={`Details: ${o.title}, by ${o.organizer.name}`}
                     style={styles.openInfo}
                   >
                     <T size={11} w={800} color={ch.lime} em={0.1} upper numberOfLines={1}>
@@ -307,6 +306,9 @@ export function ChallengesScreen() {
                     <Heavy size={18} color={ch.white} numberOfLines={2} style={styles.openTitle}>
                       {o.title}
                     </Heavy>
+                    <T size={13} w={700} color={ch.white} numberOfLines={1}>
+                      By {o.organizer.name}
+                    </T>
                     <T size={13} w={500} color={ch.mutedOnNavy} numberOfLines={2} style={styles.flex}>
                       {dayLabel(o.date)} · {fmtTime(o.time)} · {groundById(o.groundId).name}
                     </T>
@@ -333,33 +335,12 @@ export function ChallengesScreen() {
 
   const header = (
     <View>
-      {/* 1 · Header (white), same as Home */}
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <ProfileHeader
-          name={firstName}
-          isGuest={isGuest}
-          area={j.area}
-          unread={unread}
-          onAvatar={() => (isGuest ? router.navigate('/(tabs)/passport') : router.push('/profile'))}
-          onLocation={() => setAreaOpen(true)}
-          onSearch={() => searchRef.current?.focus()}
-          onNotifications={() => router.push('/notifications')}
-          onLight
-        />
-      </View>
-
       <View style={styles.page}>
-        {/* 2 · Title + search */}
-        <View style={styles.titleRow}>
-          <T size={34} w={800} color={ch.text} accessibilityRole="header" style={styles.pageTitle}>
-            Challenge
-          </T>
-        </View>
+        {/* 2 · Search */}
         <View style={styles.searchRow}>
           <View style={styles.search}>
             <Ionicons name="search-outline" size={20} color={ch.muted} />
             <TextInput
-              ref={searchRef}
               value={text}
               onChangeText={setText}
               placeholder="Search team, team ID, sport, place"
@@ -413,7 +394,7 @@ export function ChallengesScreen() {
                   {teamHits.map((t, i) => (
                     <Pressable
                       key={`${t.sport}-${t.id}`}
-                      onPress={() => router.push({ pathname: '/challenge/team', params: { sport: t.sport, team: t.id } })}
+                      onPress={() => openTeam(t.id)}
                       accessibilityRole="button"
                       accessibilityLabel={`${t.name}, team ID ${t.code}, ${sportName(t.sport)}${t.mine ? ', your team' : ''}`}
                       style={[styles.hitRow, i > 0 && styles.hitDivider]}
@@ -449,6 +430,19 @@ export function ChallengesScreen() {
     <View style={styles.root}>
       <StatusBar style="dark" />
       <PageBackground />
+      {/* 1 · Header + title: stay in place */}
+      <PageTop title="Challenge" about="Find players, create challenges and compete head-to-head.">
+        <ProfileHeader
+          name={firstName}
+          isGuest={isGuest}
+          area={j.area}
+          unread={unread}
+          onAvatar={() => (isGuest ? router.navigate('/(tabs)/passport') : router.push('/profile'))}
+          onLocation={() => setAreaOpen(true)}
+          onNotifications={() => router.push('/notifications')}
+          onLight
+        />
+      </PageTop>
       <FlatList
         data={searching ? results : []}
         keyExtractor={(c) => c.id}
@@ -497,11 +491,8 @@ export function ChallengesScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: lv.pageTop },
   flex: { flex: 1, minWidth: 0 },
-  header: { paddingBottom: 14 },
   page: { paddingHorizontal: PAD },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },
-  pageTitle: { fontFamily: fontFamily.bodyHeavyItalic, lineHeight: 40 },
-  searchRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  searchRow: { flexDirection: 'row', gap: 10, marginTop: PAGE_TOP_GAP },
   search: {
     flex: 1,
     height: 52,

@@ -2,25 +2,30 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated from 'react-native-reanimated';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { PageBackground } from '@/components/ui/PageBackground';
 import { useTabBarSpace } from '@/components/ui/TabBar';
-import { useSelectAnim } from '@/components/ui/useSelectAnim';
 import { catalogById } from '@/data/sportsCatalog';
-import { CatalogGlyph, T } from '@/screens/onboarding/kit';
+import { PageTop } from '@/components/ui/PageTop';
+import { T } from '@/screens/onboarding/kit';
 import { listTournaments, type JoinTournamentItem, type ListParams, type ListResult } from '@/services/tournaments';
 import { TournamentHeader } from './HelloHeader';
 import { PageDots } from '@/components/ui/PageDots';
 import { useJoin } from '@/state/join';
+import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
-import { ch, fontFamily, jt, lv } from '@/theme';
-import { nextRange, presetRange } from './format';
+import { fontFamily, jt, lv } from '@/theme';
+import { activeFilters, nextRange, presetRange } from './format';
 import { FeaturedCard, featuredClosesIn, FiltersSheet, ListSkeleton, SectionRow, select, SortSheet, sortLabel, TournamentRow } from './parts';
 import { CORE_SPORTS, isActiveSport } from '@/data/types';
 import { OrganiseCard } from '@/screens/organise/TournamentsTabParts';
+import { useAsync } from '@/data';
+import { loadCatalog } from '@/screens/highlights/model';
+import { LoadError } from '@/screens/highlights/parts';
+import { RecentResults } from '@/screens/highlights/RecentResults';
+import { filterLive, useLiveTournaments } from '@/screens/tournament/liveNow';
+import { LiveNowRow } from '@/screens/tournament/LiveNowRow';
 
 const CHIP_SPORTS: readonly string[] = CORE_SPORTS;
 const PAGE = 20;
@@ -28,13 +33,40 @@ const FEAT_GAP = 12;
 
 type Row = JoinTournamentItem;
 
-/** Tournament filters share the Home sport tiles' selection look: Neon Lime fill + Deep Navy text when on, fading in over 200 ms. */
-const LIME_ON = { bg: jt.lime, border: jt.lime };
-const CHIP_OFF = { bg: jt.white, border: jt.line };
-const QUICK_OFF = { bg: jt.white, border: jt.dash };
-function SelectPill({ on, off, style, children }: { on: boolean; off: { bg: string; border: string }; style: StyleProp<ViewStyle>; children: ReactNode }) {
-  const anim = useSelectAnim(on, off, LIME_ON, 1.04);
-  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
+/** The three buttons in one card; the chosen one's content is below it. */
+type View3 = 'more' | 'potm' | 'recent';
+function ViewCard({ value, first, onPick }: { value: View3; first: string; onPick: (v: View3) => void }) {
+  const { t } = useT();
+  const items = [
+    ['more', 'trophy-outline', first],
+    ['potm', 'star-outline', t('highlights.potm')],
+    ['recent', 'time-outline', t('highlights.recent')],
+  ] as const;
+  return (
+    <View style={styles.views} accessibilityRole="tablist">
+      {items.map(([k, icon, label]) => {
+        const on = k === value;
+        return (
+          <Pressable
+            key={k}
+            onPress={() => {
+              select();
+              onPick(k);
+            }}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: on }}
+            style={[styles.view, on && styles.viewOn]}
+          >
+            <Ionicons name={icon} size={21} color={on ? jt.ink : jt.lime} />
+            <T size={12.5} lh={16} w={800} color={on ? jt.ink : jt.white} align="center" numberOfLines={2} maxFontSizeMultiplier={1.1}>
+              {label}
+            </T>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 type Sheet = null | 'filters' | 'sort' | 'area';
 
@@ -49,27 +81,23 @@ function useDebounced<V>(v: V, ms: number) {
 
 /**
  * Tournaments tab: Hello header on white, "Tournaments" title, then (on a
- * cool sheet) the live map, search, sport chips, quick filters, Featured and
+ * cool sheet) the live map, search and filters, Featured and
  * the list. Range, date, sport, search and filters all drive map + list.
  */
 export function TournamentListScreen() {
-  const insets = useSafeAreaInsets();
   // Featured cards: the next card peeks in by ~24 pt.
   const featW = useWindowDimensions().width - 40 - 24;
   const tabSpace = useTabBarSpace();
   const { user } = useSession();
   const j = useJoin();
   const { ensureLocation } = j;
+  const [view, setView] = useState<View3>('more');
   const [sheet, setSheet] = useState<Sheet>(null);
   const [qText, setQText] = useState(j.q);
   const q = useDebounced(qText, 250);
   const { setQ } = j;
   // Share the (debounced) search with the full map.
   useEffect(() => setQ(q), [q, setQ]);
-  const listRef = useRef<FlatList<Row>>(null);
-  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const searchY = useRef(0);
-  const blueH = useRef(0);
 
   useEffect(() => ensureLocation(), [ensureLocation]);
 
@@ -96,6 +124,11 @@ export function TournamentListScreen() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [refreshing, setRefreshing] = useState(false);
   const [moreLoading, setMoreLoading] = useState(false);
+  // Games on right now: follows the sport and search only, not the registration filters.
+  const { list: liveAll, reload: reloadLive } = useLiveTournaments();
+  const liveList = useMemo(() => liveAll && filterLive(liveAll, j.sport, q), [liveAll, j.sport, q]);
+  // Players of the match and latest results, below the list.
+  const results = useAsync(loadCatalog, []);
   const fetchFirst = useCallback(() => Promise.all([listTournaments({ ...base, page: 0, pageSize: 500 }), listTournaments({ ...base, page: 0, pageSize: PAGE })]), [base]);
   const apply = useCallback(([all, first]: [ListResult, ListResult]) => {
     setMapRes(all);
@@ -117,8 +150,10 @@ export function TournamentListScreen() {
   const load = async (mode: 'retry' | 'refresh') => {
     if (mode === 'retry') setStatus('loading');
     else setRefreshing(true);
+    results.reload();
     try {
-      apply(await fetchFirst());
+      const [first] = await Promise.all([fetchFirst(), reloadLive()]);
+      apply(first);
     } catch {
       setStatus('error');
     } finally {
@@ -127,7 +162,7 @@ export function TournamentListScreen() {
   };
 
   const loadMore = async () => {
-    if (!hasMore || moreLoading) return;
+    if (view !== 'more' || !hasMore || moreLoading) return;
     setMoreLoading(true);
     try {
       const next = await listTournaments({
@@ -143,7 +178,8 @@ export function TournamentListScreen() {
     }
   };
 
-  const quickActive = !!(q || j.filters.solo || j.filters.beginner || j.filters.prize20k);
+  const chosen = activeFilters(j.sport, j.filters);
+  const quickActive = !!q || chosen.some((x) => x.off !== 'sport');
   const featuredList = !quickActive ? (mapRes?.items ?? []).filter((t) => t.featured) : [];
   const featuredIds = new Set(featuredList.map((t) => t.id));
   const listItems = items.filter((t) => !featuredIds.has(t.id));
@@ -157,44 +193,19 @@ export function TournamentListScreen() {
     select();
     router.push({ pathname: '/tournament/[id]', params: { id: t.id } });
   }, []);
-  const setFilter = (k: 'solo' | 'beginner' | 'prize20k') => {
-    select();
-    j.setFilters({ ...j.filters, [k]: !j.filters[k] });
-  };
   const next = nextRange(j.rangeKm);
 
-  const rows: Row[] = status === 'ready' ? listItems : [];
+  const rows: Row[] = view === 'more' && status === 'ready' ? listItems : [];
 
   const header = (
     <View>
-      {/* ── white top ── */}
-      <View style={[styles.top, { paddingTop: insets.top + 12 }]} onLayout={(e) => (blueH.current = e.nativeEvent.layout.height)}>
-        <TournamentHeader
-          onSearch={() => {
-            listRef.current?.scrollToOffset({ offset: Math.max(0, searchY.current - 80), animated: true });
-            setTimeout(() => searchRef.current?.focus(), 250);
-          }}
-        />
-      </View>
-
-      {/* ── cool sheet ── */}
       <View style={styles.sheet}>
-        {/* Page title, same style as "Challenge" on the Challenges page. */}
-        <T size={34} w={800} color={ch.text} accessibilityRole="header" style={styles.pageTitle}>
-          Tournaments
-        </T>
         <OrganiseCard />
         {/* Explore only: your own tournaments are in Profile › My tournaments. */}
-        <View
-          style={styles.searchRow}
-          onLayout={(e) => {
-            searchY.current = blueH.current + e.nativeEvent.layout.y;
-          }}
-        >
+        <View style={styles.searchRow}>
           <View style={styles.search}>
             <Ionicons name="search" size={19} color={jt.mute} />
             <TextInput
-              ref={searchRef}
               value={qText}
               onChangeText={setQText}
               placeholder="Search tournaments"
@@ -210,59 +221,44 @@ export function TournamentListScreen() {
               </Pressable>
             )}
           </View>
-          <Pressable onPress={() => setSheet('filters')} accessibilityRole="button" accessibilityLabel="Filters" style={styles.filterBtn}>
+          <Pressable onPress={() => setSheet('filters')} accessibilityRole="button" accessibilityLabel={chosen.length ? `Filters, ${chosen.length} on` : 'Filters'} style={styles.filterBtn}>
             <MaterialCommunityIcons name="tune-variant" size={22} color={jt.lime} />
+            {chosen.length > 0 && (
+              <View style={styles.fBadge}>
+                <T size={12} w={800} color={jt.ink} maxFontSizeMultiplier={1.1}>
+                  {chosen.length}
+                </T>
+              </View>
+            )}
           </Pressable>
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips} accessibilityRole="tablist">
-          {[undefined, ...chipSports].map((id) => {
-            const on = j.sport === id;
-            const sp = id ? catalogById(id) : undefined;
-            return (
+        {/* What is filtered stays visible; tap one to remove it. */}
+        {chosen.length > 0 && (
+          <View style={styles.chosen}>
+            {chosen.map((x) => (
               <Pressable
-                key={id ?? 'all'}
+                key={x.off}
                 onPress={() => {
                   select();
-                  j.setSport(id);
+                  if (x.off === 'sport') j.setSport(undefined);
+                  else j.setFilters({ ...j.filters, [x.off]: undefined });
                 }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={sp?.name ?? 'All sports'}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove filter: ${x.label}`}
+                hitSlop={4}
+                style={styles.chosenPill}
               >
-                <SelectPill on={on} off={CHIP_OFF} style={styles.chip}>
-                  <View style={[styles.chipIcon, on && styles.chipIconOn]}>
-                    {sp ? <CatalogGlyph icon={sp.icon} size={15} color={jt.blue} /> : <MaterialCommunityIcons name="view-grid-outline" size={14} color={jt.blue} />}
-                  </View>
-                  <T size={13.5} w={on ? 800 : 700} color={jt.blue} numberOfLines={1}>
-                    {sp?.name ?? 'All'}
-                  </T>
-                </SelectPill>
+                <T size={13} w={700} color={jt.lime} numberOfLines={1}>
+                  {x.label}
+                </T>
+                <Ionicons name="close" size={15} color={jt.white} />
               </Pressable>
-            );
-          })}
-        </ScrollView>
+            ))}
+          </View>
+        )}
 
-        <View style={styles.quick}>
-          {(
-            [
-              ['solo', 'Solo entry'],
-              ['beginner', 'Beginner friendly'],
-              ['prize20k', 'Prize ₹20k+'],
-            ] as const
-          ).map(([k, label]) => {
-            const on = !!j.filters[k];
-            return (
-              <Pressable key={k} onPress={() => setFilter(k)} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-                <SelectPill on={on} off={QUICK_OFF} style={[styles.quickPill, !on && styles.quickDash]}>
-                  <T size={12.5} w={on ? 800 : 700} color={jt.blue} numberOfLines={1}>
-                    {label}
-                  </T>
-                </SelectPill>
-              </Pressable>
-            );
-          })}
-        </View>
+        <LiveNowRow list={liveList} />
 
         {featured && (
           <View style={styles.block}>
@@ -304,9 +300,9 @@ export function TournamentListScreen() {
         )}
 
         <View style={styles.block}>
-          <SectionRow
-            title={featured ? 'More tournaments' : 'Tournaments'}
-            right={
+          <ViewCard value={view} first={featured ? 'More tournaments' : 'Tournaments'} onPick={setView} />
+          {view === 'more' && (
+            <View style={styles.sort}>
               <Pressable onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel(j.sort)}. Change`} hitSlop={10}>
                 <T size={12.5} w={700} color={jt.mute}>
                   Sort:{' '}
@@ -315,11 +311,11 @@ export function TournamentListScreen() {
                   </T>
                 </T>
               </Pressable>
-            }
-          />
+            </View>
+          )}
         </View>
-        {status === 'loading' && <ListSkeleton />}
-        {status === 'error' && (
+        {view === 'more' && status === 'loading' && <ListSkeleton />}
+        {view === 'more' && status === 'error' && (
           <View style={styles.msgCard}>
             <T size={15} w={800} color={jt.ink}>
               {"Couldn't load tournaments."}
@@ -331,10 +327,10 @@ export function TournamentListScreen() {
             </Pressable>
           </View>
         )}
-        {status === 'ready' && listItems.length === 0 && !featured && (
+        {view === 'more' && status === 'ready' && listItems.length === 0 && !featured && (
           <View style={styles.msgCard}>
             <T size={15} w={800} color={jt.ink} lh={21}>
-              No tournaments match. Try a bigger range, another date or sport.
+              {liveList?.length ? 'No tournaments open for registration match. Try a bigger range, another date or sport.' : 'No tournaments match. Try a bigger range, another date or sport.'}
             </T>
             {next && (
               <Pressable onPress={() => j.setRange(next)} accessibilityRole="button" style={styles.msgBtn}>
@@ -353,13 +349,22 @@ export function TournamentListScreen() {
     <View style={styles.root}>
       <StatusBar style="dark" />
       <PageBackground />
+      <PageTop title="Tournaments" about="Explore tournaments, register your team and compete.">
+        <TournamentHeader />
+      </PageTop>
       <FlatList
-        ref={listRef}
         data={rows}
         keyExtractor={(t) => t.id}
         renderItem={({ item }) => <TournamentRow t={item} onPress={open} style={styles.rowWrap} registered={j.registeredIds.has(item.id)} />}
         ListHeaderComponent={header}
-        ListFooterComponent={moreLoading ? <ActivityIndicator color={jt.blue} style={styles.more} /> : undefined}
+        ListFooterComponent={
+          <>
+            {view === 'more' && moreLoading && <ActivityIndicator color={jt.blue} style={styles.more} />}
+            {view !== 'more' && results.status === 'loading' && <ListSkeleton />}
+            {view !== 'more' && results.status === 'error' && <LoadError offline={results.offline} onRetry={results.reload} />}
+            {view !== 'more' && results.status === 'success' && <RecentResults key={`${view}|${j.sport}|${q}`} view={view} c={results.data} sport={j.sport} q={q} />}
+          </>
+        }
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load('refresh')} tintColor={jt.blue} colors={[jt.blue]} />}
@@ -378,7 +383,7 @@ export function TournamentListScreen() {
         }}
         onClose={() => setSheet(null)}
       />
-      <FiltersSheet visible={sheet === 'filters'} value={j.filters} onChange={j.setFilters} onClose={() => setSheet(null)} />
+      <FiltersSheet visible={sheet === 'filters'} sports={chipSports} sport={j.sport} onSport={j.setSport} value={j.filters} onChange={j.setFilters} onClose={() => setSheet(null)} />
     </View>
   );
 }
@@ -388,10 +393,6 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   flex: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },
-  top: {
-    paddingBottom: 14,
-  },
-  pageTitle: { fontFamily: fontFamily.bodyHeavyItalic, lineHeight: 40, marginTop: 18, paddingHorizontal: 20 },
   sheet: {
     paddingBottom: 4,
   },
@@ -429,45 +430,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipsScroll: { marginTop: 14, flexGrow: 0 },
-  chips: { paddingHorizontal: 20, gap: 8 },
-  chip: {
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: jt.white,
-    borderWidth: 1.5,
-    borderColor: jt.line,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingLeft: 6,
-    paddingRight: 14,
-  },
-  chipIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: jt.cool,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipIconOn: { backgroundColor: jt.white },
-  quick: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: 20,
-    marginTop: 10,
-  },
-  quickPill: {
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  quickDash: { borderStyle: 'dashed' },
+  fBadge: { position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: jt.lime, borderWidth: 1.5, borderColor: jt.white, alignItems: 'center', justifyContent: 'center' },
+  chosen: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, marginTop: 12 },
+  chosenPill: { minHeight: 38, borderRadius: 19, paddingLeft: 14, paddingRight: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: jt.blue },
   block: { marginTop: 22 },
+  views: { flexDirection: 'row', gap: 4, marginHorizontal: 20, padding: 6, borderRadius: 24, backgroundColor: jt.deep },
+  view: { flex: 1, minWidth: 0, minHeight: 76, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 2, paddingVertical: 8 },
+  viewOn: { backgroundColor: jt.lime },
+  sort: { alignItems: 'flex-end', paddingHorizontal: 20, marginTop: 14, marginBottom: 10 },
   featRow: { paddingHorizontal: 20, gap: FEAT_GAP },
   dots: { marginTop: 12 },
   rowWrap: { marginHorizontal: 20, marginBottom: 12 },

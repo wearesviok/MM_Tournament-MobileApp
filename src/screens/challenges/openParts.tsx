@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { openFormat } from '@/config/challengeFormats';
 import { T } from '@/screens/onboarding/kit';
 import { myPart, openState, slotsLeft, takenOf, type OpenChallenge, type OpenListRow } from '@/services/openChallenges';
@@ -10,7 +10,7 @@ import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { shortDate } from './TeamChallengeList';
-import { Bar, Btn, Level, Verified, type Icon } from './ui';
+import { Bar, Btn, type Icon } from './ui';
 
 export const formatName = (c: Pick<OpenChallenge, 'sport' | 'format'>) => `${sportName(c.sport)} · ${openFormat(c.sport, c.format)?.label ?? ''}`;
 export const whenOf = (c: Pick<OpenChallenge, 'date' | 'time'>) => `${shortDate(c.date, true)} · ${fmtTime(c.time)}`;
@@ -43,35 +43,27 @@ export function OpenCard({ c, meId, onJoin, busy }: { c: OpenListRow; meId?: str
   const label = part !== 'none' ? PART[part] : st8 === 'full' ? 'Full' : c.approval ? 'Request to join' : 'Join';
   return (
     <View style={[st.card, dark && st.dark]}>
-      <View style={st.row}>
-        <T size={12} w={800} color={dark ? ch.neon : ch.muted} em={0.06} upper numberOfLines={1} style={st.flex}>
-          {formatName(c)}
-        </T>
-        <Level level={c.skill} dark={dark} />
-      </View>
-      <Heavy size={20} color={fg} accessibilityRole="header">
-        {c.title}
-      </Heavy>
-      <View style={st.row}>
-        <T size={14} w={600} color={fg} numberOfLines={1} style={st.shrink}>
+      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Details: ${c.title}, ${formatName(c)}, by ${c.organizer.name}, ${whenOf(c)}`} style={({ pressed }) => [st.tap, pressed && st.pressed]}>
+        <View style={st.row}>
+          <T size={12} w={800} color={dark ? ch.neon : ch.muted} em={0.06} upper numberOfLines={1} style={st.flex}>
+            {formatName(c)}
+          </T>
+          <Ionicons name="chevron-forward" size={18} color={mu} />
+        </View>
+        <Heavy size={20} color={fg}>
+          {c.title}
+        </Heavy>
+        <T size={14} w={600} color={fg} numberOfLines={1}>
           By {c.organizer.name}
         </T>
-        {c.organizer.verified && !dark && <Verified size={15} />}
-      </View>
-      <Info color={mu} icon="calendar-outline" text={whenOf(c)} />
-      <Info color={mu} icon="location-outline" text={`${g.name}, ${g.area}${c.distanceKm !== undefined ? ` · ${c.distanceKm.toFixed(1)} km` : ''}`} />
-      <View style={st.row}>
-        <T size={13} w={700} color={fg} style={st.flex}>
-          {takenOf(c)} of {c.max} {people(c, c.max)}
-        </T>
-        <T size={13} w={700} color={mu}>
+        <Info color={mu} icon="calendar-outline" text={whenOf(c)} />
+        <Info color={mu} icon="location-outline" text={`${g.name}${c.distanceKm !== undefined ? ` · ${c.distanceKm.toFixed(1)} km` : ''}`} />
+      </Pressable>
+      <View style={st.foot}>
+        <T size={14} w={800} color={fg} style={st.flex}>
           {left === 0 ? 'No slots left' : `${left} slot${left === 1 ? '' : 's'} left`}
         </T>
-      </View>
-      <Bar pct={(takenOf(c) / c.max) * 100} h={8} light={!dark} label={`${takenOf(c)} of ${c.max} places taken`} />
-      <View style={st.btns}>
-        <Btn small flex kind="grey" label="Details" onPress={open} a11y={`Details: ${c.title}`} />
-        <Btn small flex kind={dark ? 'lime' : 'navy'} label={label} busy={busy} disabled={part === 'none' && st8 === 'full'} onPress={() => (part === 'none' ? onJoin(c) : open())} a11y={`${label}: ${c.title}`} />
+        <Btn small kind={dark ? 'lime' : 'navy'} label={label} busy={busy} disabled={part === 'none' && st8 === 'full'} onPress={() => (part === 'none' ? onJoin(c) : open())} a11y={`${label}: ${c.title}`} />
       </View>
     </View>
   );
@@ -82,17 +74,14 @@ export const Seats = ({ c }: { c: OpenChallenge }) => {
   return (
     <>
       <View style={st.row}>
-        <Heavy size={24} color={ch.white} style={st.flex}>
-          {takenOf(c)} of {c.max} taken
+        <Heavy size={26} color={ch.white} style={st.flex}>
+          {s === 'cancelled' ? 'Cancelled' : s === 'played' ? 'Played' : s === 'closed' ? 'Registration closed' : left === 0 ? 'Full' : `${left} slot${left === 1 ? '' : 's'} left`}
         </Heavy>
-        <T size={14} w={700} color={ch.white}>
-          {left === 0 ? 'Full' : `${left} slot${left === 1 ? '' : 's'} left`}
+        <T size={14} w={700} color={ch.mutedOnNavy}>
+          {takenOf(c)} of {c.max}
         </T>
       </View>
       <Bar pct={(takenOf(c) / c.max) * 100} label={`${takenOf(c)} of ${c.max} places taken`} />
-      <T size={13} w={500} color={ch.mutedOnNavy}>
-        {s === 'cancelled' ? 'The organizer cancelled this challenge' : s === 'played' ? 'This challenge has been played' : s === 'closed' ? 'Registration is closed' : `Registration open until ${stamp(c.deadline)}`}
-      </T>
     </>
   );
 };
@@ -102,6 +91,7 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   info: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1, minWidth: 0 },
-  shrink: { flexShrink: 1 },
-  btns: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  tap: { gap: 7 },
+  pressed: { opacity: 0.7 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
 });

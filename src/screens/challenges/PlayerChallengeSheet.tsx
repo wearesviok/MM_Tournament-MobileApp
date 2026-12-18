@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { PLAYER_CHALLENGE_SPORTS, playerFormatsOf } from '@/config/challengeFormats';
 import { T } from '@/screens/onboarding/kit';
 import { ymdOf } from '@/services/challengeBrowse';
+import { squadMessages } from '@/services/squads';
 import { MESSAGE_MAX, sendPlayerChallenge, type PlayerTarget } from '@/services/playerChallenges';
 import { autoGround, groundsAt, type TeamChallengeRow } from '@/services/teamChallenges';
 import { useJoin } from '@/state/join';
@@ -56,7 +57,13 @@ function Form({ target, visible, onClose, onSent }: { target: Target; visible: b
 
   const send = () => {
     if (!user || !ground) return;
-    run('send', () => sendPlayerChallenge(user, { opponent: { id: target.id, name: target.name, initials: target.initials }, sport, format, date: when.date, time: when.time, groundId: ground.id, message }), onSent, `Challenge sent to ${first}`);
+    const sendIt = async () => {
+      const done = await sendPlayerChallenge(user, { opponent: { id: target.id, name: target.name, initials: target.initials }, sport, format, date: when.date, time: when.time, groundId: ground.id, message });
+      // What you wrote is in Messages too. A player who takes no messages from you still gets it with the challenge.
+      if (done.ok && message.trim()) await squadMessages.toPlayer(target.id, message.trim()).catch(() => {});
+      return done;
+    };
+    run('send', sendIt, onSent, `Challenge sent to ${first}`);
   };
   return (
     <Sheet visible={visible} onClose={onClose} title={`Challenge ${first}`} denied={denied} footer={<Btn label={`Send challenge to ${first}`} icon="paper-plane-outline" onPress={send} busy={busy === 'send'} disabled={!ground} />}>

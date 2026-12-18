@@ -25,7 +25,7 @@ export type Icon = ComponentProps<typeof Ionicons>['name'];
 export const BAR = { bar: true, lift: 72 } as const;
 export const BAD = { ...BAR, alert: true, ms: 5000 } as const;
 const fixOf = (d: Denied) => (d.code === 'verify' ? ('/profile/details' as const) : d.code === 'guardian' ? ('/profile/guardian' as const) : null);
-export const goBack = (to: '/challenges' | '/challenge/players' | '/challenge/open' | '/challenge/fitness' = '/challenges') => (router.canGoBack() ? router.back() : router.replace(to));
+export const goBack = (to: '/challenges' | '/challenge/team' | '/challenge/players' | '/challenge/open' | '/challenge/fitness' = '/challenges') => (router.canGoBack() ? router.back() : router.replace(to));
 
 /** White rounded header with a back button, the scrolling page, and the dock or a fixed footer. */
 export function Page({
@@ -35,6 +35,7 @@ export function Page({
   steps,
   footer,
   floating,
+  bottom,
   children,
   backLabel = 'Back',
 }: {
@@ -47,6 +48,8 @@ export function Page({
   footer?: ReactNode;
   /** One button floating above the dock. */
   floating?: ReactNode;
+  /** The page's main button (BottomBar) in place of the dock, with nothing behind it. */
+  bottom?: ReactNode;
   children: ReactNode;
   backLabel?: string;
 }) {
@@ -82,7 +85,7 @@ export function Page({
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           style={s.flex}
-          contentContainerStyle={[s.body, { paddingBottom: footer ? 24 : dock + (floating ? 76 : 12) }]}
+          contentContainerStyle={[s.body, { paddingBottom: bottom ? 112 : footer ? 24 : dock + (floating ? 76 : 12) }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -95,7 +98,8 @@ export function Page({
           {floating}
         </View>
       )}
-      {!footer && <AppDock />}
+      {bottom}
+      {!footer && !bottom && <AppDock />}
     </View>
   );
 }
@@ -170,7 +174,7 @@ export const Card = ({ children, style }: { children: ReactNode; style?: StylePr
 export const Navy = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.navy, style]}>{children}</View>;
 
 /** One 68 pt row: something on the left, two lines, something on the right. */
-export function Row({ left, title, verified, sub, right, onPress, a11y, sub2, on }: { left?: ReactNode; title: string; verified?: boolean; sub?: string; sub2?: ReactNode; right?: ReactNode; onPress?: () => void; a11y?: string; on?: boolean }) {
+export function Row({ left, title, verified, sub, right, aside, onPress, a11y, sub2, on }: { left?: ReactNode; title: string; verified?: boolean; sub?: string; sub2?: ReactNode; right?: ReactNode; /** A button of its own beside a row that opens something. */ aside?: ReactNode; onPress?: () => void; a11y?: string; on?: boolean }) {
   const inner = (
     <>
       {left}
@@ -191,12 +195,20 @@ export function Row({ left, title, verified, sub, right, onPress, a11y, sub2, on
       {right}
     </>
   );
-  return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? [title, sub].filter(Boolean).join(', ')} style={({ pressed }) => [s.row, on && s.rowOn, pressed && s.pressed]}>
+  const main = onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y ?? [title, sub].filter(Boolean).join(', ')} style={({ pressed }) => [s.row, !!aside && s.flex, on && s.rowOn, pressed && s.pressed]}>
       {inner}
     </Pressable>
   ) : (
-    <View style={s.row}>{inner}</View>
+    <View style={[s.row, !!aside && s.flex]}>{inner}</View>
+  );
+  return aside ? (
+    <View style={s.withAside}>
+      {main}
+      {aside}
+    </View>
+  ) : (
+    main
   );
 }
 export const Verified = ({ size = 16 }: { size?: number }) => (
@@ -238,7 +250,7 @@ export function Level({ level, dark }: { level: SkillLevel | 'any'; dark?: boole
 
 type Kind = 'lime' | 'navy' | 'grey' | 'danger' | 'text';
 const KIND: Record<Kind, [string, string]> = { lime: [ch.neon, ch.navy], navy: [ch.navy, ch.white], grey: [ch.grey, ch.text], danger: [ch.white, ch.danger], text: ['transparent', ch.text] };
-export function Btn({ label, onPress, kind = 'lime', small, flex, disabled, busy, icon, a11y }: { label: string; onPress?: () => void; kind?: Kind; small?: boolean; flex?: boolean; disabled?: boolean; busy?: boolean; icon?: Icon; a11y?: string }) {
+export function Btn({ label, onPress, kind = 'lime', small, flex, disabled, busy, icon, a11y, shadow }: { label: string; onPress?: () => void; kind?: Kind; small?: boolean; flex?: boolean; disabled?: boolean; busy?: boolean; icon?: Icon; a11y?: string; /** Floats over the page. */ shadow?: boolean }) {
   const [bg, fg] = KIND[kind];
   return (
     <Pressable
@@ -248,7 +260,7 @@ export function Btn({ label, onPress, kind = 'lime', small, flex, disabled, busy
       accessibilityRole="button"
       accessibilityLabel={a11y ?? label}
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}
-      style={({ pressed }) => [small ? s.btnS : s.btn, { backgroundColor: bg }, kind === 'danger' && s.danger, kind === 'text' && s.btnText, flex && s.flex, (disabled || busy) && s.off, pressed && s.pressed]}
+      style={({ pressed }) => [small ? s.btnS : s.btn, { backgroundColor: bg }, shadow && s.lifted, kind === 'danger' && s.danger, kind === 'text' && s.btnText, flex && s.flex, (disabled || busy) && s.off, pressed && s.pressed]}
     >
       {icon && <Ionicons name={icon} size={small ? 16 : 20} color={fg} />}
       <T size={small ? 13 : 17} w={800} color={fg} numberOfLines={1} maxFontSizeMultiplier={1.2} style={kind === 'text' && s.underline}>
@@ -506,6 +518,8 @@ export function useRun({ inline }: { inline?: boolean } = {}) {
 }
 
 export const s = StyleSheet.create({
+  withAside: { flexDirection: 'row', alignItems: 'center', paddingRight: 14 },
+  lifted: { boxShadow: ch.cardShadow },
   root: { flex: 1, backgroundColor: ch.page },
   flex: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1 },

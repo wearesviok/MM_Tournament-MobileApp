@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { PageDots } from '@/components/ui/PageDots';
@@ -34,10 +34,34 @@ export function LiveCarouselSkeleton() {
  * Auto-advances every 6 s while the screen is focused. A swipe inside stops it
  * (the user is reading a card); a tap inside starts it again. No auto-advance
  * under Reduce Motion. Must sit in a full-width (edge-to-edge) container.
+ *
+ * Highlights also uses it: `frame` is the container's width where that isn't the screen's, `maxCard` caps the card on
+ * wide screens, `onPage` tells which card is in front, `renderLive` draws another live card, `auto={false}` never moves by itself.
  */
-export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: LiveSlide[]; onOpenMatch: (id: string) => void; onOpenPromo: (p: HomePromo) => void }) {
-  const { width } = useWindowDimensions();
-  const cardW = liveCardWidth(width);
+export function LiveCarousel({
+  slides,
+  onOpenMatch,
+  onOpenPromo,
+  frame,
+  maxCard = Infinity,
+  auto = true,
+  onPage,
+  renderLive,
+}: {
+  slides: LiveSlide[];
+  onOpenMatch: (id: string) => void;
+  onOpenPromo?: (p: HomePromo) => void;
+  frame?: number;
+  maxCard?: number;
+  auto?: boolean;
+  onPage?: (i: number) => void;
+  renderLive?: (m: Match, width: number, front: boolean) => ReactElement;
+}) {
+  const screen = useWindowDimensions().width;
+  const width = frame ?? screen;
+  const cardW = Math.min(liveCardWidth(width), maxCard);
+  // Room after the last card, so that it too can reach the front where several fit side by side.
+  const tail = Math.max(SIDE, width - cardW - SIDE);
   const step = cardW + GAP;
   const listRef = useRef<FlatList<LiveSlide>>(null);
   const [page, setPage] = useState(0);
@@ -48,7 +72,7 @@ export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: Liv
 
   useFocusEffect(
     useCallback(() => {
-      if (count < 2 || userTookOver || reduced) return;
+      if (!auto || count < 2 || userTookOver || reduced) return;
       const id = setInterval(() => {
         setPage((cur) => {
           const next = (cur + 1) % count;
@@ -58,7 +82,7 @@ export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: Liv
         });
       }, AUTO_MS);
       return () => clearInterval(id);
-    }, [count, step, reduced, userTookOver]),
+    }, [auto, count, step, reduced, userTookOver]),
   );
 
   // A finger moving > 10 pt sideways is a swipe (stop); a touch without a swipe is a tap (resume).
@@ -85,6 +109,8 @@ export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: Liv
     if (Date.now() - lastAutoAt.current > AUTO_SETTLE_MS) onDrag();
   };
 
+  useEffect(() => onPage?.(page), [page, onPage]);
+
   if (!count) return null;
   return (
     <View>
@@ -92,8 +118,9 @@ export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: Liv
         ref={listRef}
         data={slides}
         keyExtractor={(x) => (x.k === 'live' ? x.m.id : x.p.id)}
-        renderItem={({ item }) =>
-          item.k === 'live' ? <LiveMatchCard match={item.m} width={cardW} onPress={onOpenMatch} /> : <PromoCard promo={item.p} width={cardW} onPress={onOpenPromo} />
+        extraData={page}
+        renderItem={({ item, index }) =>
+          item.k === 'promo' ? <PromoCard promo={item.p} width={cardW} onPress={(x) => onOpenPromo?.(x)} /> : renderLive ? renderLive(item.m, cardW, index === page) : <LiveMatchCard match={item.m} width={cardW} onPress={onOpenMatch} />
         }
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -108,7 +135,7 @@ export function LiveCarousel({ slides, onOpenMatch, onOpenPromo }: { slides: Liv
         onTouchEnd={onTouchEnd}
         scrollEventThrottle={32}
         ItemSeparatorComponent={Gap}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingRight: tail }]}
         accessibilityLabel="Live tournaments"
       />
       <View style={styles.dots}>

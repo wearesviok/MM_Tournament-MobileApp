@@ -15,7 +15,7 @@ import { useSession } from '@/state/session';
 import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
-import { dateSpan, feeUnitLabel, inr, km, time12 } from './format';
+import { dateSpan, feeUnitLabel, inr, km, time12, teamSize } from './format';
 import { HeaderMenu } from '@/screens/support/parts';
 import { select } from './parts';
 
@@ -217,7 +217,7 @@ export function TournamentDetailScreen() {
           <InfoTile
             icon="account-group-outline"
             label="SQUAD SIZE"
-            value={t.squadMin === t.squadMax ? `${t.squadMin} player${t.squadMin > 1 ? 's' : ''}` : `${t.squadMin}–${t.squadMax} players`}
+            value={teamSize(t.squadMin, t.squadMax)}
           />
           <InfoTile icon="trophy-outline" label="PRIZE POOL" value={inr(t.prizePool)} lime />
         </View>

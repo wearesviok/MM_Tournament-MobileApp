@@ -1,5 +1,1 @@
-import { PlaceholderScreen } from '@/screens/PlaceholderScreen';
-
-export default function Route() {
-  return <PlaceholderScreen title="Match centre" back />;
-}
+export { MatchCentreScreen as default } from '@/screens/match/MatchCentreScreen';

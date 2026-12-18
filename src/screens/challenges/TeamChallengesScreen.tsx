@@ -14,6 +14,7 @@ import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch, fontFamily } from '@/theme';
 import { Chip, Heavy, Label } from './ChallengeSheet';
+import { openTeam } from './detailParts';
 import { sportName } from './parts';
 import { TeamCrest } from './TeamChallengeList';
 import { TeamChallengePopup } from './TeamChallengePopup';
@@ -250,23 +251,30 @@ export function TeamChallengesScreen() {
             ) : (
               ranked.map((r, i) => (
                 <View key={r.id} style={[styles.rankRow, i > 0 && styles.divider]}>
-                  <T size={18} w={800} color={r.rank <= 3 ? ch.text : ch.mutedOnNavy} style={styles.rank} accessibilityLabel={`Rank ${r.rank}`}>
-                    {r.rank}
-                  </T>
-                  {!narrow && <TeamCrest id={r.id} name={r.name} initials={r.initials} />}
-                  <View style={styles.flex}>
-                    <T size={16} w={700} color={ch.text} numberOfLines={2}>
-                      {r.name}
+                  <Pressable
+                    onPress={() => openTeam(r.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${r.name}, rank ${r.rank}, ${n(r.points)} points, ${r.w} won, ${r.l} lost`}
+                    style={({ pressed }) => [styles.rankTap, pressed && styles.pressed]}
+                  >
+                    <T size={18} w={800} color={r.rank <= 3 ? ch.text : ch.mutedOnNavy} style={styles.rank}>
+                      {r.rank}
                     </T>
-                    <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-                      {n(r.points)} pts · {r.w} W · {r.l} L
-                    </T>
-                    {(r.oftenWithdraws || r.noShowRisk) && (
-                      <T size={12} w={700} color={ch.danger} numberOfLines={1}>
-                        {[r.oftenWithdraws && 'Often withdraws', r.noShowRisk && 'No-show risk'].filter(Boolean).join(' · ')}
+                    {!narrow && <TeamCrest id={r.id} name={r.name} initials={r.initials} />}
+                    <View style={styles.flex}>
+                      <T size={16} w={700} color={ch.text} numberOfLines={2}>
+                        {r.name}
                       </T>
-                    )}
-                  </View>
+                      <T size={13} w={500} color={ch.muted} numberOfLines={1}>
+                        {n(r.points)} pts · {r.w} W · {r.l} L
+                      </T>
+                      {(r.oftenWithdraws || r.noShowRisk) && (
+                        <T size={12} w={700} color={ch.danger} numberOfLines={1}>
+                          {[r.oftenWithdraws && 'Often withdraws', r.noShowRisk && 'No-show risk'].filter(Boolean).join(' · ')}
+                        </T>
+                      )}
+                    </View>
+                  </Pressable>
                   {r.mine ? (
                     <View style={styles.yourTeam}>
                       <T size={12} w={800} color={ch.navy}>
@@ -327,6 +335,8 @@ const styles = StyleSheet.create({
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   rankNote: { marginBottom: 10 },
   rankRow: { minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  rankTap: { flex: 1, minWidth: 0, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pressed: { opacity: 0.7 },
   rank: { width: 24, textAlign: 'center', fontFamily: fontFamily.bodyHeavyItalic },
   yourTeam: { backgroundColor: ch.lime, borderRadius: 18, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
   challengeBtn: { backgroundColor: ch.navy, borderRadius: 18, paddingHorizontal: 16, minHeight: 36, justifyContent: 'center' },

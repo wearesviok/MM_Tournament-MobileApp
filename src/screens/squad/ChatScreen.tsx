@@ -48,6 +48,7 @@ export function ChatScreen({ id, title }: { id: string; title?: string }) {
       const [c, page] = await Promise.all([squadMessages.get(id), squadMessages.list(id)]);
       setConv(c);
       setMsgs(page.messages);
+      squadMessages.markRead(id).catch(() => {});
       setError(null);
     } catch (e) {
       setError(squadErrorText(e));
@@ -81,7 +82,7 @@ export function ChatScreen({ id, title }: { id: string; title?: string }) {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <SquadHeader kicker={conv ? (conv.kind === 'group' ? `Squad chat · ${conv.memberCount} members` : 'Direct message') : 'Messages'} title={conv?.title ?? title ?? 'Chat'} />
+      <SquadHeader kicker={conv ? (conv.key?.startsWith('opponent:') ? 'Team chat' : conv.kind === 'group' ? `Squad chat · ${conv.memberCount} members` : 'Direct message') : 'Messages'} title={title || conv?.title || 'Chat'} />
       <KeyboardAvoidingView style={styles.body} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {error ? <ErrorNote text={error} onRetry={load} /> : null}
         {msgs === null && !error ? <Loading /> : null}

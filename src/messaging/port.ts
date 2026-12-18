@@ -19,8 +19,10 @@ export type ConversationSummary = {
   /** e.g. `squad:<id>` for a squad's group chat. */
   key: string | null;
   memberCount: number;
-  lastMessage: { text: string; senderName: string; sentAt: string } | null;
+  lastMessage: { text: string; senderId: string; senderName: string; sentAt: string } | null;
   archived: boolean;
+  /** Messages from others this member has not opened yet. */
+  unread: number;
 };
 
 export type Message = { id: string; conversationId: string; senderId: string; senderName: string; text: string; sentAt: string };
@@ -52,4 +54,6 @@ export interface MessagingPort {
   listMessages(conversationId: string, userId: string, query?: { before?: string; limit?: number }): MessagesPage;
   send(conversationId: string, sender: { id: string; name: string }, text: string, clientMessageId?: string): Message;
   listForUser(userId: string): ConversationSummary[];
+  /** This member has seen everything sent so far. */
+  markRead(conversationId: string, userId: string): void;
 }

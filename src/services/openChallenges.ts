@@ -155,14 +155,14 @@ let me: AccountUser | null = null;
 function samples(user: AccountUser | null): OpenChallenge[] {
   if (!__DEV__) return [];
   const mine = P(user?.id ?? ME, user?.name ?? 'You', (user?.name ?? 'You').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), 3);
-  const nikhil = P('smp-nikhil', 'Nikhil P.', 'NP', 4);
-  const asha = P('smp-asha', 'Asha V.', 'AV', 3);
+  const nikhil = P('MM-310021', 'Nikhil P.', 'NP', 4);
+  const asha = P('MM-310022', 'Asha V.', 'AV', 3);
   const club = P('smp-shuttle-club', 'Kaloor Shuttle Club', 'KS', 6);
   return [
     seed({ id: 'oc-sunday', title: 'Sunday 7-a-side', sport: 'football', format: '7s', date: ymd(2), time: '07:00', ground: 'vyttila', organizer: nikhil, max: 14, slots: 10, skill: 'intermediate', featured: true, participants: [nikhil, ...crew.slice(0, 5)], description: 'Friendly game. Two halves of 25 minutes. Bibs provided.', rules: 'Turf shoes only. Rolling subs. Be there 15 minutes early.' }),
     seed({ id: 'oc-smash', title: 'Smash evening', sport: 'badminton', format: 'singles', date: ymd(8), time: '17:30', ground: 'shuttle', organizer: club, max: 16, slots: 15, approval: true, featured: true, participants: [club, ...crew.slice(0, 2)], description: 'Round robin singles. Shuttles provided.', rules: 'Non-marking shoes only.' }),
     seed({ id: 'oc-volley', title: 'Sunset volley', sport: 'volleyball', format: '6s', date: ymd(9), time: '16:30', ground: 'kaloor', organizer: asha, max: 12, slots: 11, skill: 'beginner', createdAt: Date.now() - 5 * HOUR, participants: [asha, crew[3]!], description: 'New players welcome.' }),
-    seed({ id: 'oc-box', title: 'Box cricket night', sport: 'cricket', format: 'box', date: ymd(4), time: '19:00', ground: 'infopark', organizer: P('smp-dev', 'Dev S.', 'DS', 2), max: 2, slots: 1, mode: 'team', description: 'One team wanted. 8 overs a side.', rules: 'Tennis ball.' }),
+    seed({ id: 'oc-box', title: 'Box cricket night', sport: 'cricket', format: 'box', date: ymd(4), time: '19:00', ground: 'infopark', organizer: P('MM-310023', 'Dev S.', 'DS', 2), max: 2, slots: 1, mode: 'team', description: 'One team wanted. 8 overs a side.', rules: 'Tennis ball.' }),
     seed({ id: 'oc-u18', title: 'Under 18 pickleball', sport: 'pickleball', format: 'singles', date: ymd(5), time: '16:00', ground: 'edappally', organizer: club, max: 8, slots: 7, ages: 'u18', createdAt: Date.now() - 20 * HOUR }),
     // My own, and one I joined: same ids as the older samples in teamChallenges.ts, so each shows once.
     seed({ id: 'op-1', title: 'Weekend T10', sport: 'cricket', format: 't10', date: ymd(3), time: '09:00', ground: 'kaloor', organizer: mine, max: 22, slots: 18, approval: true, participants: [mine, ...crew.slice(0, 3)], requests: [P('MM-660392', 'Sanju Varghese', 'SV', 0.2, 'Advanced'), P('MM-310002', 'Akhil Raj', 'AR', 0.1, 'Intermediate', false)], description: 'Friendly T10.', rules: 'Tennis ball. Bring your own bat.' }),

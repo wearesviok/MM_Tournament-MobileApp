@@ -8,7 +8,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
+import { FEATURES } from '@/config/features';
+import { useScrollUnder } from '@/components/ui/useScrollUnder';
 import { useT, type TKey } from '@/i18n';
+import { MINI_HEIGHT, openFromDock, useMini, useMiniTucked } from '@/state/miniPlayer';
 import { useSession, type MockUser } from '@/state/session';
 import { colors } from '@/theme';
 import { dockSection } from './dockSection';
@@ -27,6 +30,8 @@ export const TABS: Record<string, { label: TKey; icon: IconKind }> = {
   challenges: { label: 'tabs.challenge', icon: 'swords' },
   highlights: { label: 'tabs.highlights', icon: 'play' },
 };
+/** The buttons shown: a tab whose page isn't built yet stays out of the bar. */
+export const DOCK_TABS = Object.keys(TABS).filter((name) => name !== 'highlights' || FEATURES.highlights);
 const PASSPORT = 'passport';
 
 /** Height of the pill and the Passport circle. */
@@ -50,10 +55,17 @@ function dockOffset(bottomInset: number) {
   return Math.max(bottomInset + 8, 12);
 }
 
-/** Bottom padding for every scroll screen: dock (64) + bottom offset + 12, so content never hides behind it. */
-export function useTabBarSpace(): number {
+/** Where the dock ends, measured from the bottom: dock (64) + bottom offset + 12. */
+export function useDockTop(): number {
   const { bottom } = useSafeAreaInsets();
   return DOCK_HEIGHT + dockOffset(bottom) + 12;
+}
+/** Bottom padding for every scroll screen, so the last content can be scrolled clear of the dock and the small video above it. */
+export function useTabBarSpace(): number {
+  const top = useDockTop();
+  const mini = useMini();
+  const tucked = useMiniTucked();
+  return top + (mini && !tucked ? MINI_HEIGHT + 20 : 0);
 }
 
 /** Outline icons, 1.75 stroke on a 24 grid. */
@@ -115,7 +127,7 @@ function Glass({ style, children }: { style: StyleProp<ViewStyle>; children: Rea
   );
 }
 
-function useKeyboardOpen() {
+export function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const show = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -146,7 +158,7 @@ function usePressScale() {
 }
 
 /**
- * "Split dock": a glass pill with Home / Tournament / Challenge / Highlights / Players
+ * "Split dock": a glass pill with Home / Tournament / Challenge / Highlights (when on)
  * (inactive = ink icon only; active = expanding Maidaan Blue capsule with a
  * lime icon + white label) and a separate glass circle for Profile / Passport (initials,
  * photo or a badge icon for guests). Hides with the keyboard.
@@ -173,8 +185,9 @@ function DockBar({
   const reduced = useReducedMotion();
   const { user, isGuest } = useSession();
   const kbOpen = useKeyboardOpen();
+  const under = useScrollUnder();
 
-  const tabs = Object.keys(TABS);
+  const tabs = DOCK_TABS;
 
   // Natural width of each active label, measured off-screen so it is never truncated.
   const [labelW, setLabelW] = useState<number[]>(() => tabs.map(() => 0));
@@ -189,7 +202,8 @@ function DockBar({
   const showLabel = (i: number) => fits(i, CAP_PAD_MIN);
   const activeW = (i: number) => capPad(i) * 2 + ICON + (showLabel(i) ? LABEL_GAP + (labelW[i] || 64) : 0);
   const widest = Math.max(...tabs.map((_, i) => activeW(i)));
-  const inactiveW = Math.max(MIN_TAB, Math.min(MAX_TAB, Math.floor((maxPillInner - widest) / Math.max(1, tabs.length - 1))));
+  // Spaced for the full set of tabs, so the icons keep their spacing while one is hidden.
+  const inactiveW = Math.max(MIN_TAB, Math.min(MAX_TAB, Math.floor((maxPillInner - widest) / (Object.keys(TABS).length - 1))));
 
   const hidden = useSharedValue(0);
   useEffect(() => {
@@ -202,7 +216,7 @@ function DockBar({
   };
 
   return (
-    <Animated.View pointerEvents={kbOpen ? 'none' : 'box-none'} style={[styles.wrap, { bottom: dockOffset(bottom) }, hideStyle]}>
+    <Animated.View ref={under} pointerEvents={kbOpen ? 'none' : 'box-none'} style={[styles.wrap, { bottom: dockOffset(bottom) }, hideStyle]}>
       <Glass style={styles.pill}>
         <View style={styles.row} accessibilityRole="tablist">
           {tabs.map((name, i) => {
@@ -255,6 +269,7 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
     // Screens can listen to tabPress (e.g. scroll to top when the active tab is tapped again).
     const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
     if (name !== active && !event.defaultPrevented) navigateToTab(key);
+    if (name === 'highlights' && !event.defaultPrevented) openFromDock(name === active);
   };
   return (
     <DockBar
@@ -286,7 +301,10 @@ export function AppDock() {
       active={section}
       profileOn={inAccount}
       profileLabel={toAccount ? t('account.dock.myAccount') : t('tabs.passportA11y')}
-      onTab={(name) => router.dismissTo(name === 'index' ? '/(tabs)' : `/(tabs)/${name as 'tournaments' | 'challenges' | 'highlights'}`)}
+      onTab={(name) => {
+        router.dismissTo(name === 'index' ? '/(tabs)' : `/(tabs)/${name as 'tournaments' | 'challenges' | 'highlights'}`);
+        if (name === 'highlights') openFromDock(false);
+      }}
       onProfile={() => {
         if (path !== '/profile') router.dismissTo(toAccount ? '/profile' : '/(tabs)/passport');
       }}
@@ -360,9 +378,9 @@ function PillTab({
           </Animated.View>
         </View>
       </Pressable>
-      {/* Off-screen measurer for the label's natural width. */}
+      {/* Off-screen measurer for the label's natural width. +1: the web reports a rounded width, which can cut the last letters. */}
       <View style={styles.measure} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text variant="v2DockActive" color="onBlue" onLayout={(e) => onMeasure(Math.ceil(e.nativeEvent.layout.width))} maxFontSizeMultiplier={1}>
+        <Text variant="v2DockActive" color="onBlue" onLayout={(e) => onMeasure(Math.ceil(e.nativeEvent.layout.width) + 1)} maxFontSizeMultiplier={1}>
           {label}
         </Text>
       </View>

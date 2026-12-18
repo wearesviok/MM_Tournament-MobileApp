@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { memo, useCallback, useEffect, useState, type ComponentRef, type Ref } from 'react';
-import { FlatList, TextInput, View } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { FlatList, View } from 'react-native';
 import {
   AVAILABILITY,
   AVAILABILITY_LABEL,
@@ -21,7 +21,7 @@ import { useToast } from '@/state/toast';
 import type { PlayerCard } from '@/squad/types';
 import { usePlayerActions } from './actions';
 import { availabilityStatus, playerBadges } from './cards';
-import { EmptyNote, ErrorNote, FilterMenu, Loading, OptionSheet, page, pageBottom, SearchFilterRow, SportChips, useSquadSession } from './kit';
+import { EmptyNote, ErrorNote, FilterMenu, Loading, OptionSheet, page, pageBottom, SearchFilterRow, SportChips, useSquadSession, SquadTop, useFromTop } from './kit';
 import { card, SquadCard, type CardAction } from './SquadCard';
 
 export type PlayerFilters = {
@@ -35,7 +35,7 @@ export type PlayerFilters = {
 type SheetKind = 'state' | 'district' | 'city' | 'position' | 'availability' | 'skill' | null;
 
 /** Find Players: one sport at a time (ranked per sport), filters combine, default sort wins → points → recently active. */
-export function FindPlayers({ initialSport, searchRef, onTotal }: { initialSport: string; searchRef?: Ref<ComponentRef<typeof TextInput>>; onTotal?: (n: number) => void }) {
+export function FindPlayers({ pageTop, on, initialSport, onTotal }: { pageTop: ReactNode; on: boolean; initialSport: string; onTotal?: (n: number) => void }) {
   const { isGuest } = useSquadSession();
   const [sport, setSport] = useState(initialSport);
   const [f, setF] = useState<PlayerFilters>({});
@@ -48,6 +48,8 @@ export function FindPlayers({ initialSport, searchRef, onTotal }: { initialSport
     next: number | null;
     error: string | null;
   } | null>(null);
+  const list = useRef<FlatList<PlayerCard>>(null);
+  useFromTop(on, () => list.current?.scrollToOffset({ offset: 0, animated: false }));
   const [more, setMore] = useState(false);
   const [n, setN] = useState(0);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -141,7 +143,8 @@ export function FindPlayers({ initialSport, searchRef, onTotal }: { initialSport
 
   const top = (
     <View style={page.head}>
-      <SearchFilterRow value={q} onChange={setQ} placeholder="Search players by name" inputRef={searchRef} filterCount={activeCount} onFilter={() => setMenu(true)} />
+      <SquadTop>{pageTop}</SquadTop>
+      <SearchFilterRow value={q} onChange={setQ} placeholder="Search players by name" filterCount={activeCount} onFilter={() => setMenu(true)} />
       <SportChips value={sport} onChange={changeSport} />
       <View style={page.scope}>
         <T size={13} w={500} color={card.muted} style={page.flex} numberOfLines={1}>
@@ -167,6 +170,7 @@ export function FindPlayers({ initialSport, searchRef, onTotal }: { initialSport
   return (
     <>
       <FlatList
+        ref={list}
         data={rows ?? []}
         keyExtractor={(p) => p.id}
         ListHeaderComponent={top}

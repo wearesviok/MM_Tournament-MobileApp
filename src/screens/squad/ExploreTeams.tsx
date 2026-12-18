@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { memo, useCallback, useEffect, useState, type ComponentRef, type Ref } from 'react';
-import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { citiesOf, districtsOf, SQUAD_CATEGORIES, sportLabel, STATES, type SquadCategory } from '@/config/squad';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { T } from '@/screens/onboarding/kit';
@@ -10,7 +10,7 @@ import type { SquadCard as SquadData, SquadVisibility } from '@/squad/types';
 import { useLoginGate } from '@/state/loginGate';
 import { useSquadActions } from './actions';
 import { squadBadges, squadStatus } from './cards';
-import { EmptyNote, ErrorNote, FilterMenu, Loading, OptionSheet, page, pageBottom, SearchFilterRow, SportChips } from './kit';
+import { EmptyNote, ErrorNote, FilterMenu, Loading, OptionSheet, page, pageBottom, SearchFilterRow, SportChips, SquadTop, useFromTop } from './kit';
 import { card, SquadCard, type CardAction } from './SquadCard';
 
 type TeamFilters = {
@@ -26,12 +26,14 @@ type SheetKind = 'district' | 'city' | 'category' | 'visibility' | 'looking' | '
 
 /** Explore Teams: ranked per sport (wins → points → recently active). Private squads show, but join only by invitation. */
 export function ExploreTeams({
+  pageTop,
+  on,
   initialSport,
-  searchRef,
   onTotal,
 }: {
+  pageTop: ReactNode;
+  on: boolean;
   initialSport: string | null;
-  searchRef?: Ref<ComponentRef<typeof TextInput>>;
   onTotal?: (n: number) => void;
 }) {
   const { requireAuth } = useLoginGate();
@@ -46,6 +48,8 @@ export function ExploreTeams({
     next: number | null;
     error: string | null;
   } | null>(null);
+  const list = useRef<FlatList<SquadData>>(null);
+  useFromTop(on, () => list.current?.scrollToOffset({ offset: 0, animated: false }));
   const [more, setMore] = useState(false);
   const [n, setN] = useState(0);
   const [sheet, setSheet] = useState<SheetKind>(null);
@@ -144,7 +148,8 @@ export function ExploreTeams({
 
   const top = (
     <View style={page.head}>
-      <SearchFilterRow value={q} onChange={setQ} placeholder="Search squads by name" inputRef={searchRef} filterCount={activeCount} onFilter={() => setMenu(true)} />
+      <SquadTop>{pageTop}</SquadTop>
+      <SearchFilterRow value={q} onChange={setQ} placeholder="Search squads by name" filterCount={activeCount} onFilter={() => setMenu(true)} />
       <SportChips value={sport} onChange={setSport} allLabel="All" />
       <View style={page.scope}>
         <T size={13} w={500} color={card.muted} style={page.flex} numberOfLines={1}>
@@ -175,6 +180,7 @@ export function ExploreTeams({
   return (
     <>
       <FlatList
+        ref={list}
         data={rows ?? []}
         keyExtractor={(s) => s.id}
         ListHeaderComponent={top}

@@ -38,6 +38,10 @@ const PLAYERS: P[] = [
   { id: 'MM-905113', name: 'Rejo Thomas', loc: K('Kochi'), sports: [['pickleball', 'Doubles', 'advanced']], availability: 'available', activeDaysAgo: 0 },
   { id: 'MM-310020', name: 'Siby Varghese', loc: K('Kakkanad'), sports: [['pickleball', 'Mixed doubles', 'intermediate'], ['badminton', 'Doubles', 'beginner']], availability: 'open_to_invitations', activeDaysAgo: 2 },
   { id: 'MM-310019', name: 'Private Player', loc: K('Kaloor'), sports: [['football', 'Defender', 'intermediate']], availability: 'available', activeDaysAgo: 2 },
+  // The people who post the sample open challenges and walk in the sample fitness group.
+  { id: 'MM-310021', name: 'Nikhil P.', loc: K('Vyttila'), sports: [['football', 'Midfielder', 'intermediate']], availability: 'available', activeDaysAgo: 1 },
+  { id: 'MM-310022', name: 'Asha V.', loc: K('Kaloor'), sports: [['volleyball', 'Setter', 'beginner']], availability: 'available', activeDaysAgo: 2 },
+  { id: 'MM-310023', name: 'Dev S.', loc: K('Kakkanad'), sports: [['cricket', 'All-rounder', 'intermediate']], availability: 'available', activeDaysAgo: 3 },
 ];
 
 export async function seedSquads(server: SquadServer) {

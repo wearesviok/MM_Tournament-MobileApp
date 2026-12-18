@@ -72,6 +72,8 @@ export type Team = {
   shortName: string;
   /** Kit colour for the team crest. */
   color: string;
+  /** Individual sports: the entrant is one player, not a team. */
+  solo?: boolean;
 };
 
 export type Tournament = {
@@ -85,6 +87,8 @@ export type Tournament = {
   endDate: string;
   registrationCloses: string;
   groundId: string;
+  /** Venue name when it is known directly (otherwise looked up from `groundId`). */
+  venueName?: string;
   area: Area;
   entryFee: number; // INR per team/player, 0 = free
   feeUnit: 'team' | 'player' | 'pair';
@@ -135,7 +139,7 @@ export type MatchEvent = {
 };
 
 /** Line-up entry: public display name only (minors: first name + last initial). */
-export type LineupEntry = { name: string; role?: string; number?: number };
+export type LineupEntry = { name: string; role?: string; number?: number; playerId?: string };
 
 export type Match = {
   id: string;
@@ -155,25 +159,45 @@ export type Match = {
   lineups?: { home: LineupEntry[]; away: LineupEntry[] };
   lastUpdated: string; // ISO
   live?: MatchLiveDetail;
+  /** Knockout games whose teams aren't known yet: shown instead of the team ("Winner of QF 2"), with an empty team id. */
+  placeholder?: { home?: string; away?: string };
+  /** Live video. Missing: the live scorecard is shown instead. */
+  liveStreamUrl?: VideoSource;
+  playerOfMatchId?: string;
 };
 
 export type HighlightTag = 'goal-of-the-week' | 'best-performance';
 
+/** What a video shows. The order is the order of the category buttons. */
+export const VIDEO_CATEGORIES = ['match', 'goals', 'batting', 'bowling', 'saves', 'rallies', 'winning', 'tournament', 'fans'] as const;
+export type VideoCategory = (typeof VIDEO_CATEGORIES)[number];
+/** Only `published` videos are shown; the rest are for the people who manage them. */
+export type VideoStatus = 'draft' | 'pending' | 'published' | 'unpublished';
+/** A URL from the API (phase 2) or a bundled file (mocks). */
+export type VideoSource = string | number;
+
+/** A highlight video. Everything it is about is linked by id, never by name. */
 export type Highlight = {
   id: string;
   title: string;
+  description?: string;
   sport: Sport;
-  /** Public display name. Minors: first name + last initial. */
-  athleteName: string;
-  teamName?: string;
+  category: VideoCategory;
+  tournamentId?: string;
   matchId?: string;
+  teamIds: string[];
+  playerIds: string[];
+  /** Missing: the sport's venue photo is shown. */
+  thumbnailUrl?: string;
+  /** Missing: the page says the video isn't available. */
+  videoUrl?: VideoSource;
   durationSec: number;
   views: number;
   likes: number;
-  postedAt: string;
+  publishedAt: string;
   tag?: HighlightTag;
-  /** Only `approved && visibility === 'public'` clips are ever returned to guests. */
-  approved: boolean;
+  /** Only `published` and `public` videos are ever returned to guests. */
+  status: VideoStatus;
   visibility: 'public' | 'private';
 };
 
@@ -191,6 +215,9 @@ export type Coach = {
 
 export type Role = 'athlete' | 'parent' | 'coach';
 
+/** Season numbers; a missing one is simply not shown. */
+export type PlayerPerformance = Partial<Record<'runs' | 'strikeRate' | 'wickets' | 'goals' | 'assists' | 'saves' | 'wins' | 'winRate', number>>;
+
 /** What anyone (incl. guests) may see about a player. */
 export type PublicPlayer = {
   id: string; // MM-XXXXXX
@@ -205,6 +232,11 @@ export type PublicPlayer = {
   sports: { sport: Sport; position?: string }[];
   verified: boolean;
   stats: { matches: number; tournaments: number; awards: number };
+  /** Team, pair or (individual sports) own entry the player competes as. */
+  teamId?: string;
+  /** Only with `showPhoto`. */
+  photo?: string | number;
+  performance?: PlayerPerformance;
 };
 
 /** A club or community group. */

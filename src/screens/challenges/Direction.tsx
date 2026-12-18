@@ -28,15 +28,15 @@ export function DirArrow({ received, size = 13 }: { received: boolean; size?: nu
   );
 }
 
-/** "[arrow] Reply needed · {rest}" / "[arrow] Waiting · {rest}" on one line (`rest` starts with " · "). */
-export function DirLine({ received, rest, style }: { received: boolean; rest: string; style?: StyleProp<ViewStyle> }) {
+/** "[arrow] Reply needed · {rest}" / "[arrow] Waiting · {rest}" on one line (`rest` starts with " · "). `short`: "Reply". */
+export function DirLine({ received, rest, short, style }: { received: boolean; rest: string; short?: boolean; style?: StyleProp<ViewStyle> }) {
   const color = received ? ch.wordReply : ch.wordWaiting;
   return (
     <View style={[styles.line, style]}>
       <DirArrow received={received} />
       <T size={13} w={500} color={ch.muted} numberOfLines={1} style={styles.text}>
         <T size={13} w={800} color={color}>
-          {received ? 'Reply needed' : 'Waiting'}
+          {received ? (short ? 'Reply' : 'Reply needed') : 'Waiting'}
         </T>
         {rest}
       </T>

@@ -651,6 +651,15 @@ export async function topTeams(sport: string, f: RankFilters, centre?: LatLng): 
   return rankTeams(RANKING[sport] ?? [], sport, f, centre, MY_TEAMS[sport]?.id).map((r) => ({ ...r, ...integrityFlags(r.id) }));
 }
 
+/** One team with its place in its sport (no distance or level filter), or undefined. */
+export async function rankedTeam(teamId: string, centre?: LatLng): Promise<RankedTeamRow | undefined> {
+  if (!SAMPLE) return undefined;
+  const sport = RANKED_SPORTS.find((x) => RANKING[x]!.some((t) => t.id === teamId));
+  return sport ? (await topTeams(sport, { ...DEFAULT_FILTERS, withinKm: null }, centre)).find((t) => t.id === teamId) : undefined;
+}
+/** The ranked team behind a squad: same name, same sport. TODO(api): squads and ranked teams share one id. */
+export const teamIdFor = (name: string, sport: string) => (SAMPLE && RANKED_SPORTS.includes(sport) ? RANKING[sport]?.find((t) => t.name === name)?.id : undefined);
+
 /** Team challenge venue names (sample, owner spec) where they differ from the shared venue list. */
 const TEAM_GROUND_NAMES: Record<string, string> = { kaloor: 'Kaloor Stadium Nets', infopark: 'Infopark Turf', edappally: 'Edappally Box Arena' };
 export const groundById = (id: string) => {

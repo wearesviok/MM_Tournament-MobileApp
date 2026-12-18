@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { memo, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import type { Area } from '@/data/types';
@@ -10,7 +10,7 @@ import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import { spotsLeft, type JoinTournamentItem, type Level, type QuickFilters, type SortKey } from '@/services/tournaments';
 import { jt } from '@/theme';
-import { closesIn, dateSpan, DATE_PRESETS, dayLabel, feeUnitLabel, inr, km, presetRangeLabel, RANGES, time12, type DatePreset } from './format';
+import { closesIn, dateSpan, DATE_PRESETS, dayLabel, FEES, feeUnitLabel, inr, km, presetRangeLabel, RANGES, time12, type DatePreset, teamSize } from './format';
 
 export const select = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
@@ -161,7 +161,7 @@ export function FeaturedCard({ t, onPress, registered, width }: { t: JoinTournam
             TEAM SIZE
           </T>
           <T size={16} w={900} color={jt.white} numberOfLines={1}>
-            {t.squadMin === t.squadMax ? t.squadMin : `${t.squadMin}–${t.squadMax}`} players
+            {teamSize(t.squadMin, t.squadMax)}
           </T>
         </View>
       </View>
@@ -324,7 +324,6 @@ export function SortSheet({ visible, value, onPick, onClose }: { visible: boolea
   );
 }
 
-const FEES: { label: string; v?: number }[] = [{ label: 'Any' }, { label: 'Up to ₹500', v: 500 }, { label: 'Up to ₹1,000', v: 1000 }, { label: 'Up to ₹2,500', v: 2500 }];
 const LEVELS: (Level | undefined)[] = [undefined, 'Beginner friendly', 'Intermediate+', 'Open', 'All levels'];
 
 export function ChoiceChips<V>({ options, value, onPick }: { options: { label: string; v: V }[]; value: V; onPick: (v: V) => void }) {
@@ -353,44 +352,56 @@ export function ChoiceChips<V>({ options, value, onPick }: { options: { label: s
   );
 }
 
-/** Filters: max fee, level, entry type, prize. */
-export function FiltersSheet({ visible, value, onChange, onClose }: { visible: boolean; value: QuickFilters; onChange: (f: QuickFilters) => void; onClose: () => void }) {
+/** Filters: sport, max fee, level, entry type, prize. */
+export function FiltersSheet({ visible, sports, sport, onSport, value, onChange, onClose }: { visible: boolean; sports: string[]; sport: string | undefined; onSport: (id: string | undefined) => void; value: QuickFilters; onChange: (f: QuickFilters) => void; onClose: () => void }) {
+  const { height } = useWindowDimensions();
   return (
     <BottomSheet visible={visible} onClose={onClose} hideClose accessibilityLabel="Filters">
       <Kicker>FILTERS</Kicker>
-      <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
-        Entry fee
-      </T>
-      <ChoiceChips options={FEES.map((f) => ({ label: f.label, v: f.v }))} value={value.maxFee} onPick={(v) => onChange({ ...value, maxFee: v })} />
-      <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
-        Level
-      </T>
-      <ChoiceChips options={LEVELS.map((l) => ({ label: l ?? 'Any', v: l }))} value={value.level} onPick={(v) => onChange({ ...value, level: v })} />
-      <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
-        Entry type
-      </T>
-      <ChoiceChips
-        options={[
-          { label: 'Any', v: undefined },
-          { label: 'Team', v: 'team' as const },
-          { label: 'Solo', v: 'solo' as const },
-        ]}
-        value={value.entry}
-        onPick={(v) => onChange({ ...value, entry: v })}
-      />
-      <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
-        Prize
-      </T>
-      <ChoiceChips
-        options={[
-          { label: 'Any', v: false },
-          { label: '₹20k+', v: true },
-        ]}
-        value={!!value.prize20k}
-        onPick={(v) => onChange({ ...value, prize20k: v })}
-      />
+      <ScrollView style={{ maxHeight: height * 0.6 }} showsVerticalScrollIndicator={false}>
+        <T size={13} w={800} color={jt.ink}>
+          Sport
+        </T>
+        <ChoiceChips options={[{ label: 'All', v: undefined as string | undefined }, ...sports.map((id) => ({ label: catalogById(id)?.name ?? id, v: id as string | undefined }))]} value={sport} onPick={onSport} />
+        <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
+          Entry fee
+        </T>
+        <ChoiceChips options={FEES.map((f) => ({ label: f.label, v: f.v }))} value={value.maxFee} onPick={(v) => onChange({ ...value, maxFee: v })} />
+        <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
+          Level
+        </T>
+        <ChoiceChips options={LEVELS.map((l) => ({ label: l ?? 'Any', v: l }))} value={value.level} onPick={(v) => onChange({ ...value, level: v })} />
+        <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
+          Entry type
+        </T>
+        <ChoiceChips
+          options={[
+            { label: 'Any', v: undefined },
+            { label: 'Team', v: 'team' as const },
+            { label: 'Solo', v: 'solo' as const },
+          ]}
+          value={value.entry}
+          onPick={(v) => onChange({ ...value, entry: v })}
+        />
+        <T size={13} w={800} color={jt.ink} style={styles.fLabel}>
+          Prize
+        </T>
+        <ChoiceChips
+          options={[
+            { label: 'Any', v: false },
+            { label: '₹20k+', v: true },
+          ]}
+          value={!!value.prize20k}
+          onPick={(v) => onChange({ ...value, prize20k: v })}
+        />
+      </ScrollView>
       <View style={styles.filterFoot}>
-        <Pressable onPress={() => onChange({})} hitSlop={8} accessibilityRole="button" style={styles.resetBtn}>
+        <Pressable
+          onPress={() => {
+            onSport(undefined);
+            onChange({});
+          }}
+          hitSlop={8} accessibilityRole="button" style={styles.resetBtn}>
           <T size={14} w={800} color={jt.blue}>
             Reset
           </T>

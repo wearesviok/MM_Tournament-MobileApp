@@ -1,4 +1,5 @@
-import type { FeeUnit, JoinTournament } from '@/services/tournaments';
+import { catalogById } from '@/data/sportsCatalog';
+import type { FeeUnit, JoinTournament, QuickFilters } from '@/services/tournaments';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -42,7 +43,10 @@ export function dateSpan(t: Pick<JoinTournament, 'startDate' | 'endDate'>) {
 }
 
 export const feeUnitLabel = (u: FeeUnit) => (u === 'team' ? 'team' : u === 'pair' ? 'pair' : 'player');
-export const km = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)} km`;
+/** "1 player", "8–11 players". */
+export const teamSize = (min: number, max: number) => (min === max ? `${min} player${min === 1 ? '' : 's'}` : `${min}–${max} players`);
+/** "1.2 km", "14 km"; under 100 m reads "<0.1 km", never "0.0 km". */
+export const km = (n: number) => `${n < 0.1 ? '<0.1' : n < 10 ? n.toFixed(1) : Math.round(n)} km`;
 
 /** "Report by" time: start − reportMinutesBefore. */
 export function reportBy(t: Pick<JoinTournament, 'startTime' | 'reportMinutesBefore'>) {
@@ -117,3 +121,17 @@ export const presetPhrase = (p: DatePreset) =>
 export const RANGES = [2, 5, 10, 25] as const;
 export type RangeKm = (typeof RANGES)[number];
 export const nextRange = (r: number) => RANGES.find((x) => x > r);
+
+/** Entry fee choices in the filters. */
+export const FEES: { label: string; v?: number }[] = [{ label: 'Any' }, { label: 'Up to ₹500', v: 500 }, { label: 'Up to ₹1,000', v: 1000 }, { label: 'Up to ₹2,500', v: 2500 }];
+
+/** What is filtered now, one entry per choice, each with how to take it off. */
+export function activeFilters(sport: string | undefined, f: QuickFilters): { label: string; off: 'sport' | keyof QuickFilters }[] {
+  return [
+    ...(sport ? [{ label: catalogById(sport)?.name ?? sport, off: 'sport' as const }] : []),
+    ...(f.maxFee ? [{ label: FEES.find((x) => x.v === f.maxFee)?.label ?? `Up to ${inr(f.maxFee)}`, off: 'maxFee' as const }] : []),
+    ...(f.level ? [{ label: f.level, off: 'level' as const }] : []),
+    ...(f.entry ? [{ label: f.entry === 'solo' ? 'Solo entry' : 'Team entry', off: 'entry' as const }] : []),
+    ...(f.prize20k ? [{ label: 'Prize ₹20k+', off: 'prize20k' as const }] : []),
+  ];
+}

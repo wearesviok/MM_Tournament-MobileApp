@@ -6,10 +6,15 @@ import { T } from '@/screens/onboarding/kit';
 import type { Done } from '@/services/challengeRules';
 import { answerRequest, bindOpenUser, cancelOpenChallenge, closeRegistration, getOpenChallenge, joinOpenChallenge, myPart, openState, recordOpenResult, removeParticipant, withdrawOpenChallenge, type OpenChallenge, type OpenPerson } from '@/services/openChallenges';
 import { groundById } from '@/services/teamChallenges';
+import { haversineKm } from '@/services/tournaments';
+import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch } from '@/theme';
-import { formatName, people, Seats, stamp, whenOf } from './openParts';
-import { Btn, Confirm, Empty, goBack, InfoRow, Level, Muted, Navy, Page, Person, Pill, Radio, RoundBtn, Row, Rows, Section, Sheet, useRun } from './ui';
+import { BottomBar, Face, Faces, hasPage, openPerson, PeopleSheet } from './detailParts';
+import { SKILL_LEVELS } from '@/components/ui/SkillLevel';
+import { people, Seats, stamp, whenOf } from './openParts';
+import { sportName } from './parts';
+import { Btn, Chevron, Confirm, Empty, goBack, InfoRow, Muted, Navy, Page, Radio, RoundBtn, Row, Rows, Section, Sheet, useRun } from './ui';
 
 const AGES = { any: 'All ages', u18: 'Under 18', '18plus': '18 and over' } as const;
 
@@ -21,7 +26,8 @@ export function OpenDetailScreen() {
   const [c, setC] = useState<OpenChallenge | null | undefined>(undefined);
   const [loadedAt, setLoadedAt] = useState(0);
   const [ask, setAsk] = useState<Parameters<typeof Confirm>[0]['ask']>(null);
-  const [all, setAll] = useState(false);
+  const [who, setWho] = useState(false);
+  const { centre } = useJoin();
   const [result, setResult] = useState<{ winner: string | null } | null>(null);
   const load = useCallback(() => {
     bindOpenUser(isGuest ? null : user);
@@ -48,15 +54,20 @@ export function OpenDetailScreen() {
   const act = (key: string, p: () => Promise<Done<OpenChallenge>>, say?: string) => user && run(key, p, () => load(), say);
   const status = st8 === 'cancelled' ? 'Cancelled' : part === 'joined' ? "You're in" : part === 'requested' ? 'Waiting for the organizer' : part === 'rejected' ? 'Not approved' : part === 'removed' ? 'Removed by the organizer' : mine ? 'You organize this' : part === 'withdrawn' ? 'You withdrew' : st8 === 'open' ? 'Open to join' : st8 === 'full' ? 'Full' : st8 === 'closed' ? 'Registration closed' : 'Played';
   const winner = c.participants.find((p) => p.id === c.result?.winner);
-  const shown = all ? c.participants : c.participants.slice(0, 5);
-  const line = (p: OpenPerson, right?: React.ReactNode) => <Row key={p.id} left={<Person id={p.id} name={p.name} initials={p.initials} />} title={p.id === user?.id ? 'You' : p.name} verified={p.verified} sub={p.id === c.organizer.id ? 'Organizer' : p.detail} right={right} />;
+  const canJoin = (part === 'none' || part === 'withdrawn') && st8 === 'open';
+  // Only worth a line when it is not the plain "open to join" that the button already says.
+  const note = canJoin ? null : status;
+  const rules = [c.mode === 'team' ? 'Teams' : undefined, SKILL_LEVELS.find((l) => l.id === c.skill)?.label, c.ages === 'any' ? undefined : AGES[c.ages], c.approval ? (mine ? 'You approve each request' : 'The organizer approves each request') : undefined].filter(Boolean).join(' · ');
+  const line = (p: OpenPerson, right?: React.ReactNode) => <Row key={p.id} left={<Face p={p} size={42} />} title={p.id === user?.id ? 'You' : p.name} verified={p.verified} sub={p.id === c.organizer.id ? 'Organizer' : p.detail} {...(right ? { aside: right } : null)} {...(p.id !== user?.id && hasPage(p.id) ? { onPress: () => openPerson(p.id), right: right ? undefined : <Chevron /> } : null)} />;
 
   return (
-    <Page title={c.title} sub={mine ? 'You are the organizer' : formatName(c)} onBack={back}>
+    <Page title={c.title} sub={`${sportName(c.sport)} · ${mine ? 'You organize this' : `By ${c.organizer.name}`}`} onBack={back} bottom={canJoin ? <BottomBar><Btn flex shadow label={c.approval ? 'Request to join' : 'Join'} busy={busy === 'join'} onPress={() => act('join', () => joinOpenChallenge(user!, c.id), c.approval ? 'Request sent to the organizer' : "You're in. See it in My challenges.")} /></BottomBar> : undefined}>
       <Navy>
-        <T size={13} w={800} color={ch.neon}>
-          {status}
-        </T>
+        {note && !mine && (
+          <T size={13} w={800} color={ch.neon}>
+            {note}
+          </T>
+        )}
         <Seats c={c} />
       </Navy>
       {c.result && (
@@ -84,43 +95,28 @@ export function OpenDetailScreen() {
           )}
         </Section>
       )}
-      {part === 'none' || part === 'withdrawn' ? st8 === 'open' && <Btn label={c.approval ? 'Request to join' : 'Join'} busy={busy === 'join'} onPress={() => act('join', () => joinOpenChallenge(user!, c.id), c.approval ? 'Request sent to the organizer' : "You're in. See it in My challenges.")} /> : null}
       <Rows>
-        <InfoRow icon="calendar-outline" title={whenOf(c)} sub="Date and time" />
-        <InfoRow icon="location-outline" title={g.name} sub={`${g.area}, ${c.city}`} action="Map" onAction={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lng}`)} />
-        <InfoRow icon="time-outline" title={stamp(c.deadline)} sub="Registration closes" />
-        <InfoRow icon="people-outline" title={`${c.mode === 'team' ? 'Teams' : 'Individual players'} · ${AGES[c.ages]}`} sub={c.approval ? (mine ? 'You approve each request' : 'The organizer approves each request') : 'Join automatically'} />
-        {!mine && line(c.organizer)}
+        <InfoRow icon="calendar-outline" title={whenOf(c)} sub={before ? `${loadedAt < c.deadline ? 'Join before' : 'Joining closed'} ${stamp(c.deadline)}` : undefined} />
+        <InfoRow icon="location-outline" title={g.name} sub={centre ? `${haversineKm(centre, g).toFixed(1)} km` : g.area} action="Map" onAction={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lng}`)} />
       </Rows>
-      {(!!c.description || !!c.rules) && (
-        <Section title="About and rules" right={<Level level={c.skill} />} gap={8}>
-          {!!c.description && (
-            <T size={15} w={500} color={ch.text}>
-              {c.description}
-            </T>
-          )}
-          {!!c.rules && (
-            <T size={15} w={500} color={ch.text}>
-              {c.rules}
-            </T>
-          )}
+      {!mine && (
+        <Section title="Posted by">
+          <Rows>{line(c.organizer)}</Rows>
         </Section>
       )}
-      <Section title="Participants" right={<Muted>{`${c.participants.length} ${people(c, c.participants.length)}`}</Muted>}>
-        <Rows>
-          {shown.map((p) =>
-            line(
-              p,
-              mine && before && p.id !== c.organizer.id ? (
-                <Btn small kind="grey" label="Remove" a11y={`Remove ${p.name}`} onPress={() => setAsk({ title: `Remove ${p.name}?`, text: 'They will be told, and their slot opens up again.', yes: 'Remove', run: () => act(p.id, () => removeParticipant(user!, c.id, p.id), `${p.name} removed`) })} />
-              ) : p.id === user?.id && !mine ? (
-                <Pill label="Joined" tone="ok" />
-              ) : undefined,
-            ),
-          )}
-        </Rows>
-        {!all && c.participants.length > 5 && <Btn small kind="grey" label={`See all ${c.participants.length}`} onPress={() => setAll(true)} />}
+      <Section title="Who is in" right={<Muted>{c.participants.length}</Muted>}>
+        <Faces list={c.participants} label={`${c.participants.length} ${people(c, c.participants.length)}. Show names`} onPress={() => setWho(true)} />
       </Section>
+      {!!(c.description || c.rules || rules) && (
+        <Section title="Rules" gap={6}>
+          {[c.description, c.rules].filter(Boolean).map((x) => (
+            <T key={x} size={15} w={500} color={ch.text}>
+              {x}
+            </T>
+          ))}
+          {!!rules && <Muted>{rules}</Muted>}
+        </Section>
+      )}
       {canLeave && (
         <View style={st.col}>
           <Btn kind="danger" label={part === 'requested' ? 'Withdraw request' : 'Withdraw'} busy={busy === 'leave'} onPress={() => setAsk({ title: 'Withdraw from this challenge?', text: 'Your slot goes to someone else. You can join again while there is room.', yes: 'Withdraw', run: () => act('leave', () => withdrawOpenChallenge(user!, c.id), 'You withdrew') })} />
@@ -133,6 +129,25 @@ export function OpenDetailScreen() {
           <Btn kind="danger" label="Cancel challenge" busy={busy === 'cancel'} onPress={() => setAsk({ title: 'Cancel this challenge?', text: 'Everyone who joined or asked to join is told. This cannot be undone.', yes: 'Cancel it', run: () => act('cancel', () => cancelOpenChallenge(user!, c.id), 'Challenge cancelled') })} />
         </View>
       )}
+      <PeopleSheet
+        visible={who}
+        onClose={() => setWho(false)}
+        title="Who is in"
+        list={c.participants}
+        sub={(p) => (p.id === c.organizer.id ? 'Organizer' : c.participants.find((x) => x.id === p.id)?.detail)}
+        aside={
+          mine && before
+            ? (p) =>
+                p.id === c.organizer.id ? null : (
+                  <Btn small kind="grey" label="Remove" a11y={`Remove ${p.name}`} onPress={() => {
+                    setWho(false);
+                    // iOS shows one sheet at a time: ask once this one has slid away.
+                    setTimeout(() => setAsk({ title: `Remove ${p.name}?`, text: 'They will be told, and their slot opens up again.', yes: 'Remove', run: () => act(p.id, () => removeParticipant(user!, c.id, p.id), `${p.name} removed`) }), 350);
+                  }} />
+                )
+            : undefined
+        }
+      />
       <Confirm ask={ask} onClose={() => setAsk(null)} />
       <Sheet
         visible={!!result}

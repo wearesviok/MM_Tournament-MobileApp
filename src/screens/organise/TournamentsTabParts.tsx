@@ -126,7 +126,7 @@ export function OrganiseCard() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  card: { marginHorizontal: 20, marginTop: 16, borderRadius: 24, padding: 16, backgroundColor: SURFACE, boxShadow: CARD_SHADOW },
+  card: { marginHorizontal: 20, marginTop: 8, borderRadius: 24, padding: 16, backgroundColor: SURFACE, boxShadow: CARD_SHADOW },
   headRowCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, margin: -6, padding: 6 },
   toggle: { width: 42, height: 42, borderRadius: 21, backgroundColor: SURFACE, alignItems: 'center', justifyContent: 'center' },

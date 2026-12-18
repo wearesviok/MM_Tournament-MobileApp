@@ -12,9 +12,9 @@ export const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'For
 
 /**
  * Tournaments header on white, same as Home and Challenges: avatar → Profile ·
- * "Hello {name}" + area picker · search · notifications.
+ * "Hello {name}" + area picker · messages · notifications.
  */
-export function TournamentHeader({ onSearch }: { onSearch: () => void }) {
+export function TournamentHeader() {
   const { user, isGuest } = useSession();
   const { requireAuth } = useLoginGate();
   const j = useJoin();
@@ -31,11 +31,9 @@ export function TournamentHeader({ onSearch }: { onSearch: () => void }) {
         area={j.area}
         place={j.placeLabel}
         unread={unread}
-        searchLabel="Search tournaments"
         onLight
         onAvatar={() => requireAuth('account', () => router.push('/profile'))}
         onLocation={() => setAreaOpen(true)}
-        onSearch={onSearch}
         onNotifications={() => router.push('/notifications')}
       />
       <AreaSheet

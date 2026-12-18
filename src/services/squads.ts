@@ -139,6 +139,8 @@ const httpClient: SquadClient = {
   myPublicProfile: () => http('GET', '/squad/me/public-profile'),
   openDirectMessage: (u) => http('POST', `/squad/players/${id(u)}/message`),
   messageSquad: (sq) => http('POST', `/squads/${id(sq)}/message`),
+  messageOpponent: (b) => http('POST', '/squad/me/opponent-chats', b),
+  listChats: () => http('GET', '/squad/me/chats'),
   listSquads: (q: SquadQuery = {}) => http('GET', `/squads${qs(q)}`),
   getSquad: (sq) => http('GET', `/squads/${id(sq)}`),
   createSquad: (b) => http('POST', '/squads', b),
@@ -171,6 +173,11 @@ const httpClient: SquadClient = {
 export const squadsIsRemote = !!BASE;
 export const squads: SquadClient = BASE ? httpClient : inApp();
 
+/** The sample challenges name these players by their own ids; they are the same people as in the sample squads. */
+const SAMPLE_PLAYERS: Record<string, string> = { 'p-rahul': 'MM-310003', 'p-anjali': 'MM-204876', 'p-jithin': 'MM-310001', 'p-meera': 'MM-310012' };
+
+const SAMPLE_SQUADS: Record<string, string> = { 'xt-edp-eagles': 'Edappally Eagles' };
+
 /** Conversations through the Messages integration layer (one messaging system). */
 export const squadMessages = {
   async get(conversationId: string): Promise<ConversationSummary> {
@@ -190,6 +197,22 @@ export const squadMessages = {
     const other = /^direct:(.+):(.+)$/.exec(messaging.getConversation(conversationId, identity.id).key ?? '')?.slice(1).find((x) => x !== identity!.id);
     if (other && !squadServer.chatAllowed(identity.id, other)) throw new SquadError('MESSAGING_FORBIDDEN', "You can't message this player.");
     return structuredClone(messaging.send(conversationId, { id: identity.id, name: identity.name }, text, clientMessageId));
+  },
+  async markRead(conversationId: string): Promise<void> {
+    if (identity) messaging.markRead(conversationId, identity.id);
+  },
+  /** The chat with a player of a challenge. */
+  openPlayer: (playerId: string) => squads.openDirectMessage(SAMPLE_PLAYERS[playerId] ?? playerId),
+  /** The chat with the other team of a challenge. A team that is also a squad here uses that squad's own chat. */
+  async openOpponent(team: { id: string; name: string; initials: string }): Promise<{ conversationId: string; title: string }> {
+    const name = SAMPLE_SQUADS[team.id];
+    const squad = name ? (await squads.listSquads({ q: name })).items.find((x) => x.name === name) : undefined;
+    return squad ? squads.messageSquad(squad.id) : squads.messageOpponent({ id: team.id, name: team.name, initials: team.initials });
+  },
+  /** Words sent along with something else (a player challenge) also go into the chat with that player. */
+  async toPlayer(playerId: string, text: string): Promise<void> {
+    const { conversationId } = await squadMessages.openPlayer(playerId);
+    await squadMessages.send(conversationId, text, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   },
   me: () => identity?.id ?? null,
 };

@@ -1,5 +1,1 @@
-import { PlaceholderScreen } from '@/screens/PlaceholderScreen';
-
-export default function Route() {
-  return <PlaceholderScreen titleKey="tabs.highlights" tab />;
-}
+export { HighlightsScreen as default } from '@/screens/highlights/HighlightsScreen';
