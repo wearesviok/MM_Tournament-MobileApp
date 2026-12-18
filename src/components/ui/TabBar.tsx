@@ -216,8 +216,20 @@ function DockBar({
     if (!on && Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
   };
 
+  const measured = (i: number, w: number) => setLabelW((prev) => (prev[i] === w ? prev : tabs.map((_, j) => (j === i ? w : (prev[j] ?? 0)))));
+
   return (
     <Animated.View ref={under} pointerEvents={kbOpen ? 'none' : 'box-none'} style={[styles.wrap, { bottom: dockOffset(bottom) }, hideStyle]}>
+      {/* Invisible copies of the labels, for their natural width. Keep them out of the tabs: inside one, the label is
+          squeezed to the tab's width while the tab's width comes from the label, and the bar shakes without end.
+          +1: the web reports a rounded width, which can cut the last letters. */}
+      <View style={styles.measure} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+        {tabs.map((name, i) => (
+          <Text key={name} variant="v2DockActive" color="onBlue" onLayout={(e) => measured(i, Math.ceil(e.nativeEvent.layout.width) + 1)} maxFontSizeMultiplier={1}>
+            {t(TABS[name]!.label)}
+          </Text>
+        ))}
+      </View>
       <Glass style={styles.pill}>
         <View style={styles.row} accessibilityRole="tablist">
           {tabs.map((name, i) => {
@@ -239,7 +251,6 @@ function DockBar({
                   onTab(name);
                 }}
                 onLongPress={() => onTabLongPress?.(name)}
-                onMeasure={(w) => setLabelW((prev) => (prev[i] === w ? prev : tabs.map((_, j) => (j === i ? w : (prev[j] ?? 0)))))}
               />
             );
           })}
@@ -328,7 +339,6 @@ function PillTab({
   reduced,
   onPress,
   onLongPress,
-  onMeasure,
 }: {
   label: string;
   icon: IconKind;
@@ -340,7 +350,6 @@ function PillTab({
   reduced: boolean;
   onPress: () => void;
   onLongPress: () => void;
-  onMeasure: (w: number) => void;
 }) {
   const p = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
@@ -383,12 +392,6 @@ function PillTab({
           </Animated.View>
         </View>
       </Pressable>
-      {/* Off-screen measurer for the label's natural width. +1: the web reports a rounded width, which can cut the last letters. */}
-      <View style={styles.measure} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Text variant="v2DockActive" color="onBlue" onLayout={(e) => onMeasure(Math.ceil(e.nativeEvent.layout.width) + 1)} maxFontSizeMultiplier={1}>
-          {label}
-        </Text>
-      </View>
     </Animated.View>
   );
 }
@@ -445,7 +448,7 @@ const styles = StyleSheet.create({
   iconLayer: { position: 'absolute' },
   labelBox: { overflow: 'hidden', flexDirection: 'row' },
   label: { marginLeft: LABEL_GAP },
-  measure: { position: 'absolute', opacity: 0, left: 0, top: 0, flexDirection: 'row', pointerEvents: 'none' },
+  measure: { position: 'absolute', opacity: 0, left: 0, right: 0, top: 0, alignItems: 'flex-start', pointerEvents: 'none' },
   circle: { width: DOCK_HEIGHT, height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2 },
   circlePress: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   // 2 pt ring, 2 pt offset around the 48 pt inner circle.
