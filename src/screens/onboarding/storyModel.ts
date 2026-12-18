@@ -3,8 +3,8 @@ export const STORY = [
   { key: 'football', title: 'Organise a tournament', start: 0, end: 3.8, jump: 0, dark: true },
   { key: 'cricket', title: 'Challenge any team', start: 3.8, end: 7.4, jump: 3.8, dark: false },
   // The next two start inside a wipe, so a jump lands just after it.
-  { key: 'baseball', title: 'Watch highlights', start: 7.4, end: 11, jump: 7.76, dark: true },
-  { key: 'tennis', title: 'Build your sports passport', start: 11, end: 15.9, jump: 11.36, dark: false },
+  { key: 'basketball', title: 'Watch highlights', start: 7.4, end: 13, jump: 7.76, dark: true },
+  { key: 'tennis', title: 'Build your sports passport', start: 13, end: 17.9, jump: 13.36, dark: false },
 ] as const;
 
 export type Scene = (typeof STORY)[number];

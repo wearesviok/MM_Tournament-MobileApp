@@ -19,7 +19,7 @@ import { WelcomeStory } from './WelcomeStory';
 const ICONS = {
   football: 'trophy',
   cricket: 'sword-cross',
-  baseball: 'play',
+  basketball: 'play',
   tennis: 'card-account-details',
 } as const;
 const DROP = require('../../../assets/images/onboarding/drop.png');
