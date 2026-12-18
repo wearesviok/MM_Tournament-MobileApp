@@ -243,6 +243,7 @@ export const en = {
     photo: {
       title: 'Choose Profile Photo',
       heroA11y: 'Player picture. Change profile photo',
+      athleteSub: 'A character in your sport’s kit',
       avatars: 'Player avatars',
       initials: 'Your initials',
       mine: 'Your photos',
@@ -1230,6 +1231,19 @@ export const en = {
     st_thisGame: 'This game',
     st_gamesWon: 'Games won',
     st_totalPoints: 'Total points',
+  },
+  athlete: {
+    title: 'Choose your athlete',
+    body: 'This character is your profile picture. Their kit comes from your first sport. Tap them to see a move.',
+    previewA11y: '{name} in the {kit}. Double tap for a move',
+    save: 'Save athlete',
+    saved: '{name} is your athlete',
+    saveFailed: 'Could not save your athlete. Try again.',
+    stepKicker: 'Your profile · 3 of 3',
+    stepTitle: 'Choose your\nathlete',
+    stepSub: 'Kitted out for {sport}. You can change it later in My Account.',
+    stepSubAny: 'You can change it later in My Account.',
+    stepCta: 'Continue',
   },
   placeholder: {
     comingSoon: 'Designed in the next step',

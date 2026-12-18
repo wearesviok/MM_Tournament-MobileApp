@@ -2,9 +2,11 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { initials } from '@/account/lists';
+import { AthleteBust } from '@/components/athlete/AthleteBust';
 import { initialsColorOn } from '@/config/squad';
 import { AT } from '@/screens/account/AccountText';
 import type { MockUser } from '@/state/session';
+import { useMyAthlete } from '@/state/athlete';
 import { ac } from '@/theme';
 
 /** The picture My Account shows until the player picks one, 600 × 636. */
@@ -15,10 +17,11 @@ const of = (px: number) => `${(px / FACE.size) * 100}%` as const;
 
 /**
  * The signed-in player's small round picture, the same one everywhere (My Account, page headers, the bottom bar,
- * their own face in a team): their photo or drawn avatar, the initials they picked, else the default player.
+ * their own face in a team): their photo or drawn avatar, the initials they picked, their athlete character, else the default player.
  */
 export function MyAvatar({ user, size, ring = { width: 2, color: ac.navy }, style }: { user: Pick<MockUser, 'name' | 'photo' | 'avatar'>; size: number; ring?: { width: number; color: string } | null; style?: StyleProp<ViewStyle> }) {
   const [bad, setBad] = useState<string | null>(null);
+  const athlete = useMyAthlete();
   const letters = user.avatar?.kind === 'initials' ? user.avatar.color : null;
   const photo = user.photo && user.photo !== bad ? user.photo : null;
   return (
@@ -33,6 +36,8 @@ export function MyAvatar({ user, size, ring = { width: 2, color: ac.navy }, styl
         </AT>
       ) : photo ? (
         <Image source={{ uri: photo }} style={user.avatar?.kind === 'cutout' ? (user.avatar.whole ? st.whole : st.cut) : StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setBad(photo)} />
+      ) : athlete.picked ? (
+        <AthleteBust look={athlete.look} kit={athlete.kit} size={size - 2 * (ring?.width ?? 0)} />
       ) : (
         <Image source={PLAYER} style={st.player} contentFit="fill" accessible={false} />
       )}

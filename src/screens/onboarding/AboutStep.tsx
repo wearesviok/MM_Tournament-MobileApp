@@ -26,7 +26,7 @@ function Underline({ focused, style, inputRef, ...rest }: TextInputProps & { foc
 }
 
 /**
- * Profile 1 of 2: full name, date of birth (DD / MM / YYYY, shows age) and gender.
+ * Profile 1 of 3: full name, date of birth (DD / MM / YYYY, shows age) and gender.
  * Fields unlock in order (name → date of birth → gender → Next). Enter on the name,
  * or a tap outside, closes the keyboard and scrolls date of birth + gender into view;
  * the keyboard also closes once the 4-digit year is typed.
@@ -69,7 +69,7 @@ export function AboutStep() {
       header={
         <View style={styles.head}>
           <BackButton />
-          <Kicker>YOUR PROFILE · 1 OF 2</Kicker>
+          <Kicker>YOUR PROFILE · 1 OF 3</Kicker>
           <Progress filled={1} />
         </View>
       }
