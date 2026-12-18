@@ -172,14 +172,37 @@ export function ReelPage({ height, picture, paused, onToggle, rail, children, ne
 }
 
 export type FeedPage<X> = { item: X; height: number; front: boolean; onNext?: () => void };
-/** One item per screen; swipe up for the next. Starts with `first`. */
-export function Feed<X extends { id: string }>({ list, first, onFront, page }: { list: X[]; first: string; onFront: (id: string) => void; page: (p: FeedPage<X>) => ReactNode }) {
+/** How far a locked feed moves before it asks: a clear swipe, not a shaky tap. */
+const LOCK_AT = 30;
+/**
+ * One item per screen; swipe up for the next. Starts with `first`.
+ * With `onLocked` it stays on the first item: the start of a swipe (or the next button) calls it, with what to run once unlocked.
+ */
+export function Feed<X extends { id: string }>({ list, first, onFront, onLocked, page }: { list: X[]; first: string; onFront: (id: string) => void; onLocked?: (next: () => void) => void; page: (p: FeedPage<X>) => ReactNode }) {
   // The order is fixed while swiping.
   const [items] = useState(() => startingAt(list, first));
   const [h, setH] = useState(0);
   const [at, setAt] = useState(0);
   const feed = useRef<FlatList<X>>(null);
+  const toPage = (i: number) => feed.current?.scrollToOffset({ offset: h * i, animated: true });
+  // Scrolling is off for a moment after a locked swipe, which ends the swipe and lets the page slide back.
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!held) return;
+    const id = setTimeout(() => {
+      feed.current?.scrollToOffset({ offset: 0, animated: false });
+      setHeld(false);
+    }, 500);
+    return () => clearTimeout(id);
+  }, [held]);
   const go = (y: number) => {
+    if (onLocked && at === 0) {
+      if (held || y < LOCK_AT) return;
+      setHeld(true);
+      toPage(0);
+      onLocked(() => toPage(1));
+      return;
+    }
     const i = Math.max(0, Math.min(items.length - 1, Math.round(y / h)));
     if (i === at) return;
     setAt(i);
@@ -193,13 +216,14 @@ export function Feed<X extends { id: string }>({ list, first, onFront, page }: {
           data={items}
           keyExtractor={(x) => x.id}
           pagingEnabled
+          scrollEnabled={!held}
           showsVerticalScrollIndicator={false}
           getItemLayout={(_, i) => ({ length: h, offset: h * i, index: i })}
           initialNumToRender={2}
           windowSize={3}
           scrollEventThrottle={50}
           onScroll={(e) => go(e.nativeEvent.contentOffset.y)}
-          renderItem={({ item, index }) => <>{page({ item, height: h, front: index === at, onNext: index < items.length - 1 ? () => feed.current?.scrollToOffset({ offset: h * (index + 1), animated: true }) : undefined })}</>}
+          renderItem={({ item, index }) => <>{page({ item, height: h, front: index === at, onNext: index < items.length - 1 ? () => (onLocked ? onLocked(() => toPage(index + 1)) : toPage(index + 1)) : undefined })}</>}
         />
       )}
     </View>

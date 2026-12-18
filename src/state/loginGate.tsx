@@ -44,6 +44,7 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
   joinGroup: 'people-circle',
   squad: 'shield',
   account: 'person-circle',
+  highlights: 'play-circle',
 };
 
 export function LoginGateProvider({ children }: { children: ReactNode }) {

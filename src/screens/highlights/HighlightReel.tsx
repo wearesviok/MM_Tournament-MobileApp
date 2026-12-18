@@ -7,7 +7,9 @@ import type { Highlight, Match } from '@/data';
 import { useT } from '@/i18n';
 import { T } from '@/screens/onboarding/kit';
 import { useSocial } from '@/services/social';
+import { useLoginGate } from '@/state/loginGate';
 import { closeMini, miniPosition, showMini } from '@/state/miniPlayer';
+import { useSession } from '@/state/session';
 import { ch, lv } from '@/theme';
 import { compactNumber } from '@/utils/format';
 import { dayOf } from '../tournament/hubModel';
@@ -104,6 +106,8 @@ function Clips({ c, list, id }: { c: Catalog; list: Highlight[]; id: string }) {
   const { t } = useT();
   const reduced = useReducedMotion();
   const focused = useFocused();
+  const { isGuest } = useSession();
+  const { requireAuth } = useLoginGate();
   const [cur, setCur] = useState(id);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(reduced);
@@ -123,6 +127,8 @@ function Clips({ c, list, id }: { c: Catalog; list: Highlight[]; id: string }) {
       <Feed
         list={list}
         first={id}
+        // Guests watch one video; going on to the next asks them to sign in.
+        onLocked={isGuest ? (next) => requireAuth('highlights', next) : undefined}
         onFront={(x) => {
           time.current = 0;
           setCur(x);

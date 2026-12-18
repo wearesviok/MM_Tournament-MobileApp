@@ -216,6 +216,7 @@ export const en = {
     sendChallenge: { title: 'Throw down a challenge', body: 'Create an account to challenge another team or organise a friendly match.' },
     joinGroup: { title: 'Join the club', body: 'Create an account to join clubs and communities near you.' },
     squad: { title: 'Join the squad', body: 'Create an account to join squads, invite players, add friends and message teams.' },
+    highlights: { title: 'Keep watching', body: 'Sign in or create a free account to watch more highlights.' },
     account: { title: 'Welcome to Mera Maidaan', body: 'Sign in or create a free account to follow matches, join tournaments and build your Sports Passport.' },
   },
   passportGuest: {
