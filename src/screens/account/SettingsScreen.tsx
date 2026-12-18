@@ -37,7 +37,7 @@ function Body({ s, user, onChange }: { s: AccountSettings; user: MockUser; onCha
   const A = dict.account;
   const P = A.settingsPage;
   const toast = useToast();
-  const { resetOnboarding } = useSession();
+  const { logOut: endSession } = useSession();
   const pop = usePopup<'language' | 'blocked'>();
   const [outOpen, setOutOpen] = useState(false);
   const outRef = useRef<RNView>(null);
@@ -61,10 +61,10 @@ function Body({ s, user, onChange }: { s: AccountSettings; user: MockUser; onCha
       toast.show(A.couldNotSave);
     }
   };
-  const logOut = () => {
+  const logOut = (save: boolean) => {
     setOutOpen(false);
-    resetOnboarding();
-    router.dismissAll();
+    endSession(save);
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/');
   };
 

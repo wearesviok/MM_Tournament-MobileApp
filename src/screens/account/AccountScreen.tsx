@@ -100,11 +100,11 @@ export function AccountScreen({ user }: { user: MockUser }) {
   const [outOpen, setOutOpen] = useState(false);
   const [openRole, setOpenRole] = useState(expanded.role);
   const [openManage, setOpenManage] = useState(expanded.manage);
-  const { resetOnboarding } = useSession();
-  // Same as the old Profile "Sign out": back to the splash and onboarding, as on a fresh install.
-  const logOut = () => {
-    resetOnboarding();
-    router.dismissAll();
+  const { logOut: endSession } = useSession();
+  // Back to the splash and onboarding; a saved login is offered there.
+  const logOut = (save: boolean) => {
+    endSession(save);
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/');
   };
   const monthRef = useRef<RNView>(null);
@@ -206,9 +206,9 @@ export function AccountScreen({ user }: { user: MockUser }) {
           setOutOpen(false);
           focusBack(outRef);
         }}
-        onLogout={() => {
+        onLogout={(save) => {
           setOutOpen(false);
-          logOut();
+          logOut(save);
         }}
       />
     </Page>

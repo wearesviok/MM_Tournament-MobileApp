@@ -189,6 +189,16 @@ export const en = {
     signIn: 'Sign In',
     continueGuest: 'Not ready? Continue exploring as Guest',
   },
+  /** Login kept on this phone after logging out. */
+  savedLogin: {
+    welcome: 'Welcome back,',
+    logIn: 'Log in',
+    another: 'Use another account',
+    guest: 'Continue as guest',
+    remove: 'Remove saved login',
+    continueAs: 'Continue as {name}',
+    body: 'Log in to carry on from here.',
+  },
   /** Contextual login-required copy (screen 7). */
   gate: {
     joinTournament: { title: 'Ready to compete?', body: 'Create your Mera Maidaan account to register for tournaments and build your sports journey.' },
@@ -459,8 +469,10 @@ export const en = {
     },
     logout: {
       button: 'Log out',
-      title: 'Log out?',
-      body: 'You can sign in again with your mobile number.',
+      title: 'Save your login?',
+      body: 'Next time, log in with one tap on this phone.',
+      save: 'Save and log out',
+      noSave: 'Log out without saving',
       stay: 'Stay signed in',
     },
     role: {

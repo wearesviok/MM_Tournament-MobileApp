@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Area, Role, Sport } from '@/data/types';
 import { currentPhotoUri } from '@/services/photoFiles';
 import type { Dob, Gender, ProfileSport } from '@/services/auth';
+import { savedAfterLogout } from './savedLogin';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
 export type Lang = 'en';
@@ -29,6 +30,8 @@ type Persisted = {
   hasOnboarded: boolean;
   mode: 'guest' | 'registered';
   user: MockUser | null;
+  /** Player who logged out and chose to keep their login on this phone (one-tap log in). */
+  saved: MockUser | null;
   lang: Lang;
   area: Area;
 };
@@ -40,7 +43,11 @@ type Session = Persisted & {
   signInMock: (user?: Partial<MockUser>) => void;
   /** Onboarding finished as a registered player: store the profile and open Home on next launch. */
   completeProfile: (user: MockUser) => void;
-  signOut: () => void;
+  /** Back to the splash and onboarding. `save` keeps this login on the phone for next time. */
+  logOut: (save: boolean) => void;
+  /** One tap: back in as the saved player, with their profile. */
+  logInSaved: () => void;
+  forgetSaved: () => void;
   /** Forget everything (as on a fresh install): next launch shows the splash + onboarding again. */
   resetOnboarding: () => void;
   setArea: (area: Area) => void;
@@ -52,6 +59,7 @@ const DEFAULTS: Persisted = {
   hasOnboarded: false,
   mode: 'guest',
   user: null,
+  saved: null,
   lang: 'en',
   area: 'Kakkanad',
 };
@@ -82,6 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!alive || !raw) return;
         const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>), lang: 'en' as const };
         if (saved.user?.photo) saved.user = { ...saved.user, photo: currentPhotoUri(saved.user.photo) };
+        if (saved.saved?.photo) saved.saved = { ...saved.saved, photo: currentPhotoUri(saved.saved.photo) };
         setState(saved);
       })
       .catch(() => {})
@@ -111,8 +120,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       finishOnboarding: (mode) => update({ hasOnboarded: true, mode }),
       signInMock: (user) => update({ hasOnboarded: true, mode: 'registered', user: { ...DEMO_USER, ...user } }),
       completeProfile: (user) => update({ hasOnboarded: true, mode: 'registered', user }),
-      signOut: () => update({ mode: 'guest', user: null }),
-      resetOnboarding: () => update({ hasOnboarded: false, mode: 'guest', user: null }),
+      logOut: (save) => update({ hasOnboarded: false, mode: 'guest', user: null, saved: savedAfterLogout(state.saved, state.user, save) }),
+      logInSaved: () => state.saved && update({ hasOnboarded: true, mode: 'registered', user: state.saved }),
+      forgetSaved: () => update({ saved: null }),
+      resetOnboarding: () => update({ hasOnboarded: false, mode: 'guest', user: null, saved: null }),
       setArea: (area) => update({ area }),
     }),
     [state, hydrated, update],

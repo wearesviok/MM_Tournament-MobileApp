@@ -4,11 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import type { en } from '@/i18n/en';
 import { colors, spacing } from '@/theme';
 import { setAccountGate } from './accountGate';
+import { firstNameOf } from './savedLogin';
 import { useSession } from './session';
 
 /** Every login-required action. Copy lives in i18n `gate.<action>`. */
@@ -45,7 +47,7 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
 };
 
 export function LoginGateProvider({ children }: { children: ReactNode }) {
-  const { isGuest } = useSession();
+  const { isGuest, saved, logInSaved } = useSession();
   const { t } = useT();
   const pathname = usePathname();
   const [action, setAction] = useState<GateAction | null>(null);
@@ -90,6 +92,12 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current } });
   };
 
+  // The saved player is back in one tap; the effect above then resumes what they tapped.
+  const goSaved = () => {
+    setVisible(false);
+    logInSaved();
+  };
+
   const value = useMemo(() => ({ requireAuth }), [requireAuth]);
 
   return (
@@ -109,11 +117,31 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
               {t(`gate.${action}.title`)}
             </Text>
             <Text variant="body" color="textSecondary" align="center" style={styles.copy}>
-              {t(`gate.${action}.body`)}
+              {saved ? t('savedLogin.body') : t(`gate.${action}.body`)}
             </Text>
             <View style={styles.actions}>
-              <Button label={t('auth.createAccount')} onPress={go} fullWidth />
-              <Button label={t('auth.signIn')} onPress={go} variant="secondary" fullWidth />
+              {saved ? (
+                <>
+                  <View style={styles.saved}>
+                    <MyAvatar user={saved} size={44} />
+                    <View style={styles.who}>
+                      <Text variant="bodyStrong" numberOfLines={1}>
+                        {saved.name}
+                      </Text>
+                      <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                        {saved.id}
+                      </Text>
+                    </View>
+                  </View>
+                  <Button label={t('savedLogin.continueAs', { name: firstNameOf(saved.name) })} onPress={goSaved} fullWidth />
+                  <Button label={t('savedLogin.another')} onPress={go} variant="secondary" fullWidth />
+                </>
+              ) : (
+                <>
+                  <Button label={t('auth.createAccount')} onPress={go} fullWidth />
+                  <Button label={t('auth.signIn')} onPress={go} variant="secondary" fullWidth />
+                </>
+              )}
               <Button
                 label={t('auth.continueGuest')}
                 onPress={() => {
@@ -156,5 +184,7 @@ const styles = StyleSheet.create({
   },
   copy: { maxWidth: 340, marginBottom: spacing.md },
   actions: { alignSelf: 'stretch', gap: spacing.md },
+  saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: spacing.md },
+  who: { flex: 1, minWidth: 0 },
   ghost: { alignSelf: 'center' },
 });

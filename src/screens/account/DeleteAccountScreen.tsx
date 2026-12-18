@@ -20,7 +20,7 @@ export function DeleteAccountScreen({ user }: { user: MockUser }) {
   const X = A.deleteAccount;
   const E = A.editDetails;
   const toast = useToast();
-  const { resetOnboarding } = useSession();
+  const { logOut } = useSession();
   // Development sample phone for the demo player (as in Personal Information).
   const phone = user.phone ?? (__DEV__ ? '9447055120' : '');
   const [sent, setSent] = useState(false);
@@ -45,8 +45,8 @@ export function DeleteAccountScreen({ user }: { user: MockUser }) {
     await deleteAccount(user);
     setBusy(false);
     toast.show(X.done);
-    resetOnboarding();
-    router.dismissAll();
+    logOut(false);
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/');
   };
 
