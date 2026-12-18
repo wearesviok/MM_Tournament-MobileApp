@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import { Header } from '@/components/ui/Header';
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
+import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { colors, gutter, radius, spacing } from '@/theme';
 import { PassportArt, PitchBackdrop } from './welcome/Illustrations';
@@ -14,6 +15,7 @@ import { PassportArt, PitchBackdrop } from './welcome/Illustrations';
 /** Passport tab: the "Build your Sports Passport" prompt for guests. Signed-in players go to My Account. */
 export function PassportScreen() {
   const { t, dict } = useT();
+  const { requireAuth } = useLoginGate();
   const { isGuest } = useSession();
   const tabSpace = useTabBarSpace();
 
@@ -41,8 +43,8 @@ export function PassportScreen() {
             </View>
           ))}
         </View>
-        <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/auth/create', params: { returnTo: '/profile' } })} />
-        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/auth/sign-in', params: { returnTo: '/profile' } })} />
+        <Button label={t('auth.createAccount')} fullWidth onPress={() => requireAuth('passport')} />
+        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => requireAuth('passport')} />
       </ScrollView>
     </View>
   );

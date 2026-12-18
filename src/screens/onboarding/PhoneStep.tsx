@@ -11,7 +11,7 @@ import { BackButton, CtaRow, PressScale, Progress, Screen, Sub, T, Title } from 
 /** Multicolour Google "G" (brand mark). */
 function GoogleG() {
   return (
-    <Svg width={22} height={22} viewBox="0 0 48 48">
+    <Svg width={26} height={26} viewBox="0 0 48 48">
       <Path
         fill={ob.google.yellow}
         d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
@@ -76,26 +76,18 @@ export function PhoneStep() {
               onPress={() => social('google')}
               accessibilityRole="button"
               accessibilityLabel="Continue with Google"
-              wrapStyle={styles.flex}
               style={styles.social}
             >
               <GoogleG />
-              <T size={15} w={700} color={ob.ink}>
-                Google
-              </T>
             </PressScale>
             <PressScale
               scale={0.97}
               onPress={() => social('apple')}
               accessibilityRole="button"
               accessibilityLabel="Continue with Apple"
-              wrapStyle={styles.flex}
               style={styles.social}
             >
-              <Ionicons name="logo-apple" size={22} color={ob.black} />
-              <T size={15} w={700} color={ob.ink}>
-                Apple
-              </T>
+              <Ionicons name="logo-apple" size={28} color={ob.black} />
             </PressScale>
           </View>
           <T size={11.5} color={ob.white50} align="center" lh={16}>
@@ -140,12 +132,11 @@ export function PhoneStep() {
 
 const styles = StyleSheet.create({
   head: { gap: 18 },
-  flex: { flex: 1 },
   field: { marginTop: 40, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, paddingBottom: 8 },
   input: { outlineWidth: 0, flex: 1, minWidth: 0, fontFamily: fontFamily.bodyHeavy, fontSize: 30, letterSpacing: 1.2, color: ob.white, paddingVertical: 4 },
   error: { marginTop: 10 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flex: 1, height: 1, backgroundColor: ob.white20 },
-  socialRow: { flexDirection: 'row', gap: 12 },
-  social: { height: 56, borderRadius: 16, backgroundColor: ob.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: 20 },
+  social: { width: 56, height: 56, borderRadius: 28, backgroundColor: ob.white, alignItems: 'center', justifyContent: 'center' },
 });

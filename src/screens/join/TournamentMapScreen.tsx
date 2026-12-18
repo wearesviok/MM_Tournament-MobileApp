@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { zoomForRadius } from '@/components/map/TileMap';
 import { PressScale, T } from '@/screens/onboarding/kit';
 import { haversineKm, listTournaments, type JoinTournamentItem, type LatLng } from '@/services/tournaments';
+import { useOpenTournament } from '@/state/loginGate';
 import { useJoin } from '@/state/join';
 import { jt } from '@/theme';
 import { DATE_PRESETS, nextRange, presetRange } from './format';
@@ -48,6 +49,7 @@ function useCamera(initial: { centre: LatLng; zoom: number }) {
  * snapping card carousel kept in sync with the selected pin.
  */
 export function TournamentMapScreen() {
+  const openTournament = useOpenTournament();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const params = useLocalSearchParams<{ focus?: string; cluster?: string }>();
@@ -190,7 +192,7 @@ export function TournamentMapScreen() {
             onMomentumScrollEnd={onSnap}
             onScrollEndDrag={onSnap}
             renderItem={({ item }) => (
-              <TournamentRow t={item} selected={item.id === selected} onPress={(t) => router.push({ pathname: '/tournament/[id]', params: { id: t.id } })} style={styles.card} />
+              <TournamentRow t={item} selected={item.id === selected} onPress={(t) => openTournament(t.id)} style={styles.card} />
             )}
           />
         )}

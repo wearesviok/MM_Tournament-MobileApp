@@ -28,7 +28,8 @@ const BASE_W = 346;
 const TONES: Record<Tone, { bg: string; circle: string; icon: string; text: string }> = {
   lime: { bg: ob.lime, circle: ob.deep, icon: ob.lime, text: ob.ink },
   white: { bg: ob.white, circle: ob.paleLime, icon: ob.ink, text: ob.ink },
-  deep: { bg: ob.deep, circle: ob.white15, icon: ob.lime, text: ob.white },
+  // White like the passport chip, so it stands out on the navy page; the navy circle tells them apart.
+  deep: { bg: ob.white, circle: ob.deep, icon: ob.lime, text: ob.ink },
 };
 
 function FeatureChip({ chip, index, contentW, scale }: { chip: (typeof CHIPS)[number]; index: number; contentW: number; scale: number }) {
@@ -62,7 +63,7 @@ function FeatureChip({ chip, index, contentW, scale }: { chip: (typeof CHIPS)[nu
   );
 }
 
-/** Welcome: logo, "YOUR GAME STARTS HERE.", the tilted feature-chip pile, tags, Get started + guest card. */
+/** Welcome: logo, "EVERY GAME STARTS HERE.", the tilted feature-chip pile, tags, Get started + guest card. */
 export function WelcomeStep() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -90,7 +91,7 @@ export function WelcomeStep() {
 
         <View>
           <T size={42} w={900} lh={43} accessibilityRole="header">
-            YOUR GAME{'\n'}
+            EVERY GAME{'\n'}
             <T size={42} w={900} lh={43} color={ob.lime}>
               STARTS HERE.
             </T>

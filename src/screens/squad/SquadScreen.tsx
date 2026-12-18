@@ -114,9 +114,14 @@ export function SquadScreen() {
     mine: false,
     [section]: true,
   });
-  const pick = (v: Section) => {
+  const show = (v: Section) => {
     setOpened((o) => (o[v] ? o : { ...o, [v]: true }));
     setSection(v);
+  };
+  const pick = (v: Section) => {
+    // My Squads needs an account. After signing in, the focus effect has already loaded it.
+    if (v === 'mine' && isGuest) return requireAuth('squad', () => show(v));
+    show(v);
     if (v === 'mine') loadOverview();
   };
   // Deep links into a page that stays mounted (it's a tab): /players?section=mine&tab=players.

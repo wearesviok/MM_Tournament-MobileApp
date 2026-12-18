@@ -8,6 +8,7 @@ import { TIER_STYLE, AVAILABILITY, AVAILABILITY_LABEL, positionsFor, ROLE_LABEL,
 import { T } from '@/screens/onboarding/kit';
 import { squadErrorText, squads } from '@/services/squads';
 import type { MessagePermission, PlayerProfile, PlayerSportStats, ProfileVisibility } from '@/squad/types';
+import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { fontFamily } from '@/theme';
 import { UserBadge } from '@/components/ui/UserBadge';
@@ -23,6 +24,7 @@ const AVAIL_TONE = { available: 'green', open_to_invitations: 'lime', not_availa
 export function PlayerProfileScreen({ id: rawId }: { id: string }) {
   const dockSpace = useTabBarSpace();
   const toast = useToast();
+  const { requireAuth } = useLoginGate();
   const { me } = useSquadSession();
   const id = rawId === 'me' ? (me?.id ?? '') : rawId;
   const [p, setP] = useState<PlayerProfile | null>(null);
@@ -31,7 +33,7 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
   const [sheet, setSheet] = useState<'availability' | 'profile' | 'messages' | null>(null);
 
   const load = useCallback(async () => {
-    if (!id) return setError('Sign in to see your profile.');
+    if (!id) return;
     setError(null);
     try {
       setP(await squads.getPlayer(id));
@@ -60,7 +62,7 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
     return (
       <View style={styles.root}>
         <SquadHeader title="Player" />
-        <View style={styles.body}>{error ? <ErrorNote text={error} onRetry={id ? load : undefined} /> : <Loading />}</View>
+        <View style={styles.body}>{!id ? <EmptyNote title="Sign in to see your profile" action="Sign in" onAction={() => requireAuth('account')} /> : error ? <ErrorNote text={error} onRetry={load} /> : <Loading />}</View>
       </View>
     );
 

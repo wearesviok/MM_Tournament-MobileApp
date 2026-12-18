@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { useT } from '@/i18n';
 import { T } from '@/screens/onboarding/kit';
+import { useOpenTournament } from '@/state/loginGate';
 import { ch, lv } from '@/theme';
 import type { LiveTournament } from './liveNow';
 import { countLabel, isMine, scoreOf, sidesOf, TeamLine, teamIdOf, useMyTeamNames } from './TournamentHubScreen';
@@ -12,12 +12,13 @@ const GAP = 12;
 
 function LiveNowCard({ item: { t: tr, match: m }, width }: { item: LiveTournament; width: number }) {
   const { t } = useT();
+  const open = useOpenTournament();
   const mine = useMyTeamNames(tr.sport);
   const { card, sides } = sidesOf(m);
   const led = sides.some((s) => s.active);
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/tournament/[id]', params: { id: tr.id } })}
+      onPress={() => open(tr.id)}
       accessibilityRole="button"
       accessibilityLabel={`${tr.name}. ${card.a11y}`}
       accessibilityHint={t('hub.openTournament')}

@@ -101,7 +101,6 @@ export const en = {
     // Two lines on the card, so the ground picture sits beside the stat like the other cards.
     metaVenues: 'available\nvenues',
     venuesSoon: 'Venue booking is coming soon',
-    signInHint: 'Sign-in required',
     liveNow: 'MM Live',
     liveCountA11y: '{n} matches live now',
     seeAll: 'See all',

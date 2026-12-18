@@ -25,7 +25,7 @@ import { FEATURES } from '@/config/features';
 import { data, useAsync, type Area, type Group, type HomePromo, type Match, type Sport, type Tournament } from '@/data';
 import { CORE_SPORTS } from '@/data/types';
 import { useT } from '@/i18n';
-import { useLoginGate } from '@/state/loginGate';
+import { useLoginGate, useOpenTournament } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { colors, lv, radius, spacing, touch } from '@/theme';
@@ -76,9 +76,9 @@ export function HomeScreen() {
   const unread = !isGuest ? (st?.unreadNotifications ?? 0) : 0;
   const firstName = isGuest ? t('home.guestName') : (user?.name.split(' ')[0] ?? '');
 
-  const openMatch = useCallback((id: string) => router.push({ pathname: '/match/[id]', params: { id } }), []);
-  const openTournament = useCallback((id: string) => router.push({ pathname: '/tournament/[id]', params: { id } }), []);
-  const openClub = useCallback((id: string) => router.push({ pathname: '/groups/[id]', params: { id } }), []);
+  const openMatch = useCallback((id: string) => requireAuth('follow', () => router.push({ pathname: '/match/[id]', params: { id } })), [requireAuth]);
+  const openTournament = useOpenTournament();
+  const openClub = useCallback((id: string) => requireAuth('joinGroup', () => router.push({ pathname: '/groups/[id]', params: { id } })), [requireAuth]);
   const joinClub = useCallback((id: string) => requireAuth('joinGroup', () => router.push({ pathname: '/groups/[id]', params: { id } })), [requireAuth]);
   const organise = useCallback(() => requireAuth('createTournament', () => router.push('/organise')), [requireAuth]);
   // Corporate events are arranged by our team: the support form opens with the subject filled in.
@@ -108,7 +108,7 @@ export function HomeScreen() {
     ...promos.map((p) => ({ k: 'promo' as const, p })),
   ].slice(0, 5);
   const openPromo = (p: HomePromo) =>
-    p.tournamentId ? router.push({ pathname: '/tournament/[id]', params: { id: p.tournamentId } }) : toast.show(`${p.title}: store coming soon`); // TODO(ads): open the advertiser link
+    p.tournamentId ? openTournament(p.tournamentId) : toast.show(`${p.title}: store coming soon`); // TODO(ads): open the advertiser link
 
   return (
     <View style={styles.root}>
@@ -182,8 +182,7 @@ export function HomeScreen() {
               metaLabel={t('home.metaTeams')}
               metaLoading={stats.status === 'loading'}
               isSample={st?.isSample}
-              hint={isGuest ? t('home.signInHint') : undefined}
-              onPress={() => requireAuth('sendChallenge', () => router.push('/challenges'))}
+              onPress={() => router.navigate('/(tabs)/challenges')}
             />
             <ActionCard
               width={cardW}

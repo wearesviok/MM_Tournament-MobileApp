@@ -8,6 +8,7 @@ import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import type { en } from '@/i18n/en';
 import { colors, spacing } from '@/theme';
+import { setAccountGate } from './accountGate';
 import { useSession } from './session';
 
 /** Every login-required action. Copy lives in i18n `gate.<action>`. */
@@ -78,6 +79,11 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     [isGuest, pathname],
   );
 
+  useEffect(() => {
+    setAccountGate(requireAuth);
+    return () => setAccountGate(null);
+  }, [requireAuth]);
+
   // Sign-in / create account = the onboarding phone → OTP → profile flow; Done returns here.
   const go = () => {
     setVisible(false);
@@ -129,6 +135,12 @@ export function useLoginGate(): Gate {
   const g = useContext(Ctx);
   if (!g) throw new Error('useLoginGate must be used inside <LoginGateProvider>');
   return g;
+}
+
+/** Opens a tournament's details. Guests get the sign-in sheet first; a shared link still opens the page directly. */
+export function useOpenTournament(): (id: string) => void {
+  const { requireAuth } = useLoginGate();
+  return useCallback((id: string) => requireAuth('joinTournament', () => router.push({ pathname: '/tournament/[id]', params: { id } })), [requireAuth]);
 }
 
 const styles = StyleSheet.create({

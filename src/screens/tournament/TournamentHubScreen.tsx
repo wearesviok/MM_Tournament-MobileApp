@@ -16,6 +16,7 @@ import { useT } from '@/i18n';
 import { T } from '@/screens/onboarding/kit';
 import { HeaderMenu } from '@/screens/support/parts';
 import { getMyTeams } from '@/services/tournaments';
+import { withAccount } from '@/state/accountGate';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ch, fontFamily, jt, lv } from '@/theme';
@@ -25,7 +26,7 @@ type Tab = 'fixtures' | 'results' | 'table' | 'info';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/tournaments'));
-const openMatch = (id: string) => router.push({ pathname: '/match/[id]', params: { id } });
+const openMatch = (id: string) => withAccount('follow', () => router.push({ pathname: '/match/[id]', params: { id } }));
 
 /** Names of the teams the signed-in player belongs to (guests: none). */
 export function useMyTeamNames(sport?: string): Set<string> {

@@ -17,6 +17,7 @@ import {
 import { useTabBarSpace } from '@/components/ui/TabBar';
 import { T } from '@/screens/onboarding/kit';
 import { squadErrorText, squads } from '@/services/squads';
+import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import type { PlayerCard } from '@/squad/types';
 import { usePlayerActions } from './actions';
@@ -361,6 +362,8 @@ function playerAction(p: PlayerCard, busy: string | null, onFriend: (p: PlayerCa
 const openPlayer = (id: string) => router.push({ pathname: '/squad/player/[id]', params: { id } });
 
 export const PlayerListCard = memo(function PlayerListCard({ p, busy, onFriend }: { p: PlayerCard; guest?: boolean; busy: string | null; onFriend: (p: PlayerCard) => void }) {
+  // Guests get the sign-in sheet; once signed in, the card they tapped opens.
+  const { requireAuth } = useLoginGate();
   return (
     <SquadCard
       who={{ kind: 'person', user: p }}
@@ -371,7 +374,7 @@ export const PlayerListCard = memo(function PlayerListCard({ p, busy, onFriend }
       rank={p.sport.rank}
       wins={p.sport.wins}
       points={p.sport.points}
-      onOpen={() => openPlayer(p.id)}
+      onOpen={() => requireAuth('squad', () => openPlayer(p.id))}
       action={playerAction(p, busy, onFriend)}
     />
   );

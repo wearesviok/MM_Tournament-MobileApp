@@ -30,9 +30,9 @@ const STRIP_TOP = 128;
 const ICON = 34;
 const ICON_GAP = 22;
 const CYCLE = SPLASH_STRIP.length * (ICON + ICON_GAP);
-/** The whole splash stays under 1 s: in by ~350 ms, still until AUTO_OPEN_MS, then it opens and hands over. */
+/** The whole splash takes about 1.06 s: in by ~350 ms, still until AUTO_OPEN_MS, then it opens and hands over. */
 const OPEN_MS = 320;
-const AUTO_OPEN_MS = 550;
+const AUTO_OPEN_MS = 640;
 const LIFT = -115;
 const A11Y = 'Swipe up or tap to start';
 const OPEN_EASE = Easing.bezier(0.7, 0, 0.2, 1);
@@ -70,7 +70,7 @@ function IconStrip({ reduced }: { reduced: boolean }) {
 /**
  * Splash: lime logo + tagline, and a white pill that rises from the bottom.
  * Swipe the pill up (or tap it) to open; it grows to fill the screen in blue
- * and hands over to Welcome. Opens by itself, so Welcome shows within 1 s of mount.
+ * and hands over to Welcome. Opens by itself, so Welcome shows about 1.06 s after mount.
  */
 export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
@@ -149,7 +149,7 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
         </Animated.View>
         <Animated.View style={taglineStyle}>
           <T size={12} w={600} em={0.32} style={styles.tagline}>
-            PLAY · COMPETE · TRAIN
+            EVERY GAME STARTS HERE
           </T>
         </Animated.View>
       </View>

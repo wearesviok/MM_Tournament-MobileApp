@@ -11,6 +11,7 @@ import type { BottomTabBarProps } from 'expo-router/tabs';
 import { FEATURES } from '@/config/features';
 import { useScrollUnder } from '@/components/ui/useScrollUnder';
 import { useT, type TKey } from '@/i18n';
+import { useLoginGate } from '@/state/loginGate';
 import { MINI_HEIGHT, openFromDock, useMini, useMiniTucked } from '@/state/miniPlayer';
 import { useSession, type MockUser } from '@/state/session';
 import { colors } from '@/theme';
@@ -262,6 +263,7 @@ function DockBar({
 export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useT();
   const { isGuest } = useSession();
+  const { requireAuth } = useLoginGate();
   const active = state.routes[state.index]?.name ?? null;
   const press = (name: string) => {
     const key = state.routes.find((r) => r.name === name)?.key;
@@ -278,8 +280,8 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
       profileLabel={isGuest ? t('tabs.passportA11y') : t('account.dock.myAccount')}
       onTab={press}
       onTabLongPress={(name) => emitter.emit({ type: 'tabLongPress', target: state.routes.find((r) => r.name === name)?.key })}
-      // My picture opens My Account; guests get the sign-up page.
-      onProfile={() => (isGuest ? press(PASSPORT) : router.navigate('/profile'))}
+      // My picture opens My Account; guests get the same sign-in sheet as everywhere else.
+      onProfile={() => requireAuth('passport', () => router.navigate('/profile'))}
     />
   );
 }
@@ -291,6 +293,7 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
 export function AppDock() {
   const { t } = useT();
   const { isGuest } = useSession();
+  const { requireAuth } = useLoginGate();
   // The page's own path: a page underneath must not change its highlight when another opens on top.
   const [path] = useState(usePathname());
   const section = dockSection(path);
@@ -306,7 +309,9 @@ export function AppDock() {
         if (name === 'highlights') openFromDock(false);
       }}
       onProfile={() => {
-        if (path !== '/profile') router.dismissTo(toAccount ? '/profile' : '/(tabs)/passport');
+        if (path === '/profile') return;
+        if (toAccount) router.dismissTo('/profile');
+        else requireAuth('passport', () => router.navigate('/profile'));
       }}
     />
   );

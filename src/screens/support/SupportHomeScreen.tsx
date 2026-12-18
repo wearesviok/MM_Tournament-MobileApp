@@ -11,12 +11,14 @@ import { useOnNotification } from '@/services/notifyCenter';
 import { organise } from '@/services/organise';
 import { refreshSupportUnread } from '@/services/support';
 import { SUPPORT_REPLY_TIME, SUPPORT_TOPICS, topicOf } from '@/support/config';
+import { useLoginGate } from '@/state/loginGate';
 import { Faq } from './Faq';
 import { NavRow, SupportStatusPill } from './parts';
 
 /** /support (mm://support): pick a topic, or open one of your requests. */
 export function SupportHomeScreen() {
   const dockSpace = useTabBarSpace();
+  const { requireAuth } = useLoginGate();
   const { me } = useOrganiseSession();
   const [list, setList] = useState<SupportRequestSummary[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -49,10 +51,7 @@ export function SupportHomeScreen() {
     setRefreshing(false);
   };
 
-  const start = (topic: SupportTopic) => {
-    if (!me) router.push({ pathname: '/auth/sign-in', params: { returnTo: `/support/new?topic=${topic}` } });
-    else router.push({ pathname: '/support/new', params: { topic } });
-  };
+  const start = (topic: SupportTopic) => requireAuth('account', () => router.push({ pathname: '/support/new', params: { topic } }));
 
   return (
     <View style={styles.root}>
