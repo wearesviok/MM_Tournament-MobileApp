@@ -14,7 +14,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
-  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -31,8 +30,9 @@ const STRIP_TOP = 128;
 const ICON = 34;
 const ICON_GAP = 22;
 const CYCLE = SPLASH_STRIP.length * (ICON + ICON_GAP);
-const OPEN_MS = 600;
-const AUTO_OPEN_MS = 4200;
+/** The whole splash stays under 1 s: in by ~350 ms, still until AUTO_OPEN_MS, then it opens and hands over. */
+const OPEN_MS = 320;
+const AUTO_OPEN_MS = 550;
 const LIFT = -115;
 const A11Y = 'Swipe up or tap to start';
 const OPEN_EASE = Easing.bezier(0.7, 0, 0.2, 1);
@@ -70,7 +70,7 @@ function IconStrip({ reduced }: { reduced: boolean }) {
 /**
  * Splash: lime logo + tagline, and a white pill that rises from the bottom.
  * Swipe the pill up (or tap it) to open; it grows to fill the screen in blue
- * and hands over to Welcome. Opens by itself 4.2 s after mount.
+ * and hands over to Welcome. Opens by itself, so Welcome shows within 1 s of mount.
  */
 export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
@@ -79,40 +79,30 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
   const logo = useSharedValue(0);
   const tagline = useSharedValue(0);
   const rise = useSharedValue(0); // 0 = below screen, 1 = in place
-  const nudge = useSharedValue(0);
   const drag = useSharedValue(0);
   const open = useSharedValue(0);
   const fired = useSharedValue(false);
 
   useEffect(() => {
     if (reduced) {
-      logo.value = withTiming(1, { duration: 300 });
-      tagline.value = withDelay(200, withTiming(1, { duration: 300 }));
-      rise.value = withDelay(300, withTiming(1, { duration: 300 }));
+      logo.value = withTiming(1, { duration: 200 });
+      tagline.value = withTiming(1, { duration: 200 });
+      rise.value = withTiming(1, { duration: 200 });
       return;
     }
-    logo.value = withDelay(150, withTiming(1, { duration: 800, easing: Easing.out(Easing.back(1.6)) }));
-    tagline.value = withDelay(700, withTiming(1, { duration: 500 }));
-    rise.value = withDelay(950, withSpring(1, { duration: 850, dampingRatio: 0.62 }));
-    nudge.value = withDelay(
-      2200,
-      withRepeat(
-        withSequence(withTiming(-8, { duration: 800, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 800, easing: Easing.inOut(Easing.quad) })),
-        -1,
-        false,
-      ),
-    );
-  }, [reduced, logo, tagline, rise, nudge]);
+    logo.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.back(1.6)) });
+    tagline.value = withDelay(100, withTiming(1, { duration: 200 }));
+    rise.value = withTiming(1, { duration: 350, easing: Easing.out(Easing.cubic) });
+  }, [reduced, logo, tagline, rise]);
 
   const doOpen = useCallback(() => {
     if (fired.get()) return;
     fired.set(true);
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    cancelAnimation(nudge);
     rise.set(1);
     open.set(withTiming(1, { duration: reduced ? 250 : OPEN_MS, easing: OPEN_EASE }));
     setTimeout(onOpen, reduced ? 270 : OPEN_MS + 20);
-  }, [fired, nudge, rise, open, reduced, onOpen]);
+  }, [fired, rise, open, reduced, onOpen]);
 
   useEffect(() => {
     const t = setTimeout(doOpen, AUTO_OPEN_MS);
@@ -148,7 +138,6 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
     };
   });
   const circleStyle = useAnimatedStyle(() => ({ opacity: 1 - open.value, transform: [{ scale: 1 - 0.4 * open.value }] }));
-  const arrowStyle = useAnimatedStyle(() => ({ transform: [{ translateY: nudge.value }] }));
   const stripStyle = useAnimatedStyle(() => ({ opacity: interpolate(open.value, [0, 0.5], [1, 0], 'clamp') }));
 
   return (
@@ -192,9 +181,7 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
           <Animated.View style={[styles.circle, circleStyle]}>
             {/* Keyboard / web: Enter or Space on the arrow opens too. */}
             <Pressable onPress={doOpen} accessibilityRole="button" accessibilityLabel={A11Y} style={styles.circlePress}>
-              <Animated.View style={arrowStyle}>
-                <UpArrow />
-              </Animated.View>
+              <UpArrow />
             </Pressable>
           </Animated.View>
         </Animated.View>
