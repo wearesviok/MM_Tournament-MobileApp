@@ -9,7 +9,7 @@ import { ob } from '@/theme';
 
 const hideNative = () => NativeSplash.hideAsync().catch(() => {});
 
-/** DESIGN PREVIEW (web, dev only): open `/?onboarding` to wipe the saved session and replay splash + onboarding. */
+/** Web, dev only: open `/?onboarding` to wipe the saved session and replay splash + onboarding. */
 const replay = __DEV__ && Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('onboarding');
 
 /**

@@ -404,7 +404,7 @@ export function PublicTournamentScreen() {
             </T>
           </View>
         )}
-        {!t.canRegister && !me && regOpen ? <Btn small label="Log in" onPress={() => router.push('/auth/sign-in')} /> : null}
+        {!t.canRegister && !me && regOpen ? <Btn small label="Log in" onPress={() => router.push('/onboarding/phone')} /> : null}
         {!t.canRegister && t.matches.length ? <Btn small kind="navy" label="Fixtures" onPress={() => setTab(upcoming.length ? 'fixtures' : 'results')} /> : null}
         <Btn small kind="outline" icon="share-social-outline" label="" accessibilityLabel="Share tournament" onPress={share} />
       </View>

@@ -12,7 +12,8 @@ import { FEATURES } from '@/config/features';
 import { useScrollUnder } from '@/components/ui/useScrollUnder';
 import { useT, type TKey } from '@/i18n';
 import { MINI_HEIGHT, openFromDock, useMini, useMiniTucked } from '@/state/miniPlayer';
-import { useSession, type MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
+import { useSession } from '@/state/session';
 import { colors } from '@/theme';
 import { dockSection } from './dockSection';
 import { MyAvatar } from './MyAvatar';
@@ -396,7 +397,7 @@ function PassportButton({
 }: {
   focused: boolean;
   /** Null for guests. */
-  user: MockUser | null;
+  user: SessionUser | null;
   label: string;
   onPress: () => void;
 }) {

@@ -63,7 +63,7 @@ export function OrganiseHomeScreen() {
             title="Log in to organise"
             body="Organisations, venues and tournaments belong to a Mera Maidaan account."
             action="Log in"
-            onAction={() => router.push('/auth/sign-in')}
+            onAction={() => router.push('/onboarding/phone')}
           />
         ) : error ? (
           <ErrorNote text={error} onRetry={load} />

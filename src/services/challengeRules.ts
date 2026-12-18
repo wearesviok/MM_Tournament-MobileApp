@@ -1,6 +1,7 @@
 import { canEnterTournaments, isMinor } from '@/account/details';
 import { entryPersonal, type AccountUser } from './account';
 import { matchStart } from './challengeLifecycle';
+import { NotConnectedError } from './notConnected';
 
 /**
  * Who may create, join or answer a challenge, and the shared date checks. The same rules run inside the
@@ -10,6 +11,9 @@ import { matchStart } from './challengeLifecycle';
 export type Denied = { ok: false; code: 'verify' | 'guardian' | 'age' | 'skill' | 'duplicate' | 'full' | 'closed' | 'not_allowed' | 'changed' | 'invalid'; message: string; fields?: Record<string, string> };
 export type Done<T> = { ok: true; row: T } | Denied;
 export const deny = (code: Denied['code'], message: string, fields?: Record<string, string>): Denied => ({ ok: false, code, message, fields });
+
+/** The server side does not exist yet, so nothing is sent and nobody is told it was. */
+export const notAvailable = () => deny('not_allowed', new NotConnectedError().message);
 
 export type Access = { verified: boolean; minor: boolean; guardianOk: boolean };
 export async function accessOf(user: AccountUser): Promise<Access> {

@@ -10,7 +10,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Skeleton, SkeletonGroup } from '@/components/ui/Skeleton';
 import { savedWhen } from '@/account/format';
 import { useT } from '@/i18n';
-import { useSession, type MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
+import { useSession } from '@/state/session';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { ShareIcon } from './ShareIcon';
@@ -499,7 +500,7 @@ const st = StyleSheet.create({
 });
 
 /** Route wrapper: My Account child pages are for signed-in players; guests go back to Profile. */
-export function withUser(Screen: (p: { user: MockUser }) => ReactNode) {
+export function withUser(Screen: (p: { user: SessionUser }) => ReactNode) {
   return function SignedInPage() {
     const { user, hydrated, isGuest } = useSession();
     if (!hydrated) return null;

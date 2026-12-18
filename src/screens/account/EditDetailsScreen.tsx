@@ -1,21 +1,21 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { phoneText, validEmail, validPhone, type Gender, type PersonalInfo } from '@/account/details';
-import { fill } from '@/account/format';
-import { BottomSheet } from '@/components/ui/BottomSheet';
+import { validEmail, validPhone, type Gender, type PersonalInfo } from '@/account/details';
 import { useT } from '@/i18n';
 import { Input } from '@/screens/organise/kit';
-import { sendEmailCode, loadPersonal, savePersonal, verifyEmailCode } from '@/services/account';
-import { sendOtp, verifyOtp } from '@/services/auth';
-import { useSession, type MockUser } from '@/state/session';
+import { loadPersonal, savePersonal } from '@/services/account';
+import { updateProfile } from '@/services/auth';
+import { NotConnectedError } from '@/services/notConnected';
+import type { SessionUser } from '@/services/auth.model';
+import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
-import { AccountPage, Btn, Card, focusBack, SectionHead, usePageLoad, type RNView } from './kit';
+import { AccountPage, Btn, Card, SectionHead, usePageLoad, type RNView } from './kit';
 
-/** My Account › Personal Information › Edit details. A new mobile number or email is saved only after its code. */
-export function EditDetailsScreen({ user }: { user: MockUser }) {
+/** My Account › Personal Information › Edit details. A new mobile number or email cannot be saved yet (no server for it). */
+export function EditDetailsScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const load = usePageLoad(`personal:${user.id}`, () => loadPersonal(user), user.name);
   return (
@@ -27,7 +27,7 @@ export function EditDetailsScreen({ user }: { user: MockUser }) {
 
 const digits = (s: string) => s.replace(/\D/g, '');
 
-function Form({ p, user }: { p: PersonalInfo; user: MockUser }) {
+function Form({ p, user }: { p: PersonalInfo; user: SessionUser }) {
   const { dict } = useT();
   const A = dict.account;
   const D = A.details;
@@ -48,9 +48,6 @@ function Form({ p, user }: { p: PersonalInfo; user: MockUser }) {
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [otp, setOtp] = useState<{ kind: 'mobile' | 'email'; to: string } | null>(null);
-  /** Codes already entered in this visit. */
-  const done = useRef<{ mobile?: string; email?: string }>({});
   const saveRef = useRef<RNView>(null);
 
   const dobOk = (() => {
@@ -64,6 +61,7 @@ function Form({ p, user }: { p: PersonalInfo; user: MockUser }) {
   const errs = {
     name: name.trim().length < 2 ? E.nameErr : undefined,
     dob: !dobOk ? E.dobErr : undefined,
+    gender: !gender ? E.genderErr : undefined,
     phone: !validPhone(phone) ? E.phoneErr : undefined,
     email: email.trim() && !validEmail(email) ? E.emailErr : undefined,
   };
@@ -75,14 +73,10 @@ function Form({ p, user }: { p: PersonalInfo; user: MockUser }) {
     setBusy(true);
     setFailed(false);
     try {
-      await savePersonal(user, { state: state.trim(), district: district.trim(), city: city.trim(), bio: bio.trim(), ...(newEmail ? {} : { email: email.trim() || null }) });
-      completeProfile({
-        ...user,
-        name: name.trim(),
-        dob: { dd: dd.padStart(2, '0'), mm: mm.padStart(2, '0'), yyyy },
-        gender: gender ?? undefined,
-        phone: digits(phone).slice(-10),
-      });
+      await savePersonal(user, { state: state.trim(), district: district.trim(), city: city.trim(), bio: bio.trim(), ...(email.trim() ? {} : { email: null }) });
+      const basics = { name: name.trim(), dob: { dd: dd.padStart(2, '0'), mm: mm.padStart(2, '0'), yyyy }, gender: gender! };
+      await updateProfile(basics);
+      completeProfile({ ...user, ...basics });
       toast.show(A.saved);
       if (router.canGoBack()) router.back();
       else router.replace('/profile/details');
@@ -93,24 +87,12 @@ function Form({ p, user }: { p: PersonalInfo; user: MockUser }) {
     }
   };
 
-  /** Save → code for a new mobile → code for a new email → save. */
-  const next = () => {
-    if (newPhone && done.current.mobile !== digits(phone)) {
-      setOtp({ kind: 'mobile', to: digits(phone).slice(-10) });
-      sendOtp(digits(phone)).catch(() => {});
-      return;
-    }
-    if (newEmail && done.current.email !== email.trim()) {
-      setOtp({ kind: 'email', to: email.trim() });
-      sendEmailCode(email.trim()).catch(() => {});
-      return;
-    }
-    commit();
-  };
   const save = () => {
     setTried(true);
     if (!valid) return;
-    next();
+    // A new mobile or email needs a code, and mm-users cannot change them yet.
+    if (newPhone || newEmail) return toast.show(new NotConnectedError().message);
+    commit();
   };
 
   return (
@@ -178,20 +160,6 @@ function Form({ p, user }: { p: PersonalInfo; user: MockUser }) {
         <Btn label={A.cancel} onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile/details'))} kind="outline" style={st.flex} />
         <Btn ref={saveRef} label={busy ? A.saving : A.save} onPress={save} busy={busy} style={st.flex} />
       </View>
-      <OtpSheet
-        target={otp}
-        onClose={() => {
-          setOtp(null);
-          focusBack(saveRef);
-        }}
-        onVerified={() => {
-          if (otp?.kind === 'mobile') done.current.mobile = digits(phone);
-          if (otp?.kind === 'email') done.current.email = email.trim();
-          setOtp(null);
-          setTimeout(next, 250);
-        }}
-        user={user}
-      />
     </>
   );
 }
@@ -222,80 +190,6 @@ function DobBox({
       accessibilityLabel={label}
       style={[st.dob, wide && st.dobWide]}
     />
-  );
-}
-
-/** "Enter the code": 4 digits to the new mobile number or email. Closes on a tap outside and Android Back. */
-export function OtpSheet({
-  target,
-  onClose,
-  onVerified,
-  user,
-}: {
-  target: { kind: 'mobile' | 'email'; to: string } | null;
-  onClose: () => void;
-  onVerified: () => void;
-  user: MockUser;
-}) {
-  const { dict } = useT();
-  const E = dict.account.editDetails;
-  const [code, setCode] = useState('');
-  const [wrong, setWrong] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [shownFor, setShownFor] = useState<string | null>(null);
-  const key = target ? `${target.kind}:${target.to}` : null;
-  if (key !== shownFor) {
-    setShownFor(key);
-    setCode('');
-    setWrong(false);
-  }
-  const to = target?.kind === 'mobile' ? phoneText(target.to) : (target?.to ?? '');
-  const verify = async () => {
-    if (!target) return;
-    setBusy(true);
-    const ok = target.kind === 'mobile' ? await verifyOtp(target.to, code) : await verifyEmailCode(user, target.to, code);
-    setBusy(false);
-    if (ok) onVerified();
-    else setWrong(true);
-  };
-  const resend = () => {
-    if (!target) return;
-    setCode('');
-    setWrong(false);
-    (target.kind === 'mobile' ? sendOtp(target.to) : sendEmailCode(target.to)).catch(() => {});
-  };
-  return (
-    <BottomSheet visible={!!target} onClose={onClose} accessibilityLabel={E.otpTitle} swipeToClose>
-      <AT size={21} w={800} lh={1.3} accessibilityRole="header">
-        {E.otpTitle}
-      </AT>
-      <AT size={14} color={ac.text2} lh={1.35} style={st.otpSub}>
-        {fill(E.otpSent, { to })}
-      </AT>
-      <TextInput
-        value={code}
-        onChangeText={(v) => {
-          setCode(digits(v).slice(0, 4));
-          setWrong(false);
-        }}
-        keyboardType="number-pad"
-        maxLength={4}
-        autoFocus
-        textContentType="oneTimeCode"
-        autoComplete="one-time-code"
-        accessibilityLabel={E.otpTitle}
-        style={[st.code, wrong && { borderColor: ac.red }]}
-      />
-      {wrong ? (
-        <AT size={13} w={600} color={ac.red} accessibilityRole="alert">
-          {E.otpWrong}
-        </AT>
-      ) : null}
-      <View style={st.otpBtns}>
-        <Btn label={E.verifyCode} onPress={verify} disabled={code.length !== 4} busy={busy} />
-        <Btn label={E.resend} onPress={resend} kind="outline" />
-      </View>
-    </BottomSheet>
   );
 }
 

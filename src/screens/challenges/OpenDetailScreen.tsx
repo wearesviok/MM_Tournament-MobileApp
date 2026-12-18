@@ -97,7 +97,7 @@ export function OpenDetailScreen() {
       )}
       <Rows>
         <InfoRow icon="calendar-outline" title={whenOf(c)} sub={before ? `${loadedAt < c.deadline ? 'Join before' : 'Joining closed'} ${stamp(c.deadline)}` : undefined} />
-        <InfoRow icon="location-outline" title={g.name} sub={centre ? `${haversineKm(centre, g).toFixed(1)} km` : g.area} action="Map" onAction={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lng}`)} />
+        <InfoRow icon="location-outline" title={g?.name ?? 'Ground to be confirmed'} sub={g && (centre ? `${haversineKm(centre, g).toFixed(1)} km` : g.area)} action={g && 'Map'} onAction={g && (() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lng}`))} />
       </Rows>
       {!mine && (
         <Section title="Posted by">

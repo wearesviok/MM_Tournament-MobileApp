@@ -1,5 +1,5 @@
 import { dateRange, mergeMyTournaments, organiserRow, playerStatus, rowHref, rowSub, type MyTournamentRow } from '@/organise/myTournaments';
-import { seedOrganise } from '@/organise/server/seed';
+import { seedOrganise } from './fixtures/seedOrganise';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
 import type { OrgTournamentSummary } from '@/organise/types';

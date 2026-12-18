@@ -3,17 +3,18 @@ import type { Award } from '@/account/awards';
 import type { Club } from '@/account/clubs';
 import { aroundMe } from '@/account/challenges';
 import type { Payment } from '@/account/payments';
-import { addDays, dayKey, type AccountRecord } from '@/account/report';
+import type { AccountRecord } from '@/account/report';
 import type { TournamentEntry } from '@/account/lists';
-import { asPlayer, loadAccountData, respond, type AccountUser } from '@/services/account';
+import { asPlayer, loadAccountData, type AccountUser } from '@/services/account';
 import { squads } from '@/services/squads';
 import { myTeams, topTeams, type RankedTeamRow, type TeamChallengeRow } from '@/services/teamChallenges';
-import { myUpcoming } from '@/services/tournaments';
 import type { FollowLists, FriendLists, Invitation, MyRanking, PlayerProfile, SquadCard, UserLite } from '@/squad/types';
+
+/** Runs a request. Kept in one place so every page loads the same way. */
+const respond = <T>(fn: () => Promise<T>): Promise<T> => fn();
 
 /** Data for the My Account pages added in P1 and P2. One function per request, so a real endpoint can replace each. */
 
-const EMPTY: AccountRecord = { matches: [], upcoming: [], tournaments: [], awards: [] };
 const ACTIVE_LEAD = ['admin', 'captain'];
 
 // ---------- My Performance ----------
@@ -27,7 +28,6 @@ export const loadPerformance = (user: AccountUser): Promise<PerformanceData> => 
       const played = [...new Set(record.matches.map((m) => m.sport))].filter((s) => !mine.includes(s));
       return { record, sports: [...mine, ...played], rankings, rankingShown: me.privacy?.showStats ?? true };
     },
-    () => ({ record: EMPTY, sports: mine, rankings: [], rankingShown: true }),
   );
 };
 
@@ -39,7 +39,6 @@ export const loadAwards = (user: AccountUser): Promise<AwardsData> =>
       const [data, mine] = await Promise.all([loadAccountData(user), asPlayer(user).then(() => squads.mySquads())]);
       return { record: data.record, awards: data.awards, entries: data.entries, leads: mine.squads.some((s) => ACTIVE_LEAD.includes(s.my.role ?? '')) };
     },
-    () => ({ record: EMPTY, awards: [], entries: [], leads: false }),
   );
 
 // ---------- My Teams & Clubs ----------
@@ -63,7 +62,6 @@ export const loadTeams = (user: AccountUser): Promise<TeamsData> =>
       );
       return { invitations: mine.invitations, teams, clubs };
     },
-    () => ({ invitations: [], teams: [], clubs: [] }),
   );
 /** TODO(api): PUT /me/clubs. Added by the player, so nothing official reads them. */
 export const saveClubs = (user: AccountUser, list: Club[]) => AsyncStorage.setItem(clubsKey(user.id), JSON.stringify(list));
@@ -80,7 +78,6 @@ export const loadChallenges = (user: AccountUser): Promise<ChallengesData> =>
       const around = team ? aroundMe(await topTeams(team.sport, { withinKm: null, season: 'season', level: null })) : [];
       return { record: data.record, rows: data.challenges, ranking: team && around.length ? { sport: team.sport, around } : null };
     },
-    () => ({ record: EMPTY, rows: [], ranking: null }),
   );
 
 // ---------- Social & Connections ----------
@@ -92,7 +89,6 @@ export const loadSocial = (user: AccountUser): Promise<SocialData> =>
       const [friends, follows, me] = await Promise.all([squads.listFriends(), squads.listFollows(), squads.getPlayer(user.id)]);
       return { friends, follows, publicProfile: me.privacy?.profile === 'public' };
     },
-    () => ({ friends: { incoming: [], sent: [], friends: [] }, follows: { followers: [], following: [] }, publicProfile: true }),
   );
 /** What someone who is not connected sees (wrapped, so "nothing" can be told apart from "not loaded"). */
 export const loadPublicProfile = (user: AccountUser): Promise<{ profile: PlayerProfile | null }> =>
@@ -103,41 +99,6 @@ export const loadPublicProfile = (user: AccountUser): Promise<{ profile: PlayerP
 
 // ---------- Payments & Transactions ----------
 /**
- * No payment provider is connected yet, so production has nothing to show. Development sample: the entry fees of the
- * sample registrations plus one of each other state. TODO(api): GET /me/payments.
+ * No payment provider is connected yet, so there is nothing to show. TODO(api): GET /me/payments.
  */
-export const loadPayments = (): Promise<Payment[]> =>
-  respond(
-    async () => {
-      if (!__DEV__) return [];
-      const today = dayKey(new Date());
-      const ago = (n: number) => addDays(today, -n);
-      const known: Record<string, string> = { 'MM-SHO-0098': ago(7), 'MM-VHT-0112': ago(4) };
-      const regs = (await myUpcoming()).filter((r) => r.paid && r.amount > 0 && r.status !== 'cancelled');
-      return [
-        ...regs.map((r): Payment => ({
-          id: r.registrationId,
-          reference: `PAY-${r.registrationId}`,
-          title: r.tournament.name,
-          tournamentId: r.tournamentId,
-          date: known[r.registrationId] ?? null,
-          amount: r.amount * 100,
-          method: 'upi',
-          status: 'paid',
-        })),
-        { id: 'p-hold', reference: 'PAY-MM-KFC-0208', title: 'Kochi Fives Cup', date: ago(2), amount: 50000, method: 'upi', status: 'on_hold' },
-        { id: 'p-failed', reference: 'PAY-MM-PNL-0077', title: 'Palarivattom Night League', date: ago(9), amount: 120000, method: 'card', status: 'failed' },
-        {
-          id: 'p-refund',
-          reference: 'PAY-MM-VYO-0031',
-          title: 'Vypin Open',
-          date: ago(16),
-          amount: 40000,
-          method: 'card',
-          status: 'refunded',
-          refund: { amount: 40000, reason: 'withdrew', asked: ago(5), sent: ago(4) },
-        },
-      ];
-    },
-    () => [],
-  );
+export const loadPayments = async (): Promise<Payment[]> => [];

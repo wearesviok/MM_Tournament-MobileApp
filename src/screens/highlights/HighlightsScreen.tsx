@@ -8,7 +8,7 @@ import { NeuTabs } from '@/components/ui/NeuTabs';
 import { PageTop } from '@/components/ui/PageTop';
 import { PageBackground } from '@/components/ui/PageBackground';
 import { useTabBarSpace } from '@/components/ui/TabBar';
-import { CORE_SPORTS, usePreviewScenario } from '@/data';
+import { CORE_SPORTS } from '@/data';
 import { useT } from '@/i18n';
 import { TournamentHeader } from '@/screens/join/HelloHeader';
 import { T } from '@/screens/onboarding/kit';
@@ -30,7 +30,6 @@ const TAB_ICON = { liveScore: 'stats-chart', liveVideo: 'videocam' } as const;
 
 /** Keeps the page in place while it is refreshed: loading shows only the first time. */
 function useCatalog() {
-  const scenario = usePreviewScenario();
   const [c, setC] = useState<Catalog | null>(null);
   const [error, setError] = useState<{ offline: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +51,7 @@ function useCatalog() {
     return () => {
       alive = false;
     };
-  }, [n, scenario]);
+  }, [n]);
   const reload = () => {
     setBusy(true);
     setError(null);

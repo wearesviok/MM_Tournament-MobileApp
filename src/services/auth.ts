@@ -1,50 +1,93 @@
-import type { SkillLevel } from '@/components/ui/SkillLevel';
+import { usersApi } from '@/api/client';
+import { isApiError } from '@/api/errors';
+import { dobToIso, meToSessionUser } from '@/api/mappers/users';
+import { tokenStore } from '@/api/tokens';
+import type { Me, OtpSent, SaveInterestsBody, VerifyResponse } from '@/api/types';
+import type { OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
 
-/**
- * Auth + profile service used by onboarding. DESIGN PHASE: every call is a
- * typed stub with a short fake delay. Swap the bodies for the real backend in
- * phase 2; the screens only depend on these signatures.
- */
+export type { Dob, Gender, OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
 
-export type Gender = 'male' | 'female' | 'other';
-export type Dob = { dd: string; mm: string; yyyy: string };
-export type ProfileSport = { sport: string; level: SkillLevel };
-export type OnboardingProfile = { phone?: string; name: string; dob: Dob; gender: Gender; sports: ProfileSport[] };
-export type SocialResult = { name?: string };
+/** The OTP request being verified (from the last send / resend). */
+let requestId: string | null = null;
 
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const e164 = (phone10: string) => `+91${phone10}`;
 
-/** TODO(auth): call the OTP provider (e.g. MSG91 / Firebase) for +91{phone}. */
-export async function sendOtp(phone: string): Promise<void> {
-  void phone;
-  await wait(400);
+export async function sendOtp(phone10: string): Promise<void> {
+  const r = await usersApi.post<OtpSent>('/auth/otp/send', { phone: e164(phone10) }, { auth: 'none' });
+  requestId = r.requestId;
 }
 
-/**
- * TODO(auth): verify with the backend. Mock: any 4 digits pass except "0000",
- * which fails so the wrong-code state can be previewed.
- */
-export async function verifyOtp(phone: string, code: string): Promise<boolean> {
-  void phone;
-  await wait(500);
-  return /^\d{4}$/.test(code) && code !== '0000';
+export async function resendOtp(phone10: string): Promise<void> {
+  if (!requestId) return sendOtp(phone10);
+  const r = await usersApi.post<OtpSent>('/auth/otp/resend', { requestId }, { auth: 'none' });
+  requestId = r.requestId;
 }
 
-/** TODO(auth): expo-auth-session Google provider; return the account's display name. */
-export async function signInWithGoogle(): Promise<SocialResult> {
-  await wait(400);
-  return {};
+export async function verifyOtp(phone10: string, code: string): Promise<VerifyOutcome> {
+  try {
+    const r = await usersApi.post<VerifyResponse>(
+      '/auth/otp/verify',
+      { requestId, phone: e164(phone10), otp: code },
+      { auth: 'none' },
+    );
+    await tokenStore.save({ accessToken: r.tokens.accessToken, refreshToken: r.tokens.refreshToken });
+    return {
+      ok: true,
+      user: meToSessionUser(r.user),
+      isNewUser: r.isNewUser,
+      profileComplete: r.user.isProfileComplete && r.user.hasSelectedInterests,
+    };
+  } catch (e) {
+    if (isApiError(e)) return { ok: false, code: e.code, message: e.message };
+    throw e; // OfflineError and anything unexpected
+  }
 }
 
-/** TODO(auth): expo-apple-authentication (iOS); return the full name when Apple shares it. */
-export async function signInWithApple(): Promise<SocialResult> {
-  await wait(400);
-  return {};
+const interestsBody = (skills: ProfileSport[]): SaveInterestsBody => ({
+  interests: skills.map((s) => ({ interestId: s.sport, skillLevel: s.level })),
+});
+
+export async function saveProfile(p: OnboardingProfile): Promise<SessionUser> {
+  await usersApi.put<Me>('/me/profile', { fullName: p.name, dateOfBirth: dobToIso(p.dob), gender: p.gender });
+  const r = await usersApi.put<{ user: Me }>('/me/interests', interestsBody(p.sports));
+  return meToSessionUser(r.user);
 }
 
-/** TODO(api): POST the new player's profile; return the server player id. */
-export async function saveProfile(profile: OnboardingProfile): Promise<{ id: string }> {
-  void profile;
-  await wait(500);
-  return { id: `MM-${String(Math.floor(100000 + Math.random() * 900000))}` };
+/** Change name, date of birth and gender. */
+export async function updateProfile(p: Pick<OnboardingProfile, 'name' | 'dob' | 'gender'>): Promise<void> {
+  await usersApi.put<Me>('/me/profile', { fullName: p.name, dateOfBirth: dobToIso(p.dob), gender: p.gender });
+}
+
+export async function fetchMe(): Promise<SessionUser | null> {
+  const me = await usersApi.get<Me>('/me');
+  return me ? meToSessionUser(me) : null;
+}
+
+export async function updateSkills(skills: ProfileSport[]): Promise<SessionUser> {
+  const r = await usersApi.put<{ user: Me }>('/me/interests', interestsBody(skills));
+  return meToSessionUser(r.user);
+}
+
+export async function hasStoredSession(): Promise<boolean> {
+  return (await tokenStore.load()) !== null;
+}
+
+export async function logout(): Promise<void> {
+  try {
+    const t = await tokenStore.load();
+    try {
+      await usersApi.post('/auth/logout', t ? { refreshToken: t.refreshToken } : {});
+    } catch {
+      /* fall through: a rotated token below still gets revoked */
+    }
+    // An expired access token makes the call refresh first, which rotates the refresh token; the retried call
+    // still carries the old one. Revoke the new one too so no live session is left on the server.
+    const after = t ? await tokenStore.load() : null;
+    if (t && after && after.refreshToken !== t.refreshToken) await usersApi.post('/auth/logout', { refreshToken: after.refreshToken });
+  } catch {
+    /* ignore: local tokens are cleared regardless */
+  } finally {
+    requestId = null;
+    await tokenStore.clear();
+  }
 }

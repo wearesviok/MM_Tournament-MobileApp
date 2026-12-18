@@ -1,54 +1,42 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Area, Role, Sport } from '@/data/types';
-import { currentPhotoUri } from '@/services/photoFiles';
-import type { Dob, Gender, ProfileSport } from '@/services/auth';
+import { setAuthLostHandler } from '@/api/client';
+import type { Area } from '@/data/types';
+import * as auth from '@/services/auth';
+import type { ProfileSport, SessionUser } from '@/services/auth.model';
+import { loadLook, saveLook } from '@/services/look';
+import { meFailureKeepsSession } from './sessionRules';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
 export type Lang = 'en';
 
-/** Fake signed-in user (design preview). Phase 2: from the auth provider. */
-export type MockUser = {
-  id: string; // MM-XXXXXX
-  name: string;
-  role: Role;
-  verified: boolean;
-  sports: { sport: Sport; position?: string }[];
-  /** Profile photo URL, when the user has one (shown in the dock). */
-  photo?: string;
-  /** Set when the player chose a built-in avatar (`photo` then holds its picture) or initials on a colour, or when `photo` has no background. */
-  avatar?: { kind: 'art'; id: string } | { kind: 'initials'; color: string } | { kind: 'cutout'; /** The whole body: nothing is cut off by the circle. */ whole?: boolean };
-  /** From onboarding (About you + Pick your sports). */
-  phone?: string;
-  dob?: Dob;
-  gender?: Gender;
-  skills?: ProfileSport[];
-};
-
-type Persisted = {
+type State = {
   hasOnboarded: boolean;
   mode: 'guest' | 'registered';
-  user: MockUser | null;
+  /** Null for guests, and while a signed-in player's profile is still loading (or the phone is offline). */
+  user: SessionUser | null;
   lang: Lang;
   area: Area;
 };
 
-type Session = Persisted & {
+type Session = State & {
   hydrated: boolean;
   isGuest: boolean;
   finishOnboarding: (mode: 'guest' | 'registered') => void;
-  signInMock: (user?: Partial<MockUser>) => void;
-  /** Onboarding finished as a registered player: store the profile and open Home on next launch. */
-  completeProfile: (user: MockUser) => void;
-  signOut: () => void;
-  /** Forget everything (as on a fresh install): next launch shows the splash + onboarding again. */
-  resetOnboarding: () => void;
+  /** OTP verified: the player is signed in; onboarding counts as done only when the profile is complete. */
+  signIn: (user: SessionUser, profileComplete: boolean) => void;
+  /** Onboarding finished as a registered player: open Home on next launch. */
+  completeProfile: (user: SessionUser) => void;
+  /** Replace the player's sports + levels (PUT /me/interests). */
+  updateSkills: (skills: ProfileSport[]) => Promise<void>;
+  /** Sign out on the server and forget everything: next launch shows the splash + onboarding again. */
+  resetOnboarding: () => Promise<void>;
   setArea: (area: Area) => void;
 };
 
 const STORAGE_KEY = 'mm.session.v1';
 
-const DEFAULTS: Persisted = {
+const DEFAULTS: State = {
   hasOnboarded: false,
   mode: 'guest',
   user: null,
@@ -56,51 +44,73 @@ const DEFAULTS: Persisted = {
   area: 'Kakkanad',
 };
 
-export const DEMO_USER: MockUser = {
-  id: 'MM-482913',
-  name: 'Arun Thomas',
-  role: 'athlete',
-  verified: true,
-  sports: [
-    { sport: 'cricket', position: 'Opening batter' },
-    { sport: 'football', position: 'Right winger' },
-  ],
-};
+/** Only these are kept in AsyncStorage: who is signed in comes from the token store and GET /me. */
+type Stored = Partial<Pick<State, 'hasOnboarded' | 'lang' | 'area'>>;
+const toStored = (s: State): Stored => ({ hasOnboarded: s.hasOnboarded, lang: s.lang, area: s.area });
 
 const Ctx = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<Persisted>(DEFAULTS);
+  const [state, setState] = useState<State>(DEFAULTS);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     let alive = true;
     // Never block the app on storage: fall back to defaults after 1.5s or on error.
     const timeout = setTimeout(() => alive && setHydrated(true), 1500);
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (!alive || !raw) return;
-        const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Persisted>), lang: 'en' as const };
-        if (saved.user?.photo) saved.user = { ...saved.user, photo: currentPhotoUri(saved.user.photo) };
-        setState(saved);
-      })
-      .catch(() => {})
-      .finally(() => {
-        clearTimeout(timeout);
-        if (alive) setHydrated(true);
+    const toGuest = () => {
+      auth.logout().catch(() => {}); // the stored tokens are no good: clear them
+      if (alive) setState((p) => ({ ...p, mode: 'guest', user: null }));
+    };
+    (async () => {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+      let stored: Stored = {};
+      try {
+        stored = raw ? (JSON.parse(raw) as Stored) : {};
+      } catch {
+        /* unreadable: start fresh */
+      }
+      const signedIn = await auth.hasStoredSession().catch(() => false);
+      if (!alive) return;
+      setState({
+        ...DEFAULTS,
+        ...(stored.hasOnboarded !== undefined && { hasOnboarded: stored.hasOnboarded }),
+        ...(stored.area !== undefined && { area: stored.area }),
+        mode: signedIn ? 'registered' : 'guest',
       });
+      clearTimeout(timeout);
+      setHydrated(true);
+      if (!signedIn) return;
+      // Background: the player stays signed in (user: null) while offline / on a 5xx or 429; a lost session drops to guest.
+      try {
+        const user = await auth.fetchMe();
+        if (!user) toGuest();
+        else {
+          const look = await loadLook(user.id);
+          if (alive) setState((p) => (p.mode === 'registered' ? { ...p, user: { ...user, ...look } } : p));
+        }
+      } catch (e) {
+        if (!meFailureKeepsSession(e)) toGuest();
+      }
+    })();
     return () => {
       alive = false;
       clearTimeout(timeout);
     };
   }, []);
 
-  const update = useCallback((patch: Partial<Persisted>) => {
+  const update = useCallback((patch: Partial<State>) => {
     setState((prev) => {
       const next = { ...prev, ...patch };
-      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(toStored(next))).catch(() => {});
       return next;
     });
+  }, []);
+
+  // A refresh that fails for good (revoked / expired refresh token): back to guest.
+  useEffect(() => {
+    setAuthLostHandler(() => setState((p) => ({ ...p, mode: 'guest', user: null })));
+    return () => setAuthLostHandler(() => {});
   }, []);
 
   const value = useMemo<Session>(
@@ -108,11 +118,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ...state,
       hydrated,
       isGuest: state.mode !== 'registered',
-      finishOnboarding: (mode) => update({ hasOnboarded: true, mode }),
-      signInMock: (user) => update({ hasOnboarded: true, mode: 'registered', user: { ...DEMO_USER, ...user } }),
-      completeProfile: (user) => update({ hasOnboarded: true, mode: 'registered', user }),
-      signOut: () => update({ mode: 'guest', user: null }),
-      resetOnboarding: () => update({ hasOnboarded: false, mode: 'guest', user: null }),
+      finishOnboarding: (mode) => {
+        // "Continue as guest" after an unfinished sign-in: drop those tokens, or the next launch would be signed in.
+        if (mode === 'guest') {
+          auth.hasStoredSession().then((has) => (has ? auth.logout() : undefined)).catch(() => {});
+        }
+        update({ hasOnboarded: true, mode, ...(mode === 'guest' && { user: null }) });
+      },
+      signIn: (user, profileComplete) => {
+        update({ mode: 'registered', user, hasOnboarded: profileComplete });
+        loadLook(user.id).then((look) => setState((p) => (p.user?.id === user.id ? { ...p, user: { ...p.user, ...look } } : p)));
+      },
+      completeProfile: (user) => {
+        saveLook(user);
+        update({ hasOnboarded: true, mode: 'registered', user });
+      },
+      updateSkills: async (skills) => {
+        const user = await auth.updateSkills(skills);
+        update({ user: { ...user, ...(await loadLook(user.id)) } });
+      },
+      resetOnboarding: async () => {
+        await auth.logout();
+        update({ hasOnboarded: false, mode: 'guest', user: null });
+      },
       setArea: (area) => update({ area }),
     }),
     [state, hydrated, update],

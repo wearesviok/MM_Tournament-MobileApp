@@ -245,7 +245,7 @@ export function TeamChallengesScreen() {
             ) : ranked.length === 0 ? (
               <View style={styles.empty}>
                 <T size={14} w={600} color={ch.muted} align="center">
-                  No teams match these filters. Try a wider distance.
+                  No teams here yet. Teams will appear as they join.
                 </T>
               </View>
             ) : (

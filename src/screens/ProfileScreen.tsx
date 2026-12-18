@@ -5,12 +5,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { profileSectionHref } from '@/account/model';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Chip } from '@/components/ui/Chip';
 import { Header } from '@/components/ui/Header';
 import { PressableScale } from '@/components/ui/Pressable';
 import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
-import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
 import { useSession } from '@/state/session';
 import { AccountScreen } from './account/AccountScreen';
@@ -32,7 +30,6 @@ export function ProfileScreen() {
 
 function GuestProfile() {
   const { t, dict } = useT();
-  const scenario = usePreviewScenario();
   const pathname = usePathname();
   const dockSpace = useTabBarSpace();
 
@@ -68,8 +65,8 @@ function GuestProfile() {
             </Text>
           </View>
         </View>
-        <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/auth/create', params: { returnTo: pathname } })} />
-        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/auth/sign-in', params: { returnTo: pathname } })} />
+        <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
+        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
 
         <Card style={styles.card}>
           <Text variant="overline" color="textSecondary">
@@ -87,17 +84,6 @@ function GuestProfile() {
           ))}
         </Card>
         <ProfileSupportRow />
-
-        <Card style={styles.card}>
-          <Text variant="overline" color="textSecondary">
-            {t('profileGuest.previewStates')}
-          </Text>
-          <View style={styles.chips}>
-            {PREVIEW_SCENARIOS.map((s) => (
-              <Chip key={s} label={s} selected={scenario === s} onPress={() => previewScenario.set(s)} />
-            ))}
-          </View>
-        </Card>
       </ScrollView>
       <AppDock />
     </View>

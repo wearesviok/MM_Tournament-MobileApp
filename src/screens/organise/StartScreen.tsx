@@ -87,7 +87,7 @@ export function OrganiseStart({ onBack, admin }: { onBack: () => void; admin?: (
   };
   const next = () => {
     if (!me) {
-      router.push('/auth/sign-in');
+      router.push('/onboarding/phone');
       return;
     }
     if (who === 'ind') {

@@ -109,7 +109,7 @@ export function XMark({ size = 14, color }: { size?: number; color: string }) {
 }
 
 /** The place: a ground for matches, free text for fitness / open ("With Anjali N."). */
-export const placeOf = (r: Pick<TeamChallengeRow, 'place' | 'groundId'>) => r.place ?? groundById(r.groundId).name;
+export const placeOf = (r: Pick<TeamChallengeRow, 'place' | 'groundId'>) => r.place ?? groundById(r.groundId)?.name ?? 'Ground to be confirmed';
 const details = (r: TeamChallengeRow) => `${sportName(r.sport)} · ${shortDate(r.date, true)} · ${fmtTime(r.time)} · ${placeOf(r)}`;
 const DAY = 86400000;
 /** Whole days from `today` (yyyy-mm-dd) to the match date. */

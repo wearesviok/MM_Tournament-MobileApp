@@ -9,7 +9,7 @@ import { dayKey, parseDay } from '@/account/report';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { useT } from '@/i18n';
 import { loadAwards, type AwardsData } from '@/services/accountPages';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { Certificates } from './Certificates';
@@ -23,7 +23,7 @@ const BADGE_ICON: Record<BadgeId, Icon> = { onFire: 'flame-outline', captain: 'p
 const FEW = 3;
 
 /** My Account › Achievements & Awards. Everything comes from tournament finishes and verified results. */
-export function AwardsScreen({ user }: { user: MockUser }) {
+export function AwardsScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const load = usePageLoad(`awards:${user.id}`, () => loadAwards(user));
   return (

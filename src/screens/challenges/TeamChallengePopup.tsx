@@ -5,7 +5,9 @@ import Svg, { Path } from 'react-native-svg';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { T } from '@/screens/onboarding/kit';
 import { autoGround, groundsAt, sendTeamChallenge, suggestTeamSlots, usualFor, type MyTeamInfo, type RankedTeamRow, type TeamChallengeRow } from '@/services/teamChallenges';
+import { actionErrorMessage } from '@/services/notConnected';
 import type { LatLng } from '@/services/tournaments';
+import { useToast } from '@/state/toast';
 import { ch, fontFamily } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
@@ -131,6 +133,7 @@ export function TeamChallengePopup({
     }
   }
   const t = shown;
+  const toast = useToast();
 
   const slots = useMemo(() => (t ? suggestTeamSlots(usualFor(myTeam?.id), usualFor(t.id)) : []), [t, myTeam]);
   const days = useMemo(() => {
@@ -167,10 +170,15 @@ export function TeamChallengePopup({
   const send = async () => {
     if (!t || !chosen || !ground) return;
     setSending(true);
-    const row = await sendTeamChallenge({ fromTeamId: String(myTeam?.id ?? ''), opponent: t, sport, date: chosen.date, time: chosen.time, groundId: ground.id });
-    setSending(false);
-    setSent(row);
-    onSent(row);
+    try {
+      const row = await sendTeamChallenge({ fromTeamId: String(myTeam?.id ?? ''), opponent: t, sport, date: chosen.date, time: chosen.time, groundId: ground.id });
+      setSent(row);
+      onSent(row);
+    } catch (e) {
+      toast.show(actionErrorMessage(e));
+    } finally {
+      setSending(false);
+    }
   };
 
   const pickLabel = custom ? `${shortDate(custom.date, true)} · ${fmtTime(custom.time)}` : 'Pick date & time';

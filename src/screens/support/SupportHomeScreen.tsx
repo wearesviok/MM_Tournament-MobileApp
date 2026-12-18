@@ -50,7 +50,7 @@ export function SupportHomeScreen() {
   };
 
   const start = (topic: SupportTopic) => {
-    if (!me) router.push({ pathname: '/auth/sign-in', params: { returnTo: `/support/new?topic=${topic}` } });
+    if (!me) router.push({ pathname: '/onboarding/phone', params: { returnTo: `/support/new?topic=${topic}` } });
     else router.push({ pathname: '/support/new', params: { topic } });
   };
 

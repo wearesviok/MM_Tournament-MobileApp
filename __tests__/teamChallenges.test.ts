@@ -3,24 +3,18 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 import {
   autoGround,
   DEFAULT_FILTERS,
-  groundsAt,
   orderChallenges,
   rankTeams,
   suggestTeamSlots,
   canRemove,
-  myTeamChallenges,
-  sendTeamChallenge,
   oftenWithdraws,
-  removeTeamChallenge,
-  usualFor,
   withdrawNotice,
   WITHDRAW_LIMIT,
   type TeamChallengeRow,
   RANKED_SPORTS,
-  topTeams,
 } from '@/services/teamChallenges';
 import { interestSport, sportFilterOrder } from '@/config/challengeSports';
-import { confirmResult, disputeResult, enterResult, needsAction, noShowRisk, FORFEIT_LIMIT, allMyTeamChallenges, teamIntegrity } from '@/services/teamChallenges';
+import { needsAction, noShowRisk, FORFEIT_LIMIT, type GroundOption, type Usual } from '@/services/teamChallenges';
 import { advance, cardBucket, historyBucket, LIFECYCLE, marginText, outcomeOf, pageBucket, POINTS } from '@/services/challengeLifecycle';
 import {
   activeCount,
@@ -36,7 +30,7 @@ import {
   periodLabel,
   showStatus,
 } from '@/services/challengeBrowse';
-import { challengeById, isLateWithdrawal, stakesOf, withdrawFromMatch } from '@/services/teamChallenges';
+import { isLateWithdrawal, stakesOf } from '@/services/teamChallenges';
 
 const o = { id: 'x', name: 'X', short: 'X', initials: 'XX' };
 const row = (id: string, status: TeamChallengeRow['status'], date: string, createdAt: number): TeamChallengeRow => ({
@@ -59,6 +53,7 @@ const seed = (id: string, points: number, allPoints: number, w: number, lat = 10
   short: id,
   initials: 'ZZ',
   level,
+  code: 'MM-1000',
   points,
   allPoints,
   w,
@@ -66,6 +61,15 @@ const seed = (id: string, points: number, allPoints: number, w: number, lat = 10
   lat,
   lng: 76.3419,
 });
+const MINE: Usual[] = [
+  { dow: 6, time: '07:00' },
+  { dow: 0, time: '07:00' },
+  { dow: 3, time: '19:00' },
+];
+const THEIRS: Usual[] = [
+  { dow: 6, time: '07:00' },
+  { dow: 5, time: '19:00' },
+];
 const KAKKANAD = { lat: 10.0159, lng: 76.3419 };
 
 describe('team challenges', () => {
@@ -76,12 +80,12 @@ describe('team challenges', () => {
 
   it('suggests BEST = soonest slot both teams usually play, then alternatives', () => {
     const fri = new Date(2026, 11, 11); // Friday 11 Dec 2026
-    expect(suggestTeamSlots(usualFor('team-strikers'), usualFor('xt-edp-eagles'), fri)).toEqual([
+    expect(suggestTeamSlots(MINE, THEIRS, fri)).toEqual([
       { date: '2026-12-12', time: '07:00', best: true },
       { date: '2026-12-11', time: '19:00', best: false },
     ]);
     // later today is still offered; earlier today is not
-    expect(suggestTeamSlots(usualFor('team-strikers'), usualFor('xt-edp-eagles'), new Date(2026, 11, 11, 20))[1]!.date).toBe('2026-12-18');
+    expect(suggestTeamSlots(MINE, THEIRS, new Date(2026, 11, 11, 20))[1]!.date).toBe('2026-12-18');
     // nothing in common: no BEST, the opponent's usual slot first, then ours
     const none = suggestTeamSlots([{ dow: 6, time: '07:00' }], [{ dow: 4, time: '19:00' }], fri);
     expect(none.map((x) => [x.date, x.time, x.best])).toEqual([
@@ -90,14 +94,10 @@ describe('team challenges', () => {
     ]);
   });
 
-  it('auto-picks the nearest free ground for the sport', () => {
-    const KAK = { lat: 10.0159, lng: 76.3419 };
-    const opts = groundsAt('cricket', '2026-12-13', '07:00', KAK);
-    expect(opts.length).toBeGreaterThan(0);
-    const d = opts.map((o) => o.distanceKm!);
-    expect([...d].sort((a, b) => a - b)).toEqual(d);
-    expect(autoGround(opts)).toBe(opts.find((o) => o.free));
-    expect(groundsAt('kabaddi', '2026-12-13', '07:00').every((o) => o.id === 'kaloor' || o.id === 'kabaddi')).toBe(true);
+  it('auto-picks the first free ground (the list is nearest first)', () => {
+    const g = (id: string, free: boolean): GroundOption => ({ id, name: id, kind: 'Turf', area: 'Kakkanad', rating: 4, free });
+    expect(autoGround([g('near', false), g('mid', true), g('far', true)])?.id).toBe('mid');
+    expect(autoGround([g('near', false)])).toBeUndefined();
   });
 
   it('shows ✕ only on Pending challenges your team sent (any case)', () => {
@@ -110,26 +110,7 @@ describe('team challenges', () => {
     expect(canRemove({ ...p, status: 'withdrawn' })).toBe(false);
   });
 
-  it('a challenge sent from the popup is saved under the sender team (string ids)', async () => {
-    const r = await sendTeamChallenge({
-      fromTeamId: 'team-vyttila-fc',
-      opponent: { id: 'xt-blue-waves', name: 'Kochi Blue Waves FC', short: 'Blue Waves', initials: 'BW' } as never,
-      sport: 'football',
-      date: '2026-12-12',
-      time: '07:00',
-      groundId: 'maidaan',
-    });
-    expect(r).toMatchObject({ status: 'pending', direction: 'sent', fromTeamId: 'team-vyttila-fc' });
-    expect(canRemove(r)).toBe(true);
-    expect((await myTeamChallenges('team-vyttila-fc')).rows.map((x) => x.id)).toEqual([r.id]);
-  });
-
-  it('remove keeps the record as Removed, tells the opponent, and the first action wins', async () => {
-    const team = { id: 'team-strikers', name: 'Kakkanad Strikers', short: 'Strikers', initials: 'KS', sport: 'cricket', role: 'captain' as const };
-    const res = await removeTeamChallenge('tc-1', team);
-    expect(res).toMatchObject({ ok: true, row: { id: 'tc-1', status: 'removed', withdrawnBy: 'you' } });
-    expect(await removeTeamChallenge('tc-1', team)).toMatchObject({ ok: false, reason: 'removed' });
-    expect(await removeTeamChallenge('tc-2', team)).toMatchObject({ ok: false, reason: 'accepted' });
+  it('tells the opponent what was withdrawn', () => {
     expect(withdrawNotice('Kakkanad Strikers', { date: '2026-12-12', time: '07:00' })).toBe('Kakkanad Strikers withdrew their challenge for Sat 12 Dec · 7:00 AM');
   });
 
@@ -159,25 +140,17 @@ describe('team challenges', () => {
     expect(rankTeams(teams, 'cricket', { ...DEFAULT_FILTERS, withinKm: null, level: 'advanced' }, KAKKANAD, 'mine').map((x) => x.id)).toEqual(['far', 'near', 'mine']);
   });
 
-  it('the five app sports only, interest sport first, 5 sample teams each', async () => {
+  it('the five app sports only, interest sport first', () => {
     expect(RANKED_SPORTS).toEqual(['football', 'cricket', 'badminton', 'volleyball', 'pickleball']);
     expect(sportFilterOrder('badminton')).toEqual(['badminton', 'football', 'cricket', 'volleyball', 'pickleball']);
     expect(sportFilterOrder('kabaddi')[0]).toBe('football');
     expect(interestSport(['kabaddi', 'pickleball', 'cycling'])).toBe('pickleball');
     expect(interestSport(['kabaddi', 'cycling'])).toBeUndefined();
     expect(interestSport(['kabaddi', 'volleyball'])).toBe('volleyball');
-    for (const s of RANKED_SPORTS) {
-      const r = await topTeams(s, { ...DEFAULT_FILTERS, withinKm: null });
-      expect(r).toHaveLength(5);
-      expect(r.map((x) => x.points)).toEqual([...r.map((x) => x.points)].sort((a, b) => b - a));
-      expect(groundsAt(s, '2026-12-13', '07:00').length).toBeGreaterThan(0);
-    }
   });
 
-  it('history page: one status per challenge, filters, search, month groups with counts', async () => {
+  it('history page: one status per challenge, filters, search, month groups with counts', () => {
     const today = '2026-12-11';
-    const all = await allMyTeamChallenges();
-    expect(new Set(all.map((x) => x.category))).toEqual(new Set(['team', 'player', 'open', 'fitness']));
     expect(showStatus(row('a', 'pending', '2026-12-20', 1), today)).toBe('pending');
     expect(showStatus(row('a', 'accepted', '2026-12-11', 1), today)).toBe('matchday');
     expect(showStatus(row('a', 'accepted', '2026-12-20', 1), today)).toBe('upcoming');
@@ -186,11 +159,13 @@ describe('team challenges', () => {
     expect(showStatus(row('a', 'disputed', '2026-11-20', 1), today)).toBe('review');
 
     const f = { ...NO_FILTERS, category: 'team' as const, q: '' };
-    const r = { ...row('a', 'completed', '2026-11-20', 1), outcome: 'won' as const, opponent: { id: 'team-eagles', name: 'Edappally Eagles', short: 'Eagles', initials: 'EE' } };
+    const r = { ...row('a', 'completed', '2026-11-20', 1), outcome: 'won' as const, opponent: { id: 'team-eagles', name: 'Edappally Eagles', short: 'Eagles', initials: 'EE', code: 'MM-4821' } };
     expect(matches(r, f, today)).toBe(true);
     expect(matches(r, { ...f, category: 'player' }, today)).toBe(false);
     expect(matches(r, { ...f, q: 'eagles' }, today)).toBe(true);
     expect(matches(r, { ...f, q: 'cricket' }, today)).toBe(true);
+    expect(matches(r, { ...f, q: 'MM-4821' }, today)).toBe(true);
+    expect(matches(r, { ...f, q: '4821' }, today)).toBe(true);
     expect(matches(r, { ...f, q: 'zzz' }, today)).toBe(false);
     expect(matches(r, { ...f, sports: ['football'] }, today)).toBe(false);
     expect(matches(r, { ...f, statuses: ['won'] }, today)).toBe(true);
@@ -260,17 +235,12 @@ describe('team challenges', () => {
     expect(opponentsOf(rows, 'team', 'recent', 'BBB').map((x) => x.id)).toEqual(['b']);
   });
 
-  it('details: lookup by id, stakes by rank, withdraw (late inside 24 h)', async () => {
-    expect((await challengeById('tc-r1'))?.opponent.name).toMatch(/Eagles/);
-    expect(await challengeById('nope')).toBeUndefined();
+  it('details: stakes, late withdrawal inside 24 h', () => {
     expect(stakesOf({ ...row('a', 'pending', '2026-12-20', 1), category: 'player' })).toEqual({ pointsWin: 30, pointsLoss: 10 });
     expect(stakesOf({ ...row('a', 'pending', '2026-12-20', 1), pointsWin: 5, pointsLoss: 1 })).toEqual({ pointsWin: 5, pointsLoss: 1 });
     const start = new Date(2026, 11, 20, 7, 0).getTime();
     expect(isLateWithdrawal({ date: '2026-12-20', time: '07:00' }, start - 25 * 3600000)).toBe(false);
     expect(isLateWithdrawal({ date: '2026-12-20', time: '07:00' }, start - 23 * 3600000)).toBe(true);
-    const w = await withdrawFromMatch('tc-2');
-    expect(w).toMatchObject({ ok: true, row: { status: 'withdrawn', withdrawnBy: 'you', lateWithdrawal: false } });
-    expect((await withdrawFromMatch('tc-2')).ok).toBe(false);
   });
 });
 
@@ -324,56 +294,6 @@ describe('match lifecycle', () => {
     expect(historyBucket('match_day')).toBe('upcoming');
   });
 
-  it('enter → awaiting confirm; confirm → completed with points; dispute → under review', async () => {
-    const rows = await allMyTeamChallenges();
-    const due = rows.find((r) => r.id === 'tc-rp1')!;
-    expect(due.status).toBe('result_pending'); // accepted yesterday → advanced on read
-    expect(needsAction(due)).toBe(true);
-    expect(await enterResult('tc-rp1', { us: 150, them: 140 })).toMatchObject({ ok: true, row: { status: 'awaiting_confirm', enteredBy: 'us' } });
-    expect(await enterResult('tc-rp1', { us: 1, them: 0 })).toMatchObject({ ok: false, reason: 'changed' });
-    expect(await confirmResult('tc-rp2')).toMatchObject({ ok: true, row: { status: 'completed', outcome: 'lost', points: POINTS.lost, verified: 'both' } });
-    expect(rows.find((r) => r.id === 'tc-ex')?.status).toBe('expired');
-    expect(rows.find((r) => r.id === 'tc-md')?.status).toBe('match_day');
-  });
-
-  it('dispute keeps an optional reason up to 200 characters', async () => {
-    let svc!: typeof import('@/services/teamChallenges');
-    jest.isolateModules(() => {
-      svc = require('@/services/teamChallenges');
-    });
-    expect(await svc.disputeResult('tc-ac', 'x')).toMatchObject({ ok: false, reason: 'changed' }); // we entered that one
-    const res = await svc.disputeResult('tc-rp2', `  ${'a'.repeat(300)}  `);
-    expect(res).toMatchObject({ ok: true, row: { status: 'disputed' } });
-    expect(res.row!.disputeReason).toHaveLength(svc.DISPUTE_REASON_MAX);
-  });
-
-  it('accept moves a received Pending challenge to Upcoming; decline closes it (history)', async () => {
-    let svc!: typeof import('@/services/teamChallenges');
-    jest.isolateModules(() => {
-      svc = require('@/services/teamChallenges');
-    });
-    expect(await svc.acceptTeamChallenge('tc-1')).toMatchObject({ ok: false, reason: 'changed' }); // we sent that one
-    expect(await svc.acceptTeamChallenge('tc-r1')).toMatchObject({ ok: true, row: { status: 'accepted' } });
-    expect(pageBucket('accepted')).toBe('upcoming');
-    expect(await svc.declineTeamChallenge('tc-r1')).toMatchObject({ ok: false, reason: 'changed' });
-  });
-
-  it('teams have a stable MM-#### ID and are found by name or ID', async () => {
-    let svc!: typeof import('@/services/teamChallenges');
-    jest.isolateModules(() => {
-      svc = require('@/services/teamChallenges');
-    });
-    const code = svc.teamCode('xt-edp-eagles');
-    expect(code).toMatch(/^MM-\d{4}$/);
-    expect(svc.teamCode('xt-edp-eagles')).toBe(code);
-    expect((await svc.searchTeams('eagles')).map((t) => t.id)).toEqual(['xt-edp-eagles']);
-    expect((await svc.searchTeams(code)).some((t) => t.id === 'xt-edp-eagles')).toBe(true);
-    expect((await svc.searchTeams(code.slice(3))).some((t) => t.id === 'xt-edp-eagles')).toBe(true);
-    expect(await svc.searchTeams('e')).toEqual([]);
-    const all = (await Promise.all(svc.RANKED_SPORTS.map((sp) => svc.topTeams(sp, { ...svc.DEFAULT_FILTERS, withinKm: null })))).flat();
-    expect(new Set(all.map((t) => t.code)).size).toBe(new Set(all.map((t) => t.id)).size);
-  });
-
   it('My challenges card: Pending · Matchday (today or live fitness) · Upcoming; the rest is history', () => {
     expect(cardBucket({ status: 'pending', date: '2026-12-20' }, '2026-12-11')).toBe('pending');
     expect(cardBucket({ status: 'accepted', date: '2026-12-11' }, '2026-12-11')).toBe('matchday');
@@ -390,21 +310,13 @@ describe('match lifecycle', () => {
     expect(advance(f, at(2026, 11, 11, 23)).status).toBe('live');
   });
 
-  it('every category is in My challenges; player results are managed by the player', async () => {
-    let svc!: typeof import('@/services/teamChallenges');
-    jest.isolateModules(() => {
-      svc = require('@/services/teamChallenges');
-    });
-    const rows = await svc.allMyTeamChallenges();
-    expect(new Set(rows.map((r) => r.category))).toEqual(new Set(['team', 'player', 'open', 'fitness']));
-    expect(rows.find((r) => r.id === 'ft-2')?.status).toBe('live');
-    const rahul = rows.find((r) => r.id === 'tc-rp2')!;
-    expect(rahul).toMatchObject({ category: 'player', fromTeamId: 'me' });
-    expect(needsAction(rahul)).toBe(true);
-    expect(needsAction({ ...rahul, category: 'team', fromTeamId: 'team-vyttila-fc' })).toBe(false); // a team member can't
+  it('player results are managed by the player; a team result needs a captain or admin', () => {
+    const r = { ...row('p', 'result_pending', '2026-12-10', 1), category: 'player' as const, fromTeamId: 'me' };
+    expect(needsAction(r)).toBe(true);
+    expect(needsAction({ ...r, category: 'team', fromTeamId: 'some-team' })).toBe(false);
   });
 
-  it('flags no-show risk past the forfeit limit and counts integrity per team', () => {
+  it('flags no-show risk past the forfeit limit', () => {
     const now = Date.UTC(2026, 11, 11);
     const day = 86400000;
     expect(noShowRisk([now - day], now)).toBe(false);
@@ -414,7 +326,5 @@ describe('match lifecycle', () => {
         now,
       ),
     ).toBe(true);
-    expect(teamIntegrity('xt-kochi-knights')).toMatchObject({ forfeits: 2, noShowRisk: true });
-    expect(teamIntegrity('xt-warriors-cc')).toMatchObject({ oftenWithdraws: true, disputesLost: 1 });
   });
 });

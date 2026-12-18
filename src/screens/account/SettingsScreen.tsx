@@ -4,12 +4,11 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { isMinor, showChangePassword, type AccountSettings, type NotifyPrefs } from '@/account/details';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Chip } from '@/components/ui/Chip';
-import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
 import { loadSettings, saveSettings } from '@/services/account';
 import { squads } from '@/services/squads';
-import { useSession, type MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
+import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { LogoutDialog } from './AccountDialogs';
@@ -19,20 +18,19 @@ import { AccountPage, Btn, Card, focusBack, LinkRow, SectionHead, SwitchRow, use
 const NOTIFY_KEYS: (keyof NotifyPrefs)[] = ['tournaments', 'matches', 'teams', 'challenges', 'results'];
 
 /** My Account › Settings & Privacy. */
-export function SettingsScreen({ user }: { user: MockUser }) {
+export function SettingsScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const load = usePageLoad(`settings:${user.id}`, () => loadSettings(user));
   const [local, setLocal] = useState<AccountSettings | null>(null);
   const s = local ?? load.data;
   return (
-    <AccountPage title={dict.account.settingsPage.title} load={load} footer={__DEV__ && !s ? <PreviewStates /> : undefined}>
+    <AccountPage title={dict.account.settingsPage.title} load={load}>
       {s ? <Body s={s} user={user} onChange={setLocal} /> : null}
-      {__DEV__ ? <PreviewStates /> : null}
     </AccountPage>
   );
 }
 
-function Body({ s, user, onChange }: { s: AccountSettings; user: MockUser; onChange: (s: AccountSettings) => void }) {
+function Body({ s, user, onChange }: { s: AccountSettings; user: SessionUser; onChange: (s: AccountSettings) => void }) {
   const { dict } = useT();
   const A = dict.account;
   const P = A.settingsPage;
@@ -153,24 +151,6 @@ function Body({ s, user, onChange }: { s: AccountSettings; user: MockUser; onCha
           ))
         )}
       </BottomSheet>
-    </>
-  );
-}
-
-/** Development only: preview the loading, empty, error and offline states (moved here from the old Profile). */
-function PreviewStates() {
-  const { dict } = useT();
-  const scenario = usePreviewScenario();
-  return (
-    <>
-      <SectionHead title={dict.account.settingsPage.preview} />
-      <Card pad>
-        <View style={st.chips}>
-          {PREVIEW_SCENARIOS.map((x) => (
-            <Chip key={x} label={x} selected={scenario === x} onPress={() => previewScenario.set(x)} />
-          ))}
-        </View>
-      </Card>
     </>
   );
 }

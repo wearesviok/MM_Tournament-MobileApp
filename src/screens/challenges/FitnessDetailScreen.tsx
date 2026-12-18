@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ACTIVITIES, barsOf, combinedOf, dayNumber, endOf, joined, MAX_GROUP, num, pct, phaseOf, progressOf, rankingOf, titleOfGoal, type FitnessChallenge } from '@/fitness/model';
 import { T } from '@/screens/onboarding/kit';
 import type { Done } from '@/services/challengeRules';
-import { answerFitnessInvite, cancelFitness, healthName, inviteMembers, leaveFitness, logsFor, previewFitnessReply, removeMember } from '@/services/fitnessChallenges';
+import { answerFitnessInvite, cancelFitness, healthName, inviteMembers, leaveFitness, logsFor, removeMember } from '@/services/fitnessChallenges';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { Face, hasPage, openPerson, PeopleSheet, ProgressRing } from './detailParts';
@@ -13,7 +13,7 @@ import { DayChart, FORMAT, rangeOf, SourceCard } from './fitnessParts';
 import { useFitnessData } from './FitnessScreen';
 import { PeoplePicker, type Pickable } from './PeoplePicker';
 import { shortDate } from './TeamChallengeList';
-import { Btn, Card, Chevron, Confirm, DevReply, Empty, goBack, IconDot, InfoRow, Muted, Navy, Page, Person, Pill, RoundBtn, Row, Rows, Section, Sheet, useRun } from './ui';
+import { Btn, Card, Chevron, Confirm, Empty, goBack, IconDot, InfoRow, Muted, Navy, Page, Person, Pill, RoundBtn, Row, Rows, Section, Sheet, useRun } from './ui';
 
 const nice = (n: number) => num(n >= 100 ? Math.round(n) : Math.round(n * 10) / 10);
 
@@ -152,7 +152,6 @@ export function FitnessDetailScreen() {
               <Row key={m.id} left={<Person id={m.id} name={m.name} initials={m.initials} />} title={m.name} sub="Waiting for a reply" right={mine ? <Btn small kind="grey" label="Withdraw" a11y={`Withdraw the invitation to ${m.name}`} onPress={() => act('un', () => removeMember(user, c.id, m.id), 'Invitation withdrawn')} /> : <Pill label="Pending" tone="wait" />} />
             ))}
           </Rows>
-          {mine && invited[0] && <DevReply text={`Reply as ${invited[0].name}, whose phone is not connected yet.`} actions={[{ label: 'Accept', onPress: () => act('dev', () => previewFitnessReply(user, c.id, invited[0]!.id, true)) }, { label: 'Decline', onPress: () => act('dev', () => previewFitnessReply(user, c.id, invited[0]!.id, false)) }]} />}
         </Section>
       )}
       {(phase === 'active' || phase === 'finished' || (phase === 'upcoming' && mine && c.format === 'group' && ids.length > 1)) && (
@@ -205,7 +204,6 @@ export function FitnessDetailScreen() {
           )
         }
       />
-      {c.sample && !solo && <Muted>Sample challenge for development: the other people&apos;s numbers are made up. Yours are real.</Muted>}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
       <Sheet
         visible={!!adding}

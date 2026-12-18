@@ -5,7 +5,7 @@ import { MyAvatar } from '@/components/ui/MyAvatar';
 import { T } from '@/screens/onboarding/kit';
 import { useBadge } from '@/services/badges';
 import { myTeams, type MyTeamInfo } from '@/services/teamChallenges';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { ch } from '@/theme';
 import { BadgeSheet } from './BadgeSheet';
 import { Crest } from './Crest';
@@ -21,7 +21,7 @@ const initialsOf = (name: string) =>
     .toUpperCase();
 
 /** Profile → Badges: the player's own badge and each team's (captains / admins can change a team's). */
-export function BadgesCard({ user }: { user: MockUser }) {
+export function BadgesCard({ user }: { user: SessionUser }) {
   const [teams, setTeams] = useState<MyTeamInfo[]>([]);
   const [editing, setEditing] = useState<Target | null>(null);
   useEffect(() => {
@@ -58,7 +58,7 @@ export function BadgesCard({ user }: { user: MockUser }) {
   );
 }
 
-function BadgeRow({ t, user, sub, onEdit }: { t: Target; /** Me: my profile picture unless I set a badge. */ user?: MockUser; sub: string; onEdit?: () => void }) {
+function BadgeRow({ t, user, sub, onEdit }: { t: Target; /** Me: my profile picture unless I set a badge. */ user?: SessionUser; sub: string; onEdit?: () => void }) {
   const b = useBadge(t.id);
   const kind = b.logo ? (t.kind === 'player' ? 'Photo' : 'Logo') : b.color ? 'Colour' : 'Default';
   return (

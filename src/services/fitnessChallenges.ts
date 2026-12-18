@@ -31,8 +31,7 @@ import { ME, registerChallengeSource, type TeamChallengeRow } from './teamChalle
 /**
  * Fitness challenges and the player's own activity, saved on this phone.
  * My activity is real: read from Apple Health / Health Connect (verified) or typed in (manual).
- * Other people's activity needs the server, so it stays empty here; only the development samples carry made-up
- * numbers, and those are marked `sample` and labelled on screen.
+ * Other people's activity needs the server, so it stays empty here.
  * TODO(api): /challenges/fitness (create, invite, answer, members, cancel) · PUT /me/activity (daily totals, checked
  * server-side) · GET /challenges/fitness/:id/progress (everyone's verified totals).
  */
@@ -40,14 +39,12 @@ export type FitnessState = {
   ready: boolean;
   challenges: FitnessChallenge[];
   mine: Partial<Record<Activity, Log>>;
-  /** Sample teammates' activity, by member id. Never mine. */
-  others: Record<string, Log>;
   connected: Activity[];
   lastSync: number | null;
   syncing: boolean;
   syncError: string | null;
 };
-const EMPTY: FitnessState = { ready: false, challenges: [], mine: {}, others: {}, connected: [], lastSync: null, syncing: false, syncError: null };
+const EMPTY: FitnessState = { ready: false, challenges: [], mine: {}, connected: [], lastSync: null, syncing: false, syncError: null };
 let state = EMPTY;
 let me: AccountUser | null = null;
 let loading: Promise<void> | null = null;
@@ -57,33 +54,10 @@ const today = () => dayOf(new Date());
 
 function set(patch: Partial<FitnessState>, save = true) {
   state = { ...state, ...patch };
-  if (save && me) AsyncStorage.setItem(key(me.id), JSON.stringify({ challenges: state.challenges.filter((c) => !c.sample), mine: state.mine, connected: state.connected, lastSync: state.lastSync })).catch(() => {});
+  if (save && me) AsyncStorage.setItem(key(me.id), JSON.stringify({ challenges: state.challenges, mine: state.mine, connected: state.connected, lastSync: state.lastSync })).catch(() => {});
   for (const fn of subs) fn();
 }
 
-/** Development samples: a couple, a group and an invitation. My own rows in them stay real. */
-function samples(user: AccountUser): Pick<FitnessState, 'challenges' | 'others'> {
-  if (!__DEV__) return { challenges: [], others: {} };
-  const t = today();
-  const my: Member = { id: user.id, name: user.name, initials: initials(user.name), state: 'joined' };
-  const p = (id: string, name: string, ini: string): Member => ({ id, name, initials: ini, state: 'joined' });
-  const meera = p('MM-310012', 'Meera Krishnan', 'MK');
-  const rahul = p('MM-310003', 'Rahul Menon', 'RM');
-  const fathima = p('MM-310011', 'Fathima Rahman', 'FR');
-  const dev = p('MM-310023', 'Dev S.', 'DS');
-  const anjali = p('smp-anjali', 'Anjali N.', 'AN');
-  const log = (values: number[], manual = false): Log => Object.fromEntries(values.map((v, i) => [addDays(t, i - values.length + 1), manual ? { verified: 0, manual: v } : { verified: v, manual: 0 }]));
-  const base = { sample: true, createdAt: Date.now() - 4 * 86400000 } as const;
-  return {
-    challenges: [
-      // Same ids as the older rows in teamChallenges.ts, so each shows once.
-      { ...base, id: 'ft-2', activity: 'steps', goal: 10000, days: 7, start: addDays(t, -3), format: 'couple', organizerId: user.id, members: [my, meera] },
-      { ...base, id: 'ft-walkers', name: 'Vyttila Walkers', activity: 'steps', goal: 10000, days: 7, start: addDays(t, -4), format: 'group', organizerId: user.id, members: [my, rahul, fathima, meera, dev, { ...anjali, state: 'invited' }] },
-      { ...base, id: 'ft-1', activity: 'walk', goal: 5, days: 7, start: addDays(t, 2), format: 'couple', organizerId: anjali.id, createdAt: Date.now() - 10 * 3600000, members: [anjali, { ...my, state: 'invited' }] },
-    ],
-    others: { [meera.id]: log([10950, 10240, 10980, 11110, 8120]), [rahul.id]: log([14200, 13100, 15050, 14300, 12250]), [fathima.id]: log([12800, 12100, 13900, 13200, 11700]), [dev.id]: log([7200, 6800, 8100, 7400, 6500], true) },
-  };
-}
 const initials = (name: string) =>
   name
     .trim()
@@ -111,8 +85,7 @@ export function bindFitnessUser(user: AccountUser | null): Promise<void> {
     } catch {
       // A damaged save: start again rather than fail.
     }
-    const s = samples(user);
-    set({ ...saved, challenges: [...(saved.challenges ?? []), ...s.challenges], others: s.others, ready: true }, false);
+    set({ ...saved, challenges: saved.challenges ?? [], ready: true }, false);
   })();
   return loading;
 }
@@ -129,8 +102,8 @@ export const useFitness = () =>
     useCallback(() => state, []),
     () => EMPTY,
   );
-/** Everyone's logs for a challenge: mine from this phone, others from the server (samples in development). */
-export const logsFor = (c: FitnessChallenge, s: FitnessState, meId: string): Record<string, Log | undefined> => ({ ...(c.sample ? s.others : {}), [meId]: s.mine[c.activity] });
+/** Everyone's logs for a challenge: mine from this phone, others from the server. */
+export const logsFor = (c: FitnessChallenge, s: FitnessState, meId: string): Record<string, Log | undefined> => ({ [meId]: s.mine[c.activity] });
 
 // ── Challenges ───────────────────────────────────────────────────────────
 const link = (id: string) => `/challenge/fitness/${id}`;
@@ -150,7 +123,7 @@ export async function createFitnessChallenge(user: AccountUser, d: FitnessDraft)
   const end = addDays(d.start, d.days - 1);
   const who = [...d.invite.map((p) => p.id)].sort().join();
   const same = state.challenges.some(
-    (c) => !c.sample && !c.cancelledAt && c.format === d.format && c.activity === d.activity && c.goal === d.goal && c.start <= end && endOf(c) >= d.start && c.members.filter((m) => m.id !== user.id).map((m) => m.id).sort().join() === who,
+    (c) => !c.cancelledAt && c.format === d.format && c.activity === d.activity && c.goal === d.goal && c.start <= end && endOf(c) >= d.start && c.members.filter((m) => m.id !== user.id).map((m) => m.id).sort().join() === who,
   );
   if (same) return deny('duplicate', 'You already have this challenge on these dates.');
   const row: FitnessChallenge = {
@@ -226,14 +199,6 @@ export async function cancelFitness(user: AccountUser, id: string): Promise<Done
   notifyChallenge(c.members.filter((m) => m.id !== user.id && ['joined', 'invited'].includes(m.state)).map((m) => m.id), 'Challenge cancelled', c.name ?? titleOfGoal(c), link(id), 'bad');
   return put({ ...c, cancelledAt: Date.now() });
 }
-/** Development only: stands in for an invited person's phone. */
-export async function previewFitnessReply(user: AccountUser, id: string, memberId: string, accept: boolean): Promise<Done<FitnessChallenge>> {
-  const c = find(id);
-  if (!__DEV__ || !c || c.members.find((m) => m.id === memberId)?.state !== 'invited') return GONE;
-  notifyChallenge([user.id], `${c.members.find((m) => m.id === memberId)!.name} ${accept ? 'joined' : 'declined'}`, c.name ?? titleOfGoal(c), link(id), accept ? 'ok' : 'info');
-  return put(stateOf(c, memberId, accept ? 'joined' : 'declined'));
-}
-
 // ── My activity ──────────────────────────────────────────────────────────
 /** Activity typed in by hand: replaces that day's manual value; 0 clears it. Verified values are never touched. */
 export function setManual(activity: Activity, day: Day, value: number): Done<DayLog> {
@@ -352,5 +317,5 @@ registerChallengeSource(async () => {
   await bindFitnessUser(user);
   return state.challenges.flatMap((c) => fitnessAsRow(c, state, user.id) ?? []);
 });
-/** Days of sample or real activity a challenge can show (for the empty state). */
+/** Days of activity a challenge can show (for the empty state). */
 export const daysLeft = (c: FitnessChallenge, day = today()) => Math.max(0, daysBetween(day, endOf(c)));

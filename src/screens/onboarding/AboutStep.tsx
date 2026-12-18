@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { type GestureResponderEvent, Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
-import type { Dob, Gender } from '@/services/auth';
+import type { Dob, Gender } from '@/services/auth.model';
 import { ageFromDob, useOnboarding } from '@/state/onboarding';
 import { fontFamily, ob } from '@/theme';
 import { BackButton, CtaRow, FieldLabel, Kicker, Progress, Screen, Sub, T, Title } from './kit';

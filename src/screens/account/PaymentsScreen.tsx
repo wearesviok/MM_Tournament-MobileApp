@@ -10,7 +10,7 @@ import { BottomSheet } from '@/components/ui/BottomSheet';
 import { useT } from '@/i18n';
 import { copyText } from '@/screens/squad/actions';
 import { loadPayments } from '@/services/accountPages';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -21,7 +21,7 @@ type Tab = 'payments' | 'refunds' | 'receipts';
 const PILL: Record<PaymentStatus, PillKind> = { on_hold: 'pending', paid: 'lime', refunded: 'done', failed: 'bad' };
 
 /** My Account › Payments & Transactions. Read only: the app never holds card, UPI or bank details. */
-export function PaymentsScreen({ user }: { user: MockUser }) {
+export function PaymentsScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const A = dict.account;
   const P = A.payments;

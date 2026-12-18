@@ -77,7 +77,7 @@ export function NotificationsScreen() {
         {!hydrated ? (
           <Loading />
         ) : !me ? (
-          <EmptyNote title="Log in to see your notifications" action="Log in" onAction={() => router.push('/auth/sign-in')} />
+          <EmptyNote title="Log in to see your notifications" action="Log in" onAction={() => router.push('/onboarding/phone')} />
         ) : (
           <TabChips<NotifTab> tabs={NOTIF_TABS.map((k) => ({ key: k, label: N.tabs[k] }))} value={tab} onChange={pickTab} gutter={18} />
         )}

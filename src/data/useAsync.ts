@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OfflineError } from './DataService';
-import { usePreviewScenario } from './previewScenario';
 
 export type AsyncState<T> =
   | { status: 'loading'; data?: undefined; error?: undefined }
@@ -9,18 +8,16 @@ export type AsyncState<T> =
 
 /**
  * Minimal data hook (phase 2 can swap in React Query with the same shape).
- * Re-runs when deps change, when `reload()` is called, or when the preview
- * scenario changes.
+ * Re-runs when deps change or when `reload()` is called.
  */
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T> & { reload: () => void } {
-  const scenario = usePreviewScenario();
   const [state, setState] = useState<AsyncState<T>>({ status: 'loading' });
   const [nonce, setNonce] = useState(0);
   const fnRef = useRef(fn);
 
   // Back to "loading" whenever the inputs change: set during render (React's
   // "adjust state when props change" pattern) instead of inside the effect.
-  const key = [...deps, nonce, scenario];
+  const key = [...deps, nonce];
   const [prevKey, setPrevKey] = useState(key);
   if (key.length !== prevKey.length || key.some((v, i) => !Object.is(v, prevKey[i]))) {
     setPrevKey(key);
@@ -46,7 +43,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, nonce, scenario]);
+  }, [...deps, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
   return { ...state, reload };
