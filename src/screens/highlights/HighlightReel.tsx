@@ -19,7 +19,7 @@ import { compactNumber } from '@/utils/format';
 import { dayOf } from '../tournament/hubModel';
 import { sidesOf } from '../tournament/TournamentHubScreen';
 import { matchName, type Catalog } from './model';
-import { BAR_SPACE, CommentBar, CommentSheet, LatestComments } from './Comments';
+import { BAR_SPACE, CommentBar, CommentSheet, NewComments } from './Comments';
 import { coverOf, goBack, openLive, openMatch, openPlayer, openTeam, PlayerAvatar, TagPill, TeamCrest, useShareVideo } from './parts';
 import { ReelShell } from './LiveReel';
 import { Feed, Mute, Photo, RailButton, ReelPage, Round, Stream, useFocused, type FeedPage } from './reelParts';
@@ -133,7 +133,7 @@ function ClipPage({ item: v, height, front, c, muted, paused, focused, onToggle,
       }
     >
       <View pointerEvents="box-none">
-        <LatestComments list={comments} me={me} onPress={onComments} />
+        <NewComments list={comments} me={me} />
         <TagPill text={dayOf(v.publishedAt)} />
         <T size={20} lh={25} w={900} color={ch.white} numberOfLines={2} accessibilityRole="header" style={styles.title}>
           {v.title}

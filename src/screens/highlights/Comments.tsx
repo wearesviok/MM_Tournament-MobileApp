@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState, type ComponentRef, type Ref } from 'react';
+import { useCallback, useEffect, useState, type ComponentRef, type Ref } from 'react';
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isMinor } from '@/account/details';
 import { initials } from '@/account/lists';
@@ -30,29 +31,39 @@ function Face({ x, me, size }: { x: VideoComment; me: string | null; size: numbe
   );
 }
 
-const FADE = [1, 0.8, 0.5];
-/** The newest comments over the video, older ones fading out. A press opens all of them. */
-export function LatestComments({ list, me, onPress }: { list: VideoComment[]; me: string | null; onPress: () => void }) {
-  const { t } = useT();
-  const { height } = useWindowDimensions();
-  const shown = list.slice(height < 700 ? -2 : -3);
-  if (!shown.length) return null;
+/** How long a new comment stays over the video. */
+const SHOW_MS = 4000;
+function NewComment({ x, me, onDone }: { x: VideoComment; me: string | null; onDone: (id: string) => void }) {
+  useEffect(() => {
+    const id = setTimeout(() => onDone(x.id), SHOW_MS);
+    return () => clearTimeout(id);
+  }, [x.id, onDone]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t('highlights.allComments', { n: list.length })} style={styles.latest}>
-      {shown.map((x, i) => (
-        <View key={x.id} style={[styles.line, { opacity: FADE[shown.length - 1 - i] }]}>
-          <Face x={x} me={me} size={34} />
-          <View style={styles.flex}>
-            <T size={13} w={700} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-              {x.name}
-            </T>
-            <T size={13.5} w={500} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-              {x.text}
-            </T>
-          </View>
-        </View>
+    <Animated.View entering={FadeInDown.duration(250)} exiting={FadeOut.duration(500)} style={styles.line} accessibilityLiveRegion="polite">
+      <Face x={x} me={me} size={34} />
+      <View style={styles.flex}>
+        <T size={13} w={700} color={ch.white} numberOfLines={1} maxFontSizeMultiplier={1.1}>
+          {x.name}
+        </T>
+        <T size={13.5} w={500} color={ch.white} numberOfLines={2} maxFontSizeMultiplier={1.1}>
+          {x.text}
+        </T>
+      </View>
+    </Animated.View>
+  );
+}
+/** Only comments added while the video is open: each shows for a moment over it, then fades. The comment button has them all. */
+export function NewComments({ list, me }: { list: VideoComment[]; me: string | null }) {
+  const [since] = useState(() => new Date().toISOString());
+  const [done, setDone] = useState<string[]>([]);
+  const finish = useCallback((id: string) => setDone((d) => [...d, id]), []);
+  const shown = list.filter((x) => x.at >= since && !done.includes(x.id)).slice(-3);
+  return (
+    <View style={styles.latest} pointerEvents="none">
+      {shown.map((x) => (
+        <NewComment key={x.id} x={x} me={me} onDone={finish} />
       ))}
-    </Pressable>
+    </View>
   );
 }
 
