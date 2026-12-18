@@ -1,15 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Chip } from '@/components/ui/Chip';
 import { Header } from '@/components/ui/Header';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
-import { PREVIEW_SCENARIOS, previewScenario, usePreviewScenario } from '@/data/previewScenario';
 import { useT } from '@/i18n';
+import { formatMobile } from '@/state/onboarding';
 import { useSession } from '@/state/session';
 import { BadgesCard } from './challenges/BadgesCard';
 import { profileLinks } from './profileLinks';
@@ -19,13 +19,15 @@ import { colors, gutter, spacing, touch } from '@/theme';
 export function ProfileScreen() {
   const { t, dict } = useT();
   const { isGuest, user, resetOnboarding } = useSession();
+  const [leaving, setLeaving] = useState(false);
   // Signing out returns to the splash + onboarding, as on a fresh install.
-  const signOut = () => {
-    resetOnboarding();
+  const signOut = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    await resetOnboarding(); // always clears this phone, even offline
     router.dismissAll();
     router.replace('/');
   };
-  const scenario = usePreviewScenario();
   const pathname = usePathname();
 
   return (
@@ -62,8 +64,8 @@ export function ProfileScreen() {
                 </Text>
               </View>
             </View>
-            <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/auth/create', params: { returnTo: pathname } })} />
-            <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/auth/sign-in', params: { returnTo: pathname } })} />
+            <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
+            <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
 
             <Card style={styles.card}>
               <Text variant="overline" color="textSecondary">
@@ -83,29 +85,20 @@ export function ProfileScreen() {
           </>
         ) : (
           <Card style={styles.card}>
-            <Text variant="h2">{user?.name}</Text>
-            <Text variant="bodyS" color="textSecondary">
-              {user?.id} · {t('placeholder.comingSoon')}
-            </Text>
+            <Text variant="h2">{user?.name || t('tabs.profile')}</Text>
+            {!!user?.phone && (
+              <Text variant="bodyS" color="textSecondary">
+                +91 {formatMobile(user.phone)}
+              </Text>
+            )}
             {/* Signed-in only: profileLinks() returns nothing for guests. */}
             {profileLinks(isGuest, t).map((l) => (
               <Button key={l.key} label={l.label} variant="secondary" icon={l.icon} onPress={() => router.push(l.href)} />
             ))}
-            <Button label="Sign out" variant="secondary" onPress={signOut} />
+            <Button label={leaving ? 'Signing out…' : 'Sign out'} variant="secondary" onPress={signOut} />
           </Card>
         )}
         {!isGuest && user && <BadgesCard user={user} />}
-
-        <Card style={styles.card}>
-          <Text variant="overline" color="textSecondary">
-            {t('profileGuest.previewStates')}
-          </Text>
-          <View style={styles.chips}>
-            {PREVIEW_SCENARIOS.map((s) => (
-              <Chip key={s} label={s} selected={scenario === s} onPress={() => previewScenario.set(s)} />
-            ))}
-          </View>
-        </Card>
       </ScrollView>
     </View>
   );
@@ -133,5 +126,4 @@ const styles = StyleSheet.create({
   card: { padding: spacing.lg, gap: spacing.sm, marginTop: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   divider: { height: 1, backgroundColor: colors.divider, marginVertical: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

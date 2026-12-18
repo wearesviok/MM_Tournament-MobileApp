@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { signInWithApple, signInWithGoogle, sendOtp } from '@/services/auth';
+import { sendOtp } from '@/services/auth';
+import { authErrorMessage } from '@/services/authErrors';
 import { formatMobile, isValidIndianMobile, useOnboarding } from '@/state/onboarding';
 import { fontFamily, ob } from '@/theme';
 import { BackButton, CtaRow, PressScale, Progress, Screen, Sub, T, Title } from './kit';
@@ -23,9 +24,9 @@ function GoogleG() {
   );
 }
 
-/** Step 1 of 2: Indian mobile number → OTP. Google / Apple skip straight to About you. */
+/** Step 1 of 2: Indian mobile number → OTP. Google / Apple are shown but not available yet. */
 export function PhoneStep() {
-  const { phone, set } = useOnboarding();
+  const { phone, set, showToast } = useOnboarding();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   useEffect(() => {
     if (returnTo) set({ returnTo });
@@ -41,16 +42,15 @@ export function PhoneStep() {
     try {
       await sendOtp(phone);
       router.push('/onboarding/otp');
+    } catch (e) {
+      showToast(authErrorMessage(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const social = async (provider: 'google' | 'apple') => {
-    const res = await (provider === 'google' ? signInWithGoogle() : signInWithApple());
-    if (res.name) set({ name: res.name });
-    router.push('/onboarding/about');
-  };
+  // Still takes the press (a `disabled` Pressable would swallow it) so we can say why.
+  const social = () => showToast('Google and Apple sign-in are coming soon');
 
   return (
     <Screen
@@ -73,10 +73,12 @@ export function PhoneStep() {
           <View style={styles.socialRow}>
             <PressScale
               scale={0.97}
-              onPress={() => social('google')}
+              onPress={social}
               accessibilityRole="button"
               accessibilityLabel="Continue with Google"
-              wrapStyle={styles.flex}
+              accessibilityState={{ disabled: true }}
+              accessibilityHint="Coming soon"
+              wrapStyle={[styles.flex, styles.soon]}
               style={styles.social}
             >
               <GoogleG />
@@ -86,10 +88,12 @@ export function PhoneStep() {
             </PressScale>
             <PressScale
               scale={0.97}
-              onPress={() => social('apple')}
+              onPress={social}
               accessibilityRole="button"
               accessibilityLabel="Continue with Apple"
-              wrapStyle={styles.flex}
+              accessibilityState={{ disabled: true }}
+              accessibilityHint="Coming soon"
+              wrapStyle={[styles.flex, styles.soon]}
               style={styles.social}
             >
               <Ionicons name="logo-apple" size={22} color={ob.black} />
@@ -141,6 +145,7 @@ export function PhoneStep() {
 const styles = StyleSheet.create({
   head: { gap: 18 },
   flex: { flex: 1 },
+  soon: { opacity: 0.5 },
   field: { marginTop: 40, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, paddingBottom: 8 },
   input: { outlineWidth: 0, flex: 1, minWidth: 0, fontFamily: fontFamily.bodyHeavy, fontSize: 30, letterSpacing: 1.2, color: ob.white, paddingVertical: 4 },
   error: { marginTop: 10 },

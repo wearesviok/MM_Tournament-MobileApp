@@ -12,8 +12,6 @@ export const en = {
     close: 'Close',
     share: 'Share',
     views: '{n} views',
-    previewLabel: 'DESIGN PREVIEW',
-    previewBody: 'Mock data · nothing is saved or sent',
     book: 'Book',
     save: 'Save {name}',
     goalOfWeek: 'Goal of the Week',
@@ -217,7 +215,6 @@ export const en = {
     cannot: 'Sign in to',
     canList: ['Browse tournaments and grounds', 'Follow live scores', 'Watch public highlights', 'Share anything'],
     cannotList: ['Join games and tournaments', 'Follow, save and like', 'Book grounds and create teams', 'Build your Sports Passport'],
-    previewStates: 'Preview states (design only)',
   },
   rewards: {
     title: 'Earn More Rewards',

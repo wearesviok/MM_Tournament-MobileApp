@@ -44,8 +44,8 @@ export function PassportScreen() {
               </View>
             ))}
           </View>
-          <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/auth/create', params: { returnTo: pathname } })} />
-          <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/auth/sign-in', params: { returnTo: pathname } })} />
+          <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
+          <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
         </ScrollView>
       ) : (
         <View style={[styles.flex, { paddingBottom: tabSpace }]}>

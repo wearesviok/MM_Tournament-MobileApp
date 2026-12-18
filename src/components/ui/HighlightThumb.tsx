@@ -8,7 +8,7 @@ import { compactNumber, formatDuration } from '@/utils/format';
 import { Card } from './Card';
 import { Text } from './Text';
 
-/** 9:16 thumbnail for vertical highlight clips (mock art until real video). */
+/** 9:16 thumbnail for vertical highlight clips (drawn art until real video). */
 export function HighlightThumb({ clip, onPress, width = 148 }: { clip: Highlight; onPress?: () => void; width?: number }) {
   const { t } = useT();
   const tag = clip.tag === 'goal-of-the-week' ? t('common.goalOfWeek') : clip.tag === 'best-performance' ? t('common.bestPerformance') : null;

@@ -2,10 +2,9 @@
 
 Reference for **Phase 2 (backend)**. It lists every screen, its route, the states it must support, and which actions guests can take versus which need login.
 
-- **Data**: screens read only from `data` (`src/data/index.ts`), which implements the `DataService` interface in `src/data/DataService.ts`. Phase 2 swaps `mockDataService` for a real implementation. Screens stay unchanged.
+- **Data**: screens read only from `data` (`src/data/index.ts`), which implements the `DataService` interface in `src/data/DataService.ts`. Until it is connected, `emptyDataService` returns empty results; an API implementation replaces it. Screens stay unchanged.
 - **Login gate**: every login-required action goes through `useLoginGate().requireAuth(action, onAllowed)` (`src/state/loginGate.tsx`). Its copy lives in i18n under `gate.<action>`.
 - **States**: every data screen uses `useAsync` and renders **loading** (skeletons), **empty**, **error** (retry) and **offline** (banner + retry).
-  - Preview any state with `?state=loading|empty|error|offline` on web, or with Profile → *Preview states* on a device.
 - **Strings**: all UI text lives in `src/i18n/en.ts`. **English only for now.** Malayalam was descoped and can be added later as `src/i18n/ml.ts` with the same shape, without changing the screens.
 
 Status legend: ✅ designed · 🟡 placeholder route (next batch)
@@ -17,9 +16,9 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 | Rule | Phase 1 implementation | Phase 2 must |
 |---|---|---|
 | Guests never see phone numbers, emails, addresses, medical info | Public types (`PublicPlayer`, `Ground.landmark`) have no such fields | Strip them in API/RLS, never just in the UI |
-| Private videos / unapproved clips hidden | `mockDataService.listHighlights` filters `approved && visibility==='public'` (2 seeded clips are filtered out) | Same filter server-side |
-| Private profiles hidden | `getPlayer` filters `visibility==='public'` | Same |
-| Children: first name + last initial, no photo unless the parent allowed it, no contact/messaging | Mock minors use "Arjun M." and `showPhoto:false`. Crests use initials, not photos | Store the full name privately and serve `displayName` reduced. Gate the photo on parental consent |
+| Private videos / unapproved clips hidden | No clips are served yet | Same filter server-side |
+| Private profiles hidden | No profiles are served yet | Same |
+| Children: first name + last initial, no photo unless the parent allowed it, no contact/messaging | Crests use initials, not photos | Store the full name privately and serve `displayName` reduced. Gate the photo on parental consent |
 | Guests cannot message anyone | No messaging UI exists for guests | No messaging endpoints for anon role |
 
 **Login-required actions** (all open the contextual sheet, screen 7): Sports Passport, AI Talent ID, join a game, tournament registration, ground booking, team creation, live scoring, personal dashboard, follow, save, like.
@@ -55,8 +54,8 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 
 | Action | Guest | Notes |
 |---|---|---|
-| Create Account | ✅ | → `/auth/create?returnTo=/(tabs)` |
-| Sign In | ✅ | → `/auth/sign-in?returnTo=/(tabs)` |
+| Create Account | ✅ | → `/onboarding/phone` |
+| Sign In | ✅ | → `/onboarding/phone` |
 | Continue as Guest | ✅ | sets `hasOnboarded`, guest mode → `/(tabs)` |
 
 ## 2 · Home ✅ (v2: Maidaan Blue)
@@ -89,15 +88,13 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
     - page dots below
   - **Clubs & communities** (`ClubRow`).
   - Photos: `assets/photos/` (Unsplash, credits in `CREDITS.md`). Phase 2 should use API photo URLs.
-  - DEV sample data stays flagged `isSample` internally but is **not labelled in the UI** (owner request).
 - **Data**:
   - `getHomeFeed`
-  - `getHomeStats`: unread count, DEV sample.
-  - `listGroups`: **stub**, DEV-only `isSample` clubs with a "Sample" tag.
+  - `getHomeStats`: unread count.
+  - `listGroups`: no endpoint yet (empty).
 - **States**
   - Live: skeleton, retry row, or hidden.
   - Clubs and tournaments: skeletons, empty states ("Explore clubs near you" card; "No upcoming tournaments near {area} yet" + "Organise one"), and retry.
-  - Preview with `?state=loading|nolive|error|empty|offline`.
 
 | Action | Guest | Login-required | Goes to |
 |---|---|---|---|
@@ -150,7 +147,7 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 - **Buttons**: Create Account (lime), Sign In, "Not ready? Continue exploring as Guest". The sheet passes `returnTo=<current path>` so fake sign-in returns to the same screen.
 
 ## 8 · Profile (registered) 🟡 · Create Account flow 🟡
-- **Routes**: `/(tabs)/profile`, `/auth/create`, `/auth/sign-in`. These are currently a temporary **DESIGN PREVIEW** fake sign-in (demo user "Arun T.").
+- **Routes**: `/(tabs)/profile`; sign in and create account both use `/onboarding/phone` (real OTP login through `mm-users`).
 - **Planned flow**:
   1. phone
   2. OTP
@@ -163,6 +160,4 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 ---
 
 ## Phase 2 notes
-- `groundById` / `tournamentById` are synchronous mock lookups used by cards. Phase 2 should denormalise `groundName`/`area` onto `Tournament` and `Match` responses (or prefetch reference data).
-- Mock dates are relative to "now" (`src/mocks/time.ts`).
-- `previewScenario` (`src/data/previewScenario.ts`) and `AuthPreviewScreen` are **design-only**. Remove them in phase 2.
+- `groundById` / `tournamentById` are lookups used by cards (nothing to find yet). Phase 2 should denormalise `groundName`/`area` onto `Tournament` and `Match` responses (or prefetch reference data).

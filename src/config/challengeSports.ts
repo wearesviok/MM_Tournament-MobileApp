@@ -2,8 +2,8 @@
  * Team challenge sports: the app's four sports (CORE_SPORTS order). Add a sport here (plus its
  * ranking data, and to CORE_SPORTS) to switch it on: the Top teams filter, ranking and challenge
  * flow all read this list. `unit` is what a "team" is in that sport (used in copy).
- * Pickleball (sets) and cycling (ride time, lower wins) are switched off for now; their sample
- * formats and rankings stay in teamChallenges.ts.
+ * Pickleball (sets) and cycling (ride time, lower wins) are switched off for now; their
+ * match formats stay in teamChallenges.ts.
  */
 export const TEAM_CHALLENGE_SPORTS = [
   { id: 'football', unit: 'team', score: 'goals', matchMins: 90 },

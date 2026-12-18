@@ -175,7 +175,6 @@ export function HomeScreen() {
               metaValue={countLabel(st?.activeTeams)}
               metaLabel={t('home.metaTeams')}
               metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
               hint={isGuest ? t('home.signInHint') : undefined}
               onPress={() => requireAuth('sendChallenge', () => router.push('/challenges'))}
             />
@@ -187,7 +186,6 @@ export function HomeScreen() {
               metaValue={countLabel(st?.playersNearby)}
               metaLabel={t('home.metaPlayers')}
               metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
               onPress={() => router.push('/players')}
             />
             <ActionCard
@@ -198,7 +196,6 @@ export function HomeScreen() {
               metaValue={countLabel(st?.tournamentsThisMonth)}
               metaLabel={t('home.metaThisMonth')}
               metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
               hint={isGuest ? t('home.signInHint') : undefined}
               onPress={organise}
             />

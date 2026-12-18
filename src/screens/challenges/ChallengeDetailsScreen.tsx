@@ -173,7 +173,7 @@ export function ChallengeDetailsScreen() {
   const stakes = stakesOf(row);
   const h2h = headToHead(row.opponent.id);
   const ground = groundById(row.groundId);
-  const km = centre && !row.place ? haversineKm(centre, ground) : undefined;
+  const km = centre && ground && !row.place ? haversineKm(centre, ground) : undefined;
   const start = matchStart(row);
   const expiresAt = Math.min(row.createdAt + LIFECYCLE.pendingExpiryHours * HOUR, start);
   const sportLabel =
@@ -220,7 +220,8 @@ export function ChallengeDetailsScreen() {
     }
   })();
 
-  const openMaps = () => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${ground.lat},${ground.lng}`);
+  const openMaps = () =>
+    ground ? Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${ground.lat},${ground.lng}`) : toast.show('The ground is not confirmed yet', undefined, BAR);
   const addToCalendar = () => {
     const s = new Date(start);
     const e = new Date(start + 2 * HOUR);
@@ -309,7 +310,7 @@ export function ChallengeDetailsScreen() {
           <Info
             icon="location-outline"
             label="Where"
-            text={row.place ?? `${ground.name} · ${ground.area}`}
+            text={row.place ?? (ground ? `${ground.name} · ${ground.area}` : placeOf(row))}
             sub={km !== undefined ? `${km < 10 ? km.toFixed(1) : Math.round(km)} km away` : undefined}
           />
           <Info

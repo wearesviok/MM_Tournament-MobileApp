@@ -1,5 +1,5 @@
 /**
- * Domain types shared by mocks (phase 1) and the real backend (phase 2).
+ * Domain types for the screens and the backend mappers.
  * Everything here is PUBLIC-SAFE: no phone numbers, emails, home addresses or
  * medical info ever appear on public types. Private fields live only on
  * `PrivateProfile` (registered-user-only, never rendered for guests).
@@ -18,7 +18,7 @@ export type Sport =
 
 /**
  * The sports the app runs today (owner, Dec 2026): the ONE list every picker, filter and feed reads.
- * Other sports stay in the types and mock data, hidden; add one here to switch it back on.
+ * Other sports stay in the types, hidden; add one here to switch it back on.
  */
 export const CORE_SPORTS = ['football', 'cricket', 'badminton', 'volleyball'] as const satisfies readonly Sport[];
 export type CoreSport = (typeof CORE_SPORTS)[number];
@@ -55,12 +55,12 @@ export type Ground = {
   surface: string;
   pricePerHour: number; // INR
   rating: number; // 0–5
-  distanceKm: number; // from selected area (mock)
+  distanceKm: number; // from selected area
   floodlit: boolean;
   /** Static map image key (phase 2: real tile URL). */
   mapKey: string;
   /**
-   * Venue photo: a URL from the API (phase 2) or a bundled asset (mocks).
+   * Venue photo: a URL from the API or a bundled asset.
    * Shown behind live cards under a navy overlay.
    */
   photo?: string | number;
@@ -222,13 +222,11 @@ export type Group = {
   memberInitials?: string[];
   /** Next group session, e.g. { when: 'Mon 7 AM', spotsLeft: 7 }. */
   nextSession?: { when: string; spotsLeft: number };
-  /** DEV-only sample record: shows a "Sample" tag and is never served in production. */
-  isSample?: boolean;
 };
 
 /**
  * Counts shown on Home's action cards. Any field may be missing: the card
- * then hides its meta block. STUB: no endpoint yet.
+ * then hides its meta block.
  */
 export type HomeStats = {
   /** Lowest entry fee among open tournaments (INR), from tournament data. */
@@ -240,8 +238,6 @@ export type HomeStats = {
   tournamentsThisMonth?: number;
   /** Unread notifications for the signed-in user (0/absent for guests). */
   unreadNotifications?: number;
-  /** DEV-only sample counts: the UI shows a "Sample" tag. */
-  isSample?: boolean;
 };
 
 /**
@@ -274,7 +270,6 @@ export type HomePromo = {
   date?: { day: string; month: string };
   fact?: string;
   tournamentId?: string;
-  isSample?: boolean;
 };
 
 export type HomeFeed = {

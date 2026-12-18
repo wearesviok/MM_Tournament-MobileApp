@@ -26,6 +26,7 @@ import {
   type RecentOpponent,
   type SheetType,
 } from '@/services/challenges';
+import { actionErrorMessage } from '@/services/notConnected';
 import type { CardBucket } from '@/services/challengeLifecycle';
 import { opponentsOf } from '@/services/challengeBrowse';
 import { allMyTeamChallenges, searchTeams, type ChallengeCategory, type TeamHit } from '@/services/teamChallenges';
@@ -192,7 +193,7 @@ export function ChallengesScreen() {
   const bySport = <X extends { sport: string }>(xs: X[]) => (selectedSports ? xs.filter((x) => selectedSports.includes(x.sport)) : xs);
   const opponents = bySport(h?.opponents ?? []);
   const openNear = bySport(h?.openNearby ?? []);
-  const lastGroundId = h?.opponents[0]?.last?.groundId ?? 'vyttila';
+  const lastGroundId = h?.opponents[0]?.last?.groundId ?? '';
   const filterSports = [...new Set([...mySports, ...(h?.opponents ?? []).map((o) => o.sport), ...(h?.openNearby ?? []).map((o) => o.sport)])];
   const filterCount = [query.sports ? 'sports' : undefined, query.level, query.date && query.date !== 'any' ? query.date : undefined, query.status].filter(Boolean).length;
 
@@ -200,8 +201,15 @@ export function ChallengesScreen() {
   const onTake = async (o: OpenNearby) => {
     setBusy(o.id);
     patchHub((d) => ({ ...d, openNearby: d.openNearby.filter((x) => x.id !== o.id), openTotal: d.openTotal - 1 }));
-    await takeOpen(o.id);
-    setBusy(null);
+    try {
+      await takeOpen(o.id);
+    } catch (e) {
+      toast.show(actionErrorMessage(e));
+      reloadHub();
+      return;
+    } finally {
+      setBusy(null);
+    }
     toast.show(`You're in · ${o.title}`, {
       label: 'Undo',
       onPress: async () => {
@@ -212,7 +220,13 @@ export function ChallengesScreen() {
   };
   const onSend = async (d: ChallengeDraft, opp?: RecentOpponent) => {
     setSheet(null);
-    const id = await sendChallenge(d);
+    let id: string;
+    try {
+      id = await sendChallenge(d);
+    } catch (e) {
+      toast.show(actionErrorMessage(e));
+      return;
+    }
     const msg = d.type === 'open' ? 'Open challenge posted' : d.type === 'fitness' ? 'Fitness challenge started' : `Challenge sent to ${opp?.short ?? 'them'}`;
     toast.show(msg, { label: 'Undo', onPress: () => cancelChallenge(id) });
   };

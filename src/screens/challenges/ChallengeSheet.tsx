@@ -129,7 +129,7 @@ export function ChallengeSheet({
     }
   }
 
-  const ground = GROUNDS.find((g) => g.id === groundId) ?? GROUNDS[0]!;
+  const ground = GROUNDS.find((g) => g.id === groundId) ?? GROUNDS[0];
   const direct = type === 'team' || type === 'player';
   // Rematch: same time as last time. Open / Fitness: default morning / evening slots.
   const slots = useMemo(() => suggestSlots(new Date(), direct ? opp?.last?.time : undefined), [opp, direct]);
@@ -222,7 +222,12 @@ export function ChallengeSheet({
               )}
               <ChangeBtn onPress={() => setPickOpp((x) => !x)} label="Change opponent" open={pickOpp} />
             </View>
-            {pickOpp && (
+            {pickOpp && choices.length === 0 && (
+              <T size={13} w={500} color={ch.muted} style={styles.note}>
+                {type === 'team' ? 'No teams' : 'No players'} to challenge yet.
+              </T>
+            )}
+            {pickOpp && choices.length > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                 {choices.map((o) => (
                   <Chip
@@ -301,14 +306,14 @@ export function ChallengeSheet({
               </View>
               <View style={styles.flex}>
                 <T size={16} w={800} color={ch.text} numberOfLines={1}>
-                  {ground.name}
+                  {ground?.name ?? 'No grounds yet'}
                 </T>
                 <T size={13} w={500} color={ch.muted} numberOfLines={1}>
-                  {ground.area}
-                  {groundId === (opp?.last?.groundId ?? lastGroundId) ? ' · last used' : ''}
+                  {ground?.area ?? 'Grounds near you will appear here'}
+                  {ground && groundId === (opp?.last?.groundId ?? lastGroundId) ? ' · last used' : ''}
                 </T>
               </View>
-              <ChangeBtn onPress={() => setPickGround((x) => !x)} label="Change ground" open={pickGround} />
+              {GROUNDS.length > 0 && <ChangeBtn onPress={() => setPickGround((x) => !x)} label="Change ground" open={pickGround} />}
             </View>
             {pickGround && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>

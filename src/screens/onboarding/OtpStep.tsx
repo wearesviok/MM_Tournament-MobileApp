@@ -3,13 +3,16 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { sendOtp, verifyOtp } from '@/services/auth';
-import { formatMobile, useOnboarding } from '@/state/onboarding';
+import { resendOtp, verifyOtp } from '@/services/auth';
+import { authErrorMessage } from '@/services/authErrors';
+import { formatMobile, INITIAL, nextRouteAfterVerify, useOnboarding } from '@/state/onboarding';
+import { useSession } from '@/state/session';
+import { isActiveSport } from '@/data/types';
 import { ob } from '@/theme';
 import { BackButton, CtaRow, Progress, Screen, Sub, T, Title } from './kit';
 
 const LEN = 4;
-const RESEND_S = 30;
+const RESEND_S = 45; // same as mm-users OTP_RESEND_AFTER_SEC
 const haptic = (t: Haptics.NotificationFeedbackType) => {
   if (Platform.OS !== 'web') Haptics.notificationAsync(t).catch(() => {});
 };
@@ -20,12 +23,14 @@ const haptic = (t: Haptics.NotificationFeedbackType) => {
  * its box Neon Lime; the arrow enables only at 4 digits and verifies only when tapped.
  */
 export function OtpStep() {
-  const { phone } = useOnboarding();
+  const { phone, set, showToast } = useOnboarding();
+  const { signIn } = useSession();
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [code, setCode] = useState('');
   const [focused, setFocused] = useState(true);
   const [state, setState] = useState<'idle' | 'checking' | 'ok'>('idle');
   const [left, setLeft] = useState(RESEND_S);
+  const [locked, setLocked] = useState(false); // too many wrong tries: wait for a new code
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
@@ -36,13 +41,25 @@ export function OtpStep() {
   }, [left]);
 
   const verify = async (value: string) => {
-    if (value.length !== LEN || state !== 'idle') return;
+    if (value.length !== LEN || state !== 'idle' || locked) return;
     setState('checking');
-    const ok = await verifyOtp(phone, value);
-    if (ok) {
+    let res: Awaited<ReturnType<typeof verifyOtp>>;
+    try {
+      res = await verifyOtp(phone, value);
+    } catch (e) {
+      haptic(Haptics.NotificationFeedbackType.Error);
+      showToast(authErrorMessage(e));
+      setState('idle'); // offline: keep the typed code so Verify can be tapped again
+      return;
+    }
+    if (res.ok) {
+      const next = nextRouteAfterVerify(res);
       setState('ok');
       haptic(Haptics.NotificationFeedbackType.Success);
-      setTimeout(() => router.push('/onboarding/about'), 400);
+      signIn(res.user, res.profileComplete);
+      // Pre-fill About you and the sports, and let Done greet a returning player by name.
+      set({ name: res.user.name, dob: res.user.dob ?? INITIAL.dob, gender: res.user.gender ?? null, sports: (res.user.skills ?? []).filter((s) => isActiveSport(s.sport)), isGuest: false });
+      setTimeout(() => router.push(next), 400);
     } else {
       haptic(Haptics.NotificationFeedbackType.Error);
       const d = 350 / 6;
@@ -58,6 +75,16 @@ export function OtpStep() {
       );
       setCode('');
       setState('idle');
+      if (res.code === 'OTP_EXPIRED') {
+        showToast('That code expired. Tap Resend OTP for a new one.');
+        setLeft(0);
+      } else if (res.code === 'OTP_TOO_MANY_ATTEMPTS') {
+        showToast('Too many wrong tries. Request a new code.');
+        setLocked(true);
+        setLeft(0);
+        return;
+      } else if (res.code === 'OTP_INVALID') showToast('Wrong code. Please try again.');
+      else showToast(res.message);
       input.current?.focus();
     }
   };
@@ -67,9 +94,16 @@ export function OtpStep() {
     setCode(digits);
   };
 
-  const resend = () => {
-    sendOtp(phone).catch(() => {});
-    setLeft(RESEND_S);
+  const resend = async () => {
+    try {
+      await resendOtp(phone);
+      setLocked(false);
+      setCode('');
+      setLeft(RESEND_S);
+      input.current?.focus();
+    } catch (e) {
+      showToast(authErrorMessage(e));
+    }
   };
 
   const ok = state === 'ok';
@@ -83,7 +117,7 @@ export function OtpStep() {
           <Progress filled={2} />
         </View>
       }
-      footer={<CtaRow label="Verify" onPress={() => verify(code)} disabled={code.length !== LEN || state !== 'idle'} />}
+      footer={<CtaRow label="Verify" onPress={() => verify(code)} disabled={code.length !== LEN || state !== 'idle' || locked} />}
     >
       <Title>Enter the OTP</Title>
       <Sub>

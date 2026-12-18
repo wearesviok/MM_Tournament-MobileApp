@@ -58,7 +58,8 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-localization"
+      "expo-localization",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true
