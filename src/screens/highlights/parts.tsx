@@ -17,18 +17,19 @@ import { useToast } from '@/state/toast';
 import { ch, fontFamily, lv } from '@/theme';
 import { compactNumber, formatDuration } from '@/utils/format';
 import { dayOf } from '../tournament/hubModel';
+import { withAccount } from '@/state/accountGate';
 import { matchName, type Catalog, type PlayerCard, type TeamCard } from './model';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const LINK = 'https://meramaidaan.app/highlights';
 export const videoLink = (id: string) => `${LINK}/${id}`;
-export const openVideo = (id: string) => router.push({ pathname: '/highlights/[id]', params: { id } });
-export const openPlayer = (id: string) => router.push({ pathname: '/highlights/player/[id]', params: { id } });
-export const openTeam = (id: string) => router.push({ pathname: '/highlights/team/[id]', params: { id } });
-export const openMatch = (id: string) => router.push({ pathname: '/match/[id]', params: { id } });
-export const openLive = (id: string) => router.push({ pathname: '/highlights/live/[id]', params: { id } });
-export const openTournament = (id: string) => router.push({ pathname: '/tournament/[id]', params: { id } });
+/** Guests see the lists; opening one of these asks them to sign in. */
+export const openVideo = (id: string) => withAccount('follow', () => router.push({ pathname: '/highlights/[id]', params: { id } }));
+export const openPlayer = (id: string) => withAccount('follow', () => router.push({ pathname: '/highlights/player/[id]', params: { id } }));
+export const openTeam = (id: string) => withAccount('follow', () => router.push({ pathname: '/highlights/team/[id]', params: { id } }));
+export const openMatch = (id: string) => withAccount('follow', () => router.push({ pathname: '/match/[id]', params: { id } }));
+export const openLive = (id: string) => withAccount('follow', () => router.push({ pathname: '/highlights/live/[id]', params: { id } }));
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/highlights'));
 
 /** Page side space and the widest the content gets on a tablet or computer. */
@@ -242,7 +243,7 @@ export function Clips({ list, size }: { list: Highlight[]; size: number }) {
         {shown.map((v) => {
           const line = `${t(`sports.${v.sport}`)} · ${dayOf(v.publishedAt)}`;
           return (
-            <Pressable key={v.id} onPress={() => (v.videoUrl ? openReel(v.id) : openVideo(v.id))} accessibilityRole="button" accessibilityLabel={`${v.title}, ${line}, ${formatDuration(v.durationSec)}`} style={({ pressed }) => [{ width: w }, pressed && styles.pressed]}>
+            <Pressable key={v.id} onPress={() => (v.videoUrl ? withAccount('follow', () => openReel(v.id)) : openVideo(v.id))} accessibilityRole="button" accessibilityLabel={`${v.title}, ${line}, ${formatDuration(v.durationSec)}`} style={({ pressed }) => [{ width: w }, pressed && styles.pressed]}>
               <View style={styles.clip}>
                 <Image source={coverOf(v)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={PHOTO_POSITION} />
                 <View style={styles.clipPlay}>
@@ -273,7 +274,7 @@ export function VideoRow({ v, c }: { v: Highlight; c: Catalog }) {
   const { t } = useT();
   const a = aboutVideo(v, c);
   return (
-    <Pressable onPress={() => router.replace({ pathname: '/highlights/[id]', params: { id: v.id } })} accessibilityRole="button" accessibilityLabel={`${v.title}, ${a.who || a.match}`} style={({ pressed }) => [styles.vRow, pressed && styles.pressed]}>
+    <Pressable onPress={() => withAccount('follow', () => router.replace({ pathname: '/highlights/[id]', params: { id: v.id } }))} accessibilityRole="button" accessibilityLabel={`${v.title}, ${a.who || a.match}`} style={({ pressed }) => [styles.vRow, pressed && styles.pressed]}>
       <View style={styles.vThumb}>
         <Image source={coverOf(v)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={PHOTO_POSITION} />
         <View style={styles.length}>

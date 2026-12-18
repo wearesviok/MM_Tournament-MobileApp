@@ -6,13 +6,14 @@ import Svg, { Path } from 'react-native-svg';
 import { sendOtp } from '@/services/auth';
 import { authErrorMessage } from '@/services/authErrors';
 import { formatMobile, isValidIndianMobile, useOnboarding } from '@/state/onboarding';
+import { useSession } from '@/state/session';
 import { fontFamily, ob } from '@/theme';
 import { BackButton, CtaRow, PressScale, Progress, Screen, Sub, T, Title } from './kit';
 
 /** Multicolour Google "G" (brand mark). */
 function GoogleG() {
   return (
-    <Svg width={22} height={22} viewBox="0 0 48 48">
+    <Svg width={26} height={26} viewBox="0 0 48 48">
       <Path
         fill={ob.google.yellow}
         d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
@@ -27,10 +28,16 @@ function GoogleG() {
 /** Step 1 of 2: Indian mobile number → OTP. Google / Apple are shown but not available yet. */
 export function PhoneStep() {
   const { phone, set, showToast } = useOnboarding();
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const { saved } = useSession();
+  const { returnTo, useSaved } = useLocalSearchParams<{ returnTo?: string; useSaved?: string }>();
   useEffect(() => {
     if (returnTo) set({ returnTo });
   }, [returnTo, set]);
+  // "Welcome back": the number of the login kept on this phone. The code still proves it is theirs.
+  const savedPhone = useSaved ? saved?.phone : undefined;
+  useEffect(() => {
+    if (savedPhone) set({ phone: savedPhone });
+  }, [savedPhone, set]);
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
   const valid = isValidIndianMobile(phone);
@@ -78,13 +85,10 @@ export function PhoneStep() {
               accessibilityLabel="Continue with Google"
               accessibilityState={{ disabled: true }}
               accessibilityHint="Coming soon"
-              wrapStyle={[styles.flex, styles.soon]}
+              wrapStyle={styles.soon}
               style={styles.social}
             >
               <GoogleG />
-              <T size={15} w={700} color={ob.ink}>
-                Google
-              </T>
             </PressScale>
             <PressScale
               scale={0.97}
@@ -93,13 +97,10 @@ export function PhoneStep() {
               accessibilityLabel="Continue with Apple"
               accessibilityState={{ disabled: true }}
               accessibilityHint="Coming soon"
-              wrapStyle={[styles.flex, styles.soon]}
+              wrapStyle={styles.soon}
               style={styles.social}
             >
-              <Ionicons name="logo-apple" size={22} color={ob.black} />
-              <T size={15} w={700} color={ob.ink}>
-                Apple
-              </T>
+              <Ionicons name="logo-apple" size={28} color={ob.black} />
             </PressScale>
           </View>
           <T size={11.5} color={ob.white50} align="center" lh={16}>
@@ -144,13 +145,12 @@ export function PhoneStep() {
 
 const styles = StyleSheet.create({
   head: { gap: 18 },
-  flex: { flex: 1 },
   soon: { opacity: 0.5 },
   field: { marginTop: 40, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, paddingBottom: 8 },
   input: { outlineWidth: 0, flex: 1, minWidth: 0, fontFamily: fontFamily.bodyHeavy, fontSize: 30, letterSpacing: 1.2, color: ob.white, paddingVertical: 4 },
   error: { marginTop: 10 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flex: 1, height: 1, backgroundColor: ob.white20 },
-  socialRow: { flexDirection: 'row', gap: 12 },
-  social: { height: 56, borderRadius: 16, backgroundColor: ob.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  socialRow: { flexDirection: 'row', justifyContent: 'center', gap: 20 },
+  social: { width: 56, height: 56, borderRadius: 28, backgroundColor: ob.white, alignItems: 'center', justifyContent: 'center' },
 });

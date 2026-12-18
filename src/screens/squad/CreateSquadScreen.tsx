@@ -9,9 +9,10 @@ import { citiesOf, districtsOf, initialsColorOn, LIME_NAME_COLOR, NAME_COLORS, p
 import { T } from '@/screens/onboarding/kit';
 import { squadErrorText, squads } from '@/services/squads';
 import type { CreateSquadInput, Recruitment, SquadDetail, SquadLocation, SquadVisibility } from '@/squad/types';
+import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { fontFamily } from '@/theme';
-import { Btn, Card, Crest, ErrorNote, H, Loading, OptionSheet, sq, SquadHeader, Toggle, useSquadSession } from './kit';
+import { Btn, Card, Crest, EmptyNote, ErrorNote, H, Loading, OptionSheet, sq, SquadHeader, Toggle, useSquadSession } from './kit';
 import { initialsOf } from '@/squad/server/server';
 
 type Form = {
@@ -36,6 +37,7 @@ type Form = {
 export function CreateSquadScreen({ editId }: { editId?: string }) {
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { requireAuth } = useLoginGate();
   const { isGuest } = useSquadSession();
   const [form, setForm] = useState<Form>({
     name: '',
@@ -161,7 +163,7 @@ export function CreateSquadScreen({ editId }: { editId?: string }) {
       <View style={styles.root}>
         <SquadHeader title={editId ? 'Edit squad' : 'Create squad'} />
         <View style={styles.sheetBody}>
-          <ErrorNote text="Sign in to create a squad." />
+          <EmptyNote title="Sign in to create a squad" action="Sign in" onAction={() => requireAuth('createTeam')} />
         </View>
       </View>
     );

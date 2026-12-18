@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, router, useLocalSearchParams, usePathname } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { profileSectionHref } from '@/account/model';
@@ -10,6 +10,7 @@ import { PressableScale } from '@/components/ui/Pressable';
 import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
+import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { AccountScreen } from './account/AccountScreen';
 import { ProfileSupportRow } from './support/parts';
@@ -30,7 +31,7 @@ export function ProfileScreen() {
 
 function GuestProfile() {
   const { t, dict } = useT();
-  const pathname = usePathname();
+  const { requireAuth } = useLoginGate();
   const dockSpace = useTabBarSpace();
 
   return (
@@ -40,7 +41,7 @@ function GuestProfile() {
         leading={
           <View style={styles.headRow}>
             <PressableScale
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/passport'))}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
               accessibilityRole="button"
               accessibilityLabel="Back"
               style={styles.back}
@@ -65,8 +66,8 @@ function GuestProfile() {
             </Text>
           </View>
         </View>
-        <Button label={t('auth.createAccount')} fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
-        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => router.push({ pathname: '/onboarding/phone', params: { returnTo: pathname } })} />
+        <Button label={t('auth.createAccount')} fullWidth onPress={() => requireAuth('account')} />
+        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => requireAuth('account')} />
 
         <Card style={styles.card}>
           <Text variant="overline" color="textSecondary">

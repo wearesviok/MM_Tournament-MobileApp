@@ -1,43 +1,33 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { AccountRole } from '@/account/model';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Button } from '@/components/ui/Button';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { useT } from '@/i18n';
+import { useSession } from '@/state/session';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 
-/** "Log out?" Closes on Stay signed in, a tap outside and Android Back; screen reader focus stays inside. */
-export function LogoutDialog({ open, onStay, onLogout }: { open: boolean; onStay: () => void; onLogout: () => void }) {
+/** "Save your login?": saving keeps the player's name and number on this phone for next time. A tap outside and Android Back stay signed in. */
+export function LogoutDialog({ open, onStay, onLogout }: { open: boolean; onStay: () => void; onLogout: (save: boolean) => void }) {
   const { t } = useT();
+  const { user } = useSession();
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onStay} statusBarTranslucent>
-      <View style={st.center}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onStay} accessible={false} importantForAccessibility="no" />
-        <View style={st.box} accessibilityViewIsModal accessibilityRole="alert" accessibilityLabel={t('account.logout.title')}>
-          <View style={st.icon}>
-            <Ionicons name="log-out-outline" size={26} color={ac.red} />
-          </View>
-          <AT size={22} w={800} lh={1.3} style={st.center1} accessibilityRole="header">
-            {t('account.logout.title')}
-          </AT>
-          <AT size={14} lh={1.3} color={ac.text2} style={[st.center1, st.body]}>
-            {t('account.logout.body')}
-          </AT>
-          <View style={st.btns}>
-            <Pressable onPress={onStay} accessibilityRole="button" style={[st.btn, st.stay]}>
-              <AT size={15} w={700}>
-                {t('account.logout.stay')}
-              </AT>
-            </Pressable>
-            <Pressable onPress={onLogout} accessibilityRole="button" style={[st.btn, st.out]}>
-              <AT size={15} w={700} color={ac.white}>
-                {t('account.logout.button')}
-              </AT>
-            </Pressable>
-          </View>
-        </View>
+    <BottomSheet visible={open} onClose={onStay} hideClose accessibilityLabel={t('account.logout.title')} swipeToClose>
+      {user && <MyAvatar user={user} size={72} ring={{ width: 3, color: ac.lime }} style={st.face} />}
+      <AT size={24} w={800} lh={1.3} style={st.center1} accessibilityRole="header">
+        {t('account.logout.title')}
+      </AT>
+      <AT size={15} lh={1.3} color={ac.text2} style={[st.center1, st.body]}>
+        {t('account.logout.body')}
+      </AT>
+      <View style={st.btns}>
+        <Button label={t('account.logout.save')} onPress={() => onLogout(true)} fullWidth />
+        <Button label={t('account.logout.noSave')} onPress={() => onLogout(false)} variant="secondary" fullWidth />
+        <Button label={t('account.logout.stay')} onPress={onStay} variant="ghost" style={st.ghost} />
       </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
@@ -96,15 +86,11 @@ export function RoleSheet({
 }
 
 const st = StyleSheet.create({
-  center: { flex: 1, backgroundColor: ac.scrim, justifyContent: 'center', paddingHorizontal: 24 },
-  box: { borderRadius: 24, backgroundColor: ac.white, paddingTop: 24, paddingHorizontal: 20, paddingBottom: 20, maxWidth: 420, width: '100%', alignSelf: 'center' },
-  icon: { width: 56, height: 56, borderRadius: 28, backgroundColor: ac.redTint, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   center1: { textAlign: 'center' },
   body: { marginTop: 5, marginBottom: 20 },
-  btns: { flexDirection: 'row', gap: 10 },
-  btn: { flex: 1, minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  stay: { borderWidth: 1.5, borderColor: ac.navy, backgroundColor: ac.white },
-  out: { backgroundColor: ac.red },
+  btns: { gap: 12 },
+  face: { alignSelf: 'center', marginTop: 4, marginBottom: 12 },
+  ghost: { alignSelf: 'center' },
   roleSub: { marginTop: 2, marginBottom: 14 },
   roles: { gap: 10, paddingBottom: 8 },
   role: { minHeight: 72, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, borderWidth: 2, flexDirection: 'row', alignItems: 'center', gap: 12 },

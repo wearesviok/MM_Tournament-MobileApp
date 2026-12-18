@@ -11,6 +11,7 @@ import type { EntryPlayer, PublicTournament } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
 import { Btn, Card, EmptyNote, ErrorNote, Loading, NavyFill, Pill, sq } from '@/screens/squad/kit';
 import { errorText, isOrganiseError, organise } from '@/services/organise';
+import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { fontFamily } from '@/theme';
 import { HeaderMenu } from '@/screens/support/parts';
@@ -30,6 +31,7 @@ const PHASE_LABEL: Record<string, string> = {
 export function PublicTournamentScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { requireAuth } = useLoginGate();
   const { me } = useOrganiseSession();
   const toast = useToast();
   const [t, setT] = useState<PublicTournament | null>(null);
@@ -400,11 +402,11 @@ export function PublicTournamentScreen() {
         ) : (
           <View style={styles.flex}>
             <T size={13} w={700} color={sq.text} numberOfLines={2}>
-              {!me && regOpen ? 'Log in to register.' : t.registrationNote || (t.myEntry ? 'You’re registered.' : '')}
+              {!me && regOpen ? 'Sign in to register.' : t.registrationNote || (t.myEntry ? 'You’re registered.' : '')}
             </T>
           </View>
         )}
-        {!t.canRegister && !me && regOpen ? <Btn small label="Log in" onPress={() => router.push('/onboarding/phone')} /> : null}
+        {!t.canRegister && !me && regOpen ? <Btn small label="Sign in" onPress={() => requireAuth('joinTournament')} /> : null}
         {!t.canRegister && t.matches.length ? <Btn small kind="navy" label="Fixtures" onPress={() => setTab(upcoming.length ? 'fixtures' : 'results')} /> : null}
         <Btn small kind="outline" icon="share-social-outline" label="" accessibilityLabel="Share tournament" onPress={share} />
       </View>

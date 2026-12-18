@@ -16,7 +16,7 @@ import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { data, groundById, tournamentById, useAsync, type Match } from '@/data';
 import { useT } from '@/i18n';
 import { PressScale, T } from '@/screens/onboarding/kit';
-import { useLoginGate } from '@/state/loginGate';
+import { useLoginGate, useOpenTournament } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { ch, fontFamily, lv } from '@/theme';
 
@@ -370,7 +370,8 @@ function InfoTab({ match, card, onShare }: { match: Match; card: LiveCardModel; 
   const { requireAuth } = useLoginGate();
   const ground = groundById(match.groundId);
   const tr = match.tournamentId ? tournamentById(match.tournamentId) : undefined;
-  const open = tr ? () => router.push({ pathname: '/tournament/[id]', params: { id: tr.id } }) : undefined;
+  const openTournament = useOpenTournament();
+  const open = tr ? () => openTournament(tr.id) : undefined;
   const overs = match.score.kind === 'cricket' && match.score.maxOvers ? t('match.oversASide', { n: match.score.maxOvers }) : '';
   const start = new Date(match.startTime);
   const when = `${start.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} · ${start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;

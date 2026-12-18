@@ -14,7 +14,8 @@ import { compactNumber } from '@/utils/format';
 import { byDay } from '../tournament/hubModel';
 import { Days, FixtureRow, Hero, ResultRow, useAllMyTeamNames } from '../tournament/TournamentHubScreen';
 import { bestPlayers, loadCatalog, matchName, ordinal, otherMembers, statsOf, type Catalog, type PlayerCard, type TeamCard } from './model';
-import { Box, Btn, FollowButton, goBack, LinkRow, LoadError, LoadingBlock, openMatch, openPlayer, openTeam, openTournament, openVideo, Page, PlayerAvatar, recordOf, RowIcon, Section, StatTiles, TeamCrest, useMore, VideoGrid } from './parts';
+import { useOpenTournament } from '@/state/loginGate';
+import { Box, Btn, FollowButton, goBack, LinkRow, LoadError, LoadingBlock, openMatch, openPlayer, openTeam, openVideo, Page, PlayerAvatar, recordOf, RowIcon, Section, StatTiles, TeamCrest, useMore, VideoGrid } from './parts';
 
 /** Loads once, then draws the page for one player or team. */
 function Profile<X>({ find, missing, children }: { find: (c: Catalog, id: string) => X | undefined; missing: string; children: (x: X, c: Catalog) => ReactNode }) {
@@ -46,6 +47,7 @@ function Profile<X>({ find, missing, children }: { find: (c: Catalog, id: string
 }
 
 function TournamentsBox({ list }: { list: Tournament[] }) {
+  const openTournament = useOpenTournament();
   const { t } = useT();
   return list.length ? (
     <Section title={t('highlights.tournamentsTitle')}>

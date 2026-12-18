@@ -99,7 +99,6 @@ export const en = {
     // Two lines on the card, so the ground picture sits beside the stat like the other cards.
     metaVenues: 'available\nvenues',
     venuesSoon: 'Venue booking is coming soon',
-    signInHint: 'Sign-in required',
     liveNow: 'MM Live',
     liveCountA11y: '{n} matches live now',
     seeAll: 'See all',
@@ -187,6 +186,16 @@ export const en = {
     createAccount: 'Create Account',
     signIn: 'Sign In',
     continueGuest: 'Not ready? Continue exploring as Guest',
+  },
+  /** Login kept on this phone after logging out. */
+  savedLogin: {
+    welcome: 'Welcome back,',
+    logIn: 'Log in',
+    another: 'Use another account',
+    guest: 'Continue as guest',
+    remove: 'Remove saved login',
+    continueAs: 'Continue as {name}',
+    body: 'Log in to carry on from here.',
   },
   /** Contextual login-required copy (screen 7). */
   gate: {
@@ -457,8 +466,10 @@ export const en = {
     },
     logout: {
       button: 'Log out',
-      title: 'Log out?',
-      body: 'You can sign in again with your mobile number.',
+      title: 'Save your login?',
+      body: 'Next time, your number is already filled in on this phone. We send you a code to log in.',
+      save: 'Save and log out',
+      noSave: 'Log out without saving',
       stay: 'Stay signed in',
     },
     role: {

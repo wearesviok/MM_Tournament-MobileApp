@@ -4,10 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import type { en } from '@/i18n/en';
 import { colors, spacing } from '@/theme';
+import { setAccountGate } from './accountGate';
+import { firstNameOf } from './savedLogin';
 import { useSession } from './session';
 
 /** Every login-required action. Copy lives in i18n `gate.<action>`. */
@@ -44,7 +47,7 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
 };
 
 export function LoginGateProvider({ children }: { children: ReactNode }) {
-  const { isGuest } = useSession();
+  const { isGuest, saved } = useSession();
   const { t } = useT();
   const pathname = usePathname();
   const [action, setAction] = useState<GateAction | null>(null);
@@ -78,10 +81,16 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     [isGuest, pathname],
   );
 
+  useEffect(() => {
+    setAccountGate(requireAuth);
+    return () => setAccountGate(null);
+  }, [requireAuth]);
+
   // Sign-in / create account = the onboarding phone → OTP → profile flow; Done returns here.
-  const go = () => {
+  // `useSaved` fills in the number of the login kept on this phone.
+  const go = (useSaved = false) => {
     setVisible(false);
-    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current } });
+    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(useSaved && { useSaved: '1' }) } });
   };
 
   const value = useMemo(() => ({ requireAuth }), [requireAuth]);
@@ -103,11 +112,31 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
               {t(`gate.${action}.title`)}
             </Text>
             <Text variant="body" color="textSecondary" align="center" style={styles.copy}>
-              {t(`gate.${action}.body`)}
+              {saved ? t('savedLogin.body') : t(`gate.${action}.body`)}
             </Text>
             <View style={styles.actions}>
-              <Button label={t('auth.createAccount')} onPress={go} fullWidth />
-              <Button label={t('auth.signIn')} onPress={go} variant="secondary" fullWidth />
+              {saved ? (
+                <>
+                  <View style={styles.saved}>
+                    <MyAvatar user={saved} size={44} />
+                    <View style={styles.who}>
+                      <Text variant="bodyStrong" numberOfLines={1}>
+                        {saved.name}
+                      </Text>
+                      <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                        {saved.id}
+                      </Text>
+                    </View>
+                  </View>
+                  <Button label={t('savedLogin.continueAs', { name: firstNameOf(saved.name) })} onPress={() => go(true)} fullWidth />
+                  <Button label={t('savedLogin.another')} onPress={() => go()} variant="secondary" fullWidth />
+                </>
+              ) : (
+                <>
+                  <Button label={t('auth.createAccount')} onPress={() => go()} fullWidth />
+                  <Button label={t('auth.signIn')} onPress={() => go()} variant="secondary" fullWidth />
+                </>
+              )}
               <Button
                 label={t('auth.continueGuest')}
                 onPress={() => {
@@ -131,6 +160,12 @@ export function useLoginGate(): Gate {
   return g;
 }
 
+/** Opens a tournament's details. Guests get the sign-in sheet first; a shared link still opens the page directly. */
+export function useOpenTournament(): (id: string) => void {
+  const { requireAuth } = useLoginGate();
+  return useCallback((id: string) => requireAuth('joinTournament', () => router.push({ pathname: '/tournament/[id]', params: { id } })), [requireAuth]);
+}
+
 const styles = StyleSheet.create({
   body: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
   icon: {
@@ -144,5 +179,7 @@ const styles = StyleSheet.create({
   },
   copy: { maxWidth: 340, marginBottom: spacing.md },
   actions: { alignSelf: 'stretch', gap: spacing.md },
+  saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: spacing.md },
+  who: { flex: 1, minWidth: 0 },
   ghost: { alignSelf: 'center' },
 });

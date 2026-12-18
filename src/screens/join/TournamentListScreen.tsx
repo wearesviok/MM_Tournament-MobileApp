@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
@@ -14,6 +13,7 @@ import { TournamentHeader } from './HelloHeader';
 import { PageDots } from '@/components/ui/PageDots';
 import { useJoin } from '@/state/join';
 import { useT } from '@/i18n';
+import { useOpenTournament } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { fontFamily, jt, lv } from '@/theme';
 import { activeFilters, nextRange, presetRange } from './format';
@@ -189,10 +189,14 @@ export function TournamentListScreen() {
   const userSports = (user?.skills?.map((s) => s.sport) ?? []).filter((s) => catalogById(s) && isActiveSport(s));
   const chipSports = [...new Set([...userSports, ...CHIP_SPORTS])];
 
-  const open = useCallback((t: JoinTournamentItem) => {
-    select();
-    router.push({ pathname: '/tournament/[id]', params: { id: t.id } });
-  }, []);
+  const openTournament = useOpenTournament();
+  const open = useCallback(
+    (t: JoinTournamentItem) => {
+      select();
+      openTournament(t.id);
+    },
+    [openTournament],
+  );
   const next = nextRange(j.rangeKm);
 
   const rows: Row[] = view === 'more' && status === 'ready' ? listItems : [];

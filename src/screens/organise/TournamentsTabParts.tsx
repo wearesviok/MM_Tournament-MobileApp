@@ -8,6 +8,7 @@ import { T } from '@/screens/onboarding/kit';
 import { select } from '@/screens/join/parts';
 import { sq } from '@/screens/squad/kit';
 import { fontFamily } from '@/theme';
+import { withAccount } from '@/state/accountGate';
 
 // ---------- Organise card tokens (boards TTournamentsNavy / TTournamentsNavyOpen) ----------
 const LIME = '#D7FF00';
@@ -25,7 +26,7 @@ const WAYS = [
 
 const openOrganise = () => {
   select();
-  router.push('/organise');
+  withAccount('createTournament', () => router.push('/organise'));
 };
 
 /**

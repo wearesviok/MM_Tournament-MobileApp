@@ -15,7 +15,8 @@ import { compactNumber } from '@/utils/format';
 import { dayOf } from '../tournament/hubModel';
 import { ClipPlayer, NoVideo } from './ClipPlayer';
 import { loadCatalog, matchName, relatedTo, type Catalog } from './model';
-import { Btn, coverOf, goBack, LoadError, LoadingBlock, openMatch, openPlayer, openTeam, openTournament, PlayerAvatar, Section, TagPill, TeamCrest, useCopyLink, useShareVideo, videoLink, VideoRow } from './parts';
+import { useOpenTournament } from '@/state/loginGate';
+import { Btn, coverOf, goBack, LoadError, LoadingBlock, openMatch, openPlayer, openTeam, PlayerAvatar, Section, TagPill, TeamCrest, useCopyLink, useShareVideo, videoLink, VideoRow } from './parts';
 
 /** Navy page with a close button; the video spans the width of a phone. */
 function Shell({ menu, children }: { menu?: ReactNode; children: ReactNode }) {
@@ -90,6 +91,7 @@ function MatchLink({ m, c }: { m: Match; c: Catalog }) {
 }
 
 function VideoBody({ v, c }: { v: Highlight; c: Catalog }) {
+  const openTournament = useOpenTournament();
   const { t } = useT();
   const share = useShareVideo();
   const copy = useCopyLink();

@@ -14,6 +14,7 @@ import { select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
 import { OptionSheet } from '@/screens/squad/kit';
 import { organise } from '@/services/organise';
+import { useLoginGate } from '@/state/loginGate';
 import { fontFamily } from '@/theme';
 import { CtaFooter, fk } from './flowKit';
 import { useOrganiseSession } from './kit';
@@ -58,6 +59,7 @@ const orgNext = (o: MyOrganisation) =>
  */
 export function OrganiseStart({ onBack, admin }: { onBack: () => void; admin?: () => void }) {
   const insets = useSafeAreaInsets();
+  const { requireAuth } = useLoginGate();
   const { me } = useOrganiseSession();
   const [who, setWho] = useState<Who>('ind');
   const [data, setData] = useState<{ orgs: MyOrganisation[]; profile: IndividualProfile | null } | null>(null);
@@ -87,7 +89,7 @@ export function OrganiseStart({ onBack, admin }: { onBack: () => void; admin?: (
   };
   const next = () => {
     if (!me) {
-      router.push('/onboarding/phone');
+      requireAuth('createTournament');
       return;
     }
     if (who === 'ind') {

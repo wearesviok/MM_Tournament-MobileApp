@@ -9,6 +9,7 @@ import type { MyOrganisation, OrgDashboard, OrgTournamentSummary } from '@/organ
 import { T } from '@/screens/onboarding/kit';
 import { Btn, Card, EmptyNote, ErrorNote, H, Loading, SectionLabel, sq, SubHeader } from '@/screens/squad/kit';
 import { canSeeAdminConsole, errorText, organise } from '@/services/organise';
+import { useLoginGate } from '@/state/loginGate';
 import { dateLabel, TournamentStatusPill, useOrganiseSession } from './kit';
 import { OrganiseStart } from './StartScreen';
 
@@ -18,6 +19,7 @@ import { OrganiseStart } from './StartScreen';
  */
 export function OrganiseHomeScreen() {
   const dockSpace = useTabBarSpace();
+  const { requireAuth } = useLoginGate();
   const { me, hydrated } = useOrganiseSession();
   const [orgs, setOrgs] = useState<MyOrganisation[] | null>(null);
   const [trns, setTrns] = useState<OrgTournamentSummary[]>([]);
@@ -60,10 +62,10 @@ export function OrganiseHomeScreen() {
           <Loading />
         ) : !me ? (
           <EmptyNote
-            title="Log in to organise"
+            title="Sign in to organise"
             body="Organisations, venues and tournaments belong to a Mera Maidaan account."
-            action="Log in"
-            onAction={() => router.push('/onboarding/phone')}
+            action="Sign in"
+            onAction={() => requireAuth('createTournament')}
           />
         ) : error ? (
           <ErrorNote text={error} onRetry={load} />

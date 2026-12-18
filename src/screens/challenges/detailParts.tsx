@@ -10,6 +10,7 @@ import { T } from '@/screens/onboarding/kit';
 import { inkOn, useBadge } from '@/services/badges';
 import { LETTER } from '@/services/teamDetails';
 import { teamIdFor } from '@/services/teamChallenges';
+import { withAccount } from '@/state/accountGate';
 import { useSession } from '@/state/session';
 import { ch, fontFamily } from '@/theme';
 import { Heavy } from './ChallengeSheet';
@@ -19,13 +20,13 @@ import { Chevron, PAD, Row, Rows, Sheet } from './ui';
 
 /** People with an MM ID have a page; clubs and older sample people do not. */
 export const hasPage = (id: string) => /^MM-\d+$/.test(id);
-export const openPerson = (id: string) => router.push({ pathname: '/squad/player/[id]', params: { id } });
-export const openTeam = (id: string) => router.push({ pathname: '/challenge/team/[id]', params: { id } });
+export const openPerson = (id: string) => withAccount('squad', () => router.push({ pathname: '/squad/player/[id]', params: { id } }));
+export const openTeam = (id: string) => withAccount('sendChallenge', () => router.push({ pathname: '/challenge/team/[id]', params: { id } }));
 /** A squad's team page when it is ranked, else its squad page. */
 export function openSquadTeam(s: { id: string; name: string; sport: string }) {
   const id = teamIdFor(s.name, s.sport);
   if (id) openTeam(id);
-  else router.push({ pathname: '/squad/[id]', params: { id: s.id } });
+  else withAccount('squad', () => router.push({ pathname: '/squad/[id]', params: { id: s.id } }));
 }
 
 const SHIELD = 'M50 3 L95 17 V58 C95 88 74 106 50 117 C26 106 5 88 5 58 V17 Z';

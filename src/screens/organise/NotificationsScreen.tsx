@@ -13,6 +13,7 @@ import { loadActivity } from '@/services/account';
 import { T } from '@/screens/onboarding/kit';
 import { Btn, EmptyNote, Loading, SubHeader } from '@/screens/squad/kit';
 import { markRead, refreshNotifications, useNotificationCenter } from '@/services/notifyCenter';
+import { useLoginGate } from '@/state/loginGate';
 import { fk } from './flowKit';
 import { useOrganiseSession } from './kit';
 
@@ -35,6 +36,7 @@ const TONE: Record<NotificationTone, { icon: keyof typeof Ionicons.glyphMap; fg:
 /** /notifications (board TNotifs): verification and tournament updates. Tap marks read and opens the linked screen. */
 export function NotificationsScreen() {
   const dockSpace = useTabBarSpace();
+  const { requireAuth } = useLoginGate();
   const { me, hydrated } = useOrganiseSession();
   const { list, unread } = useNotificationCenter();
   useFocusEffect(useCallback(() => void refreshNotifications(), []));
@@ -77,7 +79,7 @@ export function NotificationsScreen() {
         {!hydrated ? (
           <Loading />
         ) : !me ? (
-          <EmptyNote title="Log in to see your notifications" action="Log in" onAction={() => router.push('/onboarding/phone')} />
+          <EmptyNote title="Sign in to see your notifications" action="Sign in" onAction={() => requireAuth('account')} />
         ) : (
           <TabChips<NotifTab> tabs={NOTIF_TABS.map((k) => ({ key: k, label: N.tabs[k] }))} value={tab} onChange={pickTab} gutter={18} />
         )}

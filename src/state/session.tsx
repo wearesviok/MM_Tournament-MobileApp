@@ -6,6 +6,8 @@ import * as auth from '@/services/auth';
 import type { ProfileSport, SessionUser } from '@/services/auth.model';
 import { loadLook, saveLook } from '@/services/look';
 import { meFailureKeepsSession } from './sessionRules';
+import { currentPhotoUri } from '@/services/photoFiles';
+import { savedAfterLogout, type SavedLogin } from './savedLogin';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
 export type Lang = 'en';
@@ -15,6 +17,8 @@ type State = {
   mode: 'guest' | 'registered';
   /** Null for guests, and while a signed-in player's profile is still loading (or the phone is offline). */
   user: SessionUser | null;
+  /** Player who logged out and chose to keep their login on this phone. Only who they are: logging in still takes a code. */
+  saved: SavedLogin | null;
   lang: Lang;
   area: Area;
 };
@@ -29,6 +33,9 @@ type Session = State & {
   completeProfile: (user: SessionUser) => void;
   /** Replace the player's sports + levels (PUT /me/interests). */
   updateSkills: (skills: ProfileSport[]) => Promise<void>;
+  /** Sign out on the server, back to the splash and onboarding. `save` keeps who they are on this phone for next time. */
+  logOut: (save: boolean) => void;
+  forgetSaved: () => void;
   /** Sign out on the server and forget everything: next launch shows the splash + onboarding again. */
   resetOnboarding: () => Promise<void>;
   setArea: (area: Area) => void;
@@ -40,13 +47,14 @@ const DEFAULTS: State = {
   hasOnboarded: false,
   mode: 'guest',
   user: null,
+  saved: null,
   lang: 'en',
   area: 'Kakkanad',
 };
 
 /** Only these are kept in AsyncStorage: who is signed in comes from the token store and GET /me. */
-type Stored = Partial<Pick<State, 'hasOnboarded' | 'lang' | 'area'>>;
-const toStored = (s: State): Stored => ({ hasOnboarded: s.hasOnboarded, lang: s.lang, area: s.area });
+type Stored = Partial<Pick<State, 'hasOnboarded' | 'saved' | 'lang' | 'area'>>;
+const toStored = (s: State): Stored => ({ hasOnboarded: s.hasOnboarded, saved: s.saved, lang: s.lang, area: s.area });
 
 const Ctx = createContext<Session | null>(null);
 
@@ -76,6 +84,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         ...DEFAULTS,
         ...(stored.hasOnboarded !== undefined && { hasOnboarded: stored.hasOnboarded }),
         ...(stored.area !== undefined && { area: stored.area }),
+        ...(stored.saved && { saved: { ...stored.saved, ...(stored.saved.photo && { photo: currentPhotoUri(stored.saved.photo) }) } }),
         mode: signedIn ? 'registered' : 'guest',
       });
       clearTimeout(timeout);
@@ -137,9 +146,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const user = await auth.updateSkills(skills);
         update({ user: { ...user, ...(await loadLook(user.id)) } });
       },
+      logOut: (save) => {
+        update({ hasOnboarded: false, mode: 'guest', user: null, saved: savedAfterLogout(state.saved, state.user, save) });
+        auth.logout().catch(() => {}); // revokes the login on the server and clears the tokens, also when offline
+      },
+      forgetSaved: () => update({ saved: null }),
       resetOnboarding: async () => {
         await auth.logout();
-        update({ hasOnboarded: false, mode: 'guest', user: null });
+        update({ hasOnboarded: false, mode: 'guest', user: null, saved: null });
       },
       setArea: (area) => update({ area }),
     }),

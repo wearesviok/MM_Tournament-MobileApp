@@ -33,6 +33,7 @@ import { StartCard } from './StartCard';
 import { openTeam } from './detailParts';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
 import { shortDate, TeamCrest } from './TeamChallengeList';
+import { useLoginGate } from '@/state/loginGate';
 import { isActiveSport } from '@/data/types';
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
@@ -92,7 +93,7 @@ function SectionTitle({ title, right }: { title: string; right?: React.ReactNode
 }
 
 /**
- * Challenges (signed in). Every common action is one tap from here. Sections: Start a
+ * Challenges. Guests see the page without their own sections; opening anything asks them to sign in. Every common action is one tap from here. Sections: Start a
  * challenge · My challenges · Challenge again · Open challenges near you. Typing in
  * search (or a filter other than sport) swaps the sections for results.
  */
@@ -100,6 +101,7 @@ export function ChallengesScreen() {
   const tabSpace = useTabBarSpace();
   const { width } = useWindowDimensions();
   const toast = useToast();
+  const { requireAuth } = useLoginGate();
   const { user, isGuest } = useSession();
   const j = useJoin();
   const params = useLocalSearchParams();
@@ -150,7 +152,7 @@ export function ChallengesScreen() {
 
   const stats = useAsync(() => data.getHomeStats(j.area), [j.area]);
   const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
-  const firstName = user?.name.trim().split(/\s+/)[0] ?? '';
+  const firstName = isGuest ? 'Guest' : (user?.name.trim().split(/\s+/)[0] ?? '');
 
   const mine = useMyRows();
   const open = useOpenList();
@@ -172,7 +174,8 @@ export function ChallengesScreen() {
     else if (o.category === 'open') router.push('/challenge/open/new');
     else router.push({ pathname: '/challenge/fitness/new', params: { format: 'couple', invite: '1' } });
   };
-  const onOpenResult = useCallback((c: Challenge) => toast.show(`${c.title}: challenge details are coming soon`), [toast]); // TODO(challenges): detail route
+  const openDetails = (id: string) => requireAuth('sendChallenge', () => router.push({ pathname: '/challenge/open/[id]', params: { id } }));
+  const onOpenResult = useCallback((c: Challenge) => requireAuth('sendChallenge', () => toast.show(`${c.title}: challenge details are coming soon`)), [requireAuth, toast]); // TODO(challenges): detail route
   const clearSearch = () => {
     setText('');
     router.setParams({ q: undefined, sports: undefined, level: undefined, date: undefined, status: undefined });
@@ -186,14 +189,14 @@ export function ChallengesScreen() {
 
   const hubSections = (
     <>
-      {mine.failed && !mine.rows && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={mine.reload} />}
+      {!isGuest && mine.failed && !mine.rows && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={mine.reload} />}
 
       {/* 3 · Start a challenge */}
       <View style={styles.section}>
         <SectionTitle title="Start a challenge" />
         <View style={styles.startRow}>
           {START.map((s) => (
-            <StartCard key={s.type} type={s.type} label={s.label} small={small} onPress={() => router.push(s.to)} />
+            <StartCard key={s.type} type={s.type} label={s.label} small={small} onPress={() => requireAuth('sendChallenge', () => router.push(s.to))} />
           ))}
         </View>
       </View>
@@ -206,67 +209,69 @@ export function ChallengesScreen() {
       )}
 
       {/* 5 · Challenge again */}
-      <View style={styles.section}>
-        <SectionTitle
-          title="Challenge again"
-          right={
-            <T size={13} w={600} color={ch.muted}>
-              Tap to rematch
-            </T>
-          }
-        />
-        {/* Up to 5 in one row (equal width); more → the row scrolls sideways, 5 in view. */}
-        <ScrollView
-          horizontal
-          alwaysBounceHorizontal={false}
-          showsHorizontalScrollIndicator={false}
-          style={styles.bleed}
-          contentContainerStyle={[styles.oppRow, againCount <= 5 && styles.oppRowFit]}
-        >
-          {!mine.rows
-            ? [0, 1, 2, 3, 4].map((i) => (
-                <View key={i} style={[styles.opp, oppW]}>
-                  <Skeleton width={46} height={46} r={23} />
-                  <Skeleton width={40} height={10} r={4} />
+      {!isGuest && (
+        <View style={styles.section}>
+          <SectionTitle
+            title="Challenge again"
+            right={
+              <T size={13} w={600} color={ch.muted}>
+                Tap to rematch
+              </T>
+            }
+          />
+          {/* Up to 5 in one row (equal width); more → the row scrolls sideways, 5 in view. */}
+          <ScrollView
+            horizontal
+            alwaysBounceHorizontal={false}
+            showsHorizontalScrollIndicator={false}
+            style={styles.bleed}
+            contentContainerStyle={[styles.oppRow, againCount <= 5 && styles.oppRowFit]}
+          >
+            {!mine.rows
+              ? [0, 1, 2, 3, 4].map((i) => (
+                  <View key={i} style={[styles.opp, oppW]}>
+                    <Skeleton width={46} height={46} r={23} />
+                    <Skeleton width={40} height={10} r={4} />
+                  </View>
+                ))
+              : opponents.map((o) => (
+                  <Pressable
+                    key={`${o.category}-${o.id}`}
+                    onPress={() => rematch(o)}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Rematch ${o.name}, last result ${LAST[o.last].label}`}
+                    style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
+                  >
+                    <Crest id={o.id} name={o.name} initials={o.initials} size={46} />
+                    <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
+                      {o.short}
+                    </T>
+                    <T size={11} w={800} color={LAST[o.last].color}>
+                      {LAST[o.last].label}
+                    </T>
+                  </Pressable>
+                ))}
+            {!!mine.rows && (
+              <Pressable
+                onPress={() => router.push({ pathname: '/challenge-history', params: { tab: 'again' } })}
+                accessibilityRole="link"
+                accessibilityLabel="See everyone you can challenge again"
+                style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
+              >
+                <View style={styles.findCircle}>
+                  <Ionicons name="add" size={22} color={ch.navy} />
                 </View>
-              ))
-            : opponents.map((o) => (
-                <Pressable
-                  key={`${o.category}-${o.id}`}
-                  onPress={() => rematch(o)}
-                  accessibilityRole="link"
-                  accessibilityLabel={`Rematch ${o.name}, last result ${LAST[o.last].label}`}
-                  style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
-                >
-                  <Crest id={o.id} name={o.name} initials={o.initials} size={46} />
-                  <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
-                    {o.short}
-                  </T>
-                  <T size={11} w={800} color={LAST[o.last].color}>
-                    {LAST[o.last].label}
-                  </T>
-                </Pressable>
-              ))}
-          {!!mine.rows && (
-            <Pressable
-              onPress={() => router.push({ pathname: '/challenge-history', params: { tab: 'again' } })}
-              accessibilityRole="link"
-              accessibilityLabel="See everyone you can challenge again"
-              style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
-            >
-              <View style={styles.findCircle}>
-                <Ionicons name="add" size={22} color={ch.navy} />
-              </View>
-              <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
-                See all
-              </T>
-              <T size={11} w={600} color={ch.muted}>
-                {again.length}
-              </T>
-            </Pressable>
-          )}
-        </ScrollView>
-      </View>
+                <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
+                  See all
+                </T>
+                <T size={11} w={600} color={ch.muted}>
+                  {again.length}
+                </T>
+              </Pressable>
+            )}
+          </ScrollView>
+        </View>
+      )}
 
       {/* 6 · Open challenges near you */}
       <View style={styles.section}>
@@ -294,7 +299,7 @@ export function ChallengesScreen() {
             : openNear.slice(0, allOpen ? undefined : 2).map((o) => (
                 <View key={o.id} style={[styles.openCard, { width: openW }]}>
                   <Pressable
-                    onPress={() => router.push({ pathname: '/challenge/open/[id]', params: { id: o.id } })}
+                    onPress={() => openDetails(o.id)}
                     accessibilityRole="link"
                     accessibilityLabel={`Details: ${o.title}, by ${o.organizer.name}`}
                     style={styles.openInfo}
@@ -314,7 +319,8 @@ export function ChallengesScreen() {
                     </T>
                   </Pressable>
                   <Pressable
-                    onPress={() => open.join(o)}
+                    // Guests sign in first and land on the challenge, where they can join.
+                    onPress={() => (isGuest ? openDetails(o.id) : open.join(o))}
                     disabled={open.busy === o.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${o.approval ? 'Ask to join' : 'Take it'}: ${o.title}, ${sportName(o.sport)}`}
@@ -396,7 +402,7 @@ export function ChallengesScreen() {
                       key={`${t.sport}-${t.id}`}
                       onPress={() => openTeam(t.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${t.name}, team ID ${t.code}, ${sportName(t.sport)}${t.mine ? ', your team' : ''}`}
+                      accessibilityLabel={`${t.name}, team ID ${t.code}, ${sportName(t.sport)}${t.mine && !isGuest ? ', your team' : ''}`}
                       style={[styles.hitRow, i > 0 && styles.hitDivider]}
                     >
                       <TeamCrest id={t.id} name={t.name} initials={t.initials} />
@@ -437,7 +443,7 @@ export function ChallengesScreen() {
           isGuest={isGuest}
           area={j.area}
           unread={unread}
-          onAvatar={() => (isGuest ? router.navigate('/(tabs)/passport') : router.push('/profile'))}
+          onAvatar={() => requireAuth('account', () => router.push('/profile'))}
           onLocation={() => setAreaOpen(true)}
           onNotifications={() => router.push('/notifications')}
           onLight

@@ -30,9 +30,10 @@ const STRIP_TOP = 128;
 const ICON = 34;
 const ICON_GAP = 22;
 const CYCLE = SPLASH_STRIP.length * (ICON + ICON_GAP);
-/** The whole splash stays under 1 s: in by ~350 ms, still until AUTO_OPEN_MS, then it opens and hands over. */
+/** The next screen opens SPLASH_MS after mount (owner spec): in by ~350 ms, still, then the pill opens and hands over. */
+const SPLASH_MS = 1080;
 const OPEN_MS = 320;
-const AUTO_OPEN_MS = 550;
+const handOver = (reduced: boolean) => (reduced ? 270 : OPEN_MS + 20);
 const LIFT = -115;
 const A11Y = 'Swipe up or tap to start';
 const OPEN_EASE = Easing.bezier(0.7, 0, 0.2, 1);
@@ -70,7 +71,7 @@ function IconStrip({ reduced }: { reduced: boolean }) {
 /**
  * Splash: lime logo + tagline, and a white pill that rises from the bottom.
  * Swipe the pill up (or tap it) to open; it grows to fill the screen in blue
- * and hands over to Welcome. Opens by itself, so Welcome shows within 1 s of mount.
+ * and hands over to Welcome. Opens by itself, so Welcome shows 1.08 s after mount.
  */
 export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?: () => void }) {
   const { width: W, height: H } = useWindowDimensions();
@@ -101,13 +102,13 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     rise.set(1);
     open.set(withTiming(1, { duration: reduced ? 250 : OPEN_MS, easing: OPEN_EASE }));
-    setTimeout(onOpen, reduced ? 270 : OPEN_MS + 20);
+    setTimeout(onOpen, handOver(reduced));
   }, [fired, rise, open, reduced, onOpen]);
 
   useEffect(() => {
-    const t = setTimeout(doOpen, AUTO_OPEN_MS);
+    const t = setTimeout(doOpen, SPLASH_MS - handOver(reduced));
     return () => clearTimeout(t);
-  }, [doOpen]);
+  }, [doOpen, reduced]);
 
   const pan = Gesture.Pan()
     .minDistance(0)
@@ -149,7 +150,7 @@ export function PillSplash({ onOpen, onLayout }: { onOpen: () => void; onLayout?
         </Animated.View>
         <Animated.View style={taglineStyle}>
           <T size={12} w={600} em={0.32} style={styles.tagline}>
-            PLAY · COMPETE · TRAIN
+            EVERY GAME STARTS HERE
           </T>
         </Animated.View>
       </View>

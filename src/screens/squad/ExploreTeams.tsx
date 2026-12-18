@@ -392,6 +392,8 @@ export const TeamListCard = memo(function TeamListCard({
   onRequest: (s: SquadData) => void;
   onToast: (m: string) => void;
 }) {
+  // Guests get the sign-in sheet; once signed in, the card they tapped opens.
+  const { requireAuth } = useLoginGate();
   return (
     <SquadCard
       who={{
@@ -408,7 +410,7 @@ export const TeamListCard = memo(function TeamListCard({
       rank={ranked ? s.rank : null}
       wins={s.wins}
       points={s.points}
-      onOpen={() => openSquad(s.id)}
+      onOpen={() => requireAuth('squad', () => openSquad(s.id))}
       action={squadAction(s, busy, onRequest, onToast)}
     />
   );
