@@ -1,77 +1,81 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from '@/components/brand/Logo';
+import { useFontsReady } from '@/state/fontsReady';
 import { useOnboarding } from '@/state/onboarding';
-import { ob } from '@/theme';
-import { ArrowButton, PressScale, SIDE, T } from './kit';
+import { fontFamily, ob } from '@/theme';
+import { PressScale, SIDE, T } from './kit';
+import { DROP_SEC, dropAt, STORY } from './storyModel';
+import { WelcomeStory } from './WelcomeStory';
 
-type Tone = 'lime' | 'deep' | 'white';
-type Icon = ComponentProps<typeof MaterialCommunityIcons>['name'];
+/** One icon per feature (the sport balls belong to the story only). */
+const ICONS = {
+  football: 'trophy',
+  cricket: 'sword-cross',
+  baseball: 'play',
+  tennis: 'card-account-details',
+} as const;
+const DROP = require('../../../assets/images/onboarding/drop.png');
 
-/** Positions are for a 346 pt content width; x scales with the device. */
-const CHIPS: { label: string; tone: Tone; x: number; y: number; rot: number; icon: Icon }[] = [
-  { label: 'Join tournaments', tone: 'lime', x: 0, y: 4, rot: -5, icon: 'trophy-outline' },
-  { label: 'Find players', tone: 'deep', x: 168, y: 56, rot: 5, icon: 'account-group-outline' },
-  { label: 'Build your sports passport', tone: 'white', x: 0, y: 110, rot: 3, icon: 'badge-account-outline' },
-  { label: 'Watch highlights', tone: 'deep', x: 138, y: 164, rot: -4, icon: 'play-circle-outline' },
-  { label: 'Organise your tournament', tone: 'lime', x: 14, y: 218, rot: 4, icon: 'calendar-month-outline' },
-];
-const PILE_H = 268;
-const BASE_W = 346;
+const BTN = 60;
+const GUEST_H = 66;
+const GAP = 14;
 
-const TONES: Record<Tone, { bg: string; circle: string; icon: string; text: string }> = {
-  lime: { bg: ob.lime, circle: ob.deep, icon: ob.lime, text: ob.ink },
-  white: { bg: ob.white, circle: ob.paleLime, icon: ob.ink, text: ob.ink },
-  // White like the passport chip, so it stands out on the navy page; the navy circle tells them apart.
-  deep: { bg: ob.white, circle: ob.deep, icon: ob.lime, text: ob.ink },
-};
+/** Fades and slides its content in, `at` seconds into the ball drop. */
+function Reveal({ at, clock, x = 0, y = 0, children }: { at: number; clock: SharedValue<number>; x?: number; y?: number; children: React.ReactNode }) {
+  const style = useAnimatedStyle(() => {
+    const k = 1 - (1 - Math.max(0, Math.min(1, (clock.value - at) / 0.4))) ** 3;
+    return { opacity: k, transform: [{ translateX: (1 - k) * x }, { translateY: (1 - k) * y }] };
+  });
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
 
-function FeatureChip({ chip, index, contentW, scale }: { chip: (typeof CHIPS)[number]; index: number; contentW: number; scale: number }) {
-  const reduced = useReducedMotion();
-  const [w, setW] = useState(0);
-  const p = useSharedValue(0);
-  useEffect(() => {
-    const delay = 120 + index * 90;
-    p.value = reduced ? withDelay(delay, withTiming(1, { duration: 250 })) : withDelay(delay, withSpring(1, { duration: 750, dampingRatio: 0.6 }));
-  }, [index, p, reduced]);
-  const style = useAnimatedStyle(() => ({
-    opacity: Math.min(1, p.value * 1.6),
-    transform: reduced ? [{ rotate: `${chip.rot}deg` }] : [{ translateY: (1 - p.value) * -340 }, { rotate: `${chip.rot * p.value}deg` }],
-  }));
-  const t = TONES[chip.tone];
-  // Scale x to the device, and keep the chip ≥ 6 pt inside the right edge (rotation adds a little width).
-  const left = w ? Math.max(0, Math.min(chip.x * scale, contentW - w - 6)) : chip.x * scale;
+/** The story's last ball: starts as the lime screen, drops, bounces and lands as the Sign in button. */
+function DropBall({ clock, W, H, bx, by }: { clock: SharedValue<number>; W: number; H: number; bx: number; by: number }) {
+  const ball = useAnimatedStyle(() => {
+    const b = dropAt(clock.value, W, H, bx, by, BTN / 2);
+    const size = b.r * 2;
+    return {
+      opacity: clock.value >= DROP_SEC ? 0 : 1,
+      width: size,
+      height: size,
+      borderRadius: b.r,
+      transform: [{ translateX: b.x - b.r }, { translateY: b.y - b.r + b.r * b.squash }, { scaleX: 1 + b.squash }, { scaleY: 1 - b.squash }, { rotate: `${clock.value * 260}deg` }],
+    };
+  });
+  const seam = useAnimatedStyle(() => ({ opacity: Math.min(1, clock.value / 0.2) * (1 - Math.max(0, Math.min(1, (clock.value - 1.5) / 0.25))) }));
   return (
-    <Animated.View
-      onLayout={(e) => setW(Math.ceil(e.nativeEvent.layout.width))}
-      style={[styles.chip, { left, top: chip.y, backgroundColor: t.bg }, style]}
-      accessibilityLabel={chip.label}
-    >
-      <View style={[styles.chipCircle, { backgroundColor: t.circle }]}>
-        <MaterialCommunityIcons name={chip.icon} size={18} color={t.icon} />
-      </View>
-      <T size={14} w={800} color={t.text} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-        {chip.label}
-      </T>
+    <Animated.View style={[styles.ball, ball]} pointerEvents="none">
+      <Animated.View style={[StyleSheet.absoluteFill, seam]}>
+        <Image source={DROP} style={styles.fill} contentFit="fill" />
+      </Animated.View>
     </Animated.View>
   );
 }
 
-/** Welcome: logo, "EVERY GAME STARTS HERE.", the tilted feature-chip pile, tags, Get started + guest card. */
-export function WelcomeStep() {
+function Welcome({ still }: { still: boolean }) {
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const win = useWindowDimensions();
+  const ready = useFontsReady();
   const { set } = useOnboarding();
-  const contentW = width - SIDE * 2;
-  const scale = contentW / BASE_W;
-  // Short phones (iPhone SE): tighten the top padding and the pile a little.
-  const compact = height < 720;
+  const [box, setBox] = useState({ w: win.width, h: win.height });
+  const clock = useSharedValue(still ? 9 : 0);
+  useEffect(() => {
+    if (!still) clock.set(withTiming(3, { duration: 3000, easing: Easing.linear }));
+  }, [clock, still]);
+
+  // Short phones (iPhone SE): tighter spacing.
+  const compact = box.h < 720;
+  const bottom = Math.max(insets.bottom, 12) + 18;
+  const headline = { fontFamily: ready ? fontFamily.displayHeavyItalic : undefined, fontSize: Math.min(80, (box.w - SIDE * 2) * 0.186), lineHeight: Math.min(80, (box.w - SIDE * 2) * 0.186) };
+  const button = useAnimatedStyle(() => ({ opacity: clock.value >= DROP_SEC - 0.05 ? 1 : 0 }));
 
   const guest = () => {
     set({ isGuest: true });
@@ -79,92 +83,102 @@ export function WelcomeStep() {
   };
 
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       <StatusBar style="light" />
-      <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingTop: Math.max(insets.top + 14, compact ? 24 : 56), paddingBottom: Math.max(insets.bottom, 12) + 18 }]}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-      >
-        <Logo width={120} color={ob.lime} />
-        <View style={styles.flex} />
-
-        <View>
-          <T size={42} w={900} lh={43} accessibilityRole="header">
-            EVERY GAME{'\n'}
-            <T size={42} w={900} lh={43} color={ob.lime}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + (compact ? 20 : 44) }]} showsVerticalScrollIndicator={false} bounces={false}>
+        <Reveal at={0.45} clock={clock} y={-20}>
+          <Logo width={compact ? 150 : 190} color={ob.lime} />
+        </Reveal>
+        <View accessible accessibilityRole="header" accessibilityLabel="Every game starts here." style={{ marginTop: compact ? 18 : 34 }}>
+          <Reveal at={0.75} clock={clock} y={40}>
+            <T size={80} style={headline} maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit>
+              EVERY GAME
+            </T>
+          </Reveal>
+          <Reveal at={0.87} clock={clock} y={40}>
+            <T size={80} style={headline} color={ob.lime} maxFontSizeMultiplier={1} numberOfLines={1} adjustsFontSizeToFit>
               STARTS HERE.
             </T>
-          </T>
-          <View style={[styles.pile, { height: compact ? PILE_H - 18 : PILE_H, transform: compact ? [{ scale: 0.94 }] : undefined }]}>
-            {CHIPS.map((c, i) => (
-              <FeatureChip key={c.label} chip={c} index={i} contentW={contentW} scale={scale} />
-            ))}
-          </View>
-          <View style={styles.tags}>
-            {['55+ sports', 'Free to join', 'All skill levels'].map((tag) => (
-              <View key={tag} style={styles.tag}>
-                <T size={11.5} w={700} color={ob.lime} numberOfLines={1}>
-                  {tag}
+          </Reveal>
+        </View>
+        <View style={[styles.list, { paddingTop: compact ? 16 : 32, paddingBottom: compact ? 0 : 30, gap: compact ? 8 : 14 }]}>
+          {STORY.map((s, i) => (
+            <Reveal key={s.key} at={1.1 + i * 0.11} clock={clock} x={40}>
+              <View style={styles.item}>
+                <View style={[styles.icon, compact && styles.iconSmall]}>
+                  <MaterialCommunityIcons name={ICONS[s.key]} size={compact ? 20 : 25} color={ob.blue} />
+                </View>
+                <T size={compact ? 17 : 20} w={800} style={styles.shrink}>
+                  {s.title}
                 </T>
               </View>
-            ))}
-          </View>
+            </Reveal>
+          ))}
         </View>
-
-        <View style={styles.flex} />
-
-        <View style={styles.ctaRow}>
-          <T size={12.5} w={800} em={0.2} accessibilityElementsHidden importantForAccessibility="no">
-            GET STARTED
-          </T>
-          <ArrowButton onPress={() => router.push('/onboarding/phone')} label="Get started" />
-        </View>
-
-        <PressScale scale={0.98} onPress={guest} accessibilityRole="button" accessibilityLabel="Continue as guest. Look around first, sign up later" style={styles.guest}>
-          <View style={styles.guestIcon}>
-            <Ionicons name="eye-outline" size={22} color={ob.lime} />
-          </View>
-          <View style={styles.guestText}>
-            <T size={16} w={800} numberOfLines={1}>
-              Continue as guest
-            </T>
-            <T size={12.5} color={ob.white60} numberOfLines={1}>
-              Look around first, sign up later
-            </T>
-          </View>
-          <View style={styles.guestChevron}>
-            <Ionicons name="chevron-forward" size={16} color={ob.white} />
-          </View>
-        </PressScale>
       </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: bottom }]}>
+        <View style={styles.ctaRow}>
+          <Reveal at={1.55} clock={clock}>
+            <T size={compact ? 12.5 : 15} w={800} em={compact ? 0.08 : 0.12} numberOfLines={1} maxFontSizeMultiplier={1.1} accessibilityElementsHidden importantForAccessibility="no">
+              GET STARTED TO SIGN IN
+            </T>
+          </Reveal>
+          <Animated.View style={button}>
+            <PressScale onPress={() => router.push('/onboarding/phone')} accessibilityRole="button" accessibilityLabel="Get started to sign in" style={styles.btn}>
+              <Ionicons name="arrow-forward" size={28} color={ob.blue} />
+            </PressScale>
+          </Animated.View>
+        </View>
+        <Reveal at={1.55} clock={clock} y={20}>
+          <PressScale scale={0.98} onPress={guest} accessibilityRole="button" accessibilityLabel="Continue as guest. Look around first, sign up later" style={styles.guest}>
+            <View style={styles.guestIcon}>
+              <Ionicons name="eye-outline" size={22} color={ob.lime} />
+            </View>
+            <View style={styles.guestText}>
+              <T size={16} w={800} numberOfLines={1}>
+                Continue as guest
+              </T>
+              <T size={12.5} color={ob.white65} numberOfLines={1}>
+                Look around first, sign up later
+              </T>
+            </View>
+            <View style={styles.guestChevron}>
+              <Ionicons name="chevron-forward" size={16} color={ob.white} />
+            </View>
+          </PressScale>
+        </Reveal>
+      </View>
+      {!still && <DropBall clock={clock} W={box.w} H={box.h} bx={box.w - SIDE - BTN / 2} by={box.h - bottom - GUEST_H - GAP - BTN / 2} />}
     </View>
   );
 }
 
+/** Welcome: the four-sport story, then "EVERY GAME STARTS HERE." with Sign in + guest. Reduce Motion skips the story. */
+export function WelcomeStep() {
+  const reduced = useReducedMotion();
+  const [told, setTold] = useState(false);
+  const done = useCallback(() => setTold(true), []);
+  if (!reduced && !told) return <WelcomeStory onDone={done} />;
+  return <Welcome still={reduced} />;
+}
+
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: ob.blue },
-  scroll: { flexGrow: 1, paddingHorizontal: SIDE },
-  flex: { flexGrow: 1, minHeight: 16 },
-  pile: { marginTop: 26 },
-  chip: {
-    position: 'absolute',
-    height: 42,
-    borderRadius: 21,
-    paddingLeft: 6,
-    paddingRight: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    boxShadow: `0px 6px 18px ${ob.chipShadow}`,
-  },
-  chipCircle: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
-  tag: { borderWidth: 1, borderColor: ob.lime40, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 10 },
-  ctaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  root: { flex: 1, backgroundColor: ob.blue, overflow: 'hidden' },
+  scroll: { flexGrow: 1, paddingHorizontal: SIDE, paddingBottom: 16 },
+  shrink: { flexShrink: 1 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  // Sits low, next to Sign in; the space under the headline is where the ball drops.
+  list: { marginTop: 'auto' },
+  icon: { width: 46, height: 46, borderRadius: 15, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
+  iconSmall: { width: 36, height: 36, borderRadius: 12 },
+  ball: { position: 'absolute', left: 0, top: 0, backgroundColor: ob.lime, overflow: 'hidden' },
+  fill: { width: '100%', height: '100%' },
+  footer: { paddingHorizontal: SIDE, paddingTop: 8 },
+  ctaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: BTN, marginBottom: GAP },
+  btn: { width: BTN, height: BTN, borderRadius: BTN / 2, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
   guest: {
-    marginTop: 14,
-    height: 66,
+    height: GUEST_H,
     borderRadius: 20,
     backgroundColor: ob.white8,
     borderWidth: 1.5,
