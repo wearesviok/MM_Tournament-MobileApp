@@ -45,6 +45,7 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
   squad: 'shield',
   account: 'person-circle',
   highlights: 'play-circle',
+  comment: 'chatbubble-ellipses',
 };
 
 export function LoginGateProvider({ children }: { children: ReactNode }) {

@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { FlatList, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { PHOTO_POSITION } from '@/components/live/LiveMatchCard';
@@ -144,13 +144,23 @@ export function TapToPause({ paused, onPress }: { paused: boolean; onPress: () =
 }
 
 /** One full-screen page: picture, buttons on the right, text at the bottom and the way to the next one. */
-export function ReelPage({ height, picture, paused, onToggle, rail, children, nextLabel, onNext }: { height: number; picture: ReactNode; paused: boolean; onToggle: () => void; rail: ReactNode; children: ReactNode; nextLabel: string; onNext?: () => void }) {
+export function ReelPage({ height, picture, paused, onToggle, rail, children, nextLabel, onNext, barSpace }: { height: number; picture: ReactNode; paused: boolean; onToggle: () => void; rail: ReactNode; children: ReactNode; nextLabel?: string; onNext?: () => void; /** Room for a bar the screen puts at the bottom: the buttons then stand beside the text, and there is no line for the next one. */ barSpace?: number }) {
   const { bottom } = useSafeAreaInsets();
   return (
     <View style={[styles.full, { height }]}>
       {picture}
       <Shade />
       <TapToPause paused={paused} onPress={onToggle} />
+      {barSpace ? (
+        <View style={[styles.fullBottom, styles.beside, { paddingBottom: bottom + barSpace + 12 }]} pointerEvents="box-none">
+          <View style={styles.flex} pointerEvents="box-none">
+            {children}
+          </View>
+          <View style={styles.railBeside} pointerEvents="box-none">
+            {rail}
+          </View>
+        </View>
+      ) : (
       <View style={[styles.fullBottom, { paddingBottom: bottom + 14 }]} pointerEvents="box-none">
         <View style={styles.rail} pointerEvents="box-none">
           {rail}
@@ -167,6 +177,7 @@ export function ReelPage({ height, picture, paused, onToggle, rail, children, ne
           <View style={styles.next} />
         )}
       </View>
+      )}
     </View>
   );
 }
@@ -184,6 +195,13 @@ export function Feed<X extends { id: string }>({ list, first, onFront, onLocked,
   const [h, setH] = useState(0);
   const [at, setAt] = useState(0);
   const feed = useRef<FlatList<X>>(null);
+  const width = useRef(0);
+  const measure = (w: number, next: number) => {
+    // Android makes the page shorter while the keyboard is open; the videos must keep their size and place.
+    if (Platform.OS === 'android' && width.current === w && next < h) return;
+    width.current = w;
+    setH(next);
+  };
   const toPage = (i: number) => feed.current?.scrollToOffset({ offset: h * i, animated: true });
   // Scrolling is off for a moment after a locked swipe, which ends the swipe and lets the page slide back.
   const [held, setHeld] = useState(false);
@@ -209,7 +227,7 @@ export function Feed<X extends { id: string }>({ list, first, onFront, onLocked,
     onFront(items[i]!.id);
   };
   return (
-    <View style={styles.flex} onLayout={(e) => setH(Math.round(e.nativeEvent.layout.height))}>
+    <View style={styles.flex} onLayout={(e) => measure(e.nativeEvent.layout.width, Math.round(e.nativeEvent.layout.height))}>
       {h > 0 && (
         <FlatList
           ref={feed}
@@ -243,6 +261,8 @@ const styles = StyleSheet.create({
   full: { width: '100%', overflow: 'hidden', backgroundColor: ch.navy },
   fullBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, width: '100%', maxWidth: 600, marginHorizontal: 'auto', paddingHorizontal: 18 },
   rail: { alignSelf: 'flex-end', gap: 12, marginBottom: 18 },
+  beside: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
+  railBeside: { gap: 12, alignItems: 'center' },
   rail1: { alignItems: 'center', gap: 4, minWidth: 44 },
   next: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 6 },
   big: { width: 68, height: 68, borderRadius: 34, backgroundColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
