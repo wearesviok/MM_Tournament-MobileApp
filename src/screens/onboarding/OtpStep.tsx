@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { resendOtp, verifyOtp } from '@/services/auth';
+import { otpChannel, resendOtp, verifyOtp } from '@/services/auth';
 import { authErrorMessage } from '@/services/authErrors';
 import { formatMobile, INITIAL, nextRouteAfterVerify, useOnboarding } from '@/state/onboarding';
 import { useSession } from '@/state/session';
@@ -121,7 +121,7 @@ export function OtpStep() {
     >
       <Title>Enter the OTP</Title>
       <Sub>
-        Sent to +91 {formatMobile(phone)} ·{' '}
+        {otpChannel() === 'whatsapp' ? 'Sent on WhatsApp to' : 'Sent to'} +91 {formatMobile(phone)} ·{' '}
         <T size={15} w={700} color={ob.lime} style={styles.edit} onPress={() => router.back()} accessibilityRole="link" accessibilityLabel="Edit mobile number">
           Edit
         </T>

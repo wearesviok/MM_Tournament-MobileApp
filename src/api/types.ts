@@ -4,7 +4,9 @@ export type SkillLevel = 'beginner' | 'intermediate' | 'advanced' | 'professiona
 export type Tokens = { accessToken: string; refreshToken: string; expiresInSec: number };
 export type ApiTokens = Tokens;
 
-export type OtpSent = { requestId: string; expiresInSec: number; resendAfterSec: number };
+/** Where mm-users sent the code. */
+export type OtpChannel = 'sms' | 'whatsapp';
+export type OtpSent = { requestId: string; expiresInSec: number; resendAfterSec: number; channel?: OtpChannel };
 
 export type SportEntry = { sport: string; level: SkillLevel | null };
 

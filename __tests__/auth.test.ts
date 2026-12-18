@@ -7,7 +7,7 @@ import { usersApi } from '@/api/client';
 import { tokenStore } from '@/api/tokens';
 import { ApiError } from '@/api/errors';
 import { OfflineError } from '@/data/DataService';
-import { logout, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth';
+import { logout, otpChannel, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth';
 
 const post = usersApi.post as jest.Mock;
 const put = usersApi.put as jest.Mock;
@@ -31,9 +31,11 @@ describe('auth', () => {
     expect(tokenStore.save).toHaveBeenCalledWith({ accessToken: 'a', refreshToken: 'r' });
     expect(out).toMatchObject({ ok: true, isNewUser: false, profileComplete: true });
 
-    post.mockResolvedValueOnce({ requestId: 'otp_2', expiresInSec: 300, resendAfterSec: 30 });
+    expect(otpChannel()).toBe('sms');
+    post.mockResolvedValueOnce({ requestId: 'otp_2', expiresInSec: 300, resendAfterSec: 30, channel: 'whatsapp' });
     await resendOtp('9800000001');
     expect(post).toHaveBeenLastCalledWith('/auth/otp/resend', { requestId: 'otp_1' }, { auth: 'none' });
+    expect(otpChannel()).toBe('whatsapp');
   });
 
   it('maps ApiError on verify without saving tokens', async () => {

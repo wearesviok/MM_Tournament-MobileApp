@@ -2,25 +2,32 @@ import { usersApi } from '@/api/client';
 import { isApiError } from '@/api/errors';
 import { dobToIso, meToSessionUser } from '@/api/mappers/users';
 import { tokenStore } from '@/api/tokens';
-import type { Me, OtpSent, SaveInterestsBody, VerifyResponse } from '@/api/types';
+import type { Me, OtpChannel, OtpSent, SaveInterestsBody, VerifyResponse } from '@/api/types';
 import type { OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
 
 export type { Dob, Gender, OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
 
 /** The OTP request being verified (from the last send / resend). */
 let requestId: string | null = null;
+let channel: OtpChannel = 'sms';
+/** Where the last code was sent, so the OTP page can say where to look. */
+export const otpChannel = () => channel;
+const sent = (r: OtpSent) => {
+  requestId = r.requestId;
+  channel = r.channel ?? 'sms';
+};
 
 const e164 = (phone10: string) => `+91${phone10}`;
 
 export async function sendOtp(phone10: string): Promise<void> {
   const r = await usersApi.post<OtpSent>('/auth/otp/send', { phone: e164(phone10) }, { auth: 'none' });
-  requestId = r.requestId;
+  sent(r);
 }
 
 export async function resendOtp(phone10: string): Promise<void> {
   if (!requestId) return sendOtp(phone10);
   const r = await usersApi.post<OtpSent>('/auth/otp/resend', { requestId }, { auth: 'none' });
-  requestId = r.requestId;
+  sent(r);
 }
 
 export async function verifyOtp(phone10: string, code: string): Promise<VerifyOutcome> {
