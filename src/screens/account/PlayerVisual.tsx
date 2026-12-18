@@ -6,10 +6,8 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import Svg, { Path } from 'react-native-svg';
 import { hasDraws, meterLayout, METER_TRACK, type MatchOutcome, type Report } from '@/account/report';
 import { initials } from '@/account/lists';
-import { AthleteBust } from '@/components/athlete/AthleteBust';
 import { initialsColorOn } from '@/config/squad';
 import { useT } from '@/i18n';
-import { useMyAthlete } from '@/state/athlete';
 import type { MockUser } from '@/state/session';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -65,8 +63,6 @@ export function PlayerVisual({
   const photo = user.photo && user.photo !== bad ? user.photo : null;
   const standing = !!photo && user.avatar?.kind === 'cutout';
   const letters = !photo && user.avatar?.kind === 'initials' ? user.avatar.color : null;
-  const me = useMyAthlete();
-  const athlete = !photo && !letters && me.picked ? me : null;
   const sx = W / 390;
   const played = useCountUp(report.played);
   const draws = sports.length === 0 || sports.some(hasDraws) || report.drawn > 0;
@@ -81,7 +77,7 @@ export function PlayerVisual({
         <Svg width={W} height={322} viewBox={`0 0 ${W} 322`} style={st.abs}>
           <Path d={`M0 300L${120 * sx} 214H${300 * sx}L${W} 290M${60 * sx} 258H${330 * sx}M${195 * sx} 214V322`} stroke={ac.court} strokeWidth={2} fill="none" />
         </Svg>
-        {photo || letters || athlete ? null : <Image source={PLAYER} style={[st.abs, { left: imgLeft, top: 2, width: imgW, height: imgH }]} contentFit="contain" accessible={false} />}
+        {photo || letters ? null : <Image source={PLAYER} style={[st.abs, { left: imgLeft, top: 2, width: imgW, height: imgH }]} contentFit="contain" accessible={false} />}
       </View>
 
       {/* Drawn before everything else, so the matches button, labels and Share stay on top of it. */}
@@ -97,10 +93,6 @@ export function PlayerVisual({
             <PopOut size={round} whole={user.avatar?.kind === 'cutout' && user.avatar.whole}>
               <Image source={{ uri: photo! }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} onError={() => setBad(photo)} />
             </PopOut>
-          </View>
-        ) : athlete ? (
-          <View style={[st.own, { borderRadius: round / 2 }]}>
-            <AthleteBust look={athlete.look} kit={athlete.kit} size={round - 16} />
           </View>
         ) : photo || letters ? (
           <View style={[st.own, { borderRadius: round / 2 }, letters ? { backgroundColor: letters } : null]}>

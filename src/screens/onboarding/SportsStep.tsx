@@ -56,7 +56,7 @@ function SportTileOb({ sport, level, width, onPress }: { sport: CatalogSport; le
   );
 }
 
-/** Profile 2 of 3: the app's sports in a 2-column grid; pick one or more, each with a skill level. */
+/** Profile 2 of 2: the app's sports in a 2-column grid; pick one or more, each with a skill level. */
 export function SportsStep() {
   const { width } = useWindowDimensions();
   const ob_ = useOnboarding();
@@ -113,7 +113,7 @@ export function SportsStep() {
         gender: profile.gender,
         skills: sports,
       });
-      router.push('/onboarding/athlete');
+      router.push('/onboarding/done');
     } finally {
       setSaving(false);
     }
@@ -124,11 +124,11 @@ export function SportsStep() {
       header={
         <View style={styles.head}>
           <BackButton />
-          <Kicker>YOUR PROFILE · 2 OF 3</Kicker>
+          <Kicker>YOUR PROFILE · 2 OF 2</Kicker>
           <Progress filled={2} />
         </View>
       }
-      footer={<CtaRow label="Next" onPress={complete} disabled={!sports.length || saving} />}
+      footer={<CtaRow label="Complete the profile" onPress={complete} disabled={!sports.length || saving} />}
     >
       <Title size={30}>Pick your sports</Title>
       <Sub>Football, cricket, badminton, volleyball or pickleball: pick one or more, with your skill level</Sub>

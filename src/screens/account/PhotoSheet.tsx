@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,14 +10,12 @@ import { isMinor } from '@/account/details';
 import { fill } from '@/account/format';
 import { initials } from '@/account/lists';
 import { photoProblem, type SavedPhoto } from '@/account/photos';
-import { AthleteBust } from '@/components/athlete/AthleteBust';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { initialsColorOn, NAME_COLORS } from '@/config/squad';
 import { useT } from '@/i18n';
 import { avatarPhoto } from '@/services/cutout';
 import { describePhoto, forgetPhoto, galleryBlocked, loadPhotos, pickPhoto } from '@/services/photos';
-import { athleteStore, useMyAthlete } from '@/state/athlete';
 import type { MockUser } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
@@ -29,9 +26,9 @@ import { PhotoEditor, type EditorPhoto } from './PhotoEditor';
 import { useMyPhoto } from './useMyPhoto';
 
 const PLAYER = require('../../../assets/images/account-player.webp');
-/** 'default', 'athlete' (picked on its own page), 'art:<id>', 'initials:<colour>' or 'photo:<uri>'. */
+/** 'default', 'art:<id>', 'initials:<colour>' or 'photo:<uri>'. */
 type Pick = string;
-const currentPick = (u: MockUser, athlete: boolean): Pick => (u.avatar?.kind === 'art' ? `art:${u.avatar.id}` : u.avatar?.kind === 'initials' ? `initials:${u.avatar.color}` : u.photo ? `photo:${u.photo}` : athlete ? 'athlete' : 'default');
+const currentPick = (u: MockUser): Pick => (u.avatar?.kind === 'art' ? `art:${u.avatar.id}` : u.avatar?.kind === 'initials' ? `initials:${u.avatar.color}` : u.photo ? `photo:${u.photo}` : 'default');
 /**
  * "Choose Profile Photo": drawn avatars, initials on a colour, the player's own photos, or a new one from the gallery,
  * which opens the photo editor over the sheet.
@@ -45,8 +42,7 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
   const insets = useSafeAreaInsets();
   const { choose } = useMyPhoto();
   const { busy, run } = useBusy();
-  const athlete = useMyAthlete();
-  const now = currentPick(user, athlete.picked);
+  const now = currentPick(user);
   const [pick, setPick] = useState<Pick>(now);
   const [list, setList] = useState<SavedPhoto[] | null>(null);
   const [gone, setGone] = useState<string[]>([]);
@@ -95,11 +91,6 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
     toast.show(A.saved);
     onClose();
   };
-  const toAthlete = () => {
-    onClose();
-    // The page opens once this sheet has slid away.
-    setTimeout(() => router.push('/athlete'), 350);
-  };
   const select = (p: Pick) => {
     setPick(p);
     setSure(false);
@@ -117,10 +108,7 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
         const id = value as AvatarId;
         if (!art.current) throw new Error('not drawn');
         await choose(user, { kind: 'art', id, photo: await avatarPhoto(art.current, AVATAR_SVG[id]) });
-      } else {
-        await choose(user, kind === 'initials' ? { kind: 'initials', color: value } : { kind: 'default' });
-        if (kind === 'default') athleteStore.clear(athlete.owner);
-      }
+      } else await choose(user, kind === 'initials' ? { kind: 'initials', color: value } : { kind: 'default' });
       done();
     });
 
@@ -148,7 +136,7 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
     act('remove', A.couldNotSave, async () => {
       if (picked.uri === ownPhoto) await choose(user, { kind: 'default' });
       setList(await forgetPhoto(user.id, picked.uri));
-      setPick(picked.uri === ownPhoto ? (athlete.picked ? 'athlete' : 'default') : now);
+      setPick(picked.uri === ownPhoto ? 'default' : now);
       toast.show(A.saved);
     });
   };
@@ -177,21 +165,6 @@ export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: bool
             </AT>
           </View>
           <Ionicons name="chevron-forward" size={20} color={ac.lime} />
-        </Pressable>
-
-        <Pressable onPress={toAthlete} disabled={!!busy} accessibilityRole="button" accessibilityLabel={`${dict.athlete.title}. ${P.athleteSub}`} style={({ pressed }) => [st.athlete, pressed && st.pressed]}>
-          <View style={st.athleteFace}>
-            <AthleteBust look={athlete.look} kit={athlete.kit} size={48} />
-          </View>
-          <View style={st.flex}>
-            <AT size={16} w={800}>
-              {dict.athlete.title}
-            </AT>
-            <AT size={13} color={ac.text2}>
-              {P.athleteSub}
-            </AT>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={ac.navy} />
         </Pressable>
 
         <Group title={P.avatars}>
@@ -306,8 +279,6 @@ const st = StyleSheet.create({
   close: { width: 46, height: 46, borderRadius: 23, backgroundColor: ac.tint, alignItems: 'center', justifyContent: 'center' },
   body: { gap: 18, paddingBottom: 8 },
   upload: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, backgroundColor: ac.navy, paddingHorizontal: 14, paddingVertical: 12 },
-  athlete: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, borderWidth: 1, borderColor: ac.border, backgroundColor: ac.white, paddingHorizontal: 12, paddingVertical: 10 },
-  athleteFace: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: ac.navy },
   uploadIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: ac.lime, alignItems: 'center', justifyContent: 'center' },
   groupTitle: { marginBottom: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
