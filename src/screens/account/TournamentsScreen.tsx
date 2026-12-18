@@ -1,149 +1,389 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Linking from 'expo-linking';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { fill, shortDate } from '@/account/format';
-import { tournamentCounts, tournamentTabs, type TournamentEntry } from '@/account/lists';
-import { dayKey } from '@/account/report';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { clock, fill, shortDate } from '@/account/format';
+import { daysUntil, tournamentSections, type TournamentEntry } from '@/account/lists';
+import { dayKey, parseDay } from '@/account/report';
 import { useT } from '@/i18n';
 import { loadTournamentEntries } from '@/services/account';
 import type { MockUser } from '@/state/session';
+import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
-import { Certificates } from './Certificates';
-import { AccountPage, Card, Divider, EmptyBlock, Pill, TabChips, usePageLoad, type PillKind } from './kit';
-import { sportLabel } from './SportsScreen';
+import { AccountPage, Btn, Card, Divider, EmptyBlock, SectionHead, usePageLoad } from './kit';
+import { sportLabel, SportGlyph } from './SportsScreen';
 
-type Tab = 'upcoming' | 'registrations' | 'completed' | 'withdrawn';
-/** Old `?filter=` values: "playing" (after registering) opens Registrations. */
-const FROM_FILTER: Record<string, Tab> = { playing: 'registrations', upcoming: 'upcoming', completed: 'completed', withdrawn: 'withdrawn' };
+const PLAYED_SHOWN = 2;
+const findTournament = () => router.push('/(tabs)/tournaments');
+const openEntry = (e: TournamentEntry) => router.push({ pathname: '/tournament/[id]', params: { id: e.tournamentId } });
+const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean).join(' · ');
 
-/** My Account › My Tournaments: the player's own entries (organiser tournaments live in Tournament Management). */
+/** My Account › My Tournaments: one page in the order the player needs it, no tabs (board "AccountTourClear"). */
 export function TournamentsScreen({ user }: { user: MockUser }) {
   const { filter } = useLocalSearchParams<{ filter?: string }>();
   const { dict } = useT();
   const T = dict.account.tournaments;
-  const [tab, setTab] = useState<Tab>(FROM_FILTER[filter ?? ''] ?? 'upcoming');
+  // Old `?filter=` links open the matching list in full.
+  const [allPlayed, setAllPlayed] = useState(filter === 'completed');
+  const [showWithdrawn, setShowWithdrawn] = useState(filter === 'withdrawn');
   const load = usePageLoad(`tournaments:${user.id}`, loadTournamentEntries);
   if (filter === 'organising') return <Redirect href="/organise" />;
   const today = dayKey(new Date());
   const entries = load.data ?? [];
-  const tabs = tournamentTabs(entries, today);
-  const c = tournamentCounts(entries, today);
-  const list = tabs[tab];
+  const s = tournamentSections(entries, today);
+  const summary = join(
+    s.coming.length > 0 && fill(T.summary.coming, { n: s.coming.length }),
+    s.waiting.length > 0 && fill(T.summary.waiting, { n: s.waiting.length }),
+    s.action.length > 0 && fill(s.action.length === 1 ? T.summary.action : T.summary.actionMany, { n: s.action.length }),
+    s.played.length > 0 && fill(T.summary.played, { n: s.played.length }),
+  );
+  const played = allPlayed ? s.played : s.played.slice(0, PLAYED_SHOWN);
+  const [next, ...later] = s.coming;
   return (
     <AccountPage title={T.title} load={load}>
       {load.data ? (
         <>
-          <View
-            style={st.summary}
-            accessible
-            accessibilityLabel={`${T.approved} ${c.approved}, ${T.pending} ${c.pending}, ${T.completed} ${c.completed}, ${T.certificates} ${c.certificates}`}
-          >
-            {(
-              [
-                [c.approved, T.approved],
-                [c.pending, T.pending],
-                [c.completed, T.completed],
-                [c.certificates, T.certificates],
-              ] as const
-            ).map(([n, label], i) => (
-              <View key={label} style={[st.sumCell, i > 0 && st.sumDivider]}>
-                <AT size={26} w={800} condensed color={ac.lime} style={st.num}>
-                  {n}
-                </AT>
-                <AT size={12} color={ac.onNavyMuted} numberOfLines={1}>
-                  {label}
-                </AT>
-              </View>
-            ))}
-          </View>
-          <TabChips<Tab>
-            tabs={(['upcoming', 'registrations', 'completed', 'withdrawn'] as const).map((k) => ({ key: k, label: T.tabs[k], count: tabs[k].length }))}
-            value={tab}
-            onChange={setTab}
-          />
-          {list.length === 0 ? (
-            <EmptyBlock icon="trophy-outline" title={T.empty[tab]} sub={T.emptySub} action={T.find} onAction={() => router.push('/(tabs)/tournaments')} />
-          ) : (
-            list.map((e) => <EntryCard key={e.id} e={e} today={today} />)
-          )}
-          {tab === 'completed' ? <Certificates entries={tabs.certificates} /> : null}
+          {summary ? (
+            <AT size={15} w={500} color={ac.text2} lh={1.3}>
+              {summary}
+            </AT>
+          ) : null}
+          {!next && s.action.length + s.waiting.length === 0 ? (
+            <EmptyBlock icon="trophy-outline" title={T.empty} sub={T.emptySub} action={T.find} onAction={findTournament} />
+          ) : null}
+
+          {next ? (
+            <>
+              <SectionHead title={T.coming} />
+              <NextCard e={next} today={today} />
+              {later.length ? (
+                <Card>
+                  {later.map((e, i) => (
+                    <LaterRow key={e.id} e={e} today={today} last={i === later.length - 1} />
+                  ))}
+                </Card>
+              ) : null}
+            </>
+          ) : null}
+
+          {s.action.length ? <SectionHead title={T.action} /> : null}
+          {s.action.map((e) => (
+            <ActionCard key={e.id} e={e} today={today} />
+          ))}
+
+          {s.waiting.length ? <SectionHead title={s.waiting.every((e) => (e.waitingOn ?? 'organiser') === 'organiser') ? T.waiting : T.waitingOther} /> : null}
+          {s.waiting.map((e) => (
+            <WaitingCard key={e.id} e={e} today={today} />
+          ))}
+
+          {s.played.length ? (
+            <>
+              <SectionHead
+                title={T.played}
+                right={
+                  s.certificates ? (
+                    <AT size={13} w={500} color={ac.text2}>
+                      {s.certificates === 1 ? T.certCountOne : fill(T.certCount, { n: s.certificates })}
+                    </AT>
+                  ) : undefined
+                }
+              />
+              <Card>
+                {played.map((e, i) => (
+                  <PlayedRow key={e.id} e={e} today={today} last={i === played.length - 1 && s.played.length <= PLAYED_SHOWN} />
+                ))}
+                {s.played.length > PLAYED_SHOWN ? (
+                  <Toggle label={allPlayed ? T.showLess : fill(T.seeAll, { n: s.played.length })} open={allPlayed} onPress={() => setAllPlayed(!allPlayed)} />
+                ) : null}
+              </Card>
+            </>
+          ) : null}
+
+          {s.withdrawn.length ? (
+            <>
+              <Toggle
+                label={s.withdrawn.length === 1 ? T.withdrewOne : fill(T.withdrew, { n: s.withdrawn.length })}
+                open={showWithdrawn}
+                onPress={() => setShowWithdrawn(!showWithdrawn)}
+                quiet
+              />
+              {showWithdrawn ? (
+                <Card>
+                  {s.withdrawn.map((e, i) => (
+                    <View key={e.id}>
+                      <View style={st.row} accessible>
+                        <View style={st.flex}>
+                          <AT size={15} w={700} lh={1.25}>
+                            {e.name}
+                          </AT>
+                          <AT size={13} color={ac.text2} lh={1.35}>
+                            {join(e.status === 'cancelled' ? T.cancelled : T.withdrawn, shortDate(dict.account, e.startDate, today), e.refund && fill(T.refund, { amount: e.refund }))}
+                          </AT>
+                        </View>
+                      </View>
+                      {i < s.withdrawn.length - 1 ? <Divider /> : null}
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+            </>
+          ) : null}
         </>
       ) : null}
     </AccountPage>
   );
 }
 
-const STATUS: Record<TournamentEntry['status'], PillKind> = {
-  approved: 'approved',
-  pending: 'pending',
-  not_approved: 'bad',
-  cancelled: 'muted',
-  withdrawn: 'muted',
-  completed: 'done',
-};
+/** "Starts in 8 days", or "On now" once a longer tournament has begun. */
+function useStarts() {
+  const S = useT().dict.account.tournaments.starts;
+  return (e: TournamentEntry, today: string) => {
+    const n = daysUntil(e.startDate, today);
+    return n < 0 ? S.now : n === 0 ? S.today : n === 1 ? S.tomorrow : fill(S.inDays, { n });
+  };
+}
 
-function EntryCard({ e, today }: { e: TournamentEntry; today: string }) {
-  const { dict } = useT();
-  const A = dict.account;
+/** Navy card for the next tournament: lime date tile, where and when, "You're in". */
+function NextCard({ e, today }: { e: TournamentEntry; today: string }) {
+  const A = useT().dict.account;
   const T = A.tournaments;
-  const statusText = { approved: T.approved, pending: T.pending, not_approved: T.notApproved, cancelled: T.cancelled, withdrawn: T.withdrawn, completed: T.completed }[e.status];
-  const dates = e.startDate === e.endDate ? shortDate(A, e.startDate, today) : `${shortDate(A, e.startDate, today)} – ${shortDate(A, e.endDate, today)}`;
-  const meta = [dates, sportLabel(e.sport), e.team].filter(Boolean).join(' · ');
-  const open = () => router.push({ pathname: '/tournament/[id]', params: { id: e.tournamentId } });
-  const isDev = e.id.startsWith('dev-');
-  const action =
-    e.status === 'not_approved'
-      ? { label: T.findAnother, go: () => router.push('/(tabs)/tournaments') }
-      : e.status === 'completed'
-        ? { label: T.results, go: open }
-        : isDev
-          ? null
-          : { label: T.view, go: open };
+  const starts = useStarts();
+  const d = parseDay(e.startDate);
+  const where = join(e.venue, e.time && clock(e.time));
   return (
-    <Card pad>
-      <View style={st.entryTop}>
-        <AT size={16} w={800} lh={1.25} style={st.flex}>
-          {e.name}
-        </AT>
-        <Pill kind={STATUS[e.status]} label={e.status === 'completed' && e.result ? e.result : statusText} />
-      </View>
-      <AT size={13} color={ac.text2} lh={1.3} style={st.mt4}>
-        {meta}
-      </AT>
-      {e.reason ? (
-        <AT size={14} w={600} color={e.status === 'not_approved' ? ac.red : ac.navy} lh={1.3} style={st.mt6}>
-          {e.reason}
-        </AT>
-      ) : null}
-      {e.refund ? (
-        <AT size={13} color={ac.text2} style={st.mt4}>
-          {fill(T.refund, { amount: e.refund })}
-        </AT>
-      ) : null}
-      {action ? (
-        <View style={st.actionWrap}>
-          <Divider />
-          <Pressable onPress={action.go} accessibilityRole="button" accessibilityLabel={`${action.label.replace('›', '').trim()}, ${e.name}`} style={st.action}>
-            <AT size={15} w={700}>
-              {action.label}
-            </AT>
-          </Pressable>
+    <View style={st.next}>
+      <View style={st.nextTop}>
+        <View style={st.date} accessible accessibilityLabel={`${A.weekdaysLong[d.getDay()]} ${d.getDate()} ${A.months[d.getMonth()]}`}>
+          <AT size={28} w={800} condensed lh={1.15}>
+            {d.getDate()}
+          </AT>
+          <AT size={11} w={800} em={0.6} numberOfLines={1}>
+            {`${A.monthsShort[d.getMonth()]} · ${A.weekdaysAbbr[d.getDay()]}`.toUpperCase()}
+          </AT>
         </View>
-      ) : null}
+        <View style={st.flex}>
+          <AT size={20} w={800} color={ac.white} lh={1.2}>
+            {e.name}
+          </AT>
+          <AT size={14} w={500} color={ac.onNavyMuted} lh={1.35} style={st.mt2}>
+            {join(sportLabel(e.sport), e.team)}
+          </AT>
+          {where ? (
+            <AT size={14} w={500} color={ac.onNavyMuted} lh={1.35}>
+              {where}
+            </AT>
+          ) : null}
+        </View>
+      </View>
+      <View style={st.inRow}>
+        <View style={st.inPill}>
+          <Ionicons name="checkmark" size={15} color={ac.lime} />
+          <AT size={13} w={800} color={ac.lime}>
+            {T.youreIn}
+          </AT>
+        </View>
+        <AT size={14} w={600} color={ac.white}>
+          {starts(e, today)}
+        </AT>
+      </View>
+      <Btn label={T.viewDetails} a11y={`${T.viewDetails}, ${e.name}`} kind="lime" onPress={() => openEntry(e)} />
+    </View>
+  );
+}
+
+function LaterRow({ e, today, last }: { e: TournamentEntry; today: string; last: boolean }) {
+  const A = useT().dict.account;
+  const starts = useStarts();
+  const sub = join(shortDate(A, e.startDate, today), sportLabel(e.sport), starts(e, today));
+  return (
+    <>
+      <Pressable onPress={() => openEntry(e)} accessibilityRole="button" accessibilityLabel={`${e.name}. ${sub}`} style={({ pressed }) => [st.row, pressed && st.pressed]}>
+        <SportTile id={e.sport} />
+        <NameSub name={e.name} sub={sub} />
+        <Ionicons name="chevron-forward" size={18} color={ac.icon} />
+      </Pressable>
+      {last ? null : <Divider />}
+    </>
+  );
+}
+
+/** Red outline: what to do, and the one button that does it. */
+function ActionCard({ e, today }: { e: TournamentEntry; today: string }) {
+  const A = useT().dict.account;
+  const T = A.tournaments;
+  const toast = useToast();
+  const short = e.squad ? Math.max(1, e.squad.need - e.squad.have) : 0;
+  const todo = e.squad ? (short === 1 ? T.squadShortOne : fill(T.squadShort, { n: short })) : T.notAccepted;
+  const more = e.squad ? fill(T.squadHave, e.squad) : e.reason;
+  const invite = async () => {
+    const message = fill(T.inviteMsg, { team: e.team ?? e.name, name: e.name, url: e.inviteUrl ?? '' });
+    try {
+      // Browsers without a share sheet: WhatsApp takes the same words.
+      if (Platform.OS === 'web' && !('share' in navigator)) await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`);
+      else await Share.share({ message });
+    } catch (err) {
+      if (!(err instanceof Error && err.name === 'AbortError')) toast.show(T.shareFailed);
+    }
+  };
+  return (
+    <Card pad style={st.action}>
+      <View style={st.actionTop}>
+        <View style={st.warn} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="warning-outline" size={22} color={ac.red} />
+        </View>
+        <View style={st.flex}>
+          <NameSub name={e.name} sub={join(sportLabel(e.sport), shortDate(A, e.startDate, today), e.team)} />
+          <AT size={14} w={700} color={ac.red} lh={1.3} style={st.mt6}>
+            {todo}
+          </AT>
+          {more ? (
+            <AT size={13} color={ac.text2} lh={1.35}>
+              {more}
+            </AT>
+          ) : null}
+        </View>
+      </View>
+      {e.squad ? (
+        <Btn label={T.addPlayers} a11y={`${T.addPlayers}, ${e.name}`} icon="person-add-outline" onPress={invite} />
+      ) : (
+        <Btn label={T.findAnother} onPress={findTournament} />
+      )}
     </Card>
+  );
+}
+
+/** Sent → being checked → confirmed, with the current step in lime. */
+function WaitingCard({ e, today }: { e: TournamentEntry; today: string }) {
+  const A = useT().dict.account;
+  const T = A.tournaments;
+  const on = e.waitingOn ?? 'organiser';
+  return (
+    <Card pad style={st.waiting}>
+      <NameSub name={e.name} sub={join(sportLabel(e.sport), shortDate(A, e.startDate, today), e.team)} />
+      <View accessible accessibilityLabel={fill(T.stepsA11y, { step: T.steps[on] })} style={st.steps}>
+        <View style={st.track}>
+          <View style={[st.dot, st.dotDone]}>
+            <Ionicons name="checkmark" size={15} color={ac.lime} />
+          </View>
+          <View style={[st.line, { backgroundColor: ac.navy }]} />
+          <View style={[st.dot, st.dotNow]} />
+          <View style={[st.line, { backgroundColor: ac.segOff }]} />
+          <View style={[st.dot, st.dotNext]} />
+        </View>
+        <View style={st.labels}>
+          <AT size={12} w={700} style={st.flex}>
+            {T.steps.sent}
+          </AT>
+          <AT size={12} w={800} style={st.mid}>
+            {T.steps[on]}
+          </AT>
+          <AT size={12} w={600} color={ac.text2} style={st.end}>
+            {T.steps.confirmed}
+          </AT>
+        </View>
+      </View>
+      <AT size={14} color={ac.text2} lh={1.35}>
+        {T.waitNote[on]}
+      </AT>
+    </Card>
+  );
+}
+
+function PlayedRow({ e, today, last }: { e: TournamentEntry; today: string; last: boolean }) {
+  const A = useT().dict.account;
+  const T = A.tournaments;
+  const toast = useToast();
+  const cert = e.certificate;
+  return (
+    <>
+      <View style={st.row}>
+        <SportTile id={e.sport} />
+        <View style={st.flex} accessible>
+          <AT size={15} w={800} lh={1.25}>
+            {e.name}
+          </AT>
+          <AT size={13} color={ac.text2} lh={1.35}>
+            {join(sportLabel(e.sport), shortDate(A, e.endDate, today))}
+          </AT>
+          {e.result ? (
+            <AT size={13} w={700} lh={1.35}>
+              {e.result}
+            </AT>
+          ) : null}
+        </View>
+        {cert ? (
+          <Btn
+            label={T.certificate}
+            a11y={fill(T.download, { name: `${e.name}, ${T.kinds[cert.kind]}` })}
+            kind="outline"
+            small
+            onPress={() => Linking.openURL(cert.url).catch(() => toast.show(A.pageError))}
+          />
+        ) : null}
+      </View>
+      {last ? null : <Divider />}
+    </>
+  );
+}
+
+const NameSub = ({ name, sub }: { name: string; sub: string }) => (
+  <View style={st.flexRow}>
+    <AT size={16} w={800} lh={1.25}>
+      {name}
+    </AT>
+    <AT size={13} color={ac.text2} lh={1.35}>
+      {sub}
+    </AT>
+  </View>
+);
+
+const SportTile = ({ id }: { id: string }) => (
+  <View style={st.tile}>
+    <SportGlyph id={id} size={22} />
+  </View>
+);
+
+function Toggle({ label, open, onPress, quiet }: { label: string; open: boolean; onPress: () => void; quiet?: boolean }) {
+  const color = quiet ? ac.text2 : ac.navy;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" aria-expanded={open} accessibilityLabel={label} style={({ pressed }) => [st.toggle, quiet && st.quiet, pressed && st.pressed]}>
+      <AT size={15} w={700} color={color} style={st.flex}>
+        {label}
+      </AT>
+      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={color} />
+    </Pressable>
   );
 }
 
 const st = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  mt4: { marginTop: 4 },
+  flexRow: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+  mt2: { marginTop: 2 },
   mt6: { marginTop: 6 },
-  summary: { flexDirection: 'row', backgroundColor: ac.navy, borderRadius: 22, paddingVertical: 18, paddingHorizontal: 8 },
-  sumCell: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 4 },
-  sumDivider: { borderLeftWidth: 1, borderLeftColor: 'rgba(255,255,255,0.16)' },
-  num: { fontStyle: 'italic' },
-  entryTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  actionWrap: { marginTop: 10, marginBottom: -8 },
-  action: { minHeight: 44, justifyContent: 'center' },
+  pressed: { opacity: 0.75 },
+  next: { backgroundColor: ac.navy, borderRadius: 24, padding: 18, gap: 14 },
+  nextTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  date: { width: 72, borderRadius: 16, backgroundColor: ac.lime, alignItems: 'center', paddingVertical: 8 },
+  inRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  inPill: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 30, borderRadius: 15, paddingHorizontal: 12, backgroundColor: 'rgba(215,255,0,0.16)' },
+  row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  tile: { width: 42, height: 42, borderRadius: 14, backgroundColor: ac.navy, alignItems: 'center', justifyContent: 'center' },
+  action: { borderWidth: 2, borderColor: ac.red, gap: 12 },
+  actionTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  warn: { width: 42, height: 42, borderRadius: 14, backgroundColor: ac.redTint, alignItems: 'center', justifyContent: 'center' },
+  waiting: { gap: 12 },
+  steps: { gap: 6 },
+  track: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  line: { flex: 1, height: 4, borderRadius: 2 },
+  dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  dotDone: { backgroundColor: ac.navy },
+  dotNow: { backgroundColor: ac.lime, borderWidth: 3, borderColor: ac.navy },
+  dotNext: { backgroundColor: ac.white, borderWidth: 3, borderColor: ac.segOff },
+  labels: { flexDirection: 'row', gap: 6 },
+  mid: { textAlign: 'center' },
+  end: { flex: 1, minWidth: 0, textAlign: 'right' },
+  toggle: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  quiet: { paddingHorizontal: 4 },
 });

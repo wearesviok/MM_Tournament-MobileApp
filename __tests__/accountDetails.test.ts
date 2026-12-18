@@ -13,7 +13,7 @@ import {
   validPhone,
   type PersonalInfo,
 } from '@/account/details';
-import { daysUntil, initials, matchTabs, notifTab, tournamentCounts, tournamentTabs, type TournamentEntry } from '@/account/lists';
+import { daysUntil, initials, matchTabs, notifTab, tournamentSections, tournamentTabs, type TournamentEntry } from '@/account/lists';
 import type { AccountRecord } from '@/account/report';
 
 const NOW = new Date(2026, 11, 17, 12, 0); // Thu 17 Dec 2026, noon (local)
@@ -149,7 +149,18 @@ describe('My Tournaments tabs', () => {
   it('registrations: every open entry, with not approved kept so the player can find another', () => expect(t.registrations.map((x) => x.id)).toEqual(['soon', 'wait', 'full']));
   it('completed includes an approved entry whose dates have passed', () => expect(t.completed.map((x) => x.id)).toEqual(['past', 'won']));
   it('withdrawn holds withdrawn and cancelled entries', () => expect(t.withdrawn.map((x) => x.id)).toEqual(['off', 'gone']));
-  it('counts', () => expect(tournamentCounts(list, TODAY)).toEqual({ approved: 1, pending: 1, completed: 2, certificates: 1 }));
+  it('sections: every entry once, split by who has to act', () => {
+    const all = [...list, e('short', 'pending', '2026-12-22', '2026-12-22', { squad: { have: 6, need: 11 } })];
+    const s = tournamentSections(all, TODAY);
+    const ids = (xs: TournamentEntry[]) => xs.map((x) => x.id);
+    expect(ids(s.coming)).toEqual(['soon']);
+    expect(ids(s.action)).toEqual(['short', 'full']);
+    expect(ids(s.waiting)).toEqual(['wait']);
+    expect(ids(s.played)).toEqual(['past', 'won']);
+    expect(ids(s.withdrawn)).toEqual(['off', 'gone']);
+    expect(s.certificates).toBe(1);
+    expect([s.coming, s.action, s.waiting, s.played, s.withdrawn].flat()).toHaveLength(all.length);
+  });
 });
 
 describe('Notifications tabs', () => {

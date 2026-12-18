@@ -352,6 +352,10 @@ async function tournamentEntries(): Promise<TournamentEntry[]> {
       status: r.status === 'confirmed' ? 'approved' : r.status === 'cancelled' ? 'withdrawn' : 'pending',
       reason: REG_REASON[r.status],
       refund: r.status === 'cancelled' && r.refund ? `₹${r.refund}` : undefined,
+      venue: t.venue.name,
+      time: t.startTime,
+      waitingOn: r.status === 'partner-pending' ? 'partner' : r.status === 'waitlisted' ? 'list' : undefined,
+      ...(r.status === 'squad-short' ? { squad: { have: r.playersCount, need: r.squadMin }, inviteUrl: `https://meramaidaan.app/r/${r.registrationId}` } : {}),
     });
   }
   for (const c of done) {
@@ -388,6 +392,16 @@ async function tournamentEntries(): Promise<TournamentEntry[]> {
   }
   if (__DEV__) {
     list.push(
+      {
+        id: 'dev-wait',
+        tournamentId: 'dev-wait',
+        name: 'Kochi Monsoon Cup',
+        sport: 'football',
+        startDate: addDays(today, 17),
+        endDate: addDays(today, 17),
+        team: 'Vyttila FC',
+        status: 'pending',
+      },
       {
         id: 'dev-na',
         tournamentId: 'dev-na',

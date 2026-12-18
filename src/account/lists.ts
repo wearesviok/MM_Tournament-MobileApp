@@ -70,6 +70,15 @@ export type TournamentEntry = {
   certificate?: Certificate;
   /** Refund wording for withdrawn or cancelled entries. */
   refund?: string;
+  venue?: string;
+  /** "08:00", when the start time is known. */
+  time?: string;
+  /** Pending: who the player is waiting for. Missing = the organiser. */
+  waitingOn?: 'organiser' | 'partner' | 'list';
+  /** Pending, and the player must add players: how many the squad has and needs. */
+  squad?: { have: number; need: number };
+  /** Where a friend joins this squad. */
+  inviteUrl?: string;
 };
 
 /** Upcoming: approved and not over. Registrations: every entry still open (approved, pending, not approved). */
@@ -86,14 +95,15 @@ export function tournamentTabs(entries: TournamentEntry[], today: DayKey) {
     certificates: completed.filter((e) => e.certificate),
   };
 }
-export function tournamentCounts(entries: TournamentEntry[], today: DayKey) {
-  const t = tournamentTabs(entries, today);
-  return {
-    approved: t.upcoming.length,
-    pending: entries.filter((e) => e.status === 'pending').length,
-    completed: t.completed.length,
-    certificates: t.certificates.length,
-  };
+/**
+ * My Tournaments as one page, in the order the player needs it. Every entry is in exactly one section.
+ * Action: the squad is short, or the entry was not accepted. Waiting: someone else has to answer.
+ */
+export function tournamentSections(entries: TournamentEntry[], today: DayKey) {
+  const { upcoming, registrations, completed, withdrawn, certificates } = tournamentTabs(entries, today);
+  const open = registrations.filter((e) => e.status !== 'approved');
+  const needsPlayer = (e: TournamentEntry) => e.status === 'not_approved' || !!e.squad;
+  return { coming: upcoming, action: open.filter(needsPlayer), waiting: open.filter((e) => !needsPlayer(e)), played: completed, withdrawn, certificates: certificates.length };
 }
 
 // ---------- Activity ----------
