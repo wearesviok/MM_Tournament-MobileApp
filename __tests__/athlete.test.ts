@@ -1,3 +1,4 @@
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 import { kitForSport } from '@/components/athlete/kits';
 import { athleteById, ATHLETES, athletesFor } from '@/components/athlete/looks';
 import { athleteStore, primarySport } from '@/state/athlete';

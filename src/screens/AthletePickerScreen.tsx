@@ -61,7 +61,7 @@ export function AthletePickerScreen() {
       <Header
         leading={
           <View style={styles.headRow}>
-            <PressableScale onPress={close} accessibilityRole="button" accessibilityLabel={t('join.goBack')} style={styles.back}>
+            <PressableScale onPress={close} accessibilityRole="button" accessibilityLabel={t('match.goBack')} style={styles.back}>
               <Ionicons name="chevron-back" size={24} color={colors.onNavy} />
             </PressableScale>
             <Text variant="h2" color="onNavy" accessibilityRole="header" numberOfLines={1}>
