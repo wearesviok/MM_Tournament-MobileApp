@@ -9,32 +9,47 @@ export type { Dob, Gender, OnboardingProfile, ProfileSport, SessionUser, VerifyO
 
 /** The OTP request being verified (from the last send / resend). */
 let requestId: string | null = null;
+let sentTo: string | null = null;
 let channel: OtpChannel = 'sms';
+let resendAt = 0;
 /** Where the last code was sent, so the OTP page can say where to look. */
 export const otpChannel = () => channel;
-const sent = (r: OtpSent) => {
+/** When another code may be asked for (epoch ms): the server sets the wait. */
+export const otpResendAt = () => resendAt;
+const sent = (phone: string, r: OtpSent) => {
   requestId = r.requestId;
+  sentTo = phone;
   channel = r.channel ?? 'sms';
+  resendAt = Date.now() + r.resendAfterSec * 1000;
 };
 
-const e164 = (phone10: string) => `+91${phone10}`;
-
-export async function sendOtp(phone10: string): Promise<void> {
-  const r = await usersApi.post<OtpSent>('/auth/otp/send', { phone: e164(phone10) }, { auth: 'none' });
-  sent(r);
+/** All phone numbers here are E.164 (+919876543210). */
+export async function sendOtp(phone: string): Promise<void> {
+  try {
+    sent(phone, await usersApi.post<OtpSent>('/auth/otp/send', { phone }, { auth: 'none' }));
+  } catch (e) {
+    // Went back and asked again for the same number: the code already sent is still good, so carry on with it.
+    if (isApiError(e, 'OTP_RESEND_COOLDOWN') && requestId && sentTo === phone) return;
+    throw e;
+  }
 }
 
-export async function resendOtp(phone10: string): Promise<void> {
-  if (!requestId) return sendOtp(phone10);
-  const r = await usersApi.post<OtpSent>('/auth/otp/resend', { requestId }, { auth: 'none' });
-  sent(r);
+export async function resendOtp(phone: string): Promise<void> {
+  if (!requestId || sentTo !== phone) return sendOtp(phone);
+  try {
+    sent(phone, await usersApi.post<OtpSent>('/auth/otp/resend', { requestId }, { auth: 'none' }));
+  } catch (e) {
+    if (!isApiError(e, 'OTP_EXPIRED')) throw e;
+    requestId = null; // the server no longer knows this request: start a new one
+    await sendOtp(phone);
+  }
 }
 
-export async function verifyOtp(phone10: string, code: string): Promise<VerifyOutcome> {
+export async function verifyOtp(phone: string, code: string): Promise<VerifyOutcome> {
   try {
     const r = await usersApi.post<VerifyResponse>(
       '/auth/otp/verify',
-      { requestId, phone: e164(phone10), otp: code },
+      { requestId, phone, otp: code },
       { auth: 'none' },
     );
     await tokenStore.save({ accessToken: r.tokens.accessToken, refreshToken: r.tokens.refreshToken });
@@ -95,6 +110,7 @@ export async function logout(): Promise<void> {
     /* ignore: local tokens are cleared regardless */
   } finally {
     requestId = null;
+    sentTo = null;
     await tokenStore.clear();
   }
 }

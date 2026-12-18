@@ -1,4 +1,4 @@
-import { isValidIndianMobile, nextRouteAfterVerify } from '@/state/onboarding';
+import { countdownText, nextRouteAfterVerify } from '@/state/onboarding';
 import type { SessionUser } from '@/services/auth.model';
 
 const user: SessionUser = { id: 'u1', name: 'Arun', role: 'athlete', verified: false, sports: [] };
@@ -12,7 +12,7 @@ describe('onboarding helpers', () => {
     expect(nextRouteAfterVerify({ ok: true, user, isNewUser: false, profileComplete: false })).toBe('/onboarding/about');
   });
 
-  it('still rejects numbers not starting 6-9', () => {
-    expect(isValidIndianMobile('5123456789')).toBe(false);
+  it('writes the resend countdown as minutes and seconds', () => {
+    expect([60, 59, 5, 0].map(countdownText)).toEqual(['1:00', '0:59', '0:05', '0:00']);
   });
 });

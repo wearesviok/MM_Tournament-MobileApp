@@ -58,15 +58,15 @@ function Form({ p, user }: { p: PersonalInfo; user: SessionUser }) {
     const date = new Date(y, m - 1, d);
     return date.getMonth() === m - 1 && date.getDate() === d && date <= new Date();
   })();
+  const newPhone = digits(phone).slice(-10) !== digits(p.phone ?? '').slice(-10);
   const errs = {
     name: name.trim().length < 2 ? E.nameErr : undefined,
     dob: !dobOk ? E.dobErr : undefined,
     gender: !gender ? E.genderErr : undefined,
-    phone: !validPhone(phone) ? E.phoneErr : undefined,
+    phone: newPhone && !validPhone(phone) ? E.phoneErr : undefined,
     email: email.trim() && !validEmail(email) ? E.emailErr : undefined,
   };
   const valid = !Object.values(errs).some(Boolean);
-  const newPhone = digits(phone).slice(-10) !== digits(p.phone ?? '').slice(-10);
   const newEmail = email.trim() !== (p.email ?? '') && !!email.trim();
 
   const commit = async () => {

@@ -7,13 +7,14 @@ import { usersApi } from '@/api/client';
 import { tokenStore } from '@/api/tokens';
 import { ApiError } from '@/api/errors';
 import { OfflineError } from '@/data/DataService';
-import { logout, otpChannel, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth';
+import { logout, otpChannel, otpResendAt, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth';
 
+const PHONE = '+919800000001';
 const post = usersApi.post as jest.Mock;
 const put = usersApi.put as jest.Mock;
 const tokens = { accessToken: 'a', refreshToken: 'r', expiresInSec: 3600 };
 const me = {
-  id: 'u1', phone: '+919800000001', fullName: 'Arun', dateOfBirth: '2001-04-09', gender: 'male', avatarUrl: null, location: null,
+  id: 'u1', phone: PHONE, fullName: 'Arun', dateOfBirth: '2001-04-09', gender: 'male', avatarUrl: null, location: null,
   isProfileComplete: true, hasSelectedInterests: true, isMinor: false, sports: [{ sport: 'table-tennis', level: 'beginner' }],
 };
 
@@ -22,26 +23,55 @@ beforeEach(() => jest.clearAllMocks());
 describe('auth', () => {
   it('send, verify, resend', async () => {
     post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 30 });
-    await sendOtp('9800000001');
-    expect(post).toHaveBeenCalledWith('/auth/otp/send', { phone: '+919800000001' }, { auth: 'none' });
+    await sendOtp(PHONE);
+    expect(post).toHaveBeenCalledWith('/auth/otp/send', { phone: PHONE }, { auth: 'none' });
 
     post.mockResolvedValueOnce({ tokens, user: me, isNewUser: false });
-    const out = await verifyOtp('9800000001', '1234');
-    expect(post).toHaveBeenLastCalledWith('/auth/otp/verify', { requestId: 'otp_1', phone: '+919800000001', otp: '1234' }, { auth: 'none' });
+    const out = await verifyOtp(PHONE, '123456');
+    expect(post).toHaveBeenLastCalledWith('/auth/otp/verify', { requestId: 'otp_1', phone: PHONE, otp: '123456' }, { auth: 'none' });
     expect(tokenStore.save).toHaveBeenCalledWith({ accessToken: 'a', refreshToken: 'r' });
     expect(out).toMatchObject({ ok: true, isNewUser: false, profileComplete: true });
 
     expect(otpChannel()).toBe('sms');
     post.mockResolvedValueOnce({ requestId: 'otp_2', expiresInSec: 300, resendAfterSec: 30, channel: 'whatsapp' });
-    await resendOtp('9800000001');
+    await resendOtp(PHONE);
     expect(post).toHaveBeenLastCalledWith('/auth/otp/resend', { requestId: 'otp_1' }, { auth: 'none' });
     expect(otpChannel()).toBe('whatsapp');
   });
 
+  it('remembers when the next code may be asked for, from the server', async () => {
+    const before = Date.now();
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
+    await sendOtp(PHONE);
+    expect(otpResendAt()).toBeGreaterThanOrEqual(before + 60_000);
+    expect(otpResendAt()).toBeLessThanOrEqual(Date.now() + 60_000);
+  });
+
+  it('going back and asking again for the same number keeps the code already sent', async () => {
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
+    await sendOtp(PHONE);
+    const cooldown = new ApiError(429, 'OTP_RESEND_COOLDOWN', 'wait');
+    post.mockRejectedValueOnce(cooldown);
+    await expect(sendOtp(PHONE)).resolves.toBeUndefined();
+    post.mockRejectedValueOnce(cooldown);
+    await expect(sendOtp('+919800000002')).rejects.toBe(cooldown);
+    post.mockRejectedValueOnce(cooldown);
+    await expect(resendOtp(PHONE)).rejects.toBe(cooldown);
+  });
+
+  it('a request the server no longer knows is replaced by a new one on resend', async () => {
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
+    await sendOtp(PHONE);
+    post.mockRejectedValueOnce(new ApiError(410, 'OTP_EXPIRED', 'gone'));
+    post.mockResolvedValueOnce({ requestId: 'otp_2', expiresInSec: 300, resendAfterSec: 60 });
+    await resendOtp(PHONE);
+    expect(post).toHaveBeenLastCalledWith('/auth/otp/send', { phone: PHONE }, { auth: 'none' });
+  });
+
   it('maps ApiError on verify without saving tokens', async () => {
-    post.mockRejectedValueOnce(new ApiError(401, 'OTP_INVALID', 'Incorrect OTP. Try again'));
-    const out = await verifyOtp('9800000001', '1234');
-    expect(out).toEqual({ ok: false, code: 'OTP_INVALID', message: 'Incorrect OTP. Try again' });
+    post.mockRejectedValueOnce(new ApiError(401, 'INVALID_OTP', 'Incorrect OTP. Try again'));
+    const out = await verifyOtp(PHONE, '123456');
+    expect(out).toEqual({ ok: false, code: 'INVALID_OTP', message: 'Incorrect OTP. Try again' });
     expect(tokenStore.save).not.toHaveBeenCalled();
   });
 
@@ -74,7 +104,7 @@ describe('auth', () => {
 
   it('lets OfflineError propagate from verify', async () => {
     post.mockRejectedValueOnce(new OfflineError());
-    await expect(verifyOtp('9800000001', '1234')).rejects.toBeInstanceOf(OfflineError);
+    await expect(verifyOtp(PHONE, '123456')).rejects.toBeInstanceOf(OfflineError);
   });
 });
 
@@ -84,7 +114,7 @@ describe('auth.api resend fallback', () => {
     const fresh = require('@/services/auth');
     const { usersApi: u } = require('@/api/client');
     u.post.mockResolvedValueOnce({ requestId: 'otp_9', expiresInSec: 300, resendAfterSec: 30 });
-    await fresh.resendOtp('9800000001');
-    expect(u.post).toHaveBeenCalledWith('/auth/otp/send', { phone: '+919800000001' }, { auth: 'none' });
+    await fresh.resendOtp(PHONE);
+    expect(u.post).toHaveBeenCalledWith('/auth/otp/send', { phone: PHONE }, { auth: 'none' });
   });
 });

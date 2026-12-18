@@ -32,6 +32,7 @@ import {
 } from '@/services/tournaments';
 import { authErrorMessage } from '@/services/authErrors';
 import { actionErrorMessage } from '@/services/notConnected';
+import { displayPhone } from '@/services/phone';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
@@ -138,7 +139,7 @@ export function RegisterScreen() {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('');
-  const phone = user?.phone ? `+91 ${user.phone.slice(0, 5)} ${user.phone.slice(5)}` : '+91 •••••';
+  const phone = user?.phone ? displayPhone(user.phone) : '+91 •••••';
 
   if (!t || !quote)
     return (

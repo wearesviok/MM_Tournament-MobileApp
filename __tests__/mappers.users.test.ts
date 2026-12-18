@@ -32,6 +32,10 @@ describe('user mappers', () => {
     expect(u.sports).toEqual([{ sport: 'cricket' }]);
   });
 
+  it('keeps the country code of numbers outside India', () => {
+    expect(meToSessionUser({ ...me, phone: '+447911123456' }).phone).toBe('+447911123456');
+  });
+
   it('handles null profile fields', () => {
     const u = meToSessionUser({ ...me, fullName: null, dateOfBirth: null, gender: null });
     expect(u.name).toBe('');

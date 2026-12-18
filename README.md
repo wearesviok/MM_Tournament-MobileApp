@@ -16,7 +16,7 @@ pnpm install
 pnpm dev          # = npx expo start
 ```
 
-Login needs `mm-users` running on the same computer (its README has the setup): `python manage.py runserver 0.0.0.0:8001`. The app finds it through the Expo dev host, so a phone on the same Wi-Fi works without settings. To use another address, copy `.env.example` to `.env`. With `OTP_DEV_CODE=1234` in `mm-users`, the code 1234 works for every number.
+Login needs `mm-users` running on the same computer (its README has the setup): `python manage.py runserver 0.0.0.0:8001`. The app finds it through the Expo dev host, so a phone on the same Wi-Fi works without settings. To use another address, copy `.env.example` to `.env`. With `OTP_PROVIDER=mock` in `mm-users` (the local default) no SMS is sent and the code is 123456 for every number. The app talks only to mm-users: it has no Twilio keys and doesn't know which provider sends the code.
 
 - **Phone**: scan the QR code with **Expo Go**.
 - **Web**: press `w`, then open DevTools device mode at **iPhone 16 Pro Max (440 × 956)**.

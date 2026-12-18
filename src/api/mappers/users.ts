@@ -17,7 +17,7 @@ export function meToSessionUser(me: Me): SessionUser {
     name: me.fullName ?? '',
     role: 'athlete',
     verified: false,
-    phone: me.phone.replace(/^\+91/, ''),
+    phone: me.phone.replace(/^\+91/, ''), // 10 digits for India; other countries keep their code
     dob: isoToDob(me.dateOfBirth),
     gender: me.gender ?? undefined,
     skills: me.sports.filter((s) => s.level !== null).map((s) => ({ sport: s.sport, level: s.level! })),

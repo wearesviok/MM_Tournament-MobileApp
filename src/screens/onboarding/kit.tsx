@@ -225,7 +225,7 @@ export function Toast() {
       accessibilityLiveRegion="polite"
     >
       <View style={styles.toast}>
-        <T size={14} w={800} color={ob.lime} numberOfLines={1}>
+        <T size={14} w={800} color={ob.lime} align="center" numberOfLines={2}>
           {toast}
         </T>
       </View>
@@ -298,5 +298,5 @@ const styles = StyleSheet.create({
   sub: { marginTop: 10 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 50 },
-  toast: { backgroundColor: ob.deep, borderRadius: 22, paddingHorizontal: 18, height: 44, justifyContent: 'center', maxWidth: '90%' },
+  toast: { backgroundColor: ob.deep, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 8, minHeight: 44, justifyContent: 'center', maxWidth: '90%' },
 });
