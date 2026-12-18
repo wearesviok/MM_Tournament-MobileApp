@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
@@ -12,42 +12,33 @@ import { data, useAsync } from '@/data';
 import { AREAS } from '@/screens/join/HelloHeader';
 import { AreaSheet } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
-import {
-  cancelChallenge,
-  findOpponents,
-  getChallengeHub,
-  listChallenges,
-  releaseOpen,
-  sendChallenge,
-  takeOpen,
-  type Challenge,
-  type ChallengeDraft,
-  type OpenNearby,
-  type RecentOpponent,
-  type SheetType,
-} from '@/services/challenges';
+import { listChallenges, type Challenge } from '@/services/challenges';
 import type { CardBucket } from '@/services/challengeLifecycle';
-import { opponentsOf } from '@/services/challengeBrowse';
-import { allMyTeamChallenges, searchTeams, type ChallengeCategory, type TeamHit } from '@/services/teamChallenges';
+import { opponentsOf, type Opponent } from '@/services/challengeBrowse';
+import { browseOpen, myPart } from '@/services/openChallenges';
+import { groundById, searchTeams, type ChallengeCategory, type TeamHit } from '@/services/teamChallenges';
 import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ch, fontFamily, lv } from '@/theme';
-import { ChallengeSheet, Heavy, type SheetInit } from './ChallengeSheet';
+import { Heavy } from './ChallengeSheet';
 import { Crest } from './Crest';
 import { filterChallenges, fmtTime, isSearching, queryFromParams, type ChallengeQuery } from './logic';
+import { useMyRows } from './ManageTabs';
 import { MyChallengesCard } from './MyChallengesCard';
+import { useOpenList } from './OpenScreen';
+import { PlayerChallengeSheet, type Target } from './PlayerChallengeSheet';
 import { StartCard } from './StartCard';
 import { ChallengeCard, ChallengeFilters, Notice, sportName } from './parts';
-import { TeamCrest } from './TeamChallengeList';
+import { shortDate, TeamCrest } from './TeamChallengeList';
 import { isActiveSport } from '@/data/types';
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
 const PAD = 18;
 const SECTION = 22;
 
-function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void, (f: (d: T) => T) => void] {
+function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void] {
   const [state, setState] = useState<Load<T>>({ status: 'loading' });
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -64,22 +55,20 @@ function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): [Load<T>, () => void
     setState({ status: 'loading' });
     setN((x) => x + 1);
   };
-  // Optimistic local edit (Accept / Take it / Undo) without a refetch flash.
-  const patch = (f: (d: T) => T) => setState((s) => (s.status === 'ready' ? { status: 'ready', data: f(s.data) } : s));
-  return [state, reload, patch];
+  return [state, reload];
 }
 
 /** Last result under each Challenge again circle. */
 const LAST = {
-  win: { label: 'Won', color: ch.greenText },
-  loss: { label: 'Lost', color: ch.red },
+  won: { label: 'Won', color: ch.greenText },
+  lost: { label: 'Lost', color: ch.red },
   draw: { label: 'Draw', color: ch.muted },
 } as const;
-const START: { type: SheetType; label: string }[] = [
-  { type: 'team', label: 'Team' },
-  { type: 'player', label: 'Player' },
-  { type: 'open', label: 'Open' },
-  { type: 'fitness', label: 'Fitness' },
+const START: { type: ChallengeCategory; label: string; to: Href }[] = [
+  { type: 'team', label: 'Team', to: '/challenge/team' },
+  { type: 'player', label: 'Player', to: '/challenge/players' },
+  { type: 'open', label: 'Open', to: '/challenge/open' },
+  { type: 'fitness', label: 'Fitness', to: '/challenge/fitness' },
 ];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayLabel = (iso: string) => {
@@ -87,7 +76,7 @@ const dayLabel = (iso: string) => {
   const dt = new Date(y!, m! - 1, d!);
   const today = new Date();
   const diff = Math.round((dt.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
-  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : DOW[dt.getDay()]!;
+  return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff < 7 ? DOW[dt.getDay()]! : shortDate(iso, true);
 };
 
 function SectionTitle({ title, right }: { title: string; right?: React.ReactNode }) {
@@ -102,8 +91,7 @@ function SectionTitle({ title, right }: { title: string; right?: React.ReactNode
 }
 
 /**
- * Challenges (signed in). Every common action is one tap from here; creating or
- * re-sending a challenge is two (tap → prefilled sheet → Send). Sections: Challenge
+ * Challenges (signed in). Every common action is one tap from here. Sections: Challenge
  * again · My challenges · Start a challenge · Open challenges near you. Typing in
  * search (or a filter other than sport) swaps the sections for results.
  */
@@ -120,8 +108,7 @@ export function ChallengesScreen() {
   const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [areaOpen, setAreaOpen] = useState(false);
-  const [sheet, setSheet] = useState<SheetInit | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   const [allOpen, setAllOpen] = useState(false);
   // "View in My challenges" (Team challenge sent): ?my=team&myStatus=pending&hl={id}
   const one = (k: string) => (Array.isArray(params[k]) ? params[k][0] : params[k]) as string | undefined;
@@ -129,30 +116,17 @@ export function ChallengesScreen() {
   const myStatus = (one('myStatus') as CardBucket | undefined) ?? 'pending';
   const hl = one('hl');
   const focus = useMemo(() => (myCat ? { category: myCat, status: myStatus, id: hl } : undefined), [myCat, myStatus, hl]);
-  // Rematch from My challenges → Challenge again (Player / Open / Fitness): open that sheet prefilled.
+  // Rematch from My challenges → Challenge again (Player): open their challenge sheet, prefilled.
   const rematchKey = one('rematch') ? `${one('rematch')}|${one('rtype')}|${one('at')}` : '';
   const [seenRematch, setSeenRematch] = useState('');
   if (rematchKey !== seenRematch) {
     setSeenRematch(rematchKey);
     const id = one('rematch');
-    const rtype = one('rtype') as SheetType | undefined;
-    if (id && rtype) {
+    if (id && one('rtype') === 'player') {
       const name = one('name') ?? '';
-      setSheet({
-        type: rtype,
-        opponent: { id, name, short: one('short') ?? name, initials: one('initials') ?? '', kind: rtype === 'team' ? 'team' : 'player', sport: one('sport') ?? 'cricket' },
-      });
+      setTarget({ id, name, initials: one('initials') ?? '', sport: one('sport') });
     }
   }
-  // "See all" under Challenge again: everyone with a finished match (all types).
-  const [againTotal, setAgainTotal] = useState<number | null>(null);
-  useEffect(() => {
-    let alive = true;
-    allMyTeamChallenges().then((r) => alive && setAgainTotal(opponentsOf(r, 'all', 'recent').length));
-    return () => {
-      alive = false;
-    };
-  }, []);
   const [teamHits, setTeamHits] = useState<TeamHit[]>([]);
   useEffect(() => {
     let alive = true;
@@ -179,42 +153,25 @@ export function ChallengesScreen() {
   const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
   const firstName = user?.name.trim().split(/\s+/)[0] ?? '';
 
-  const [hub, reloadHub, patchHub] = useLoad(() => getChallengeHub(j.centre), [j.centre]);
+  const mine = useMyRows();
+  const open = useOpenList();
   const [all, reloadAll] = useLoad(listChallenges, [j.version]);
-  const [extra, setExtra] = useState<RecentOpponent[]>([]);
-  useEffect(() => {
-    findOpponents().then(setExtra);
-  }, []);
 
   const searching = isSearching(query);
   const results = all.status === 'ready' ? filterChallenges(all.data, query, sportName) : [];
-  const h = hub.status === 'ready' ? hub.data : null;
   const bySport = <X extends { sport: string }>(xs: X[]) => (selectedSports ? xs.filter((x) => selectedSports.includes(x.sport)) : xs);
-  const opponents = bySport(h?.opponents ?? []);
-  const openNear = bySport(h?.openNearby ?? []);
-  const lastGroundId = h?.opponents[0]?.last?.groundId ?? 'vyttila';
-  const filterSports = [...new Set([...mySports, ...(h?.opponents ?? []).map((o) => o.sport), ...(h?.openNearby ?? []).map((o) => o.sport)])];
+  // Everyone with a finished match (all types), most recent first.
+  const again = opponentsOf(mine.rows ?? [], 'all', 'recent');
+  const opponents = bySport(again).slice(0, 8);
+  const openNear = bySport(browseOpen(open.list ?? [], 'nearby', { hasSlots: true }).filter((c) => myPart(c, open.meId) === 'none'));
+  const filterSports = [...new Set([...mySports, ...again.map((o) => o.sport), ...(open.list ?? []).map((o) => o.sport)])];
   const filterCount = [query.sports ? 'sports' : undefined, query.level, query.date && query.date !== 'any' ? query.date : undefined, query.status].filter(Boolean).length;
 
-  // ── one-tap actions (optimistic, with Undo in the toast) ──
-  const onTake = async (o: OpenNearby) => {
-    setBusy(o.id);
-    patchHub((d) => ({ ...d, openNearby: d.openNearby.filter((x) => x.id !== o.id), openTotal: d.openTotal - 1 }));
-    await takeOpen(o.id);
-    setBusy(null);
-    toast.show(`You're in · ${o.title}`, {
-      label: 'Undo',
-      onPress: async () => {
-        await releaseOpen(o);
-        reloadHub();
-      },
-    });
-  };
-  const onSend = async (d: ChallengeDraft, opp?: RecentOpponent) => {
-    setSheet(null);
-    const id = await sendChallenge(d);
-    const msg = d.type === 'open' ? 'Open challenge posted' : d.type === 'fitness' ? 'Fitness challenge started' : `Challenge sent to ${opp?.short ?? 'them'}`;
-    toast.show(msg, { label: 'Undo', onPress: () => cancelChallenge(id) });
+  const rematch = (o: Opponent) => {
+    if (o.category === 'team') router.push({ pathname: '/challenge/team', params: { sport: o.sport, team: o.id } });
+    else if (o.category === 'player') setTarget({ id: o.id, name: o.name, initials: o.initials, sport: o.sport, detail: `${sportName(o.sport)} · ${o.won} won · ${o.lost} lost` });
+    else if (o.category === 'open') router.push('/challenge/open/new');
+    else router.push({ pathname: '/challenge/fitness/new', params: { format: 'couple', invite: '1' } });
   };
   const onOpenResult = useCallback((c: Challenge) => toast.show(`${c.title}: challenge details are coming soon`), [toast]); // TODO(challenges): detail route
   const clearSearch = () => {
@@ -230,7 +187,7 @@ export function ChallengesScreen() {
 
   const hubSections = (
     <>
-      {hub.status === 'error' && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={reloadHub} />}
+      {mine.failed && !mine.rows && <Notice tone="error" text="Couldn't load your challenges." action="Try again" onAction={mine.reload} />}
 
       {/* 3–4 · Challenge again */}
       <View style={styles.section}>
@@ -250,7 +207,7 @@ export function ChallengesScreen() {
           style={styles.bleed}
           contentContainerStyle={[styles.oppRow, againCount <= 5 && styles.oppRowFit]}
         >
-          {hub.status === 'loading'
+          {!mine.rows
             ? [0, 1, 2, 3, 4].map((i) => (
                 <View key={i} style={[styles.opp, oppW]}>
                   <Skeleton width={46} height={46} r={23} />
@@ -259,24 +216,22 @@ export function ChallengesScreen() {
               ))
             : opponents.map((o) => (
                 <Pressable
-                  key={o.id}
-                  onPress={() => setSheet({ type: o.kind, opponent: o })}
+                  key={`${o.category}-${o.id}`}
+                  onPress={() => rematch(o)}
                   accessibilityRole="link"
-                  accessibilityLabel={`Rematch ${o.name}${o.last ? `, last result ${LAST[o.last.outcome].label}` : ''}`}
+                  accessibilityLabel={`Rematch ${o.name}, last result ${LAST[o.last].label}`}
                   style={({ pressed }) => [styles.opp, oppW, pressed && styles.oppPressed]}
                 >
                   <Crest id={o.id} name={o.name} initials={o.initials} size={46} />
                   <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
                     {o.short}
                   </T>
-                  {o.last && (
-                    <T size={11} w={800} color={LAST[o.last.outcome].color}>
-                      {LAST[o.last.outcome].label}
-                    </T>
-                  )}
+                  <T size={11} w={800} color={LAST[o.last].color}>
+                    {LAST[o.last].label}
+                  </T>
                 </Pressable>
               ))}
-          {hub.status !== 'loading' && (
+          {!!mine.rows && (
             <Pressable
               onPress={() => router.push({ pathname: '/challenge-history', params: { tab: 'again' } })}
               accessibilityRole="link"
@@ -289,11 +244,9 @@ export function ChallengesScreen() {
               <T size={12} w={700} color={ch.text} numberOfLines={1} style={styles.oppName}>
                 See all
               </T>
-              {againTotal !== null && (
-                <T size={11} w={600} color={ch.muted}>
-                  {againTotal}
-                </T>
-              )}
+              <T size={11} w={600} color={ch.muted}>
+                {again.length}
+              </T>
             </Pressable>
           )}
         </ScrollView>
@@ -311,7 +264,7 @@ export function ChallengesScreen() {
         <SectionTitle title="Start a challenge" />
         <View style={styles.startRow}>
           {START.map((s) => (
-            <StartCard key={s.type} type={s.type} label={s.label} small={small} onPress={() => (s.type === 'team' ? router.push('/challenge/team') : setSheet({ type: s.type }))} />
+            <StartCard key={s.type} type={s.type} label={s.label} small={small} onPress={() => router.push(s.to)} />
           ))}
         </View>
       </View>
@@ -321,51 +274,59 @@ export function ChallengesScreen() {
         <SectionTitle
           title="Open challenges near you"
           right={
-            h && h.openTotal > 2 ? (
+            openNear.length > 2 ? (
               <Pressable
                 onPress={() => setAllOpen((x) => !x)}
                 accessibilityRole="link"
-                accessibilityLabel={allOpen ? 'Show fewer open challenges' : `See all ${h.openTotal} open challenges`}
+                accessibilityLabel={allOpen ? 'Show fewer open challenges' : `See all ${openNear.length} open challenges`}
                 hitSlop={10}
                 style={styles.link}
               >
                 <T size={14} w={800} color={ch.text}>
-                  {allOpen ? 'Show less' : `See all ${h.openTotal} ›`}
+                  {allOpen ? 'Show less' : `See all ${openNear.length} ›`}
                 </T>
               </Pressable>
             ) : undefined
           }
         />
         <View style={styles.openRow}>
-          {hub.status === 'loading'
+          {!open.list && !open.failed
             ? [0, 1].map((i) => <Skeleton key={i} width={openW} height={176} r={16} />)
             : openNear.slice(0, allOpen ? undefined : 2).map((o) => (
                 <View key={o.id} style={[styles.openCard, { width: openW }]}>
-                  <T size={11} w={800} color={ch.lime} em={0.1} upper numberOfLines={1}>
-                    {o.kind === 'team' ? 'Team' : 'Player'}
-                    {o.distanceKm !== undefined ? ` · ${o.distanceKm.toFixed(1)} km` : ''}
-                  </T>
-                  <Heavy size={18} color={ch.white} numberOfLines={2} style={styles.openTitle}>
-                    {o.title}
-                  </Heavy>
-                  <T size={13} w={500} color={ch.mutedOnNavy} numberOfLines={2} style={styles.flex}>
-                    {dayLabel(o.date)} · {fmtTime(o.time)} · {o.place}
-                  </T>
                   <Pressable
-                    onPress={() => onTake(o)}
-                    disabled={busy === o.id}
+                    onPress={() => router.push({ pathname: '/challenge/open/[id]', params: { id: o.id } })}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Details: ${o.title}`}
+                    style={styles.openInfo}
+                  >
+                    <T size={11} w={800} color={ch.lime} em={0.1} upper numberOfLines={1}>
+                      {o.mode === 'team' ? 'Team' : 'Player'}
+                      {o.distanceKm !== undefined ? ` · ${o.distanceKm.toFixed(1)} km` : ''}
+                    </T>
+                    <Heavy size={18} color={ch.white} numberOfLines={2} style={styles.openTitle}>
+                      {o.title}
+                    </Heavy>
+                    <T size={13} w={500} color={ch.mutedOnNavy} numberOfLines={2} style={styles.flex}>
+                      {dayLabel(o.date)} · {fmtTime(o.time)} · {groundById(o.groundId).name}
+                    </T>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => open.join(o)}
+                    disabled={open.busy === o.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`Take it: ${o.title}, ${sportName(o.sport)}`}
+                    accessibilityLabel={`${o.approval ? 'Ask to join' : 'Take it'}: ${o.title}, ${sportName(o.sport)}`}
                     style={styles.takeBtn}
                   >
                     <T size={14} w={800} color={ch.navy}>
-                      Take it
+                      {o.approval ? 'Ask to join' : 'Take it'}
                     </T>
                   </Pressable>
                 </View>
               ))}
         </View>
-        {hub.status === 'ready' && openNear.length === 0 && <Notice text="No open challenges near you right now. Post one with Open above." />}
+        {open.failed && !open.list && <Notice tone="error" text="Couldn't load open challenges." action="Try again" onAction={open.reload} />}
+        {!!open.list && openNear.length === 0 && <Notice text="No open challenges near you right now. Post one with Open above." />}
       </View>
     </>
   );
@@ -506,13 +467,13 @@ export function ChallengesScreen() {
         onChange={(q) => setQuery({ ...q, q: text })}
         onClose={() => setFiltersOpen(false)}
       />
-      <ChallengeSheet
-        init={sheet}
-        opponents={[...(h?.opponents ?? []), ...extra]}
-        lastGroundId={lastGroundId}
-        defaultSport={mySports[0] ?? 'cricket'}
-        onClose={() => setSheet(null)}
-        onSend={onSend}
+      <PlayerChallengeSheet
+        target={target}
+        onClose={() => setTarget(null)}
+        onSent={(row) => {
+          setTarget(null);
+          router.push({ pathname: '/challenge/[id]', params: { id: row.id } });
+        }}
       />
       <AreaSheet
         visible={areaOpen}
@@ -599,6 +560,7 @@ const styles = StyleSheet.create({
   // Open near you
   openRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   openCard: { minHeight: 176, borderRadius: 16, backgroundColor: ch.navy, padding: 14, gap: 6 },
+  openInfo: { flex: 1, gap: 6 },
   openTitle: { lineHeight: 21 },
   takeBtn: { marginTop: 6, height: 40, borderRadius: 20, backgroundColor: ch.lime, alignItems: 'center', justifyContent: 'center' },
   resultRow: { marginHorizontal: PAD, marginBottom: 12 },

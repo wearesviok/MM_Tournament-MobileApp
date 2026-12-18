@@ -2,30 +2,31 @@ import type { TeamStatus } from '@/services/challengeLifecycle';
 import type { AccountRecord, PlayerMatch } from './report';
 import { counts } from './report';
 
-/** My Challenges: how the player's challenges fall into the four tabs. Same states as the Challenge tab. Pure. */
+/** My Challenges: how the player's challenges fall into the page's sections. Same states as the Challenge tab. Pure. */
 export type ChallengeLike = { id: string; status: TeamStatus; direction: 'sent' | 'received'; createdAt: number; date: string; time: string };
-
-export type ChallengeTab = 'pending' | 'created' | 'accepted' | 'history';
-export const CHALLENGE_TABS: ChallengeTab[] = ['pending', 'created', 'accepted', 'history'];
 
 /** Received and not answered yet. */
 export const toAnswer = (r: Pick<ChallengeLike, 'status' | 'direction'>) => r.status === 'pending' && r.direction === 'received';
 
-const CLOSED: TeamStatus[] = ['withdrawn', 'removed', 'cancelled', 'forfeit'];
+const COMING: TeamStatus[] = ['accepted', 'match_day', 'live'];
+const CHECKING: TeamStatus[] = ['result_pending', 'awaiting_confirm', 'disputed'];
+const CLOSED: TeamStatus[] = ['withdrawn', 'removed', 'cancelled', 'forfeit', 'expired', 'declined'];
 /**
- * Pending: received ones to answer, then results waiting for the player. Created: sent ones (waiting, expired, declined).
- * Accepted: agreed and not finished. History `closed`: ended without a result (finished matches come from the record).
+ * One page, every challenge in one section; finished matches come from the record instead.
+ * Answer and results: this player can act. Waiting: someone else has to answer, or a result is being settled.
+ * `mayAct`: captain or admin of the team (or the player's own challenge).
  */
-export function challengeTabs<R extends ChallengeLike>(rows: R[], resultNeedsMe: (r: R) => boolean) {
+export function challengeSections<R extends ChallengeLike>(rows: R[], mayAct: (r: R) => boolean) {
   const soonest = (a: R, b: R) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
   const newest = (a: R, b: R) => b.createdAt - a.createdAt;
-  const results = rows.filter((r) => r.status === 'result_pending' && resultNeedsMe(r)).sort(soonest);
+  const answer = rows.filter((r) => toAnswer(r) && mayAct(r)).sort(newest);
+  const results = rows.filter((r) => r.status === 'result_pending' && mayAct(r)).sort(soonest);
   return {
-    answer: rows.filter(toAnswer).sort(newest),
+    coming: rows.filter((r) => COMING.includes(r.status)).sort(soonest),
+    answer,
     results,
-    created: rows.filter((r) => r.direction === 'sent' && (r.status === 'pending' || r.status === 'expired' || r.status === 'declined')).sort(newest),
-    accepted: rows.filter((r) => ['accepted', 'match_day', 'live', 'result_pending', 'awaiting_confirm', 'disputed'].includes(r.status) && !results.includes(r)).sort(soonest),
-    closed: rows.filter((r) => CLOSED.includes(r.status) || (r.direction === 'received' && (r.status === 'expired' || r.status === 'declined'))).sort((a, b) => soonest(b, a)),
+    waiting: rows.filter((r) => (r.status === 'pending' && !answer.includes(r)) || (CHECKING.includes(r.status) && !results.includes(r))).sort(soonest),
+    closed: rows.filter((r) => CLOSED.includes(r.status)).sort((a, b) => soonest(b, a)),
   };
 }
 

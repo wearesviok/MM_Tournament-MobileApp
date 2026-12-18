@@ -5,6 +5,7 @@ import { checkClub, clubGroups, CLUB_NAME_MAX, type Club, type ClubForm } from '
 import { fill } from '@/account/format';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Chip } from '@/components/ui/Chip';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { UserBadge } from '@/components/ui/UserBadge';
 import { useT } from '@/i18n';
 import { Input } from '@/screens/organise/kit';
@@ -121,7 +122,7 @@ export function TeamsScreen({ user }: { user: MockUser }) {
 
           {d.teams.length ? <SectionHead title={T.myTeams} /> : null}
           {d.teams.map((r) => (
-            <TeamCard key={r.squad.id} r={r} onLeave={() => leave(r)} />
+            <TeamCard key={r.squad.id} r={r} user={user} onLeave={() => leave(r)} />
           ))}
           {d.teams.length ? (
             <View style={st.btns}>
@@ -167,7 +168,7 @@ export function TeamsScreen({ user }: { user: MockUser }) {
 }
 const findTeam = () => router.push({ pathname: '/(tabs)/players', params: { section: 'teams' } });
 
-function TeamCard({ r, onLeave }: { r: TeamRow; onLeave: () => void }) {
+function TeamCard({ r, user, onLeave }: { r: TeamRow; user: MockUser; onLeave: () => void }) {
   const { dict } = useT();
   const T = dict.account.teams;
   const s = r.squad;
@@ -189,9 +190,13 @@ function TeamCard({ r, onLeave }: { r: TeamRow; onLeave: () => void }) {
       </View>
       <View style={st.row} accessible accessibilityLabel={`${r.faces.map((f) => f.name).join(', ')}. ${count}`}>
         <View style={st.faces}>
-          {r.faces.map((f, i) => (
-            <UserBadge key={f.id} user={f} size={32} ring={{ width: 2, color: ac.white }} style={i ? st.overlap : undefined} />
-          ))}
+          {r.faces.map((f, i) =>
+            f.id === user.id && !f.avatar?.iconId ? (
+              <MyAvatar key={f.id} user={user} size={32} ring={{ width: 2, color: ac.white }} style={i ? st.overlap : undefined} />
+            ) : (
+              <UserBadge key={f.id} user={f} size={32} ring={{ width: 2, color: ac.white }} style={i ? st.overlap : undefined} />
+            ),
+          )}
         </View>
         <AT size={13} color={ac.text2}>
           {count}

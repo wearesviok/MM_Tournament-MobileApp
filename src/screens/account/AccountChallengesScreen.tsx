@@ -1,26 +1,32 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { CHALLENGE_TABS, challengeResults, challengeTabs, toAnswer, type ChallengeTab } from '@/account/challenges';
-import { fill, shortDate, whenText } from '@/account/format';
-import { dayKey, parseDay, reportFor, type PlayerMatch } from '@/account/report';
+import { challengeResults, challengeSections } from '@/account/challenges';
+import { clock, fill, pageSummary, shortDate, startsText, whenText } from '@/account/format';
+import { initials } from '@/account/lists';
+import { dayKey, type PlayerMatch } from '@/account/report';
 import { useT } from '@/i18n';
 import { loadChallenges } from '@/services/accountPages';
-import { acceptTeamChallenge, canManageResult, declineTeamChallenge, formatOf, groundById, needsAction, type TeamChallengeRow } from '@/services/teamChallenges';
+import { acceptTeamChallenge, canManageResult, declineTeamChallenge, groundById, type TeamChallengeRow } from '@/services/teamChallenges';
 import type { MockUser } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
-import { AccountPage, Btn, Card, EmptyBlock, Pill, SectionHead, TabChips, usePageLoad, type PillKind } from './kit';
-import { NavyNums, Row, ShowMore, useBusy, useParts } from './pageParts';
+import { AccountPage, Btn, Card, EmptyBlock, Pill, SectionHead, usePageLoad } from './kit';
+import { ActionCard, Crest, NextCard, Row, ShowMore, StepsCard, Toggle, useBusy, useParts } from './pageParts';
 import { sportLabel } from './SportsScreen';
 
+const PLAYED_SHOWN = 2;
+const WAITING_SHOWN = 2;
 const openChallenge = (id: string) => router.push({ pathname: '/challenge/[id]', params: { id } });
-const STATUS_PILL: Partial<Record<TeamChallengeRow['status'], PillKind>> = { accepted: 'approved', match_day: 'approved', live: 'approved', disputed: 'bad' };
+const newChallenge = () => router.push('/challenge/new');
+const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean).join(' · ');
+const isFitness = (c: TeamChallengeRow) => c.category === 'fitness' || c.sport === 'fitness';
 /** Fitness challenges name their activity in the title already. */
-const sportAnd = (c: TeamChallengeRow, rest: string) => (c.sport === 'fitness' ? rest : `${sportLabel(c.sport)} · ${rest}`);
+const sportOf = (c: TeamChallengeRow) => (isFitness(c) ? null : sportLabel(c.sport));
+const placeOf = (c: TeamChallengeRow) => c.place || groundById(c.groundId).name;
 
-/** My Account › My Challenges: the Challenge tab's own data and rules, grouped for the player. */
+/** My Account › My Challenges: one page in the order the player needs it, like My Tournaments (board "AccountChalClear"). */
 export function AccountChallengesScreen({ user }: { user: MockUser }) {
   const { dict } = useT();
   const A = dict.account;
@@ -28,9 +34,11 @@ export function AccountChallengesScreen({ user }: { user: MockUser }) {
   const toast = useToast();
   const load = usePageLoad(`challenges:${user.id}`, () => loadChallenges(user));
   const { busy, run } = useBusy();
-  const [tab, setTab] = useState<ChallengeTab>('pending');
+  const [showClosed, setShowClosed] = useState(false);
+  const [allWaiting, setAllWaiting] = useState(false);
   const d = load.data;
   const today = dayKey(new Date());
+  const titleOf = (c: TeamChallengeRow) => c.title ?? fill(A.awards.vs, { name: c.opponent.name });
 
   const answer = (c: TeamChallengeRow, yes: boolean) =>
     run(`${c.id}:${yes}`, async () => {
@@ -43,54 +51,117 @@ export function AccountChallengesScreen({ user }: { user: MockUser }) {
       await load.reload();
     });
 
-  const t = d ? challengeTabs(d.rows, needsAction) : null;
+  const s = d ? challengeSections(d.rows, canManageResult) : null;
   const results = d ? challengeResults(d.record) : [];
-  const total = d ? reportFor(d.record, today, today).challenges : 0;
-  const mine = d?.ranking?.around.find((r) => r.mine);
-  const count = t ? { pending: t.answer.length + t.results.length, created: t.created.length, accepted: t.accepted.length, history: results.length + t.closed.length } : null;
+  // The big card is for the next match; a fitness challenge takes it only when no match is booked.
+  const next = s ? (s.coming.find((c) => !isFitness(c)) ?? s.coming[0]) : undefined;
+  const later = s ? s.coming.filter((c) => c !== next) : [];
+  const teamOf = (c: TeamChallengeRow) => (c.category === 'team' ? d?.record.upcoming.find((m) => m.challengeId === c.id)?.us : null);
+  const startsOf = (c: TeamChallengeRow) => c.progress ?? (c.status === 'live' ? A.starts.now : startsText(A, c.date, today));
+  const open = s ? s.coming.length + s.answer.length + s.results.length + s.waiting.length : 0;
+  const summary = s ? pageSummary(A, { coming: s.coming.length, action: s.answer.length + s.results.length, waiting: s.waiting.length, played: results.length }) : '';
 
   return (
-    <AccountPage title={C.title} load={load}>
-      {d && t && count ? (
+    <AccountPage title={C.title} load={load} right={<Btn label={C.newShort} a11y={C.new} icon="add" iconColor={ac.lime} small onPress={newChallenge} />}>
+      {d && s ? (
         <>
-          <NavyNums
-            items={[
-              { value: total, label: C.played },
-              { value: results.filter((m) => m.outcome === 'won').length, label: C.won },
-              ...(mine ? [{ value: `#${mine.rank}`, label: C.ranking }] : []),
-            ]}
-          />
-          <TabChips tabs={CHALLENGE_TABS.map((k) => ({ key: k, label: C.tabs[k], count: count[k] }))} value={tab} onChange={setTab} />
+          {summary ? (
+            <AT size={15} w={500} color={ac.text2} lh={1.3}>
+              {summary}
+            </AT>
+          ) : null}
+          {open === 0 ? <EmptyBlock icon="flash-outline" title={C.empty} sub={C.emptySub} action={C.new} onAction={newChallenge} /> : null}
 
-          {tab === 'pending' ? (
+          {next ? (
             <>
-              {t.answer.map((c) => (
-                <AnswerCard key={c.id} c={c} busy={busy} onAnswer={(yes) => answer(c, yes)} />
-              ))}
-              {t.results.length ? (
-                <>
-                  <SectionHead title={C.resultsTitle} />
-                  {t.results.map((c) => (
-                    <EntryCard key={c.id} c={c} note={c.score && c.enteredBy === 'them' ? fill(C.confirmResult, { score: `${c.score.us}–${c.score.them}` }) : C.enterResult} action={C.open} />
-                  ))}
-                </>
-              ) : null}
+              <SectionHead title={isFitness(next) ? C.coming : C.next} />
+              <NextCard
+                date={next.date}
+                title={titleOf(next)}
+                lines={[join(sportOf(next), teamOf(next)), join(placeOf(next), !isFitness(next) && clock(next.time))]}
+                state={next.status === 'live' ? C.going : C.matchOn}
+                starts={startsOf(next)}
+                action={isFitness(next) ? C.details : C.matchDetails}
+                onPress={() => openChallenge(next.id)}
+              />
             </>
           ) : null}
-          {tab === 'created' ? t.created.map((c) => <EntryCard key={c.id} c={c} note={C.note[c.status as 'pending' | 'expired' | 'declined']} action={C.view} />) : null}
-          {tab === 'accepted'
-            ? t.accepted.map((c) => (
-                <EntryCard key={c.id} c={c} note={C.note[c.status as keyof typeof C.note] ?? (c.place || groundById(c.groundId).name)} action={C.view} />
-              ))
-            : null}
-          {tab === 'history' ? <History results={results} closed={t.closed} today={today} /> : null}
-          {count[tab] === 0 ? <EmptyBlock icon="flash-outline" title={C.empty[tab]} sub={C.emptySub} /> : null}
+          {later.length ? (
+            <Card>
+              {later.map((c, i) => (
+                <Row
+                  key={c.id}
+                  left={<Crest text={c.opponent.initials} />}
+                  title={titleOf(c)}
+                  sub={join(sportOf(c), isFitness(c) ? startsOf(c) : whenText(A, c))}
+                  onPress={() => openChallenge(c.id)}
+                  last={i === later.length - 1}
+                />
+              ))}
+            </Card>
+          ) : null}
 
-          <Btn label={C.new} icon="add" kind="lime" onPress={() => router.push('/challenge/new')} />
+          {s.answer.length + s.results.length ? <SectionHead title={C.action} /> : null}
+          {s.answer.map((c) => (
+            <ActionCard
+              key={c.id}
+              left={<Crest text={c.opponent.initials} />}
+              title={isFitness(c) && c.title ? c.title : fill(C.challengedYou, { name: c.opponent.name })}
+              sub={join(sportOf(c), whenText(A, c), placeOf(c))}
+              todo={C.answerNow}
+              more={c.message ? `“${c.message}”` : undefined}
+            >
+              <View style={st.btns}>
+                <Btn label={C.accept} a11y={`${C.accept}, ${c.opponent.name}`} onPress={() => answer(c, true)} busy={busy === `${c.id}:true`} disabled={!!busy} style={st.flex} />
+                <Btn label={C.decline} a11y={`${C.decline}, ${c.opponent.name}`} kind="outline" onPress={() => answer(c, false)} busy={busy === `${c.id}:false`} disabled={!!busy} style={st.flex} />
+              </View>
+            </ActionCard>
+          ))}
+          {s.results.map((c) => {
+            const theirs = c.score && c.enteredBy === 'them' ? c.score : null;
+            const label = theirs ? C.checkResult : C.enterResult;
+            return (
+              <ActionCard
+                key={c.id}
+                left={<Crest text={c.opponent.initials} />}
+                title={titleOf(c)}
+                sub={join(sportOf(c), shortDate(A, c.date, today))}
+                todo={theirs ? fill(C.confirmResult, { us: theirs.us, them: theirs.them }) : C.enterTodo}
+                more={theirs ? C.confirmNote : C.enterNote}
+              >
+                <Btn label={label} a11y={`${label}, ${titleOf(c)}`} onPress={() => openChallenge(c.id)} />
+              </ActionCard>
+            );
+          })}
+
+          {s.waiting.length ? <SectionHead title={s.waiting.every((c) => c.status === 'pending' && c.direction === 'sent') ? C.waiting : C.waitingOther} /> : null}
+          {(allWaiting ? s.waiting : s.waiting.slice(0, WAITING_SHOWN)).map((c) => {
+            const P = C.steps;
+            const who = c.direction === 'sent' ? 'reply' : 'captain';
+            const steps: [string, string, string] = c.status === 'pending' ? [P.sent, P[who], P.on] : [P.played, P.check, P.counted];
+            return (
+              <StepsCard
+                key={c.id}
+                left={<Crest text={c.opponent.initials} />}
+                title={titleOf(c)}
+                sub={join(sportOf(c), whenText(A, c))}
+                steps={steps}
+                a11y={fill(C.stepsA11y, { step: steps[1] })}
+                note={c.status === 'pending' ? C.waitNote[who] : C.waitNote[c.status as 'result_pending' | 'awaiting_confirm' | 'disputed']}
+                onPress={() => openChallenge(c.id)}
+              />
+            );
+          })}
+
+          {s.waiting.length > WAITING_SHOWN ? (
+            <Toggle label={allWaiting ? C.showLess : fill(C.seeAllWaiting, { n: s.waiting.length })} open={allWaiting} onPress={() => setAllWaiting(!allWaiting)} quiet />
+          ) : null}
+
+          {results.length ? <Played results={results} today={today} /> : null}
 
           {d.ranking ? (
             <>
-              <SectionHead title={C.rankingTitle} sub={fill(C.rankingArea, { sport: sportLabel(d.ranking.sport) })} />
+              <SectionHead title={C.rankingTitle} right={<Side text={fill(C.rankingArea, { sport: sportLabel(d.ranking.sport) })} />} />
               <Card style={st.clip}>
                 {d.ranking.around.map((r, i, list) => (
                   <Row
@@ -111,154 +182,80 @@ export function AccountChallengesScreen({ user }: { user: MockUser }) {
               </Card>
             </>
           ) : null}
+
+          {s.closed.length ? (
+            <>
+              <Toggle label={s.closed.length === 1 ? C.closedOne : fill(C.closed, { n: s.closed.length })} open={showClosed} onPress={() => setShowClosed(!showClosed)} quiet />
+              {showClosed ? (
+                <Card>
+                  {s.closed.map((c, i) => (
+                    <Row
+                      key={c.id}
+                      title={titleOf(c)}
+                      sub={join(sportOf(c), shortDate(A, c.date, today))}
+                      a11y={`${titleOf(c)}. ${C.status[c.status]}. ${shortDate(A, c.date, today)}`}
+                      right={<Pill kind="muted" label={C.status[c.status]} />}
+                      onPress={() => openChallenge(c.id)}
+                      last={i === s.closed.length - 1}
+                    />
+                  ))}
+                </Card>
+              ) : null}
+            </>
+          ) : null}
         </>
       ) : null}
     </AccountPage>
   );
 }
 
-/** A challenge to answer. Only a captain or admin of the team gets the buttons; others read why. */
-function AnswerCard({ c, busy, onAnswer }: { c: TeamChallengeRow; busy: string | null; onAnswer: (yes: boolean) => void }) {
-  const { dict } = useT();
-  const A = dict.account;
-  const C = A.challenges;
-  const place = c.place || groundById(c.groundId).name;
-  return (
-    <Card pad style={st.answer}>
-      <View style={st.top}>
-        <View style={st.crest}>
-          <AT size={14} w={800} color={ac.lime} maxFontSizeMultiplier={1.2}>
-            {c.opponent.initials}
-          </AT>
-        </View>
-        <View style={st.flex}>
-          <AT size={16} w={800} lh={1.25}>
-            {c.sport === 'fitness' && c.title ? c.title : fill(C.challengedYou, { name: c.opponent.name })}
-          </AT>
-          <AT size={13} color={ac.text2} lh={1.3}>
-            {c.sport === 'fitness' ? place : sportAnd(c, formatOf(c))}
-          </AT>
-        </View>
-      </View>
-      <AT size={14} w={600} lh={1.4}>
-        {c.sport === 'fitness' ? whenText(A, c) : `${whenText(A, c)} · ${place}`}
-      </AT>
-      {c.message ? (
-        <AT size={14} color={ac.text2} lh={1.4}>
-          {`“${c.message}”`}
-        </AT>
-      ) : null}
-      {toAnswer(c) && canManageResult(c) ? (
-        <View style={st.btns}>
-          <Btn label={C.accept} a11y={`${C.accept}, ${c.opponent.name}`} onPress={() => onAnswer(true)} busy={busy === `${c.id}:true`} disabled={!!busy} style={st.flex} />
-          <Btn label={C.decline} a11y={`${C.decline}, ${c.opponent.name}`} kind="outline" onPress={() => onAnswer(false)} busy={busy === `${c.id}:false`} disabled={!!busy} style={st.flex} />
-        </View>
-      ) : (
-        <AT size={13} color={ac.text2}>
-          {C.notAllowed}
-        </AT>
-      )}
-    </Card>
-  );
-}
-
-function EntryCard({ c, note, action }: { c: TeamChallengeRow; note: string; action: string }) {
-  const { dict } = useT();
-  const A = dict.account;
-  const C = A.challenges;
-  const title = c.title ?? fill(A.awards.vs, { name: c.opponent.name });
-  return (
-    <Card pad>
-      <View style={st.entryTop}>
-        <View style={st.flex}>
-          <AT size={16} w={800} lh={1.25}>
-            {title}
-          </AT>
-          <AT size={13} color={ac.text2} lh={1.3}>
-            {sportAnd(c, whenText(A, c))}
-          </AT>
-        </View>
-        <Pill kind={STATUS_PILL[c.status] ?? 'muted'} label={C.status[c.status]} />
-      </View>
-      <View style={st.entryFoot}>
-        <AT size={13} w={600} lh={1.3} style={st.flex}>
-          {note}
-        </AT>
-        <Btn label={action} a11y={`${action.replace('›', '').trim()}, ${title}`} kind="tint" small onPress={() => openChallenge(c.id)} />
-      </View>
-    </Card>
-  );
-}
-
-function History({ results, closed, today }: { results: PlayerMatch[]; closed: TeamChallengeRow[]; today: string }) {
+/** Finished matches: the last two, or all of them. */
+function Played({ results, today }: { results: PlayerMatch[]; today: string }) {
   const { dict } = useT();
   const A = dict.account;
   const C = A.challenges;
   const M = A.matches;
-  const { shown, more } = useParts(results);
+  const [all, setAll] = useState(false);
+  const parts = useParts(results);
+  const shown = all ? parts.shown : results.slice(0, PLAYED_SHOWN);
+  const toggles = results.length > PLAYED_SHOWN;
   return (
     <>
-      {results.length ? (
-        <Card>
-          {shown.map((m, i) => {
-            const word = m.outcome === 'won' ? M.won : m.outcome === 'drawn' ? M.drew : M.lost;
-            const day = parseDay(m.date);
-            return (
-              <Row
-                key={m.id}
-                left={
-                  <View style={st.date} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                    <AT size={20} w={800} condensed color={ac.lime} lh={1.05} maxFontSizeMultiplier={1.2}>
-                      {day.getDate()}
-                    </AT>
-                    <AT size={12} w={700} color={ac.white} lh={1.1} maxFontSizeMultiplier={1.1}>
-                      {A.monthsShort[day.getMonth()]}
-                    </AT>
-                  </View>
-                }
-                title={fill(A.awards.vs, { name: m.opponent })}
-                sub={[sportLabel(m.sport), m.score].filter(Boolean).join(' · ')}
-                a11y={`${shortDate(A, m.date, today)}. ${word} ${fill(A.awards.vs, { name: m.opponent })}, ${m.score ?? ''}. ${sportLabel(m.sport)}`}
-                right={<Pill kind={m.outcome === 'won' ? 'lime' : 'muted'} label={word} />}
-                onPress={m.challengeId ? () => openChallenge(m.challengeId!) : undefined}
-                last={i === shown.length - 1}
-              />
-            );
-          })}
-        </Card>
-      ) : null}
-      <ShowMore more={more} />
-      {closed.length ? (
-        <>
-          <SectionHead title={C.closedTitle} />
-          <Card>
-            {closed.map((c, i) => (
-              <Row
-                key={c.id}
-                title={c.title ?? fill(A.awards.vs, { name: c.opponent.name })}
-                sub={sportAnd(c, shortDate(A, c.date, today))}
-                a11y={`${c.title ?? fill(A.awards.vs, { name: c.opponent.name })}. ${C.status[c.status]}. ${shortDate(A, c.date, today)}`}
-                right={<Pill kind="muted" label={C.status[c.status]} />}
-                onPress={() => openChallenge(c.id)}
-                last={i === closed.length - 1}
-              />
-            ))}
-          </Card>
-        </>
-      ) : null}
+      <SectionHead title={C.played} right={<Side text={fill(C.wonOf, { won: results.filter((m) => m.outcome === 'won').length, n: results.length })} />} />
+      <Card>
+        {shown.map((m, i) => {
+          const word = m.outcome === 'won' ? M.won : m.outcome === 'drawn' ? M.drew : M.lost;
+          const title = fill(A.awards.vs, { name: m.opponent });
+          const sub = join(sportLabel(m.sport), shortDate(A, m.date, today), m.score);
+          return (
+            <Row
+              key={m.id}
+              left={<Crest text={initials(m.opponent)} />}
+              title={title}
+              sub={sub}
+              a11y={`${word} ${title}. ${sub}`}
+              right={<Pill kind={m.outcome === 'won' ? 'lime' : 'muted'} label={word} />}
+              onPress={m.challengeId ? () => openChallenge(m.challengeId!) : undefined}
+              last={i === shown.length - 1 && !toggles}
+            />
+          );
+        })}
+        {toggles ? <Toggle label={all ? C.showLess : fill(C.seeAll, { n: results.length })} open={all} onPress={() => setAll(!all)} /> : null}
+      </Card>
+      {all ? <ShowMore more={parts.more} /> : null}
     </>
   );
 }
 
+const Side = ({ text }: { text: string }) => (
+  <AT size={13} w={500} color={ac.text2}>
+    {text}
+  </AT>
+);
+
 const st = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   btns: { flexDirection: 'row', gap: 10 },
-  answer: { gap: 12 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  crest: { width: 46, height: 46, borderRadius: 23, backgroundColor: ac.navy, alignItems: 'center', justifyContent: 'center' },
-  entryTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  entryFoot: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: ac.border },
   rank: { minWidth: 30 },
   clip: { overflow: 'hidden' },
-  date: { width: 46, height: 50, borderRadius: 13, backgroundColor: ac.navy, alignItems: 'center', justifyContent: 'center' },
 });

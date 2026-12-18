@@ -3,9 +3,9 @@ import * as Linking from 'expo-linking';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
-import { clock, fill, shortDate } from '@/account/format';
-import { daysUntil, tournamentSections, type TournamentEntry } from '@/account/lists';
-import { dayKey, parseDay } from '@/account/report';
+import { clock, fill, pageSummary, shortDate, startsText } from '@/account/format';
+import { tournamentSections, type TournamentEntry } from '@/account/lists';
+import { dayKey } from '@/account/report';
 import { useT } from '@/i18n';
 import { loadTournamentEntries } from '@/services/account';
 import type { MockUser } from '@/state/session';
@@ -13,6 +13,7 @@ import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { AccountPage, Btn, Card, Divider, EmptyBlock, SectionHead, usePageLoad } from './kit';
+import { ActionCard, NextCard, StepsCard, Toggle } from './pageParts';
 import { sportLabel, SportGlyph } from './SportsScreen';
 
 const PLAYED_SHOWN = 2;
@@ -33,12 +34,7 @@ export function TournamentsScreen({ user }: { user: MockUser }) {
   const today = dayKey(new Date());
   const entries = load.data ?? [];
   const s = tournamentSections(entries, today);
-  const summary = join(
-    s.coming.length > 0 && fill(T.summary.coming, { n: s.coming.length }),
-    s.waiting.length > 0 && fill(T.summary.waiting, { n: s.waiting.length }),
-    s.action.length > 0 && fill(s.action.length === 1 ? T.summary.action : T.summary.actionMany, { n: s.action.length }),
-    s.played.length > 0 && fill(T.summary.played, { n: s.played.length }),
-  );
+  const summary = pageSummary(dict.account, { coming: s.coming.length, action: s.action.length, waiting: s.waiting.length, played: s.played.length });
   const played = allPlayed ? s.played : s.played.slice(0, PLAYED_SHOWN);
   const [next, ...later] = s.coming;
   return (
@@ -57,7 +53,15 @@ export function TournamentsScreen({ user }: { user: MockUser }) {
           {next ? (
             <>
               <SectionHead title={T.coming} />
-              <NextCard e={next} today={today} />
+              <NextCard
+                date={next.startDate}
+                title={next.name}
+                lines={[join(sportLabel(next.sport), next.team), join(next.venue, next.time && clock(next.time))]}
+                state={T.youreIn}
+                starts={startsText(dict.account, next.startDate, today)}
+                action={T.viewDetails}
+                onPress={() => openEntry(next)}
+              />
               {later.length ? (
                 <Card>
                   {later.map((e, i) => (
@@ -70,7 +74,7 @@ export function TournamentsScreen({ user }: { user: MockUser }) {
 
           {s.action.length ? <SectionHead title={T.action} /> : null}
           {s.action.map((e) => (
-            <ActionCard key={e.id} e={e} today={today} />
+            <TodoCard key={e.id} e={e} today={today} />
           ))}
 
           {s.waiting.length ? <SectionHead title={s.waiting.every((e) => (e.waitingOn ?? 'organiser') === 'organiser') ? T.waiting : T.waitingOther} /> : null}
@@ -136,67 +140,9 @@ export function TournamentsScreen({ user }: { user: MockUser }) {
   );
 }
 
-/** "Starts in 8 days", or "On now" once a longer tournament has begun. */
-function useStarts() {
-  const S = useT().dict.account.tournaments.starts;
-  return (e: TournamentEntry, today: string) => {
-    const n = daysUntil(e.startDate, today);
-    return n < 0 ? S.now : n === 0 ? S.today : n === 1 ? S.tomorrow : fill(S.inDays, { n });
-  };
-}
-
-/** Navy card for the next tournament: lime date tile, where and when, "You're in". */
-function NextCard({ e, today }: { e: TournamentEntry; today: string }) {
-  const A = useT().dict.account;
-  const T = A.tournaments;
-  const starts = useStarts();
-  const d = parseDay(e.startDate);
-  const where = join(e.venue, e.time && clock(e.time));
-  return (
-    <View style={st.next}>
-      <View style={st.nextTop}>
-        <View style={st.date} accessible accessibilityLabel={`${A.weekdaysLong[d.getDay()]} ${d.getDate()} ${A.months[d.getMonth()]}`}>
-          <AT size={28} w={800} condensed lh={1.15}>
-            {d.getDate()}
-          </AT>
-          <AT size={11} w={800} em={0.6} numberOfLines={1}>
-            {`${A.monthsShort[d.getMonth()]} · ${A.weekdaysAbbr[d.getDay()]}`.toUpperCase()}
-          </AT>
-        </View>
-        <View style={st.flex}>
-          <AT size={20} w={800} color={ac.white} lh={1.2}>
-            {e.name}
-          </AT>
-          <AT size={14} w={500} color={ac.onNavyMuted} lh={1.35} style={st.mt2}>
-            {join(sportLabel(e.sport), e.team)}
-          </AT>
-          {where ? (
-            <AT size={14} w={500} color={ac.onNavyMuted} lh={1.35}>
-              {where}
-            </AT>
-          ) : null}
-        </View>
-      </View>
-      <View style={st.inRow}>
-        <View style={st.inPill}>
-          <Ionicons name="checkmark" size={15} color={ac.lime} />
-          <AT size={13} w={800} color={ac.lime}>
-            {T.youreIn}
-          </AT>
-        </View>
-        <AT size={14} w={600} color={ac.white}>
-          {starts(e, today)}
-        </AT>
-      </View>
-      <Btn label={T.viewDetails} a11y={`${T.viewDetails}, ${e.name}`} kind="lime" onPress={() => openEntry(e)} />
-    </View>
-  );
-}
-
 function LaterRow({ e, today, last }: { e: TournamentEntry; today: string; last: boolean }) {
   const A = useT().dict.account;
-  const starts = useStarts();
-  const sub = join(shortDate(A, e.startDate, today), sportLabel(e.sport), starts(e, today));
+  const sub = join(shortDate(A, e.startDate, today), sportLabel(e.sport), startsText(A, e.startDate, today));
   return (
     <>
       <Pressable onPress={() => openEntry(e)} accessibilityRole="button" accessibilityLabel={`${e.name}. ${sub}`} style={({ pressed }) => [st.row, pressed && st.pressed]}>
@@ -209,8 +155,8 @@ function LaterRow({ e, today, last }: { e: TournamentEntry; today: string; last:
   );
 }
 
-/** Red outline: what to do, and the one button that does it. */
-function ActionCard({ e, today }: { e: TournamentEntry; today: string }) {
+/** What to do, and the one button that does it. */
+function TodoCard({ e, today }: { e: TournamentEntry; today: string }) {
   const A = useT().dict.account;
   const T = A.tournaments;
   const toast = useToast();
@@ -228,66 +174,39 @@ function ActionCard({ e, today }: { e: TournamentEntry; today: string }) {
     }
   };
   return (
-    <Card pad style={st.action}>
-      <View style={st.actionTop}>
+    <ActionCard
+      left={
         <View style={st.warn} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name="warning-outline" size={22} color={ac.red} />
         </View>
-        <View style={st.flex}>
-          <NameSub name={e.name} sub={join(sportLabel(e.sport), shortDate(A, e.startDate, today), e.team)} />
-          <AT size={14} w={700} color={ac.red} lh={1.3} style={st.mt6}>
-            {todo}
-          </AT>
-          {more ? (
-            <AT size={13} color={ac.text2} lh={1.35}>
-              {more}
-            </AT>
-          ) : null}
-        </View>
-      </View>
+      }
+      title={e.name}
+      sub={join(sportLabel(e.sport), shortDate(A, e.startDate, today), e.team)}
+      todo={todo}
+      more={more}
+    >
       {e.squad ? (
         <Btn label={T.addPlayers} a11y={`${T.addPlayers}, ${e.name}`} icon="person-add-outline" onPress={invite} />
       ) : (
         <Btn label={T.findAnother} onPress={findTournament} />
       )}
-    </Card>
+    </ActionCard>
   );
 }
 
-/** Sent → being checked → confirmed, with the current step in lime. */
+/** Sent → being checked → confirmed. */
 function WaitingCard({ e, today }: { e: TournamentEntry; today: string }) {
   const A = useT().dict.account;
   const T = A.tournaments;
   const on = e.waitingOn ?? 'organiser';
   return (
-    <Card pad style={st.waiting}>
-      <NameSub name={e.name} sub={join(sportLabel(e.sport), shortDate(A, e.startDate, today), e.team)} />
-      <View accessible accessibilityLabel={fill(T.stepsA11y, { step: T.steps[on] })} style={st.steps}>
-        <View style={st.track}>
-          <View style={[st.dot, st.dotDone]}>
-            <Ionicons name="checkmark" size={15} color={ac.lime} />
-          </View>
-          <View style={[st.line, { backgroundColor: ac.navy }]} />
-          <View style={[st.dot, st.dotNow]} />
-          <View style={[st.line, { backgroundColor: ac.segOff }]} />
-          <View style={[st.dot, st.dotNext]} />
-        </View>
-        <View style={st.labels}>
-          <AT size={12} w={700} style={st.flex}>
-            {T.steps.sent}
-          </AT>
-          <AT size={12} w={800} style={st.mid}>
-            {T.steps[on]}
-          </AT>
-          <AT size={12} w={600} color={ac.text2} style={st.end}>
-            {T.steps.confirmed}
-          </AT>
-        </View>
-      </View>
-      <AT size={14} color={ac.text2} lh={1.35}>
-        {T.waitNote[on]}
-      </AT>
-    </Card>
+    <StepsCard
+      title={e.name}
+      sub={join(sportLabel(e.sport), shortDate(A, e.startDate, today), e.team)}
+      steps={[T.steps.sent, T.steps[on], T.steps.confirmed]}
+      a11y={fill(T.stepsA11y, { step: T.steps[on] })}
+      note={T.waitNote[on]}
+    />
   );
 }
 
@@ -329,7 +248,7 @@ function PlayedRow({ e, today, last }: { e: TournamentEntry; today: string; last
 }
 
 const NameSub = ({ name, sub }: { name: string; sub: string }) => (
-  <View style={st.flexRow}>
+  <View style={st.flex}>
     <AT size={16} w={800} lh={1.25}>
       {name}
     </AT>
@@ -345,45 +264,10 @@ const SportTile = ({ id }: { id: string }) => (
   </View>
 );
 
-function Toggle({ label, open, onPress, quiet }: { label: string; open: boolean; onPress: () => void; quiet?: boolean }) {
-  const color = quiet ? ac.text2 : ac.navy;
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" aria-expanded={open} accessibilityLabel={label} style={({ pressed }) => [st.toggle, quiet && st.quiet, pressed && st.pressed]}>
-      <AT size={15} w={700} color={color} style={st.flex}>
-        {label}
-      </AT>
-      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={color} />
-    </Pressable>
-  );
-}
-
 const st = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  flexRow: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  mt2: { marginTop: 2 },
-  mt6: { marginTop: 6 },
   pressed: { opacity: 0.75 },
-  next: { backgroundColor: ac.navy, borderRadius: 24, padding: 18, gap: 14 },
-  nextTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  date: { width: 72, borderRadius: 16, backgroundColor: ac.lime, alignItems: 'center', paddingVertical: 8 },
-  inRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  inPill: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 30, borderRadius: 15, paddingHorizontal: 12, backgroundColor: 'rgba(215,255,0,0.16)' },
   row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   tile: { width: 42, height: 42, borderRadius: 14, backgroundColor: ac.navy, alignItems: 'center', justifyContent: 'center' },
-  action: { borderWidth: 2, borderColor: ac.red, gap: 12 },
-  actionTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   warn: { width: 42, height: 42, borderRadius: 14, backgroundColor: ac.redTint, alignItems: 'center', justifyContent: 'center' },
-  waiting: { gap: 12 },
-  steps: { gap: 6 },
-  track: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  line: { flex: 1, height: 4, borderRadius: 2 },
-  dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  dotDone: { backgroundColor: ac.navy },
-  dotNow: { backgroundColor: ac.lime, borderWidth: 3, borderColor: ac.navy },
-  dotNext: { backgroundColor: ac.white, borderWidth: 3, borderColor: ac.segOff },
-  labels: { flexDirection: 'row', gap: 6 },
-  mid: { textAlign: 'center' },
-  end: { flex: 1, minWidth: 0, textAlign: 'right' },
-  toggle: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  quiet: { paddingHorizontal: 4 },
 });

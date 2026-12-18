@@ -71,6 +71,15 @@ export type TeamChallengeRow = {
   /** Withdrew less than 24 h before the match (counts on the team's record). */
   lateWithdrawal?: boolean;
   closedAt?: number;
+  /** Player challenge: accepted, waiting for this side to confirm the match. */
+  needsConfirm?: 'us' | 'them';
+  /** Player challenge, doubles: the partner I bring. */
+  partner?: { id: string; name: string };
+  /** Match rules in words ("Best of 3 games to 21"). */
+  rules?: string;
+  /** Open / Fitness rows from their own service: who created it, and the status in its own words. */
+  createdByMe?: boolean;
+  label?: string;
 };
 export type RankedTeamRow = {
   id: string;
@@ -413,11 +422,25 @@ export function challengeResultsFeed() {
   }));
 }
 
+/**
+ * Open and Fitness challenges live in their own services. Each registers itself here, so My challenges,
+ * History and Profile read every type from this one place. A source's row replaces a sample with the same id.
+ */
+const SOURCES: (() => Promise<TeamChallengeRow[]>)[] = [];
+export const registerChallengeSource = (fn: () => Promise<TeamChallengeRow[]>) => {
+  SOURCES.push(fn);
+};
+async function withSources(rows: TeamChallengeRow[]): Promise<TeamChallengeRow[]> {
+  const extra = (await Promise.all(SOURCES.map((fn) => fn().catch(() => [])))).flat();
+  const ids = new Set(extra.map((r) => r.id));
+  return [...extra, ...rows.filter((r) => !ids.has(r.id))];
+}
+
 /** One challenge (Challenge details). TODO(api): GET /challenges/:id. */
 export async function challengeById(id: string): Promise<TeamChallengeRow | undefined> {
   await wait(120);
   tick();
-  return HISTORY.find((h) => h.id === id);
+  return (await withSources(HISTORY)).find((h) => h.id === id);
 }
 
 /** Fill the stakes; a row already scored without them (samples) gets points that match. */
@@ -615,10 +638,11 @@ export async function myTeamChallenges(teamId: string, limit?: number): Promise<
 /** Every team challenge of all the player's teams (Profile → Challenge history), newest first. */
 export async function allMyTeamChallenges(): Promise<TeamChallengeRow[]> {
   await wait();
-  if (!SAMPLE) return [];
   tick();
   const mine = new Set([ME, ...Object.values(MY_TEAMS).map((t) => String(t.id))]);
-  return orderChallenges(HISTORY.filter((r) => mine.has(String(r.fromTeamId))));
+  // Samples are development only; challenges the player made in this session always show.
+  const own = HISTORY.filter((r) => mine.has(String(r.fromTeamId)) && (SAMPLE || r.id.startsWith('pc-')));
+  return orderChallenges(await withSources(own));
 }
 
 export async function topTeams(sport: string, f: RankFilters, centre?: LatLng): Promise<RankedTeamRow[]> {
@@ -704,6 +728,19 @@ export async function removeTeamChallenge(id: string, fallbackTeam?: MyTeamInfo)
   return { ok: true, row: next, notice: withdrawNotice(team.name, row) };
 }
 
+// ── Player challenges (services/playerChallenges.ts holds the rules) ──────
+/** Player challenges in the store, up to date. */
+export function playerRows(): TeamChallengeRow[] {
+  tick();
+  return HISTORY.filter((r) => r.category === 'player');
+}
+export function addPlayerRow(row: TeamChallengeRow) {
+  HISTORY = [withStakes(row), ...HISTORY];
+}
+/** Changes a player challenge when `ok` still holds (it may have expired or been answered meanwhile). */
+export const updatePlayerRow = (id: string, ok: (r: TeamChallengeRow) => boolean, change: (r: TeamChallengeRow) => TeamChallengeRow) =>
+  update(id, (r) => r.category === 'player' && ok(r), change);
+
 // ── Results: enter · confirm · dispute ───────────────────────────────────
 /** The player's own team by id (sample). */
 export const myTeamById = (id: string): MyTeamInfo | undefined => (SAMPLE ? Object.values(MY_TEAMS).find((t) => String(t.id) === String(id)) : undefined);
@@ -732,7 +769,8 @@ export const acceptTeamChallenge = (id: string) =>
   update(
     id,
     (r) => r.status === 'pending' && r.direction === 'received',
-    (r) => ({ ...r, status: 'accepted' }),
+    // Player challenges: the sender still confirms that the match is on.
+    (r) => ({ ...r, status: 'accepted', ...(r.category === 'player' ? { needsConfirm: 'them' as const } : null) }),
   );
 /** Decline a received Pending challenge → Declined (history only); their captain is told. */
 export const declineTeamChallenge = (id: string) =>

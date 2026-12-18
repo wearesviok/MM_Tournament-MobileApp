@@ -453,7 +453,9 @@ export type NotificationEvent =
   | 'tournament_approved'
   | 'tournament_needs_changes'
   | 'support_reply'
-  | 'support_closed';
+  | 'support_closed'
+  /** Player, Open and Fitness challenges (invited, accepted, joined, cancelled…). */
+  | 'challenge_update';
 /** The list icon: green tick, amber clock, blue info or red alert. */
 export type NotificationTone = 'ok' | 'wait' | 'info' | 'bad';
 export type AppNotification = {

@@ -9,8 +9,9 @@ import { useFontsReady } from './fontsReady';
 /** Optional inline action (e.g. Undo): the toast stays 5 s instead of 1.8 s and becomes tappable. */
 export type ToastAction = { label: string; onPress: () => void };
 /** `bottom`: show above the bottom edge instead of the top; `ms`: how long it stays;
- *  `bar`: full-width navy bar (18 px from the sides, 24 px from the bottom, lime check, white text, underlined lime link, 3 s). */
-export type ToastOptions = { bottom?: boolean; ms?: number; bar?: boolean };
+ *  `bar`: full-width navy bar (18 px from the sides, 24 px from the bottom, lime check, white text, underlined lime link, 3 s);
+ *  `lift`: the bar sits this much higher, clear of a fixed button or the dock; `alert`: not a success, so no check. */
+export type ToastOptions = { bottom?: boolean; ms?: number; bar?: boolean; lift?: number; alert?: boolean };
 type ToastCtx = { show: (msg: string, action?: ToastAction, opts?: ToastOptions) => void };
 const Ctx = createContext<ToastCtx | null>(null);
 
@@ -22,6 +23,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [action, setAction] = useState<ToastAction | null>(null);
   const [bottom, setBottom] = useState(false);
   const [bar, setBar] = useState(false);
+  const [look, setLook] = useState({ lift: 0, alert: false });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hide = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -35,6 +37,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setAction(a ?? null);
       setBottom(!!o?.bottom || !!o?.bar);
       setBar(!!o?.bar);
+      setLook({ lift: o?.lift ?? 0, alert: !!o?.alert });
       timer.current = setTimeout(hide, o?.ms ?? (o?.bar ? 3000 : a ? 5000 : 1800));
     },
     [hide],
@@ -48,12 +51,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           entering={FadeInDown.duration(220)}
           exiting={FadeOutDown.duration(200)}
           pointerEvents="box-none"
-          style={[styles.barWrap, { bottom: insets.bottom + 24 }]}
+          style={[styles.barWrap, { bottom: insets.bottom + 24 + look.lift }]}
           accessibilityLiveRegion="polite"
           role="status"
         >
           <View style={styles.bar}>
-            <Ionicons name="checkmark-circle" size={22} color={ch.neon} />
+            <Ionicons name={look.alert ? 'alert-circle' : 'checkmark-circle'} size={22} color={ch.neon} />
             <Text style={[styles.barText, fonts ? { fontFamily: fontFamily.bodySemiBold } : { fontWeight: '600' }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
               {msg}
             </Text>

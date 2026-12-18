@@ -4,6 +4,7 @@ import * as NativeSplash from 'expo-splash-screen';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ChallengeBridge } from '@/components/ChallengeBridge';
 import { NotificationBridge } from '@/components/NotificationBridge';
 import { useTrackLastScreen } from '@/services/support';
 import { FontsReadyContext, FontsSettledContext } from '@/state/fontsReady';
@@ -33,6 +34,7 @@ export default function RootLayout() {
             <JoinProvider>
             <LoginGateProvider>
               <NotificationBridge />
+              <ChallengeBridge />
               <Stack
                 screenOptions={{
                   headerShown: false,

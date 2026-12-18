@@ -9,7 +9,7 @@ import { CORE_SPORTS } from '@/data/types';
  * → months with counts (from / to only with period=custom).
  */
 export type ShowStatus =
-  'pending' | 'matchday' | 'upcoming' | 'won' | 'lost' | 'draw' | 'withdrawn' | 'removed' | 'declined' | 'expired' | 'result' | 'review' | 'cancelled' | 'forfeit';
+  'pending' | 'matchday' | 'upcoming' | 'won' | 'lost' | 'draw' | 'withdrawn' | 'removed' | 'declined' | 'expired' | 'result' | 'review' | 'cancelled' | 'forfeit' | 'finished';
 /** Filterable statuses (filter sheet), in order. */
 export const FILTER_STATUSES: ShowStatus[] = ['pending', 'matchday', 'upcoming', 'won', 'lost', 'draw', 'withdrawn', 'removed', 'declined', 'expired'];
 /** Filter sheet: the app's four sports, then the Fitness activities. */
@@ -31,7 +31,8 @@ export function showStatus(r: TeamChallengeRow, today: string): ShowStatus {
   if (b) return b;
   switch (r.status) {
     case 'completed':
-      return r.outcome ?? 'draw';
+      // Solo fitness and open challenges can finish without a winner: that is not a draw.
+      return r.outcome ?? 'finished';
     case 'result_pending':
     case 'awaiting_confirm':
       return 'result';

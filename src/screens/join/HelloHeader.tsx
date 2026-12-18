@@ -33,7 +33,7 @@ export function TournamentHeader({ onSearch }: { onSearch: () => void }) {
         unread={unread}
         searchLabel="Search tournaments"
         onLight
-        onAvatar={() => (isGuest ? requireAuth('account', () => router.push('/profile')) : router.push('/profile'))}
+        onAvatar={() => requireAuth('account', () => router.push('/profile'))}
         onLocation={() => setAreaOpen(true)}
         onSearch={onSearch}
         onNotifications={() => router.push('/notifications')}

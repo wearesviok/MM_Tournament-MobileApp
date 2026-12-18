@@ -1,7 +1,7 @@
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 /// <reference types="jest" />
 import { allAwards, awardCounts, milestones, mvpAwards, nextStep, playerBadges } from '@/account/awards';
-import { aroundMe, challengeResults, challengeTabs, type ChallengeLike } from '@/account/challenges';
+import { aroundMe, challengeResults, challengeSections, type ChallengeLike } from '@/account/challenges';
 import { checkClub, clubGroups, type Club } from '@/account/clubs';
 import type { TournamentEntry } from '@/account/lists';
 import { paymentTabs, refundSteps, rupees, type Payment } from '@/account/payments';
@@ -91,18 +91,19 @@ describe('awards', () => {
 
 describe('challenges', () => {
   const row = (id: string, status: ChallengeLike['status'], direction: ChallengeLike['direction'] = 'received') => ({ id, status, direction, createdAt: 0, date: TODAY, time: '18:00' });
-  it('every state lands in exactly one tab, finished ones in none (they come from the record)', () => {
+  it('every state lands in exactly one section, finished ones in none (they come from the record)', () => {
     const rows = [
       row('1', 'pending'), row('2', 'pending', 'sent'), row('3', 'accepted'), row('4', 'result_pending'), row('5', 'result_pending'), row('6', 'declined'),
       row('7', 'declined', 'sent'), row('8', 'withdrawn', 'sent'), row('9', 'disputed'), row('10', 'completed'), row('11', 'expired'), row('12', 'forfeit'),
     ];
-    const t = challengeTabs(rows, (r) => r.id === '4');
+    const t = challengeSections([...rows, row('13', 'pending')], (r) => r.id !== '5' && r.id !== '13');
     const ids = (x: { id: string }[]) => x.map((r) => r.id).sort();
+    expect(ids(t.coming)).toEqual(['3']);
     expect(ids(t.answer)).toEqual(['1']);
     expect(ids(t.results)).toEqual(['4']);
-    expect(ids(t.created)).toEqual(['2', '7']);
-    expect(ids(t.accepted)).toEqual(['3', '5', '9']);
-    expect(ids(t.closed)).toEqual(['11', '12', '6', '8']);
+    // 13: received, but only the captain may answer. 5: the captain enters the result.
+    expect(ids(t.waiting)).toEqual(['13', '2', '5', '9']);
+    expect(ids(t.closed)).toEqual(['11', '12', '6', '7', '8']);
   });
   it('ranking shows the teams just above and below', () => {
     const rows = [1, 2, 3, 4, 5].map((rank) => ({ rank, mine: rank === 4 }));

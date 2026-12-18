@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { T } from '@/screens/onboarding/kit';
 import { useBadge } from '@/services/badges';
 import { myTeams, type MyTeamInfo } from '@/services/teamChallenges';
+import type { MockUser } from '@/state/session';
 import { ch } from '@/theme';
 import { BadgeSheet } from './BadgeSheet';
 import { Crest } from './Crest';
@@ -19,7 +21,7 @@ const initialsOf = (name: string) =>
     .toUpperCase();
 
 /** Profile → Badges: the player's own badge and each team's (captains / admins can change a team's). */
-export function BadgesCard({ user }: { user: { id: string; name: string } }) {
+export function BadgesCard({ user }: { user: MockUser }) {
   const [teams, setTeams] = useState<MyTeamInfo[]>([]);
   const [editing, setEditing] = useState<Target | null>(null);
   useEffect(() => {
@@ -38,7 +40,7 @@ export function BadgesCard({ user }: { user: { id: string; name: string } }) {
       <T size={13} w={500} color={ch.muted}>
         Upload a logo or photo, pick a colour, or keep the default. Shown wherever you appear in challenges.
       </T>
-      <BadgeRow t={me} sub="You" onEdit={() => setEditing(me)} />
+      <BadgeRow t={me} user={user} sub="You" onEdit={() => setEditing(me)} />
       {teams.map((t) => {
         const can = t.role !== 'member';
         const target: Target = { id: t.id, name: t.name, initials: t.initials, kind: 'team' };
@@ -56,12 +58,12 @@ export function BadgesCard({ user }: { user: { id: string; name: string } }) {
   );
 }
 
-function BadgeRow({ t, sub, onEdit }: { t: Target; sub: string; onEdit?: () => void }) {
+function BadgeRow({ t, user, sub, onEdit }: { t: Target; /** Me: my profile picture unless I set a badge. */ user?: MockUser; sub: string; onEdit?: () => void }) {
   const b = useBadge(t.id);
   const kind = b.logo ? (t.kind === 'player' ? 'Photo' : 'Logo') : b.color ? 'Colour' : 'Default';
   return (
     <View style={styles.row}>
-      <Crest id={t.id} name={t.name} initials={t.initials} size={46} />
+      {user && !b.logo && !b.color ? <MyAvatar user={user} size={46} /> : <Crest id={t.id} name={t.name} initials={t.initials} size={46} />}
       <View style={styles.flex}>
         <T size={15} w={700} color={ch.text} numberOfLines={1}>
           {t.name}

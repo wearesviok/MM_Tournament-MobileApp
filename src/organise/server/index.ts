@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import type { AppNotification } from '../types';
 import { createOrganiseServer } from './server';
 import { seedOrganise } from './seed';
 import { createStore, STORE_VERSION, type StoreData } from './store';
@@ -46,6 +47,15 @@ export const organiseServerReady = () =>
     await seedOrganise(organiseServer);
     save();
   })());
+
+/** In-app mode: other features (challenges) add a notification to the same centre. */
+export async function pushAppNotification(userIds: string[], n: Pick<AppNotification, 'title' | 'body' | 'link' | 'event' | 'tone'>) {
+  await organiseServerReady();
+  for (const userId of userIds)
+    store.data.notifications.push({ id: `ntf-c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, userId, at: new Date().toISOString(), read: false, ...n });
+  save();
+  for (const fn of listeners) fn();
+}
 
 export { createOrganiseServer, type Ctx, type OrganiseServer } from './server';
 export { OrganiseError, isOrganiseError, type OrganiseErrorCode } from './errors';

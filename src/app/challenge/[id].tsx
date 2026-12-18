@@ -1,3 +1,3 @@
-import { ChallengeDetailsScreen } from '@/screens/challenges/ChallengeDetailsScreen';
+import { ChallengeRoute } from '@/screens/challenges/ChallengeRoute';
 
-export default ChallengeDetailsScreen;
+export default ChallengeRoute;

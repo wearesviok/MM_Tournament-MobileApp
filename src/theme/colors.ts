@@ -331,7 +331,7 @@ export const ch = {
   navy: palette.navyLaunch, // Deep Navy #0B1633 (was #0A1433)
   navyRaised: '#16224A',
   text: '#0B1C46',
-  lime: '#D8F53A',
+  lime: '#D7FF00',
   muted: '#5B6A94',
   mutedOnNavy: '#A9B3D1',
   white: palette.white,

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { guardianStatus, isMinor, phoneText, type PersonalInfo } from '@/account/details';
 import { fill, shortDate } from '@/account/format';
@@ -14,7 +14,7 @@ import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { AccountPage, Btn, Card, Divider, KVRow, Pill, SectionHead, usePageLoad, usePopup, VerifiedDot } from './kit';
-import { MyAvatar } from './MyAvatar';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { PhotoSheet } from './PhotoSheet';
 
 /** My Account › Personal Information (board "Account · Personal Information"). */
@@ -34,9 +34,7 @@ function Body({ p, user }: { p: PersonalInfo; user: MockUser }) {
   const A = dict.account;
   const D = A.details;
   const toast = useToast();
-  // From the photo in My Account: opens straight at "Change".
-  const { photo: ask } = useLocalSearchParams<{ photo?: string }>();
-  const pop = usePopup<'photo'>(ask === 'change' ? 'photo' : null);
+  const pop = usePopup<'photo'>();
   const now = new Date();
   const today = dayKey(now);
   const notSet = A.notSet;
@@ -161,7 +159,7 @@ function Body({ p, user }: { p: PersonalInfo; user: MockUser }) {
       </Card>
 
       {/* Badges (moved here from the old Profile) */}
-      <BadgesCard user={{ id: user.id, name: user.name }} />
+      <BadgesCard user={user} />
     </>
   );
 }

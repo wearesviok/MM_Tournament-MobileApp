@@ -9,12 +9,16 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { T } from '@/screens/onboarding/kit';
 import { cardBucket, type CardBucket } from '@/services/challengeLifecycle';
 import { canManageResult, canRemove, needsAction, type ChallengeCategory, type TeamChallengeRow } from '@/services/teamChallenges';
+import { answerFitnessInvite } from '@/services/fitnessChallenges';
+import { answerPlayerChallenge } from '@/services/playerChallenges';
+import { useSession } from '@/state/session';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { TONES, WORD_COLOR, type StatusWord } from './statusTones';
 import { DirLine, isReceived, titleOf } from './Direction';
+import { useRun } from './ui';
 import { TypeBadge } from './TypeBadge';
 import { placeOf, shortDate, TeamCrest, useTeamChallengeList, XMark } from './TeamChallengeList';
 
@@ -97,6 +101,8 @@ function detailOf(r: TeamChallengeRow, bucket: CardBucket) {
   // Matchday: the status word already says "Today".
   return ['', sport, ...(bucket === 'matchday' ? [] : [day]), fmtTime(r.time), placeOf(r)].join(' · ');
 }
+/** Open and fitness rows that come from their own service (samples don't say who created them). */
+const ownService = (r: TeamChallengeRow) => (r.category === 'open' || r.category === 'fitness') && r.createdByMe !== undefined;
 const today0 = (r: TeamChallengeRow, today: string) => r.status === 'live' || r.date === today;
 
 /**
@@ -113,6 +119,8 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
   const [hl, setHl] = useState<string | undefined>();
   const [results, setResults] = useState(false);
   const list = useTeamChallengeList(sport);
+  const { user } = useSession();
+  const { busy: answering, run } = useRun();
   const today = list.data?.today ?? '';
 
   // A new "View in My challenges" request: switch status, reload (the new card), highlight it.
@@ -129,6 +137,15 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
   }
   // Back from Challenge details / history: pick up any accept, decline, remove or withdraw made there.
   const { reload } = list;
+  // Player and fitness invitations have their own rules (verified, partner limits); team ones stay with the team list.
+  const respond = (r: TeamChallengeRow, yes: boolean) => {
+    const say = yes ? 'Challenge accepted' : 'Challenge declined';
+    if (user && r.category === 'player') run(r.id, () => answerPlayerChallenge(user, r.id, yes), reload, say);
+    else if (user && r.category === 'fitness' && ownService(r)) run(r.id, () => answerFitnessInvite(user, r.id, yes), reload, say);
+    else list.respond(r, yes);
+  };
+  // Open and fitness challenges are withdrawn on their own page.
+  const remove = (r: TeamChallengeRow) => (ownService(r) ? router.push({ pathname: '/challenge/[id]', params: { id: r.id } }) : list.askRemove(r));
   const firstFocus = useRef(true);
   useFocusEffect(
     useCallback(() => {
@@ -308,10 +325,10 @@ export function MyChallengesCard({ sport, focus }: { sport: string; focus?: { ca
                 bucket={shown}
                 narrow={narrow}
                 highlight={hl === r.id}
-                busy={list.busy}
+                busy={list.busy || answering !== null}
                 animateExit={!switching}
-                onRemove={list.askRemove}
-                onRespond={list.respond}
+                onRemove={remove}
+                onRespond={respond}
               />
             ))}
           </View>

@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
+import { useSession } from '@/state/session';
 import { colors, touch } from '@/theme';
 
 /**
@@ -26,7 +28,6 @@ export function ProfileHeader({
   place,
   searchLabel,
   avatar,
-  avatarLabel,
 }: {
   name: string;
   isGuest: boolean;
@@ -42,27 +43,24 @@ export function ProfileHeader({
   place?: string;
   /** Accessible name of the search button (default "Search"). */
   searchLabel?: string;
-  /** Replaces the default initial with a 54 pt badge (Squad shows the user's own badge). */
+  /** Replaces my profile picture with a 54 pt badge (Squad: the icon the player picked for squad cards). */
   avatar?: ReactNode;
-  /** Accessible name of the avatar button when `avatar` is given. */
-  avatarLabel?: string;
 }) {
   const { t } = useT();
+  const { user } = useSession();
   return (
     <View style={styles.row}>
-      <PressableScale onPress={onAvatar} accessibilityRole="button" accessibilityLabel={avatarLabel ?? (isGuest ? t('home.signInA11y') : t('home.accountA11y'))} hitSlop={4}>
+      <PressableScale onPress={onAvatar} accessibilityRole="button" accessibilityLabel={isGuest ? t('home.signInA11y') : t('home.accountA11y')} hitSlop={4}>
         {/* White circle with a clean 2 pt Deep Navy outline (no lime ring); same 64 pt footprint as before. */}
         <View style={styles.avatarWrap}>
           <View style={styles.avatarRing}>
             <View style={styles.avatar}>
               {avatar ? (
                 avatar
-              ) : isGuest ? (
+              ) : isGuest || !user ? (
                 <Ionicons name="person" size={26} color={colors.blue} />
               ) : (
-                <Text variant="v2BodyBold" color="blue" maxFontSizeMultiplier={1}>
-                  {name.slice(0, 1)}
-                </Text>
+                <MyAvatar user={user} size={54} ring={null} />
               )}
             </View>
           </View>

@@ -4,8 +4,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { T } from '@/screens/onboarding/kit';
+import { useBadge } from '@/services/badges';
 import { showStatus } from '@/services/challengeBrowse';
 import { LIFECYCLE, matchStart, type Score } from '@/services/challengeLifecycle';
 import {
@@ -109,6 +111,7 @@ export function ChallengeDetailsScreen() {
   const narrow = useWindowDimensions().width < 360;
   const toast = useToast();
   const { user } = useSession();
+  const myBadge = useBadge(user?.id ?? 'me');
   const { centre } = useJoin();
   const [row, setRow] = useState<TeamChallengeRow | null | undefined>(undefined);
   const [now, setNow] = useState(0);
@@ -259,6 +262,8 @@ export function ChallengeDetailsScreen() {
               <View style={styles.ring}>
                 {team ? (
                   <TeamCrest id={team.id} name={team.name} initials={team.initials} size={60} onNavy />
+                ) : user && !myBadge.logo && !myBadge.color ? (
+                  <MyAvatar user={user} size={60} ring={null} />
                 ) : (
                   <TeamCrest id={user?.id ?? 'me'} name={user?.name ?? 'You'} initials={initialsOf(user?.name)} size={60} onNavy />
                 )}

@@ -366,8 +366,9 @@ export const Btn = forwardRef<
     style?: StyleProp<ViewStyle>;
     a11y?: string;
     outlineColor?: string;
+    iconColor?: string;
   }
->(function Btn({ label, onPress, kind = 'navy', small, disabled, busy, icon, style, a11y, outlineColor }, ref) {
+>(function Btn({ label, onPress, kind = 'navy', small, disabled, busy, icon, style, a11y, outlineColor, iconColor }, ref) {
   const c = BTN[kind];
   const border = outlineColor ?? c.border;
   const fg = kind === 'outline' && outlineColor ? outlineColor : c.fg;
@@ -389,7 +390,7 @@ export const Btn = forwardRef<
         style,
       ]}
     >
-      {icon === 'share' ? <ShareIcon size={small ? 16 : 18} color={fg} /> : icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
+      {icon === 'share' ? <ShareIcon size={small ? 16 : 18} color={iconColor ?? fg} /> : icon ? <Ionicons name={icon} size={small ? 16 : 18} color={iconColor ?? fg} /> : null}
       <AT size={small ? 14 : 15} w={700} color={fg} numberOfLines={1}>
         {label}
       </AT>

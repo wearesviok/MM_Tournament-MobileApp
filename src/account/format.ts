@@ -1,4 +1,5 @@
 import type { Dictionary } from '@/i18n/en';
+import { daysUntil } from './lists';
 import type { Verification } from './model';
 import { verificationProgress } from './model';
 import { dayKey, parseDay, type DayKey, type ScheduledMatch } from './report';
@@ -40,6 +41,25 @@ export function whenText(a: A, m: Pick<ScheduledMatch, 'date' | 'time'>) {
   const d = parseDay(m.date);
   const day = `${a.weekdaysAbbr[d.getDay()]} ${d.getDate()} ${a.monthsShort[d.getMonth()]}`;
   return m.time ? `${day}, ${clock(m.time)}` : day;
+}
+
+/** "Starts in 8 days", or "On now" once it has begun. */
+export function startsText(a: A, k: DayKey, today: DayKey) {
+  const n = daysUntil(k, today);
+  return n < 0 ? a.starts.now : n === 0 ? a.starts.today : n === 1 ? a.starts.tomorrow : fill(a.starts.inDays, { n });
+}
+
+/** "1 coming up · 2 need you · 5 played": only what there is. */
+export function pageSummary(a: A, n: { coming: number; action: number; waiting: number; played: number }) {
+  const S = a.summary;
+  return [
+    n.coming && fill(S.coming, { n: n.coming }),
+    n.action && fill(n.action === 1 ? S.action : S.actionMany, { n: n.action }),
+    n.waiting && fill(S.waiting, { n: n.waiting }),
+    n.played && fill(S.played, { n: n.played }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** "Almost verified: 3 of 4 done" + "Only your email is left". */

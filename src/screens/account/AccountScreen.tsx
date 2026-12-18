@@ -21,7 +21,7 @@ import { AT } from './AccountText';
 import { CalendarDialog, ReportBox, WeekStrip } from './DateReport';
 import { AccountRow, ExpandCard } from './ExpandCard';
 import { OfflineNote } from './kit';
-import { MyAvatar } from './MyAvatar';
+import { MyAvatar } from '@/components/ui/MyAvatar';
 import { PhotoSheet } from './PhotoSheet';
 import { PlayerVisual } from './PlayerVisual';
 import { ConfirmSheet } from './pageParts';
@@ -373,18 +373,8 @@ function Main({
     <View style={st.stack}>
       {/* A. Header */}
       <View style={st.head}>
-        <Pressable
-          onPress={() => go('/profile/details?photo=change')}
-          accessibilityRole="button"
-          accessibilityLabel={t('account.photoA11y')}
-          hitSlop={4}
-          style={({ pressed }) => [st.avatarTap, pressed && st.avatarPressed]}
-        >
-          <MyAvatar user={user} size={50} />
-          <View style={st.avatarCam}>
-            <Ionicons name="camera" size={12} color={ac.navy} />
-          </View>
-        </Pressable>
+        {/* Already on My Account, so it opens nothing; the camera on the big picture changes it. */}
+        <MyAvatar user={user} size={50} />
         <Pressable
           ref={nameRef}
           onPress={multi ? onRoles : undefined}
@@ -564,9 +554,6 @@ const st = StyleSheet.create({
   content: { paddingHorizontal: 14 },
   stack: { gap: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatarTap: { width: 54, height: 54, justifyContent: 'center' },
-  avatarPressed: { opacity: 0.75 },
-  avatarCam: { position: 'absolute', right: -1, bottom: -1, width: 22, height: 22, borderRadius: 11, backgroundColor: ac.lime, borderWidth: 2, borderColor: ac.white, alignItems: 'center', justifyContent: 'center' },
   who: { flex: 1, minWidth: 0, minHeight: 48, justifyContent: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   shrink: { flexShrink: 1 },

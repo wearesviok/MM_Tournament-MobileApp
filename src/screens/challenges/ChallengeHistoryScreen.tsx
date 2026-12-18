@@ -69,6 +69,7 @@ export const SHOW: Record<ShowStatus, Tone> = {
   review: { label: 'Under review', bg: ch.drawBg, fg: ch.drawFg, main: ch.drawFg },
   cancelled: { label: 'Cancelled', bg: ch.drawBg, fg: ch.drawFg, main: ch.drawFg },
   forfeit: { label: 'Forfeit', bg: ch.drawBg, fg: ch.drawFg, main: ch.drawFg },
+  finished: { label: 'Finished', bg: ch.drawBg, fg: ch.drawFg, main: ch.muted },
 };
 const sportLabel = (k: string) => (k === 'running' ? 'Running' : k === 'walking' ? 'Walking' : k === 'fitness' ? 'Fitness' : sportName(k));
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -420,8 +421,10 @@ const LAST: Record<Opponent['last'], { label: string; color: string }> = {
 /** Challenge again tab: everyone you've finished a match against (this type), with Rematch. */
 function AgainView({ opponents, sort, onSort, narrow }: { opponents: Opponent[]; sort: AgainSort; onSort: (s: AgainSort) => void; narrow: boolean }) {
   const rematch = (o: Opponent) => {
-    // Team → Team challenge page (that team's popup); Player / Open / Fitness → their sheet, prefilled.
+    // Team → Team challenge page (that team's popup); Player → their challenge sheet, prefilled; Open / Fitness → a new one.
     if (o.category === 'team') router.push({ pathname: '/challenge/team', params: { sport: o.sport, team: o.id } });
+    else if (o.category === 'open') router.push('/challenge/open/new');
+    else if (o.category === 'fitness') router.push({ pathname: '/challenge/fitness/new', params: { format: 'couple', invite: '1' } });
     else
       router.dismissTo({
         pathname: '/challenges',

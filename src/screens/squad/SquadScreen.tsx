@@ -27,7 +27,7 @@ type Section = 'players' | 'teams' | 'mine';
 
 /**
  * SQUAD main page, on the same white header and background as Challenges and Tournaments:
- * "Hello {name}" header (your own badge opens "Your badge") · "Squad" · Create a squad · three tab boxes
+ * "Hello {name}" header (your picture opens My Account) · "Squad" · Create a squad · three tab boxes
  * (Find Players, Explore Teams, My Squads) · the selected section's list.
  */
 /** My Squads' inner tab, remembered while the app is open. */
@@ -142,8 +142,8 @@ export function SquadScreen() {
   const top = (
     <View>
       <SquadHello
-        badge={me ? <UserBadge user={profile ?? { id: me.id, name: me.name }} size={54} /> : null}
-        onAvatar={() => requireAuth('squad', () => router.push('/squad/badge'))}
+        badge={profile?.avatar?.iconId ? <UserBadge user={profile} size={54} /> : null}
+        onAvatar={() => requireAuth('account', () => router.push('/profile'))}
         onSearch={onSearch}
         topInset={insets.top}
         inbox={(overview?.invitations.length ?? 0) + (friends?.incoming.length ?? 0)}
@@ -243,7 +243,6 @@ function SquadHello({ badge, onAvatar, onSearch, topInset, inbox }: { badge: Rea
         searchLabel="Search squads and players"
         onLight
         avatar={badge}
-        avatarLabel={isGuest ? 'Sign in' : 'Your badge: change how you show on squad cards'}
         onAvatar={onAvatar}
         onLocation={() => setAreaOpen(true)}
         onSearch={onSearch}

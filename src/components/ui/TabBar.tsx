@@ -1,7 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -10,9 +9,10 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { useT, type TKey } from '@/i18n';
-import { useSession } from '@/state/session';
+import { useSession, type MockUser } from '@/state/session';
 import { colors } from '@/theme';
 import { dockSection } from './dockSection';
+import { MyAvatar } from './MyAvatar';
 import { Text } from './Text';
 
 type IconKind = 'home' | 'trophy' | 'swords' | 'play' | 'users' | 'badge';
@@ -233,9 +233,7 @@ function DockBar({
 
       <PassportButton
         focused={profileOn}
-        isGuest={isGuest || !user}
-        name={user?.name}
-        photo={user?.photo}
+        user={isGuest ? null : user}
         label={profileLabel}
         onPress={() => {
           tick(profileOn);
@@ -249,6 +247,7 @@ function DockBar({
 /** The dock of the tabs navigator. */
 export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useT();
+  const { isGuest } = useSession();
   const active = state.routes[state.index]?.name ?? null;
   const press = (name: string) => {
     const key = state.routes.find((r) => r.name === name)?.key;
@@ -261,10 +260,11 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
     <DockBar
       active={active}
       profileOn={active === PASSPORT}
-      profileLabel={t('tabs.passportA11y')}
+      profileLabel={isGuest ? t('tabs.passportA11y') : t('account.dock.myAccount')}
       onTab={press}
       onTabLongPress={(name) => emitter.emit({ type: 'tabLongPress', target: state.routes.find((r) => r.name === name)?.key })}
-      onProfile={() => press(PASSPORT)}
+      // My picture opens My Account; guests get the sign-up page.
+      onProfile={() => (isGuest ? press(PASSPORT) : router.navigate('/profile'))}
     />
   );
 }
@@ -275,18 +275,20 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
  */
 export function AppDock() {
   const { t } = useT();
+  const { isGuest } = useSession();
   // The page's own path: a page underneath must not change its highlight when another opens on top.
   const [path] = useState(usePathname());
   const section = dockSection(path);
   const inAccount = section === 'profile';
+  const toAccount = inAccount || !isGuest;
   return (
     <DockBar
       active={section}
       profileOn={inAccount}
-      profileLabel={inAccount ? t('account.dock.myAccount') : t('tabs.passportA11y')}
+      profileLabel={toAccount ? t('account.dock.myAccount') : t('tabs.passportA11y')}
       onTab={(name) => router.dismissTo(name === 'index' ? '/(tabs)' : `/(tabs)/${name as 'tournaments' | 'challenges' | 'highlights'}`)}
       onProfile={() => {
-        if (path !== '/profile') router.dismissTo(inAccount ? '/profile' : '/(tabs)/passport');
+        if (path !== '/profile') router.dismissTo(toAccount ? '/profile' : '/(tabs)/passport');
       }}
     />
   );
@@ -368,23 +370,15 @@ function PillTab({
   );
 }
 
-function initials(name?: string) {
-  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : (parts[0]?.[1] ?? ''))).toUpperCase();
-}
-
 function PassportButton({
   focused,
-  isGuest,
-  name,
-  photo,
+  user,
   label,
   onPress,
 }: {
   focused: boolean;
-  isGuest: boolean;
-  name?: string;
-  photo?: string;
+  /** Null for guests. */
+  user: MockUser | null;
   label: string;
   onPress: () => void;
 }) {
@@ -402,16 +396,10 @@ function PassportButton({
           style={styles.circlePress}
         >
           <View style={[styles.ring, focused && styles.ringOn]}>
-            {isGuest ? (
+            {!user ? (
               <DockIcon kind="badge" size={ICON} color={colors.ink} />
-            ) : photo ? (
-              <Image source={{ uri: photo }} style={styles.avatar} contentFit="cover" />
             ) : (
-              <View style={[styles.avatar, styles.initials]}>
-                <Text variant="v2DockInitials" color="blueDeep" style={styles.initialsType} maxFontSizeMultiplier={1}>
-                  {initials(name)}
-                </Text>
-              </View>
+              <MyAvatar user={user} size={48} ring={null} />
             )}
           </View>
         </Pressable>
@@ -440,7 +428,4 @@ const styles = StyleSheet.create({
   // 2 pt ring, 2 pt offset around the 48 pt inner circle.
   ring: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.transparent, alignItems: 'center', justifyContent: 'center' },
   ringOn: { borderColor: colors.blue },
-  avatar: { width: 48, height: 48, borderRadius: 24 },
-  initialsType: { fontSize: 16, lineHeight: 20 },
-  initials: { backgroundColor: colors.lime, alignItems: 'center', justifyContent: 'center' },
 });

@@ -54,6 +54,8 @@ export type LifeRow = {
   pointsWin?: number;
   pointsLoss?: number;
   closedAt?: number;
+  /** Player challenge: accepted, but this side still has to confirm the match is on. */
+  needsConfirm?: 'us' | 'them';
 };
 
 const HOUR = 3600000;
@@ -117,6 +119,8 @@ function step<R extends LifeRow>(r: R, now: number): R {
     case 'pending':
       return now >= start || now - r.createdAt > LIFECYCLE.pendingExpiryHours * HOUR ? { ...r, status: 'expired', closedAt: Math.min(now, start) } : r;
     case 'accepted':
+      // Never confirmed by the start: the match was not on, so no result is asked for.
+      if (r.needsConfirm) return now >= start ? { ...r, status: 'expired', closedAt: start } : r;
       if (now >= end) return { ...r, status: 'result_pending' };
       return now >= midnightOf(r) ? { ...r, status: 'match_day' } : r;
     case 'match_day':

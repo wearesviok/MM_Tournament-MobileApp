@@ -6,6 +6,8 @@ import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { TIER_STYLE, AVAILABILITY, AVAILABILITY_LABEL, positionsFor, ROLE_LABEL, SKILL_LABEL, SKILL_LEVELS, SQUAD_LIMITS, SQUAD_SPORTS, sportLabel, type Availability, type SquadSkill } from '@/config/squad';
 import { T } from '@/screens/onboarding/kit';
+import { PlayerChallengeSheet, type Target } from '@/screens/challenges/PlayerChallengeSheet';
+import { isVerifiedPlayer } from '@/services/challengePlayers';
 import { squadErrorText, squads } from '@/services/squads';
 import type { MessagePermission, PlayerProfile, PlayerSportStats, ProfileVisibility } from '@/squad/types';
 import { useToast } from '@/state/toast';
@@ -27,6 +29,7 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
   const [p, setP] = useState<PlayerProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sportSheet, setSportSheet] = useState<{ edit?: PlayerSportStats } | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
   const [sheet, setSheet] = useState<'availability' | 'profile' | 'messages' | null>(null);
 
   const load = useCallback(async () => {
@@ -89,6 +92,7 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
         </SquadHeader>
         <View style={styles.body}>
           {!self ? (
+            <>
             <View style={styles.row}>
               <Btn
                 small
@@ -104,6 +108,8 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
               <Btn small flex kind="outline" icon="chatbubble-outline" label="Message" onPress={() => actions.message(p)} disabled={!p.canMessage} busy={actions.busy === `m:${p.id}`} />
               <Btn small flex kind="navy" icon="add-circle-outline" label="Invite" onPress={() => actions.invite(p)} disabled={!p.canInvite} />
             </View>
+            {p.canInvite && <Btn icon="flash-outline" label={`Challenge ${p.name.split(/\s+/)[0]}`} onPress={() => setTarget({ id: p.id, name: p.name, initials: p.initials, verified: isVerifiedPlayer(p.id), sport: p.sports[0]?.sport, detail: locationLine(p.location) })} />}
+            </>
           ) : (
             <Card style={styles.gap}>
               <SectionLabel>Availability & privacy</SectionLabel>
@@ -206,6 +212,14 @@ export function PlayerProfileScreen({ id: rawId }: { id: string }) {
           )}
         </View>
       </ScrollView>
+      <PlayerChallengeSheet
+        target={target}
+        onClose={() => setTarget(null)}
+        onSent={(row) => {
+          setTarget(null);
+          router.push({ pathname: '/challenge/[id]', params: { id: row.id } });
+        }}
+      />
 
       {self && p.privacy ? (
         <>
