@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset=utf8><link rel=stylesheet href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,800;1,800&family=Barlow:wght@400;800&display=block"><body style="margin:0"><canvas id=c></canvas><script src=engine.js></script><script src=logo.js></script><script src=scenes.js></script><script>
+self.ready=Promise.all(['italic 800 20px "Barlow Condensed"','800 20px "Barlow Condensed"','400 20px Barlow','800 20px Barlow'].map(f=>document.fonts.load(f)));
+self.sheet=(ts,w,h,cols,s)=>{const c=document.getElementById('c');c.width=w*cols*s;c.height=h*Math.ceil(ts.length/cols)*s;const G=c.getContext('2d');const o=document.createElement('canvas');o.width=w*s*2;o.height=h*s*2;const x=o.getContext('2d');chrome=false;
+ts.forEach((t,i)=>{x.setTransform(s*2,0,0,s*2,0,0);render(x,w,h,t);G.drawImage(o,(i%cols)*w*s,Math.floor(i/cols)*h*s,w*s,h*s);G.fillStyle='#f0f';G.font='16px sans-serif';G.fillText(t.toFixed(2),4,h*s*(Math.floor(i/cols)+1)-6)})}
+</script>
