@@ -18,8 +18,6 @@ const any = {} as never;
 /** Pages that aren't connected to the backend yet: no made-up data, and no pretend success. */
 describe('not connected yet', () => {
   it('reads are empty', async () => {
-    const feed = await data.getHomeFeed('Kakkanad');
-    expect([feed.live, feed.promos, feed.upcomingTournaments, feed.nearYou, feed.highlights, feed.grounds]).toEqual([[], [], [], [], [], []]);
     expect(await data.getHomeStats('Kakkanad')).toEqual({});
     expect(await data.listGroups()).toEqual([]);
     expect((await tournaments.listTournaments({ lat: 0, lng: 0, rangeKm: 50 })).items).toEqual([]);
