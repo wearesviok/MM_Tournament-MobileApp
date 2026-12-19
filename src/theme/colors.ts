@@ -318,6 +318,9 @@ export const ob = {
   deep55: 'rgba(11,22,51,0.55)',
   scrim: 'rgba(10,26,74,0.50)',
   chipShadow: 'rgba(0,0,0,0.18)',
+  /** Wrong OTP, readable on the navy page. */
+  error: '#FF9C9C',
+  errorTint: 'rgba(255,107,107,0.12)',
   google: { blue: palette.googleBlue, red: palette.googleRed, yellow: palette.googleYellow, green: palette.googleGreen },
 } as const;
 

@@ -11,6 +11,8 @@ export type { Dob, Gender, OnboardingProfile, ProfileSport, SessionUser, VerifyO
 /** The OTP request being verified (from the last send / resend). */
 let requestId: string | null = null;
 let sentTo: string | null = null;
+/** Its code has logged someone in, so it can't be used again. */
+let used = false;
 let channel: OtpChannel = 'sms';
 let resendAt = 0;
 /** Where the last code was sent, so the OTP page can say where to look. */
@@ -20,6 +22,7 @@ export const otpResendAt = () => resendAt;
 const sent = (phone: string, r: OtpSent) => {
   requestId = r.requestId;
   sentTo = phone;
+  used = false;
   channel = r.channel ?? 'sms';
   resendAt = Date.now() + r.resendAfterSec * 1000;
 };
@@ -30,7 +33,7 @@ export async function sendOtp(phone: string): Promise<void> {
     sent(phone, await usersApi.post<OtpSent>('/auth/otp/send', { phone }, { auth: 'none' }));
   } catch (e) {
     // Went back and asked again for the same number: the code already sent is still good, so carry on with it.
-    if (isApiError(e, 'OTP_RESEND_COOLDOWN') && requestId && sentTo === phone) return;
+    if (isApiError(e, 'OTP_RESEND_COOLDOWN') && requestId && sentTo === phone && !used) return;
     throw e;
   }
 }
@@ -54,6 +57,7 @@ export async function verifyOtp(phone: string, code: string): Promise<VerifyOutc
       { auth: 'none' },
     );
     await tokenStore.save({ accessToken: r.tokens.accessToken, refreshToken: r.tokens.refreshToken });
+    used = true;
     return {
       ok: true,
       user: meToSessionUser(r.user),

@@ -64,6 +64,16 @@ describe('auth', () => {
     await expect(resendOtp(PHONE)).rejects.toBe(cooldown);
   });
 
+  it('a code that already logged in is not carried on with: the wait is shown instead', async () => {
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
+    await sendOtp(PHONE);
+    post.mockResolvedValueOnce({ tokens, user: me, isNewUser: false });
+    await verifyOtp(PHONE, '123456');
+    const cooldown = new ApiError(429, 'OTP_RESEND_COOLDOWN', 'wait');
+    post.mockRejectedValueOnce(cooldown);
+    await expect(sendOtp(PHONE)).rejects.toBe(cooldown);
+  });
+
   it('a request the server no longer knows is replaced by a new one on resend', async () => {
     post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
     await sendOtp(PHONE);
