@@ -181,7 +181,6 @@ export function HomeScreen() {
               metaValue={countLabel(st?.activeTeams)}
               metaLabel={t('home.metaTeams')}
               metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
               onPress={() => router.navigate('/(tabs)/challenges')}
             />
             <ActionCard
@@ -192,7 +191,6 @@ export function HomeScreen() {
               metaValue={countLabel(st?.playersNearby)}
               metaLabel={t('home.metaPlayers')}
               metaLoading={stats.status === 'loading'}
-              isSample={st?.isSample}
               onPress={() => router.push('/players')}
             />
             <ActionCard

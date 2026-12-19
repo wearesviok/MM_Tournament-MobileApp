@@ -1,7 +1,7 @@
 import { REVIEW_CHECKLIST } from '@/organise/config';
 import { ymd } from '@/organise/rules';
 import { OrganiseError } from '@/organise/server/errors';
-import { seedOrganise } from '@/organise/server/seed';
+import { seedOrganise } from './fixtures/seedOrganise';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
 import type { FileRef, OrgTournamentView, StatusCheck } from '@/organise/types';

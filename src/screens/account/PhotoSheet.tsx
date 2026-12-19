@@ -16,7 +16,7 @@ import { initialsColorOn, NAME_COLORS } from '@/config/squad';
 import { useT } from '@/i18n';
 import { avatarPhoto } from '@/services/cutout';
 import { describePhoto, forgetPhoto, galleryBlocked, loadPhotos, pickPhoto } from '@/services/photos';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -28,12 +28,12 @@ import { useMyPhoto } from './useMyPhoto';
 const PLAYER = require('../../../assets/images/account-player.webp');
 /** 'default', 'art:<id>', 'initials:<colour>' or 'photo:<uri>'. */
 type Pick = string;
-const currentPick = (u: MockUser): Pick => (u.avatar?.kind === 'art' ? `art:${u.avatar.id}` : u.avatar?.kind === 'initials' ? `initials:${u.avatar.color}` : u.photo ? `photo:${u.photo}` : 'default');
+const currentPick = (u: SessionUser): Pick => (u.avatar?.kind === 'art' ? `art:${u.avatar.id}` : u.avatar?.kind === 'initials' ? `initials:${u.avatar.color}` : u.photo ? `photo:${u.photo}` : 'default');
 /**
  * "Choose Profile Photo": drawn avatars, initials on a colour, the player's own photos, or a new one from the gallery,
  * which opens the photo editor over the sheet.
  */
-export function PhotoSheet({ user, open, onClose }: { user: MockUser; open: boolean; onClose: () => void }) {
+export function PhotoSheet({ user, open, onClose }: { user: SessionUser; open: boolean; onClose: () => void }) {
   const { dict } = useT();
   const A = dict.account;
   const P = A.photo;

@@ -2,7 +2,7 @@ import { isMinor, type Dob } from '@/account/details';
 import { messaging } from '@/messaging';
 import { challengeResultsFeed } from '@/services/teamChallenges';
 import type { Message, MessagesPage, ConversationSummary } from '@/messaging/port';
-import { squadServer, squadServerReady, SquadError, type Ctx, type SquadServer } from '@/squad/server';
+import { squadServer, SquadError, type Ctx, type SquadServer } from '@/squad/server';
 import type { SquadErrorCode } from '@/squad/server/errors';
 import type { PlayerQuery, SquadQuery } from '@/squad/types';
 
@@ -41,9 +41,6 @@ type Endpoints = Omit<SquadServer, 'store' | 'syncUser' | 'recordMatchResult' | 
 type Strip<F> = F extends (ctx: Ctx, ...args: infer A) => infer R ? (...args: A) => R : never;
 export type SquadClient = { [K in keyof Endpoints]: Strip<Endpoints[K]> };
 
-const LATENCY = 220;
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-
 /**
  * Challenge results flow into the Squad backend, so there is one record of what a player played: rankings, profiles and
  * My Account all read it. Idempotent by challenge id (a corrected or disputed result replaces the row). With a real
@@ -57,8 +54,6 @@ function inApp(): SquadClient {
   const call =
     (name: keyof Endpoints) =>
     async (...args: unknown[]) => {
-      await squadServerReady();
-      await wait(LATENCY);
       if (identity) {
         await squadServer.syncUser({ id: identity.id, name: identity.name, minor: identity.minor, photo: identity.photo, sports: identity.sports as never });
         await feedChallengeResults(identity.id);
@@ -173,25 +168,17 @@ const httpClient: SquadClient = {
 export const squadsIsRemote = !!BASE;
 export const squads: SquadClient = BASE ? httpClient : inApp();
 
-/** The sample challenges name these players by their own ids; they are the same people as in the sample squads. */
-const SAMPLE_PLAYERS: Record<string, string> = { 'p-rahul': 'MM-310003', 'p-anjali': 'MM-204876', 'p-jithin': 'MM-310001', 'p-meera': 'MM-310012' };
-
-const SAMPLE_SQUADS: Record<string, string> = { 'xt-edp-eagles': 'Edappally Eagles' };
-
 /** Conversations through the Messages integration layer (one messaging system). */
 export const squadMessages = {
   async get(conversationId: string): Promise<ConversationSummary> {
-    await wait(120);
     if (!identity) throw new SquadError('UNAUTHORIZED', 'Log in to see messages.');
     return messaging.getConversation(conversationId, identity.id);
   },
   async list(conversationId: string, before?: string): Promise<MessagesPage> {
-    await wait(120);
     if (!identity) throw new SquadError('UNAUTHORIZED', 'Log in to see messages.');
     return structuredClone(messaging.listMessages(conversationId, identity.id, { before }));
   },
   async send(conversationId: string, text: string, clientMessageId: string): Promise<Message> {
-    await wait(150);
     if (!identity) throw new SquadError('UNAUTHORIZED', 'Log in to send messages.');
     // Blocked (or an adult no longer connected to a player under 18): the old chat stays readable, nothing new is sent.
     const other = /^direct:(.+):(.+)$/.exec(messaging.getConversation(conversationId, identity.id).key ?? '')?.slice(1).find((x) => x !== identity!.id);
@@ -202,12 +189,10 @@ export const squadMessages = {
     if (identity) messaging.markRead(conversationId, identity.id);
   },
   /** The chat with a player of a challenge. */
-  openPlayer: (playerId: string) => squads.openDirectMessage(SAMPLE_PLAYERS[playerId] ?? playerId),
-  /** The chat with the other team of a challenge. A team that is also a squad here uses that squad's own chat. */
+  openPlayer: (playerId: string) => squads.openDirectMessage(playerId),
+  /** The chat with the other team of a challenge. */
   async openOpponent(team: { id: string; name: string; initials: string }): Promise<{ conversationId: string; title: string }> {
-    const name = SAMPLE_SQUADS[team.id];
-    const squad = name ? (await squads.listSquads({ q: name })).items.find((x) => x.name === name) : undefined;
-    return squad ? squads.messageSquad(squad.id) : squads.messageOpponent({ id: team.id, name: team.name, initials: team.initials });
+    return squads.messageOpponent({ id: team.id, name: team.name, initials: team.initials });
   },
   /** Words sent along with something else (a player challenge) also go into the chat with that player. */
   async toPlayer(playerId: string, text: string): Promise<void> {

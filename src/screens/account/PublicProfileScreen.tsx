@@ -5,7 +5,7 @@ import { UserBadge } from '@/components/ui/UserBadge';
 import { useT } from '@/i18n';
 import { loadPublicProfile } from '@/services/accountPages';
 import type { PlayerProfile } from '@/squad/types';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { AccountPage, Card, EmptyBlock, Pill, SectionHead, usePageLoad } from './kit';
@@ -13,7 +13,7 @@ import { IconWell, NavyCard, Row } from './pageParts';
 import { SportGlyph, sportLabel } from './SportsScreen';
 
 /** Social › See my profile as others do. The server builds it as a stranger would get it, so nothing private can slip in. */
-export function PublicProfileScreen({ user }: { user: MockUser }) {
+export function PublicProfileScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const P = dict.account.publicProfile;
   const load = usePageLoad(`public:${user.id}`, () => loadPublicProfile(user));

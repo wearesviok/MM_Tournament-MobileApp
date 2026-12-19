@@ -155,13 +155,12 @@ describe('one record behind every page', () => {
     expect(c.trophies + c.medals + c.mvp).toBe(r.awards);
     expect(challengeResults((await loadChallenges(user)).record)).toHaveLength(r.challenges);
     expect(main.waiting.teamInvites).toBe((await loadTeams(user)).invitations.length);
-    expect(r.played).toBeGreaterThan(0);
+    expect(r.played).toBe(0); // no made-up history: a new account starts at zero
   }, 20000);
   it('every challenge result links back to its challenge, with no duplicates', async () => {
     const { record: rec } = await loadAccountData(user);
     const ids = rec.matches.map((m) => m.challengeId).filter(Boolean);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThan(0);
   });
   it('social loads without a search', async () => {
     const s = await loadSocial(user);

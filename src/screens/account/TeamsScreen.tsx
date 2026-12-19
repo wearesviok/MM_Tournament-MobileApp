@@ -13,7 +13,7 @@ import { SquadCrest } from '@/screens/squad/SquadCard';
 import { loadTeams, saveClubs, type TeamRow } from '@/services/accountPages';
 import { squadErrorText, squads } from '@/services/squads';
 import type { Invitation } from '@/squad/types';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -25,7 +25,7 @@ const CLUB_SPORTS = ['cricket', 'football', 'badminton', 'volleyball', 'pickleba
 const openSquad = (id: string) => router.push({ pathname: '/squad/[id]', params: { id } });
 
 /** My Account › My Teams & Clubs. Teams are the Squad tab's own data, so joining or leaving shows in both. */
-export function TeamsScreen({ user }: { user: MockUser }) {
+export function TeamsScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const A = dict.account;
   const T = A.teams;
@@ -168,7 +168,7 @@ export function TeamsScreen({ user }: { user: MockUser }) {
 }
 const findTeam = () => router.push({ pathname: '/(tabs)/players', params: { section: 'teams' } });
 
-function TeamCard({ r, user, onLeave }: { r: TeamRow; user: MockUser; onLeave: () => void }) {
+function TeamCard({ r, user, onLeave }: { r: TeamRow; user: SessionUser; onLeave: () => void }) {
   const { dict } = useT();
   const T = dict.account.teams;
   const s = r.squad;

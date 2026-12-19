@@ -57,7 +57,7 @@ export function OpenCard({ c, meId, onJoin, busy }: { c: OpenListRow; meId?: str
           By {c.organizer.name}
         </T>
         <Info color={mu} icon="calendar-outline" text={whenOf(c)} />
-        <Info color={mu} icon="location-outline" text={`${g.name}${c.distanceKm !== undefined ? ` · ${c.distanceKm.toFixed(1)} km` : ''}`} />
+        <Info color={mu} icon="location-outline" text={`${g?.name ?? 'Ground to be confirmed'}${c.distanceKm !== undefined ? ` · ${c.distanceKm.toFixed(1)} km` : ''}`} />
       </Pressable>
       <View style={st.foot}>
         <T size={14} w={800} color={fg} style={st.flex}>

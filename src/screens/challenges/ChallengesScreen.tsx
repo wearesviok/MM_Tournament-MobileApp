@@ -315,7 +315,7 @@ export function ChallengesScreen() {
                       By {o.organizer.name}
                     </T>
                     <T size={13} w={500} color={ch.mutedOnNavy} numberOfLines={2} style={styles.flex}>
-                      {dayLabel(o.date)} · {fmtTime(o.time)} · {groundById(o.groundId).name}
+                      {dayLabel(o.date)} · {fmtTime(o.time)} · {groundById(o.groundId)?.name ?? 'Ground to be confirmed'}
                     </T>
                   </Pressable>
                   <Pressable

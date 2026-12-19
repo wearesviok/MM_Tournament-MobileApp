@@ -4,7 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { initials } from '@/account/lists';
 import { initialsColorOn } from '@/config/squad';
 import { AT } from '@/screens/account/AccountText';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { ac } from '@/theme';
 
 /** The picture My Account shows until the player picks one, 600 × 636. */
@@ -17,7 +17,7 @@ const of = (px: number) => `${(px / FACE.size) * 100}%` as const;
  * The signed-in player's small round picture, the same one everywhere (My Account, page headers, the bottom bar,
  * their own face in a team): their photo or drawn avatar, the initials they picked, else the default player.
  */
-export function MyAvatar({ user, size, ring = { width: 2, color: ac.navy }, style }: { user: Pick<MockUser, 'name' | 'photo' | 'avatar'>; size: number; ring?: { width: number; color: string } | null; style?: StyleProp<ViewStyle> }) {
+export function MyAvatar({ user, size, ring = { width: 2, color: ac.navy }, style }: { user: Pick<SessionUser, 'name' | 'photo' | 'avatar'>; size: number; ring?: { width: number; color: string } | null; style?: StyleProp<ViewStyle> }) {
   const [bad, setBad] = useState<string | null>(null);
   const letters = user.avatar?.kind === 'initials' ? user.avatar.color : null;
   const photo = user.photo && user.photo !== bad ? user.photo : null;

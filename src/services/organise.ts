@@ -22,8 +22,6 @@ type AdminKeys = Extract<keyof Endpoints, `admin${string}`>;
 export type OrganiseClient = { [K in Exclude<keyof Endpoints, AdminKeys>]: Strip<Endpoints[K]> };
 export type OrganiseAdminClient = { [K in AdminKeys]: Strip<Endpoints[K]> };
 
-const LATENCY = 220;
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const names = (admin: boolean) => Object.keys(organiseServer).filter((k) => k !== 'store' && k.startsWith('admin') === admin) as (keyof Endpoints)[];
 
 function inApp<T>(admin: boolean): T {
@@ -31,7 +29,6 @@ function inApp<T>(admin: boolean): T {
     (name: keyof Endpoints) =>
     async (...args: unknown[]) => {
       await organiseServerReady();
-      await wait(LATENCY);
       // The in-app MM Admin is a development identity only; in production the role comes from the access token.
       const ctx: Ctx = admin ? { userId: 'MM-ADMIN-01', name: 'Mera Maidaan', admin: __DEV__ } : { userId: identity?.id ?? null, name: identity?.name };
       const fn = organiseServer[name] as unknown as Fn;

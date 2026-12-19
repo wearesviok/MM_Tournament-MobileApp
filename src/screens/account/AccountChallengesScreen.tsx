@@ -8,7 +8,7 @@ import { dayKey, type PlayerMatch } from '@/account/report';
 import { useT } from '@/i18n';
 import { loadChallenges } from '@/services/accountPages';
 import { acceptTeamChallenge, canManageResult, declineTeamChallenge, groundById, type TeamChallengeRow } from '@/services/teamChallenges';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -24,10 +24,10 @@ const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean
 const isFitness = (c: TeamChallengeRow) => c.category === 'fitness' || c.sport === 'fitness';
 /** Fitness challenges name their activity in the title already. */
 const sportOf = (c: TeamChallengeRow) => (isFitness(c) ? null : sportLabel(c.sport));
-const placeOf = (c: TeamChallengeRow) => c.place || groundById(c.groundId).name;
+const placeOf = (c: TeamChallengeRow) => c.place || groundById(c.groundId)?.name;
 
 /** My Account › My Challenges: one page in the order the player needs it, like My Tournaments (board "AccountChalClear"). */
-export function AccountChallengesScreen({ user }: { user: MockUser }) {
+export function AccountChallengesScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const A = dict.account;
   const C = A.challenges;

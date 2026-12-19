@@ -2,7 +2,7 @@
  * Team challenge sports: the app's five sports (CORE_SPORTS order). Add a sport here (plus its
  * ranking data, and to CORE_SPORTS) to switch it on: the Top teams filter, ranking and challenge
  * flow all read this list. `unit` is what a "team" is in that sport (used in copy).
- * Cycling (ride time, lower wins) is switched off for now; its sample formats and rankings stay
+ * Cycling (ride time, lower wins) is switched off for now; its match formats stay
  * in teamChallenges.ts.
  */
 export const TEAM_CHALLENGE_SPORTS = [

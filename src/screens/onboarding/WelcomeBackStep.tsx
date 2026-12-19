@@ -7,25 +7,20 @@ import { Logo } from '@/components/brand/Logo';
 import { MyAvatar } from '@/components/ui/MyAvatar';
 import { useT } from '@/i18n';
 import { useOnboarding } from '@/state/onboarding';
-import { firstNameOf, maskedPhone } from '@/state/savedLogin';
-import { useSession, type MockUser } from '@/state/session';
+import { firstNameOf, maskedPhone, type SavedLogin } from '@/state/savedLogin';
+import { useSession } from '@/state/session';
 import { ob } from '@/theme';
 import { PressScale, SIDE, T } from './kit';
 
-/** Shown in place of Welcome when a login is saved on this phone: one tap opens Home. */
-export function WelcomeBackStep({ saved }: { saved: MockUser }) {
+/** Shown in place of Welcome when a login is saved on this phone: one tap fills in their number, and the code logs them in. */
+export function WelcomeBackStep({ saved }: { saved: SavedLogin }) {
   const insets = useSafeAreaInsets();
   const { t } = useT();
   const { set } = useOnboarding();
-  const { logInSaved, forgetSaved } = useSession();
+  const { forgetSaved } = useSession();
   const phone = maskedPhone(saved.phone);
 
-  const logIn = () => {
-    logInSaved();
-    // Leave onboarding for good: Back can't return here.
-    if (router.canDismiss()) router.dismissAll();
-    router.replace('/(tabs)');
-  };
+  const logIn = () => router.push({ pathname: '/onboarding/phone', params: { useSaved: '1' } });
   const guest = () => {
     set({ isGuest: true });
     router.push('/onboarding/done');

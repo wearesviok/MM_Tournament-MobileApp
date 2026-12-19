@@ -14,7 +14,8 @@ import { useT } from '@/i18n';
 import { loadAccount, loadLastRole, saveLastRole, type AccountLoad } from '@/services/account';
 import { useNotificationCenter } from '@/services/notifyCenter';
 import { refreshSupportUnread, useSupportUnread } from '@/services/support';
-import { useSession, type MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
+import { useSession } from '@/state/session';
 import { ac } from '@/theme';
 import { LogoutDialog, RoleSheet } from './AccountDialogs';
 import { AT } from './AccountText';
@@ -87,7 +88,7 @@ const focusBack = (ref: React.RefObject<RNView | null>) =>
   }, 350);
 
 /** /profile for a signed-in player: My Account. */
-export function AccountScreen({ user }: { user: MockUser }) {
+export function AccountScreen({ user }: { user: SessionUser }) {
   const insets = useSafeAreaInsets();
   const [load, setLoad] = useState<AccountLoad | null>(null);
   const [failed, setFailed] = useState<'offline' | 'error' | null>(null);
@@ -262,7 +263,7 @@ function Main({
   calOpen,
   closeCalendar,
 }: {
-  user: MockUser;
+  user: SessionUser;
   a: AccountOverview;
   role: AccountRole;
   today: DayKey;

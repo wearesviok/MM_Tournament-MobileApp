@@ -28,8 +28,8 @@ export type MatchQuery = {
 };
 
 /**
- * The only contract screens depend on. Phase 1: `mockDataService`.
- * Phase 2: a Supabase/API implementation of the same interface; screens stay unchanged.
+ * The only contract screens depend on. Today: `emptyDataService` (not connected yet).
+ * Next: an API implementation of the same interface; screens stay unchanged.
  *
  * All methods return GUEST-SAFE data: unapproved/private clips, private profiles
  * and personal contact fields are filtered server-side, never in the UI.
@@ -45,9 +45,9 @@ export interface DataService {
   listHighlights(sport?: Sport): Promise<Highlight[]>;
   getHighlight(id: string): Promise<Highlight | null>;
   listCoaches(): Promise<Coach[]>;
-  /** Action-card meta counts. STUB: counts are DEV-only samples; min fee is derived from tournaments. */
+  /** Action-card meta counts (a missing count hides its number). */
   getHomeStats(area: Area): Promise<HomeStats>;
-  /** Clubs and communities. STUB: no backend endpoint yet (sample data in __DEV__ only). */
+  /** Clubs and communities. No backend endpoint yet. */
   listGroups(area?: Area): Promise<Group[]>;
   getPlayer(id: string): Promise<PublicPlayer | null>;
   listPlayers(): Promise<PublicPlayer[]>;

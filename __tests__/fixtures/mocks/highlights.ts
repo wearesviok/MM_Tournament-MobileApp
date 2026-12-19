@@ -1,16 +1,12 @@
 import { activeOnly, type Highlight, type Sport, type VideoSource } from '@/data/types';
 import { daysFromNow } from './time';
 
-/**
- * Sample highlight videos (design preview). No real footage exists yet: every video plays a short moving picture
- * of the venue marked "SAMPLE VIDEO", and `durationSec` is the real length of that file.
- * Phase 2 replaces this file with GET /highlights.
- */
+/** Test highlight videos: the app never loads these. */
 const SAMPLE: Partial<Record<Sport, { file: VideoSource; seconds: number }>> = {
-  cricket: { file: require('../../assets/video/sample/cricket.mp4') as number, seconds: 14 },
-  football: { file: require('../../assets/video/sample/football.mp4') as number, seconds: 12 },
-  badminton: { file: require('../../assets/video/sample/badminton.mp4') as number, seconds: 10 },
-  pickleball: { file: require('../../assets/video/sample/pickleball.mp4') as number, seconds: 9 },
+  cricket: { file: 'https://example.com/cricket.mp4', seconds: 14 },
+  football: { file: 'https://example.com/football.mp4', seconds: 12 },
+  badminton: { file: 'https://example.com/badminton.mp4', seconds: 10 },
+  pickleball: { file: 'https://example.com/pickleball.mp4', seconds: 9 },
 };
 export const sampleVideo = (sport: Sport) => SAMPLE[sport]?.file;
 

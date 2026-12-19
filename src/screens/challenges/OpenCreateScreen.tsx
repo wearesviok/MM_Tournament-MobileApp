@@ -8,7 +8,7 @@ import { T } from '@/screens/onboarding/kit';
 import { ymdOf } from '@/services/challengeBrowse';
 import { matchStart } from '@/services/challengeLifecycle';
 import { createOpenChallenge, OPEN_LIMITS, stepProblems, type OpenDraft } from '@/services/openChallenges';
-import { groundById, groundsAt } from '@/services/teamChallenges';
+import { groundsAt } from '@/services/teamChallenges';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch } from '@/theme';
@@ -202,7 +202,7 @@ export function OpenCreateScreen() {
                 ['Participants', `${f.max} ${people(f, f.max)} · ${f.slots} public slot${f.slots === 1 ? '' : 's'}`, 1],
                 ['Joining', f.approval ? 'You approve each request' : 'Automatic', 1],
                 ['Registration closes', stamp(draft.deadline), 1],
-                ['Venue', ground ? `${ground.name}, ${groundById(ground.id).area}` : '', 2],
+                ['Venue', ground ? `${ground.name}, ${ground.area}` : '', 2],
               ] as const
             ).map(([a, b, to]) => (
               <Row key={a} title={b} sub={a} right={<Btn small kind="text" label="Edit" a11y={`Edit ${a.toLowerCase()}`} onPress={() => setStep(to)} />} />

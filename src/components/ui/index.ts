@@ -15,7 +15,6 @@ export { PromoCard } from './PromoCard';
 export { BottomSheet } from './BottomSheet';
 export { Skeleton, SkeletonGroup } from './Skeleton';
 export { EmptyState } from './EmptyState';
-export { PreviewBanner } from './PreviewBanner';
 export { PressableScale } from './Pressable';
 export { GlowRing } from './GlowRing';
 export { SportIcon } from './SportIcon';
