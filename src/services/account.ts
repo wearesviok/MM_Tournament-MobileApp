@@ -251,6 +251,11 @@ export async function deleteAccount(): Promise<void> {
   throw new NotConnectedError();
 }
 
+/** TODO(api): mm-users has no self-service deactivate yet (only staff can switch an account off), so nothing changes and the player is told so. */
+export async function deactivateAccount(): Promise<void> {
+  throw new NotConnectedError();
+}
+
 // ---------- My Tournaments (GET /me/tournaments, player entries) ----------
 const REG_REASON: Record<string, string> = {
   'squad-short': 'Add players to complete your squad',

@@ -105,7 +105,8 @@ function Body({ s, user, onChange }: { s: AccountSettings; user: SessionUser; on
 
       <Btn ref={outRef} label={A.logout.button} icon="log-out-outline" onPress={() => setOutOpen(true)} kind="red" style={st.logout} />
       <Card>
-        <LinkRow icon="trash-outline" title={P.delete} onPress={() => router.push('/profile/delete')} danger last />
+        <LinkRow icon="trash-outline" title={P.delete} onPress={() => router.push('/profile/delete')} danger />
+        <LinkRow icon="pause-circle-outline" title={P.deactivate} sub={P.deactivateSub} onPress={() => router.push('/profile/deactivate')} last />
       </Card>
 
       <LogoutDialog

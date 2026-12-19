@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 import { data } from '@/data';
-import { deleteAccount, loadAccountData, loadActivity, loadPersonal } from '@/services/account';
+import { deactivateAccount, deleteAccount, loadAccountData, loadActivity, loadPersonal } from '@/services/account';
 import { loadPayments } from '@/services/accountPages';
 import { bindFitnessUser, getFitness } from '@/services/fitnessChallenges';
 import { createOpenChallenge, listOpenChallenges } from '@/services/openChallenges';
@@ -64,6 +64,7 @@ describe('not connected yet', () => {
     expect(await loadActivity()).toEqual([]);
     expect(await loadPersonal(user)).toMatchObject({ phone: null, email: null, gender: null, bio: '' });
     await expect(deleteAccount()).rejects.toBeInstanceOf(NotConnectedError);
+    await expect(deactivateAccount()).rejects.toBeInstanceOf(NotConnectedError);
   });
 
   it('the toast says it is coming soon, and nothing internal for other errors', () => {

@@ -719,6 +719,8 @@ export const en = {
       privacyPolicy: 'Privacy Policy',
       notPublished: 'Not published yet',
       delete: 'Delete account',
+      deactivate: 'Deactivate account',
+      deactivateSub: 'Take a break and come back any time',
       preview: 'Preview states (development only)',
     },
     deleteAccount: {
@@ -731,6 +733,14 @@ export const en = {
       sendCode: 'Send code',
       confirm: 'Delete my account',
       done: 'Your account is deleted',
+    },
+    deactivateAccount: {
+      title: 'Deactivate account',
+      removed: 'While your account is off',
+      removedList: ['Other players can’t find you or see your profile', 'You can’t be challenged or invited to a team', 'You get no notifications'],
+      kept: 'What stays safe',
+      keptList: ['Your profile, photo and sports', 'Your teams, connections and messages', 'Your match results and payments', 'Log in with your number to switch it back on'],
+      confirm: 'Deactivate my account',
     },
     notif: {
       tabs: { all: 'All', tournaments: 'Tournaments', matches: 'Matches', teams: 'Teams', challenges: 'Challenges', activity: 'Activity' },
