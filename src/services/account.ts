@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NotConnectedError } from '@/services/notConnected';
-import { type AccountSettings, defaultSettings, type Dob, type Gender, type Guardian, isMinor, type PersonalInfo, shareIdentity, type SkillLevel, type SportEntry, type SportsProfile } from '@/account/details';
+import { type AccountSettings, defaultSettings, type Dob, type Gender, type Guardian, isMinor, type PersonalInfo, profileFilled, shareIdentity, type SkillLevel, type SportEntry, type SportsProfile } from '@/account/details';
 import type { ActivityItem, TournamentEntry } from '@/account/lists';
 import type { AccountOverview, AccountRole, Verification } from '@/account/model';
 import { allAwards, type Award } from '@/account/awards';
@@ -23,6 +23,8 @@ export type AccountUser = {
   mmId: string;
   name: string;
   photo?: string;
+  /** Set for a built-in avatar, initials or a cut-out picture. */
+  avatar?: object;
   phone?: string;
   dob?: Dob;
   gender?: Gender;
@@ -33,7 +35,7 @@ export type AccountUser = {
 /** `savedAt`: when the copy shown offline was saved. */
 export type AccountLoad = { data: AccountOverview; stale: boolean; savedAt?: number };
 
-const cacheKey = (userId: string) => `mm.account.v4:${userId}`;
+const cacheKey = (userId: string) => `mm.account.v5:${userId}`;
 const ROLE_KEY = 'mm.account.role.v1';
 
 async function rolesFor(): Promise<AccountRole[]> {
@@ -126,6 +128,7 @@ async function build(user: AccountUser): Promise<AccountOverview> {
     photo: user.photo,
     roles: await rolesFor(),
     verification: personal.verification,
+    profileFilled: profileFilled(personal, { picture: !!user.photo || !!user.avatar, sport: sports.length > 0 }),
     share: shareIdentity(personal, new Date()),
     sports,
     record: data.record,

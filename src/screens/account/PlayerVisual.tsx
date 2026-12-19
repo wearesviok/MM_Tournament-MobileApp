@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { hasDraws, meterLayout, METER_TRACK, type MatchOutcome, type Report } from '@/account/report';
 import { initials } from '@/account/lists';
 import { initialsColorOn } from '@/config/squad';
@@ -22,6 +22,8 @@ const DUR = 400;
 
 /** The navy circle inside account-player.webp: centred, this share of the picture's width. */
 const CIRCLE = 500 / 600;
+/** The profile ring: a line this thick right against the navy circle's outer edge. */
+const RING = 7;
 
 /**
  * account-player.webp in the centre over faint court lines until the player picks a photo, avatar
@@ -30,6 +32,7 @@ const CIRCLE = 500 / 600;
  */
 export function PlayerVisual({
   user,
+  filled,
   onPhoto,
   photoRef,
   report,
@@ -40,6 +43,8 @@ export function PlayerVisual({
   shareRef,
 }: {
   user: SessionUser;
+  /** Whole percent of the profile that is filled in. */
+  filled: number;
   onPhoto: () => void;
   photoRef?: Ref<ComponentRef<typeof View>>;
   report: Report;
@@ -77,6 +82,9 @@ export function PlayerVisual({
         <Svg width={W} height={322} viewBox={`0 0 ${W} 322`} style={st.abs}>
           <Path d={`M0 300L${120 * sx} 214H${300 * sx}L${W} 290M${60 * sx} 258H${330 * sx}M${195 * sx} 214V322`} stroke={ac.court} strokeWidth={2} fill="none" />
         </Svg>
+        <View style={[st.abs, { left: ringLeft - RING, top: ringTop - RING }]}>
+          <ProfileRing size={round + 2 * RING} filled={filled} />
+        </View>
         {photo || letters ? null : <Image source={PLAYER} style={[st.abs, { left: imgLeft, top: 2, width: imgW, height: imgH }]} contentFit="contain" accessible={false} />}
       </View>
 
@@ -85,7 +93,7 @@ export function PlayerVisual({
         ref={photoRef}
         onPress={onPhoto}
         accessibilityRole="button"
-        accessibilityLabel={t('account.photo.heroA11y')}
+        accessibilityLabel={t('account.photo.heroA11y', { n: filled })}
         style={({ pressed }) => [st.abs, { left: ringLeft, top: ringTop, width: round, height: round, borderRadius: round / 2 }, pressed && st.pressed]}
       >
         {standing ? (
@@ -151,6 +159,33 @@ export function PlayerVisual({
         </Pressable>
       ) : null}
     </View>
+  );
+}
+
+/** Lime line around the circle, filling clockwise from the top: a full ring is a full profile. Fills up as the page opens. */
+function ProfileRing({ size, filled }: { size: number; filled: number }) {
+  const shown = useCountUp(filled, 900, 0);
+  const c = size / 2;
+  // 1 pt under the navy edge, so no gap shows between them.
+  const r = c - RING / 2 - 0.5;
+  const line = 2 * Math.PI * r;
+  return (
+    <Svg width={size} height={size}>
+      <Circle cx={c} cy={c} r={r} stroke={ac.segOff} strokeWidth={RING} fill="none" />
+      {shown > 0 ? (
+        <Circle
+          cx={c}
+          cy={c}
+          r={r}
+          stroke={ac.lime}
+          strokeWidth={RING}
+          strokeLinecap={shown < 100 ? 'round' : 'butt'}
+          strokeDasharray={shown < 100 ? [(line * shown) / 100, line] : undefined}
+          fill="none"
+          transform={`rotate(-90 ${c} ${c})`}
+        />
+      ) : null}
+    </Svg>
   );
 }
 

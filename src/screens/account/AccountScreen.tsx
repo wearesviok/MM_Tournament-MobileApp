@@ -114,7 +114,7 @@ export function AccountScreen({ user }: { user: SessionUser }) {
   const nameRef = useRef<RNView>(null);
   const outRef = useRef<RNView>(null);
 
-  const userKey = `${user.id}|${user.mmId}|${user.name}|${user.photo ?? ''}|${user.sports.map((s) => s.sport).join(',')}`;
+  const userKey = `${user.id}|${user.mmId}|${user.name}|${user.photo ?? ''}|${user.avatar?.kind ?? ''}|${JSON.stringify(user.dob ?? '')}|${user.gender ?? ''}|${user.phone ?? ''}|${user.sports.map((s) => s.sport).join(',')}`;
   const fetch = useCallback(async () => {
     try {
       const r = await loadAccount({ ...user, sports: user.sports });
@@ -441,7 +441,7 @@ function Main({
       <ReportBox line={line} sub={sub} onPress={onBox} showToday={selected < today && hasAny} onToday={() => setSelected(today)} />
 
       {/* E. Player visual + matches played + meter + Share */}
-      <PlayerVisual user={user} onPhoto={() => setPhotoOpen(true)} photoRef={heroRef} report={report} upTo={upTo} sports={a.sports} onMatches={() => go('/profile/matches')} onShare={() => setSharing(a.share ? 'picture' : 'guardian')} shareRef={shareRef} />
+      <PlayerVisual user={user} filled={a.profileFilled} onPhoto={() => setPhotoOpen(true)} photoRef={heroRef} report={report} upTo={upTo} sports={a.sports} onMatches={() => go('/profile/matches')} onShare={() => setSharing(a.share ? 'picture' : 'guardian')} shareRef={shareRef} />
 
       <PhotoSheet
         user={user}

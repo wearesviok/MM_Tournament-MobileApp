@@ -6,6 +6,7 @@ import {
   isMinor,
   makePrimary,
   PRIVATE_FIELDS,
+  profileFilled,
   publicView,
   shareIdentity,
   showChangePassword,
@@ -34,6 +35,19 @@ const person = (over: Partial<PersonalInfo> = {}): PersonalInfo => ({
   verification: { mobile: { state: 'verified' }, email: { state: 'todo' }, player: { state: 'verified' }, age: { state: 'verified' } },
   guardian: null,
   ...over,
+});
+
+describe('profile ring', () => {
+  const all = { picture: true, sport: true };
+  it('is full with everything the player can fill in, email or not', () => {
+    expect(profileFilled(person(), all)).toBe(100);
+    expect(profileFilled(person({ email: null }), all)).toBe(100);
+  });
+  it('drops one part for each thing missing, and spaces do not count', () => {
+    expect(profileFilled(person({ bio: '  ' }), all)).toBe(88);
+    expect(profileFilled(person({ bio: '', city: '' }), { picture: false, sport: true })).toBe(63);
+    expect(profileFilled(person({ name: '', dob: null, gender: null, phone: null, bio: '', city: '' }), { picture: false, sport: false })).toBe(0);
+  });
 });
 
 describe('age and guardian', () => {

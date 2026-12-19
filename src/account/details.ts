@@ -30,6 +30,15 @@ export type PersonalInfo = {
   guardian: Guardian | null;
 };
 
+/**
+ * How full the profile is, in whole percent: eight equal parts, each one the player can fill in the app today. The email
+ * is not one of them until mm-users can save it, so that everyone can reach 100%.
+ */
+export function profileFilled(p: Pick<PersonalInfo, 'name' | 'dob' | 'gender' | 'phone' | 'city' | 'bio'>, has: { picture: boolean; sport: boolean }): number {
+  const parts = [has.picture, !!p.name.trim(), !!p.dob, !!p.gender, !!p.phone, has.sport, !!p.city.trim(), !!p.bio.trim()];
+  return Math.round((parts.filter(Boolean).length / parts.length) * 100);
+}
+
 export const PRIVATE_FIELDS = ['dob', 'gender', 'phone', 'email', 'guardian'] as const;
 
 export function ageOn(dob: Dob | null, now: Date): number | null {

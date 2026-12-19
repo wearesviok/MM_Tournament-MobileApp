@@ -250,7 +250,7 @@ export const en = {
     title: 'My Account',
     photo: {
       title: 'Choose Profile Photo',
-      heroA11y: 'Player picture. Change profile photo',
+      heroA11y: 'Player picture. Profile {n}% filled in. Change profile photo',
       avatars: 'Player avatars',
       initials: 'Your initials',
       mine: 'Your photos',

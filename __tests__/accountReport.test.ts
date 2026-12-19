@@ -129,6 +129,7 @@ const overview = (over: Partial<AccountOverview> = {}): AccountOverview => ({
   name: 'Test Player',
   roles: ['player'],
   verification: { mobile: { state: 'verified' }, email: { state: 'todo' }, player: { state: 'verified' }, age: { state: 'verified' } },
+  profileFilled: 88,
   sports: ['football'],
   record: rec(),
   waiting: { teamInvites: 1, challengesToAnswer: 1, refereeToAccept: 0 },

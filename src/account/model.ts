@@ -24,6 +24,8 @@ export type AccountOverview = {
   /** Only the roles this account holds; `player` always. The server checks each role's permissions again. */
   roles: AccountRole[];
   verification: Verification;
+  /** Whole percent of the profile that is filled in: the lime ring around the picture. */
+  profileFilled: number;
   /** Sport ids, primary first. */
   sports: string[];
   record: AccountRecord;
