@@ -1,3 +1,5 @@
+import { tournamentApi } from '@/api/client';
+import { isApiError } from '@/api/errors';
 import type { Area } from '@/data/types';
 import { isActiveSport } from '@/data/types';
 import type { PublishedTournament } from '@/organise/types';
@@ -5,8 +7,8 @@ import { organise } from '@/services/organise';
 import { NotConnectedError } from './notConnected';
 
 /**
- * Join-a-tournament service. NOT CONNECTED YET: the only tournaments listed are the ones
- * published through Organise; registering and paying throw `NotConnectedError`.
+ * Join-a-tournament service. Tournaments come from mm-tournaments-backend, plus the ones published through
+ * Organise. NOT CONNECTED YET: registering and paying throw `NotConnectedError`.
  * TODO(api): replace each function body with the real endpoint; screens only
  * depend on these types and signatures.
  */
@@ -157,9 +159,6 @@ const todayIso = () => iso(0);
 export const spotsLeft = (t: JoinTournament) => Math.max(0, t.slotsTotal - t.slotsFilled);
 export const isClosed = (t: JoinTournament, now = Date.now()) => new Date(t.registrationClosesAt).getTime() <= now;
 
-/** Organiser tournaments open on their own public page (src/screens/organise/PublicTournamentScreen). */
-export const isOrganiserTournamentId = (id: string) => id.startsWith('trn_');
-
 /** A tournament published by a verified organisation (Organise module), in the Explore shape. */
 const LEVEL: Record<string, Level> = { 'All levels': 'All levels', Beginner: 'Beginner friendly', Intermediate: 'Intermediate+', Advanced: 'Intermediate+' };
 function fromOrganiser(t: PublishedTournament, today: string): JoinTournament {
@@ -192,21 +191,72 @@ function fromOrganiser(t: PublishedTournament, today: string): JoinTournament {
     registeredPreview: t.preview.map((initials) => ({ initials, color: '#0B1633' })),
   };
 }
-/** Every tournament an organiser published (and MM approved), also before registration opens. One request serves calls made together. */
-let asking: Promise<PublishedTournament[]> | null = null;
-async function allTournaments(): Promise<JoinTournament[]> {
+
+/** As mm-tournaments-backend sends it: the app's own shape, but a venue may be missing its name or place on the map. */
+type ApiTournament = Omit<JoinTournament, 'venue'> & { venue: { name: string; area: string; lat: number | null; lng: number | null } };
+const PAGE_MAX = 50; // the most the server sends at once
+const MAX_PAGES = 10;
+
+/** Ids the tournament server has, so their page opens without asking again. */
+const ours = new Set<string>();
+function fromApi({ venue: v, ...t }: ApiTournament): JoinTournament {
+  ours.add(t.id);
+  const at = v.lat !== null && v.lng !== null ? { lat: v.lat, lng: v.lng } : { ...AREA_CENTRES.Kaloor, approx: true };
+  return closeBeforeStart({ ...t, venue: { name: v.name || 'Venue to be announced', area: v.area || 'Kerala', ...at } });
+}
+
+async function fromServer(): Promise<JoinTournament[]> {
+  const out: JoinTournament[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const r = await tournamentApi.get<{ items: ApiTournament[]; hasMore: boolean }>('/tournaments', { query: { page, pageSize: PAGE_MAX } });
+    out.push(...r.items.map(fromApi));
+    if (!r.hasMore) break;
+  }
+  return out;
+}
+
+/** Tournaments organisers published (and MM approved), also before registration opens. None when Organise doesn't answer soon. */
+const ORGANISE_WAIT_MS = 2000;
+async function fromOrganise(): Promise<JoinTournament[]> {
   const today = todayIso();
-  asking ??= organise.publishedTournaments().finally(() => {
-    asking = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<PublishedTournament[]>((resolve) => {
+    timer = setTimeout(() => resolve([]), ORGANISE_WAIT_MS);
   });
-  return (await asking)
-    .filter((t) => isActiveSport(t.sport))
-    .map((t) => fromOrganiser(t, today))
-    .map(closeBeforeStart);
+  const rows = await Promise.race([organise.publishedTournaments().catch(() => []), late]);
+  clearTimeout(timer);
+  return rows.map((t) => fromOrganiser(t, today)).map(closeBeforeStart);
+}
+
+/** One round of requests serves calls made together. */
+let asking: Promise<JoinTournament[]> | null = null;
+async function allTournaments(): Promise<JoinTournament[]> {
+  asking ??= Promise.all([fromServer(), fromOrganise()])
+    .then((lists) => lists.flat().filter((t) => isActiveSport(t.sport)))
+    .finally(() => {
+      asking = null;
+    });
+  return asking;
+}
+
+/** One tournament from the tournament server; null when it has no such one. */
+async function oneFromServer(id: string): Promise<JoinTournament | null> {
+  try {
+    return fromApi(await tournamentApi.get<ApiTournament>(`/tournaments/${encodeURIComponent(id)}`));
+  } catch (e) {
+    if (isApiError(e) && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Organiser tournaments open on their own public page (src/screens/organise/PublicTournamentScreen); ids look alike. */
+export const isOurTournament = (id: string) => ours.has(id);
+export async function whoseTournament(id: string): Promise<'ours' | 'organiser'> {
+  return isOurTournament(id) || (await oneFromServer(id)) ? 'ours' : 'organiser';
 }
 
 // ── endpoints ──────────────────────────────────────────────────────────────
-/** TODO(api): GET /tournaments?lat&lng&rangeKm&dateFrom&dateTo&sport&q&filters&sort&page */
+/** Filtered and sorted here, so Organise tournaments and the server's follow the same rules. */
 export async function listTournaments(p: ListParams): Promise<ListResult> {
   const q = p.q?.trim().toLowerCase();
   const f = p.filters ?? {};
@@ -247,9 +297,8 @@ export async function listTournaments(p: ListParams): Promise<ListResult> {
   };
 }
 
-/** TODO(api): GET /tournaments/:id */
 export async function getTournament(id: string, from?: LatLng): Promise<JoinTournamentItem | null> {
-  const t = (await allTournaments().catch(() => [] as JoinTournament[])).find((x) => x.id === id);
+  const t = await oneFromServer(id).catch(() => null);
   if (!t) return null;
   return { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 };
 }

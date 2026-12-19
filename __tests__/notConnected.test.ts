@@ -20,7 +20,6 @@ describe('not connected yet', () => {
   it('reads are empty', async () => {
     expect(await data.getHomeStats('Kakkanad')).toEqual({});
     expect(await data.listGroups()).toEqual([]);
-    expect((await tournaments.listTournaments({ lat: 0, lng: 0, rangeKm: 50 })).items).toEqual([]);
     expect(await tournaments.myUpcoming()).toEqual([]);
     expect(await challenges.getChallengeHub()).toEqual({ needsYou: [], opponents: [], openNearby: [], openTotal: 0 });
     expect(challenges.GROUNDS).toEqual([]);
