@@ -5,7 +5,7 @@ import { ORGANISE_STORAGE_KEY } from '@/organise/server';
 import { minePart } from '@/organise/server/move';
 import { STORE_VERSION, type StoreData } from '@/organise/server/store';
 
-const done = (userId: string) => `mm.organise.moved:${userId}`;
+const done = (userId: string) => `mm.organise.moved:sample:${userId}` // main has its own data and mark;
 const tried = new Map<string, Promise<void>>();
 
 async function move(api: ApiClient, userId: string, upload: (x: unknown, lose: boolean) => Promise<unknown>) {

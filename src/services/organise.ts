@@ -1,6 +1,7 @@
 import { organiseApi, type ApiClient } from '@/api/client';
 import { ApiError } from '@/api/errors';
 import { tokenStore } from '@/api/tokens';
+import { DEMO_TOKEN, DEMO_USER } from '@/mocks/demoUser';
 import { OfflineError } from '@/data/DataService';
 import { organiseServer, organiseServerReady, OrganiseError, type Ctx, type OrganiseServer } from '@/organise/server';
 import { ORGANISE_ERRORS, type OrganiseErrorCode } from '@/organise/server/errors';
@@ -87,11 +88,59 @@ function http<T>(api: ApiClient, admin: boolean): T {
   return Object.fromEntries(names(admin).map((n) => [n, call(n)])) as T;
 }
 
-export const organise: OrganiseClient = organiseApi ? http(organiseApi, false) : inApp(false);
+// ---------- sample data beside the server ----------
+/** The sample player's login is known only to this phone, so everything they organise stays here. */
+export const isSamplePlayer = () => tokenStore.peekAccess() === DEMO_TOKEN;
+/** The sample organisers: Arun (the sample player) and Anand. */
+const SAMPLE_PEOPLE: readonly string[] = [DEMO_USER.id, 'MM_551204'];
+const sampleTournament = (id: unknown) => typeof id === 'string' && SAMPLE_PEOPLE.includes(organiseServer.store.data.tournaments[id]?.createdBy ?? '');
+/** An entry this player made in a sample tournament. */
+const sampleEntry = (id: unknown) => typeof id === 'string' && !!identity && organiseServer.store.data.entries[id]?.captainId === identity.id;
+
+/**
+ * The sample-data branch: real tournaments come from the server, and the sample ones on the phone are shown with them.
+ * - A real login (or a guest) uses the server; only what is done in a sample tournament stays on the phone.
+ * - The sample player uses the phone, and sees the server's published tournaments as a guest does.
+ */
+function withSamples(server: OrganiseClient, phone: OrganiseClient): OrganiseClient {
+  type Calls = Record<string, (...a: unknown[]) => Promise<unknown>>;
+  const on = { server: server as unknown as Calls, phone: phone as unknown as Calls };
+  const pick =
+    (name: string) =>
+    async (...args: unknown[]) => {
+      await organiseServerReady();
+      const here = sampleTournament(args[0]) || sampleEntry(args[0]);
+      const real = typeof args[0] === 'string' && args[0].startsWith('trn_') && !(args[0] in organiseServer.store.data.tournaments);
+      return (here || (isSamplePlayer() && !real) ? on.phone : on.server)[name]!(...args);
+    };
+  const both = Object.fromEntries(names(false).map((n) => [n, pick(n)])) as unknown as OrganiseClient;
+  return {
+    ...both,
+    publishedTournaments: async () => {
+      const [real, sample] = await Promise.all([server.publishedTournaments().catch(() => []), phone.publishedTournaments()]);
+      return [...real, ...sample.filter((t) => sampleTournament(t.id))];
+    },
+    myEntries: async () => {
+      const sample = await phone.myEntries();
+      return isSamplePlayer() ? sample : [...(await server.myEntries()), ...sample.filter((e) => sampleTournament(e.tournamentId))];
+    },
+    myTournaments: async () => {
+      const sample = await phone.myTournaments();
+      return isSamplePlayer() ? sample : [...(await server.myTournaments()), ...sample.filter((t) => sampleTournament(t.id))];
+    },
+  };
+}
+/** MM Admin: the sample player checks the sample organisations, an admin login the real ones. */
+function adminWithSamples(server: OrganiseAdminClient, phone: OrganiseAdminClient): OrganiseAdminClient {
+  const call = (n: keyof OrganiseAdminClient) => (...args: unknown[]) => ((isSamplePlayer() ? phone : server)[n] as (...a: unknown[]) => Promise<unknown>)(...args);
+  return Object.fromEntries(names(true).map((n) => [n, call(n as keyof OrganiseAdminClient)])) as unknown as OrganiseAdminClient;
+}
+
+export const organise: OrganiseClient = organiseApi ? withSamples(http(organiseApi, false), inApp(false)) : inApp(false);
 /** True when the Organise API is a real server (HTTP); false for the in-app backend. */
 export const organiseIsRemote = !!organiseApi;
 /** MM Admin console only. Never shown to ordinary users (the screen is gated, and the server checks the role). */
-export const organiseAdmin: OrganiseAdminClient = organiseApi ? http(organiseApi, true) : inApp(true);
+export const organiseAdmin: OrganiseAdminClient = organiseApi ? adminWithSamples(http(organiseApi, true), inApp(true)) : inApp(true);
 export const organiseReady = () => (organiseApi ? Promise.resolve() : organiseServerReady());
 
 /** The signed-in account's MM Admin role, read from its access token only to show the console. The server checks it on every call. */
@@ -104,7 +153,7 @@ const hasAdminRole = () => {
   }
 };
 /** The MM Admin console: for MM Admin accounts. With Organise on the phone itself, development builds only. */
-export const canSeeAdminConsole = () => (organiseApi ? hasAdminRole() : __DEV__);
+export const canSeeAdminConsole = () => (organiseApi && !isSamplePlayer() ? hasAdminRole() : __DEV__);
 
 export { OrganiseError, isOrganiseError } from '@/organise/server';
 export const errorText = (e: unknown) => (e instanceof OrganiseError ? e.message : 'Something went wrong. Try again.');

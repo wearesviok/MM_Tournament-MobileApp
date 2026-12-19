@@ -5,6 +5,7 @@ import { seedOrganise } from '../../src/organise/server/seed';
 import { createApp } from './app';
 import { tokenVerifier } from './auth';
 import { openDb } from './db';
+import { mockDb } from './mock';
 
 let clock = new Date(2026, 11, 13, 10).getTime();
 const now = () => clock;
@@ -142,6 +143,17 @@ describe('the shared tournament', () => {
     expect(a.db.get('data')).toBe(before);
     const b = start(a.db);
     expect((await b.call('listOrgTournaments', ARUN)).data).toEqual((await a.call('listOrgTournaments', ARUN)).data);
+  });
+});
+
+describe('mock data', () => {
+  it('is whole, belongs to the demo organiser and is not in a new real database', async () => {
+    const { call } = start(await mockDb(), false);
+    expect((await call('publishedTournaments', null)).data.length).toBeGreaterThan(0);
+    expect((await call('listOrgTournaments', token('MM_demoorganiser001'))).data.length).toBeGreaterThan(4);
+    expect((await call('admin/adminQueue', ADMIN)).status).toBe(200);
+    expect((await call('move', ARUN, {})).status).toBe(404);
+    expect((await start().call('publishedTournaments', null)).data).toEqual([]);
   });
 });
 

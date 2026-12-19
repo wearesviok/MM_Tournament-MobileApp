@@ -40,7 +40,6 @@ export function resolveApiConfig(input: {
 export const apiConfig: ApiConfig = resolveApiConfig({
   usersUrl: process.env.EXPO_PUBLIC_USERS_API_URL,
   apiUrl: process.env.EXPO_PUBLIC_API_URL,
-  // Sample-data branch: Organise runs on the phone, with its sample organisations, unless a server is set.
-  organiseUrl: process.env.EXPO_PUBLIC_ORGANISE_API_URL || 'device',
+  organiseUrl: process.env.EXPO_PUBLIC_ORGANISE_API_URL,
   hostUri: Constants.expoConfig?.hostUri,
 });

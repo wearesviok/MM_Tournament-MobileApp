@@ -15,6 +15,10 @@ The rules are in `src/organise/server`. `server/organise` serves them to every p
 | ORGANISE_PUBLIC_URL | the address the request came to | Used in photo links. Set it behind a proxy. |
 | ORGANISE_ALLOW_MOVE | off (`pnpm organise:server` turns it on) | Phones bring the tournaments they saved before this server existed, with their status as it was. **Development only: leave it off in production.** |
 
+**Mock data** is kept apart: `pnpm organise:mock` runs the same server with made-up clubs and tournaments (`server/organise/mock.ts`)
+in memory. It never opens the real database, takes no phone's old tournaments, and is cleared when it stops. Stop one before starting
+the other: both use port 8002. The mock club belongs to the demo organiser, +919800000902.
+
 Run one copy of it: it answers one call at a time and keeps the data in memory, saving each change before it answers.
 The app uses `EXPO_PUBLIC_ORGANISE_API_URL` for another address; `device` keeps Organise on the phone with no server (the tests do this).
 

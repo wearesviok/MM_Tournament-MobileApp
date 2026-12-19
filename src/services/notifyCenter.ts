@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { onOrganiseChange, organiseServer, organiseServerReady } from '@/organise/server';
 import type { AppNotification } from '@/organise/types';
-import { organise, organiseIsRemote } from '@/services/organise';
+import { isSamplePlayer, organise, organiseIsRemote } from '@/services/organise';
 
 /**
  * The notification centre: the signed-in user's notifications, the unread count, and an event for each new arrival
@@ -10,7 +10,7 @@ import { organise, organiseIsRemote } from '@/services/organise';
  */
 /** Challenge notifications made on this phone. */
 const onPhone = async (userId: string): Promise<AppNotification[]> => {
-  if (!organiseIsRemote) return []; // Organise itself runs here: they are in its list.
+  if (!organiseIsRemote || isSamplePlayer()) return []; // Organise itself runs here: they are in its list.
   await organiseServerReady();
   return (await organiseServer.myNotifications({ userId })).filter((n) => n.id.startsWith('ntf-c-'));
 };
@@ -70,7 +70,7 @@ export function startNotificationCenter(userId: string | null) {
 }
 
 export async function markRead(ids?: string[]) {
-  if (organiseIsRemote && user) {
+  if (organiseIsRemote && user && !isSamplePlayer()) {
     await organiseServerReady();
     await organiseServer.markNotificationsRead({ userId: user }, ids);
   }

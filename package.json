@@ -67,7 +67,8 @@
     "lint": "expo lint",
     "doctor": "expo-doctor",
     "test": "jest && bun test server/organise",
-    "organise:server": "ORGANISE_ALLOW_MOVE=1 bun server/organise/main.ts"
+    "organise:server": "ORGANISE_ALLOW_MOVE=1 bun server/organise/main.ts",
+    "organise:mock": "ORGANISE_MOCK=1 bun server/organise/main.ts"
   },
   "private": true,
   "jest": {

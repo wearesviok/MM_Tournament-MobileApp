@@ -29,6 +29,8 @@ export type AppOptions = {
   publicUrl?: string;
   /** Development: a phone may bring the tournaments it saved before this server existed, as they are. */
   allowMove?: boolean;
+  /** What /health answers: which data this server has. */
+  label?: string;
   now?: () => number;
 };
 
@@ -115,7 +117,7 @@ export function createApp(o: AppOptions) {
   const route = async (req: Request, ip: string): Promise<Response> => {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
-    if (url.pathname === '/health') return ok('ok');
+    if (url.pathname === '/health') return ok(o.label ?? 'ok');
     const path = url.pathname.replace(/^\/v1/, '');
     const base = `${(o.publicUrl ?? url.origin).replace(/\/+$/, '')}${url.pathname.startsWith('/v1/') ? '/v1' : ''}`;
 
