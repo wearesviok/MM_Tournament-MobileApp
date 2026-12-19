@@ -1,10 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
-import { canAddOrganisation, holdsOrganisation, inMyAccount } from '@/organise/rules';
+import { ALL_TOURNAMENTS, arrangeTournaments, canAddOrganisation, holdsOrganisation, inMyAccount, isFiltered } from '@/organise/rules';
 import type { MyOrganisation, OrgTournamentSummary } from '@/organise/types';
 import { ConfirmSheet, type Confirm } from '@/screens/account/pageParts';
 import { T } from '@/screens/onboarding/kit';
@@ -13,11 +12,12 @@ import { errorText, organise } from '@/services/organise';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { useOrganiseSession } from './kit';
-import { MemberCircles, NewBtn, OrganiserCard, OrganiserFacts, openTournament, TournamentCard } from './organiserParts';
+import { NewBtn, OrganiserCard, openTournament, PlusBtn, TournamentCard } from './organiserParts';
+import { FilterBtn, filterText, TournamentFilterSheet } from './TournamentFilterSheet';
 
 /**
- * My Account › My Organisation: each organisation Mera Maidaan has verified, with the tournaments it organised, what it
- * registered with and its members. Names on top switch between several. Without a verified one there is nothing to show
+ * My Account › My Organisation: each organisation Mera Maidaan has verified, with the tournaments it organised. Its card
+ * holds the rest: ⓘ what it registered with and its members, ✕ deleting it. Names on top switch between several. Without a verified one there is nothing to show
  * here: /organise then has the start page, or the tournaments still waiting.
  */
 export function MyOrganisationScreen() {
@@ -29,6 +29,8 @@ export function MyOrganisationScreen() {
   const [trns, setTrns] = useState<OrgTournamentSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [filter, setFilter] = useState(ALL_TOURNAMENTS);
+  const [sheet, setSheet] = useState(false);
   const [ask, setAsk] = useState<Confirm | null>(null);
   const meId = me?.id ?? null;
 
@@ -55,6 +57,12 @@ export function MyOrganisationScreen() {
   if (hydrated && isGuest) return <Redirect href="/profile" />;
   if (orgs && !error && !o) return <Redirect href="/organise" />;
   const list = trns.filter((t) => t.orgId === o?.id);
+  const shown = arrangeTournaments(list, filter);
+  const on = isFiltered(filter);
+  const pick = (id: string | null) => {
+    setPicked(id);
+    setFilter(ALL_TOURNAMENTS); // Another organisation has other sports and dates.
+  };
   const more = !!orgs && canAddOrganisation(orgs);
 
   const askDelete = (org: MyOrganisation) => {
@@ -79,7 +87,7 @@ export function MyOrganisationScreen() {
                 await organise.deleteOrganisation(org.id);
                 toast.show(`${org.name} deleted`);
                 if (mine.length > 1) {
-                  setPicked(null);
+                  pick(null);
                   await load();
                 } else back();
               } catch (e) {
@@ -102,48 +110,59 @@ export function MyOrganisationScreen() {
         ) : (
           <>
             {mine.length > 1 || more ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.chipsOut} contentContainerStyle={st.chips}>
-                {mine.map((x) => (
-                  <Chip key={x.id} label={x.name} on={x.id === o.id} onPress={() => setPicked(x.id)} />
-                ))}
-                {more ? <Chip label="Add organisation" add onPress={() => router.push('/organise/register')} /> : null}
-              </ScrollView>
+              <View style={st.top}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.chipsOut} contentContainerStyle={st.chips}>
+                  {mine.map((x) => (
+                    <Chip key={x.id} label={x.name} on={x.id === o.id} onPress={() => x.id !== o.id && pick(x.id)} />
+                  ))}
+                </ScrollView>
+                {more ? <PlusBtn label="Add" hint="Add organisation" onPress={() => router.push('/organise/register')} /> : null}
+              </View>
             ) : null}
-            <OrganiserCard key={o.id} o={o} plain />
-            <SectionLabel right={o.permissions.includes('create_tournament') ? <NewBtn /> : undefined}>Tournaments organised</SectionLabel>
-            {list.length ? list.map((t) => <TournamentCard key={t.id} t={t} />) : <EmptyNote title="No tournaments yet" body="The ones you organise show up here." />}
-            <View style={st.gap} />
-            <SectionLabel>Registered details</SectionLabel>
-            <OrganiserFacts o={o} onPage />
-            <View style={st.gap} />
-            <SectionLabel>{`Members · ${o.members.length}`}</SectionLabel>
-            <MemberCircles o={o} />
-            {o.myRole === 'owner' ? (
-              <Pressable onPress={() => askDelete(o)} accessibilityRole="button" style={({ pressed }) => [st.delete, pressed && st.pressed]}>
-                <Ionicons name="trash-outline" size={18} color={sq.red} />
-                <T size={15} w={800} color={sq.red}>
-                  Delete organisation
+            <OrganiserCard key={o.id} o={o} onDelete={o.myRole === 'owner' ? () => askDelete(o) : undefined} />
+            <SectionLabel
+              right={
+                <View style={st.actions}>
+                  {list.length > 1 || on ? <FilterBtn on={on} onPress={() => setSheet(true)} /> : null}
+                  {o.permissions.includes('create_tournament') ? <NewBtn /> : null}
+                </View>
+              }
+            >
+              Tournaments
+            </SectionLabel>
+            {on ? (
+              <View style={st.chosen}>
+                <T size={13} w={600} color={sq.muted} style={st.flex}>
+                  {filterText(filter)}
                 </T>
-              </Pressable>
+                <Pressable onPress={() => setFilter(ALL_TOURNAMENTS)} accessibilityRole="button" accessibilityLabel="Clear sort and filter" hitSlop={12}>
+                  <T size={13} w={800} color={sq.navy}>
+                    Clear
+                  </T>
+                </Pressable>
+              </View>
             ) : null}
+            {shown.map((t) => (
+              <TournamentCard key={t.id} t={t} />
+            ))}
+            {shown.length ? null : list.length ? (
+              <EmptyNote title="No tournaments match" body="Change the dates or sport." />
+            ) : (
+              <EmptyNote title="No tournaments yet" body="The ones you organise show up here." />
+            )}
           </>
         )}
       </ScrollView>
       <AppDock />
+      <TournamentFilterSheet visible={sheet} list={list} value={filter} onApply={setFilter} onClose={() => setSheet(false)} />
       <ConfirmSheet ask={ask} onClose={() => setAsk(null)} />
     </View>
   );
 }
 
-function Chip({ label, on, add, onPress }: { label: string; on?: boolean; add?: boolean; onPress: () => void }) {
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={add ? undefined : { selected: !!on }}
-      style={({ pressed }) => [st.chip, on && st.chipOn, pressed && st.pressed]}
-    >
-      {add ? <Ionicons name="add" size={17} color={sq.navy} /> : null}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={({ pressed }) => [st.chip, on && st.chipOn, pressed && st.pressed]}>
       <T size={13.5} w={700} color={on ? sq.lime : sq.text} numberOfLines={1}>
         {label}
       </T>
@@ -154,11 +173,13 @@ function Chip({ label, on, add, onPress }: { label: string; on?: boolean; add?: 
 const st = StyleSheet.create({
   root: { flex: 1, backgroundColor: sq.page },
   body: { padding: 18, gap: 14 },
-  chipsOut: { marginHorizontal: -18, flexGrow: 0 },
-  chips: { gap: 8, paddingHorizontal: 18 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  flex: { flex: 1, minWidth: 0 },
+  chipsOut: { flex: 1, marginLeft: -18 },
+  chips: { gap: 8, paddingLeft: 18 },
   chip: { minHeight: 40, maxWidth: 240, borderRadius: 20, paddingHorizontal: 15, backgroundColor: sq.white, flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipOn: { backgroundColor: sq.navy },
-  gap: { height: 4 },
-  delete: { minHeight: 48, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   pressed: { opacity: 0.7 },
 });

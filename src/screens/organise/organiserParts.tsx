@@ -17,20 +17,23 @@ import { dateLabel, TournamentStatusPill } from './kit';
 
 const TROPHY = require('../../../assets/images/cards/trophy.png') as number;
 
-/** One way to a new tournament; "Organising as" asks whether it is for you or which organisation. */
-export function NewBtn() {
+/** The lime "+" button of these pages. */
+export function PlusBtn({ label, hint, onPress }: { label: string; hint: string; onPress: () => void }) {
   return (
-    <PressableScale onPress={() => router.push('/organise/who')} accessibilityRole="button" accessibilityLabel="New tournament" hitSlop={4} style={styles.newBtn}>
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={hint} hitSlop={4} style={styles.newBtn}>
       <Ionicons name="add" size={18} color={sq.navy} />
       <T size={14} w={800} color={sq.navy}>
-        New
+        {label}
       </T>
     </PressableScale>
   );
 }
 
-/** The organiser: who runs these tournaments, with the three numbers that matter and, only when there are any, teams waiting. Tapping it (ⓘ) opens the organiser's sheet; `plain` where those details are already on the page. */
-export function OrganiserCard({ o, plain }: { o: MyOrganisation; plain?: boolean }) {
+/** A new tournament; "Organising as" asks whether it is for you or which organisation. */
+export const NewBtn = () => <PlusBtn label="New" hint="New tournament" onPress={() => router.push('/organise/who')} />;
+
+/** The organiser: who runs these tournaments, with the three numbers that matter and, only when there are any, teams waiting. Tapping it (ⓘ, bottom right) opens the organiser's sheet. `onDelete` puts an ✕ on it. */
+export function OrganiserCard({ o, onDelete }: { o: MyOrganisation; onDelete?: () => void }) {
   const [d, setD] = useState<OrgDashboard | null>(null);
   const [info, setInfo] = useState(false);
   // No room for the trophy beside a name on the smallest phones.
@@ -53,19 +56,14 @@ export function OrganiserCard({ o, plain }: { o: MyOrganisation; plain?: boolean
       {roomy ? (
         <Image
           source={TROPHY}
-          style={[styles.trophy, plain && styles.trophyPlain]}
+          style={[styles.trophy, !onDelete && styles.trophyCorner]}
           contentFit="contain"
           transition={0}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         />
       ) : null}
-      {plain ? null : (
-        <View style={styles.info}>
-          <Ionicons name="information" size={20} color={sq.navy} />
-        </View>
-      )}
-      <View style={[styles.orgText, roomy && styles.besideTrophy, plain && roomy && styles.besidePlain]}>
+      <View style={[styles.orgText, onDelete && styles.besideDelete, roomy && (onDelete ? styles.besideBoth : styles.besideTrophy)]}>
         <T size={11.5} w={800} color={sq.lime} em={0.06} upper>
           Organiser
         </T>
@@ -77,18 +75,6 @@ export function OrganiserCard({ o, plain }: { o: MyOrganisation; plain?: boolean
           {'\n'}You: {ROLE_LABEL[o.myRole].split(' ·')[0]}
         </T>
       </View>
-      <View style={styles.stats}>
-        {cells.map(([k, v]) => (
-          <View key={k} style={styles.stat}>
-            <H size={22} color={v ? sq.lime : sq.white}>
-              {v ?? '–'}
-            </H>
-            <T size={13} w={600} color={sq.mutedOnNavy} numberOfLines={1} style={styles.shrink}>
-              {k}
-            </T>
-          </View>
-        ))}
-      </View>
       {d?.pendingEntries ? (
         <View style={styles.waiting}>
           <Ionicons name="time-outline" size={16} color={sq.lime} />
@@ -97,11 +83,25 @@ export function OrganiserCard({ o, plain }: { o: MyOrganisation; plain?: boolean
           </T>
         </View>
       ) : null}
+      <View style={styles.stats}>
+        {cells.map(([k, v]) => (
+          <View key={k} style={[styles.stat, !roomy && styles.statTall]}>
+            <H size={22} color={v ? sq.lime : sq.white}>
+              {v ?? '–'}
+            </H>
+            <T size={13} w={600} color={sq.mutedOnNavy} numberOfLines={1} style={styles.shrink}>
+              {k}
+            </T>
+          </View>
+        ))}
+        <View style={styles.info}>
+          <Ionicons name="information" size={19} color={sq.navy} />
+        </View>
+      </View>
     </>
   );
-  if (plain) return <View style={styles.org}>{body}</View>;
   return (
-    <>
+    <View>
       <PressableScale
         onPress={() => setInfo(true)}
         accessibilityRole="button"
@@ -111,8 +111,13 @@ export function OrganiserCard({ o, plain }: { o: MyOrganisation; plain?: boolean
       >
         {body}
       </PressableScale>
+      {onDelete ? (
+        <PressableScale onPress={onDelete} accessibilityRole="button" accessibilityLabel={`Delete ${o.name}`} hitSlop={8} style={styles.remove}>
+          <Ionicons name="close" size={19} color={sq.white} />
+        </PressableScale>
+      ) : null}
       <OrganiserSheet o={o} visible={info} onClose={() => setInfo(false)} />
-    </>
+    </View>
   );
 }
 
@@ -125,7 +130,7 @@ const initials = (name: string) =>
     .join('');
 
 /** What the organiser registered with. Empty ones are left out. */
-export function OrganiserFacts({ o, onPage }: { o: MyOrganisation; onPage?: boolean }) {
+function OrganiserFacts({ o }: { o: MyOrganisation }) {
   const a = o.address;
   const rep = [o.representative.name, o.representative.designation].filter(Boolean).join(' · ');
   const facts: [keyof typeof Ionicons.glyphMap, string, string][] = [
@@ -138,7 +143,7 @@ export function OrganiserFacts({ o, onPage }: { o: MyOrganisation; onPage?: bool
     ['person', 'Representative', rep],
   ];
   return (
-    <View style={[styles.facts, onPage && styles.factsPage]}>
+    <View style={styles.facts}>
       {facts
         .filter(([, , v]) => v)
         .map(([icon, label, v]) => (
@@ -159,7 +164,7 @@ export function OrganiserFacts({ o, onPage }: { o: MyOrganisation; onPage?: bool
 }
 
 /** Members as circles with their initials. Tapping them opens the page where they are added and removed. */
-export function MemberCircles({ o, onLeave }: { o: MyOrganisation; onLeave?: () => void }) {
+function MemberCircles({ o, onLeave }: { o: MyOrganisation; onLeave?: () => void }) {
   return (
     <PressableScale
       onPress={() => {
@@ -252,7 +257,7 @@ export function TournamentCard({ t }: { t: OrgTournamentSummary }) {
       </View>
       <View style={styles.trnBottom}>
         <View style={styles.trnText}>
-          <H size={23} upper={false} color={sq.white}>
+          <H size={21} upper={false} color={sq.white}>
             {t.name}
           </H>
           <View style={styles.meta}>
@@ -293,18 +298,31 @@ const styles = StyleSheet.create({
   newBtn: { height: 40, borderRadius: 20, backgroundColor: sq.lime, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 13, paddingRight: 17 },
   org: { borderRadius: 20, overflow: 'hidden', padding: 18, backgroundColor: sq.navy, backgroundImage: 'linear-gradient(120deg, #0B1633 45%, #1B2C63 100%)' },
   trophy: { position: 'absolute', right: 58, top: 16, width: 80, height: 85 },
-  trophyPlain: { right: 18, width: 88, height: 94, top: 14 },
-  info: { position: 'absolute', right: 14, top: 14, width: 36, height: 36, borderRadius: 18, backgroundColor: sq.grey, alignItems: 'center', justifyContent: 'center' },
-  orgText: { paddingRight: 40, gap: 4, minHeight: 90 },
+  trophyCorner: { right: 18 },
+  info: { width: 32, height: 32, borderRadius: 16, backgroundColor: sq.grey, alignItems: 'center', justifyContent: 'center' },
+  remove: { position: 'absolute', right: 12, top: 12, width: 32, height: 32, borderRadius: 16, backgroundColor: sq.white12, alignItems: 'center', justifyContent: 'center' },
+  orgText: { gap: 4, minHeight: 90 },
   // Keeps a long name clear of the trophy; its foot ends above the line under it.
-  besideTrophy: { paddingRight: 126 },
-  besidePlain: { paddingRight: 100 },
-  stats: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)', paddingTop: 13, marginTop: 4, gap: 8 },
+  besideTrophy: { paddingRight: 90 },
+  besideBoth: { paddingRight: 126 },
+  besideDelete: { paddingRight: 36 },
+  stats: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.14)', paddingTop: 13, marginTop: 4, gap: 8 },
   stat: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  waiting: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 13, backgroundColor: sq.white12, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
+  // The number above its word on the smallest phones.
+  statTall: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  waiting: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 8,
+    marginBottom: 8,
+    backgroundColor: sq.white12,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
   sheetIn: { gap: 16, paddingBottom: 8 },
   facts: { backgroundColor: sq.page, borderRadius: 14, padding: 14, gap: 14 },
-  factsPage: { backgroundColor: sq.white, borderRadius: 18 },
   fact: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   factIcon: { marginTop: 2 },
   members: { gap: 10 },
@@ -312,7 +330,7 @@ const styles = StyleSheet.create({
   member: { width: 58, alignItems: 'center', gap: 5 },
   memberName: { width: 58 },
   circle: { width: 48, height: 48, borderRadius: 24, backgroundColor: sq.navy, alignItems: 'center', justifyContent: 'center' },
-  trn: { minHeight: 184, borderRadius: 20, overflow: 'hidden', backgroundColor: sq.navy, padding: 16, paddingTop: 14, justifyContent: 'space-between', gap: 24 },
+  trn: { minHeight: 136, borderRadius: 20, overflow: 'hidden', backgroundColor: sq.navy, padding: 14, paddingTop: 12, justifyContent: 'space-between', gap: 12 },
   shade: { backgroundImage: 'linear-gradient(180deg, rgba(11,22,51,0.25) 0%, rgba(11,22,51,0.45) 35%, rgba(11,22,51,0.96) 100%)' },
   trnTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sport: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },

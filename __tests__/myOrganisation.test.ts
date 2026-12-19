@@ -1,5 +1,5 @@
 import { MAX_ORGANISATIONS } from '@/organise/config';
-import { canAddOrganisation, inMyAccount } from '@/organise/rules';
+import { ALL_TOURNAMENTS, arrangeTournaments, canAddOrganisation, inMyAccount, isFiltered } from '@/organise/rules';
 import { OrganiseError } from '@/organise/server/errors';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
@@ -25,6 +25,38 @@ async function setup() {
   const [eba] = await server.myOrganisations(MEERA);
   return { server, store, kcc: kcc!, eba: eba!, goTo: (d: Date) => (now = d.getTime()) };
 }
+
+describe('My Organisation tournaments', () => {
+  const t = (id: string, createdAt: string, sport: string, startDate: string, endDate = startDate) => ({ id, createdAt, sport, startDate, endDate });
+  const list = [
+    t('old', '2026-12-01T10:00:00Z', 'cricket', '2027-03-01', '2027-03-05'),
+    t('new', '2026-12-19T10:00:00Z', 'football', '2027-01-10', '2027-01-12'),
+    t('mid', '2026-12-10T10:00:00Z', 'cricket', '2027-01-01'),
+    t('undated', '2026-12-05T10:00:00Z', 'football', ''),
+  ];
+  const ids = (f: Partial<typeof ALL_TOURNAMENTS>) => arrangeTournaments(list, { ...ALL_TOURNAMENTS, ...f }).map((x) => x.id);
+
+  it('puts the last one added first, or last when asked', () => {
+    expect(ids({})).toEqual(['new', 'mid', 'undated', 'old']);
+    expect(ids({ order: 'oldest' })).toEqual(['old', 'undated', 'mid', 'new']);
+  });
+  it('keeps the chosen sports and the ones played within the dates', () => {
+    expect(ids({ sports: ['football'] })).toEqual(['new', 'undated']);
+    expect(ids({ from: '2027-01-12', to: '2027-03-01' })).toEqual(['new', 'old']);
+    expect(ids({ from: '2027-01-01', to: '2027-01-31', sports: ['cricket'] })).toEqual(['mid']);
+  });
+  it('says when something is chosen', () => {
+    expect(isFiltered(ALL_TOURNAMENTS)).toBe(false);
+    expect(isFiltered({ ...ALL_TOURNAMENTS, sports: ['cricket'] })).toBe(true);
+    expect(isFiltered({ ...ALL_TOURNAMENTS, order: 'oldest' })).toBe(true);
+  });
+  it('a tournament just created is first in the list', async () => {
+    const { server, kcc, goTo } = await setup();
+    goTo(new Date(2026, 11, 14));
+    const made = await server.createTournament(ARUN, kcc.id, { sport: 'cricket', name: 'Just Added' });
+    expect(arrangeTournaments(await server.listOrgTournaments(ARUN))[0]!.id).toBe(made.id);
+  });
+});
 
 describe('My Organisation', () => {
   it('is only for organisations Mera Maidaan has verified', async () => {

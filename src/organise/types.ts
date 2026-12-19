@@ -301,7 +301,7 @@ export type OrgTournamentView = OrgTournament & {
   phase: TournamentPhase | null;
 };
 export type TournamentPhase = 'upcoming' | 'registration_open' | 'registration_closed' | 'live' | 'completed';
-export type OrgTournamentSummary = Pick<OrgTournament, 'id' | 'orgId' | 'status' | 'lastStep' | 'changesPendingReview' | 'updatedAt' | 'reviewNote'> & {
+export type OrgTournamentSummary = Pick<OrgTournament, 'id' | 'orgId' | 'status' | 'lastStep' | 'changesPendingReview' | 'createdAt' | 'updatedAt' | 'reviewNote'> & {
   organiserKind: Organiser['kind'];
   stage: RequestStage | null;
   name: string;

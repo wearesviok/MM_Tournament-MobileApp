@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { ORG_CAN_PREPARE } from '@/organise/config';
-import { canAddOrganisation, inMyAccount } from '@/organise/rules';
+import { arrangeTournaments, canAddOrganisation, inMyAccount } from '@/organise/rules';
 import type { MyOrganisation, OrgTournamentSummary } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
 import { Btn, EmptyNote, ErrorNote, Loading, SectionLabel, sq, SubHeader } from '@/screens/squad/kit';
@@ -42,7 +42,7 @@ export function OrganiseHomeScreen() {
   useFocusEffect(load);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/tournaments'));
   const waiting = (orgs ?? []).filter((o) => !inMyAccount(o));
-  const rest = trns.filter((t) => t.organiserKind === 'individual' || waiting.some((o) => o.id === t.orgId));
+  const rest = arrangeTournaments(trns.filter((t) => t.organiserKind === 'individual' || waiting.some((o) => o.id === t.orgId)));
   if (me && !error && orgs && rest.length === 0) return <OrganiseStart onBack={back} />;
   const mine = rest.filter((t) => t.organiserKind === 'individual');
 

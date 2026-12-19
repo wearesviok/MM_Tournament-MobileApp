@@ -411,6 +411,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
     status: t.status,
     lastStep: t.lastStep,
     changesPendingReview: t.changesPendingReview,
+    createdAt: t.createdAt,
     updatedAt: t.updatedAt,
     reviewNote: t.reviewNote,
     name: t.basics.name || 'Untitled tournament',

@@ -324,6 +324,18 @@ export const inMyAccount = (o: Pick<Organisation, 'status'>) => o.status === 've
 /** Room for one more? Only the organisations you own count. */
 export const canAddOrganisation = (orgs: Pick<MyOrganisation, 'myRole'>[]) => orgs.filter((o) => o.myRole === 'owner').length < MAX_ORGANISATIONS;
 
+/** How an organiser's own tournaments are listed. `from`/`to` (YYYY-MM-DD, both or neither) keep the ones played in those days. */
+export type TournamentFilter = { order: 'newest' | 'oldest'; sports: string[]; from: string | null; to: string | null };
+export const ALL_TOURNAMENTS: TournamentFilter = { order: 'newest', sports: [], from: null, to: null };
+export const isFiltered = (f: TournamentFilter) => f.order !== 'newest' || f.sports.length > 0 || !!f.from;
+/** The last one added comes first, unless asked otherwise. */
+export function arrangeTournaments<T extends Pick<OrgTournament, 'createdAt'> & { sport: string; startDate: string; endDate: string }>(list: T[], f: TournamentFilter = ALL_TOURNAMENTS): T[] {
+  const dir = f.order === 'newest' ? -1 : 1;
+  return list
+    .filter((t) => (!f.sports.length || f.sports.includes(t.sport)) && (!f.from || !f.to || (!!t.startDate && t.startDate <= f.to && (t.endDate || t.startDate) >= f.from)))
+    .sort((a, b) => dir * a.createdAt.localeCompare(b.createdAt));
+}
+
 // ---------- material changes ----------
 const get = (o: unknown, path: string) => path.split('.').reduce<unknown>((x, k) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined), o);
 const show = (v: unknown) =>
