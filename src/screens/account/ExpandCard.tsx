@@ -9,12 +9,12 @@ import { AT } from './AccountText';
 type Icon = ComponentProps<typeof Ionicons>['name'];
 
 /** Round 42 pt navy button: diagonal gradient, slightly sunken, lime chevron that turns (only the chevron, 0.2 s). */
-function ExpandButton({ open, link }: { open: boolean; link?: boolean }) {
+function ExpandButton({ open }: { open: boolean }) {
   const reduced = useReducedMotion();
-  const r = useSharedValue(link ? -90 : open ? 180 : 0);
+  const r = useSharedValue(open ? 180 : 0);
   useEffect(() => {
-    r.value = withTiming(link ? -90 : open ? 180 : 0, { duration: reduced ? 0 : 200 });
-  }, [open, link, reduced, r]);
+    r.value = withTiming(open ? 180 : 0, { duration: reduced ? 0 : 200 });
+  }, [open, reduced, r]);
   const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
   return (
     <View style={st.xWrap} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -83,26 +83,6 @@ export function ExpandCard({
       </Pressable>
       {open ? <View style={st.body}>{children}</View> : null}
     </View>
-  );
-}
-
-/** The same card, opening a page instead of unfolding: its chevron points right. */
-export function LinkCard({ icon, title, sub, onPress }: { icon: Icon; title: string; sub: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={({ pressed }) => [st.card, st.head, pressed && st.rowPressed]}>
-      <View style={st.headIcon}>
-        <Ionicons name={icon} size={21} color={ac.lime} />
-      </View>
-      <View style={st.flex}>
-        <AT size={18} w={800} lh={1.2}>
-          {title}
-        </AT>
-        <AT size={13} lh={1.25} color={ac.text2} numberOfLines={1} style={st.mt2}>
-          {sub}
-        </AT>
-      </View>
-      <ExpandButton open={false} link />
-    </Pressable>
   );
 }
 

@@ -490,12 +490,12 @@ function Main({
       {/* G. Four stat cards, for the chosen day */}
       <StatCards values={{ tournaments: report.tournaments, challenges: report.challenges, winRate: report.winRate, awards: report.awards }} onOpen={openStat} />
 
-      {/* H. The role's card, I. Account Management */}
+      {/* H. My Organisation, the role's card, I. Account Management */}
       <View style={st.cards}>
+        <MyOrganisationCard />
         <ExpandCard icon={ROLE_ICON[role]} title={A.card[role]} sub={A.card.roleSub} tag={todo ? fill(A.card.todo, { n: todo }) : null} open={openRole} onToggle={toggleRole}>
           {roleRows(role, ACCOUNT_PHASE).map(row)}
         </ExpandCard>
-        <MyOrganisationCard />
         <ExpandCard icon="options-outline" title={A.card.management} sub={ACCOUNT_PHASE === 'p2' ? A.card.managementSubPay : A.card.managementSub} open={openManage} onToggle={toggleManage}>
           {managementRows(ACCOUNT_PHASE).map(row)}
         </ExpandCard>
@@ -578,7 +578,7 @@ const st = StyleSheet.create({
   verifyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   segs: { flexDirection: 'row', gap: 5, marginTop: 11 },
   seg: { flex: 1, height: 7, borderRadius: 4 },
-  cards: { gap: 12, marginTop: 4 },
+  cards: { gap: 12, marginTop: 2 },
   logout: { marginTop: 12, minHeight: 52, borderRadius: 26, backgroundColor: ac.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   err: { alignItems: 'center', gap: 12, paddingVertical: 80 },
   center: { textAlign: 'center' },
