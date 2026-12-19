@@ -2,14 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { AppNotification } from '../types';
 import { createOrganiseServer } from './server';
+import { seedOrganise } from './seed';
 import { createStore, STORE_VERSION, type StoreData } from './store';
 
 /**
- * The in-app Organise backend (used until the real one is connected). Its data is saved on the device, so organisations, venues and drafts
- * survive a restart. It starts empty.
+ * The in-app Organise backend (mock mode). Its data is saved on the device, so organisations, venues and drafts
+ * survive a restart. Seeded only when nothing is saved yet or the saved shape is from an older version.
  */
-// v2: v1 copies hold the old sample organisations.
-export const ORGANISE_STORAGE_KEY = 'mm.organise.v2';
+// Its own key, so this branch and main don't read each other's data on the same phone.
+export const ORGANISE_STORAGE_KEY = 'mm.organise.sample.v1';
 const store = createStore();
 let saving: ReturnType<typeof setTimeout> | null = null;
 const save = () => {
@@ -38,13 +39,14 @@ export const organiseServer = createOrganiseServer({
 let ready: Promise<void> | null = null;
 export const organiseServerReady = () =>
   (ready ??= (async () => {
-    AsyncStorage.removeItem('mm.organise.v1').catch(() => {});
     const raw = await AsyncStorage.getItem(ORGANISE_STORAGE_KEY).catch(() => null);
     const saved = raw ? (JSON.parse(raw) as StoreData) : null;
     if (saved && saved.version === STORE_VERSION) {
       store.data = saved;
       return;
     }
+    await seedOrganise(organiseServer);
+    save();
   })());
 
 /** In-app mode: other features (challenges) add a notification to the same centre. */

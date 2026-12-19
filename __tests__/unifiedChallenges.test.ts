@@ -1,10 +1,5 @@
 /// <reference types="jest" />
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
-/** The grounds list is not connected yet, so the tests bring their own. */
-jest.mock('@/services/teamChallenges', () => ({
-  ...jest.requireActual('@/services/teamChallenges'),
-  groundsAt: () => [{ id: 'g1', name: 'Test Court', kind: 'Court', area: 'Kakkanad', rating: 4, free: true }],
-}));
 import { playerFormatsOf } from '@/config/challengeFormats';
 import { addDays, analyticsOf, combinedOf, dayOf, draftProblems, phaseOf, progressOf, rankingOf, type FitnessChallenge, type Log } from '@/fitness/model';
 import type { AccountUser } from '@/services/account';
@@ -13,7 +8,7 @@ import { mayCreate, mayJoin, startProblem } from '@/services/challengeRules';
 import * as fit from '@/services/fitnessChallenges';
 import * as open from '@/services/openChallenges';
 import * as pc from '@/services/playerChallenges';
-import { acceptTeamChallenge, allMyTeamChallenges, challengeById, groundsAt, updatePlayerRow } from '@/services/teamChallenges';
+import { acceptTeamChallenge, allMyTeamChallenges, challengeById, groundsAt } from '@/services/teamChallenges';
 
 const person = (over: Partial<AccountUser> = {}) => ({ id: 'me-1', name: 'Asha Rao', verified: true, dob: '1995-04-02', skills: [{ sport: 'badminton', level: 'intermediate' }], ...over }) as unknown as AccountUser;
 const asha = person();
@@ -57,8 +52,7 @@ describe('player challenge', () => {
     const { id } = sent.row;
     expect(groupOf(sent.row)).toBe('waiting');
     expect(await pc.confirmPlayerMatch(asha, id)).toMatchObject({ ok: false });
-    // What the server does when the other player accepts.
-    const yes = await updatePlayerRow(id, () => true, (r) => ({ ...r, status: 'accepted', needsConfirm: 'us' }));
+    const yes = await pc.previewReply(asha, id, 'accept');
     expect(yes.ok && groupOf(yes.row)).toBe('needs');
     const on = await pc.confirmPlayerMatch(asha, id);
     expect(on.ok && groupOf(on.row)).toBe('upcoming');
@@ -157,7 +151,7 @@ describe('fitness challenges and the shared tabs', () => {
     const sent = async () => invitesOf(await allMyTeamChallenges(), fit.getFitness().challenges, asha.id, () => '').filter((i) => i.id === made.row.id);
     expect((await sent()).map((i) => [i.way, i.state, i.title])).toEqual([['sent', 'pending', 'Pia Sen']]);
     expect((await fit.answerFitnessInvite(ben, made.row.id, true)).ok).toBe(false);
-    expect((await fit.answerFitnessInvite(person({ id: 'p9', name: 'Pia Sen' }), made.row.id, true)).ok).toBe(true);
+    expect((await fit.previewFitnessReply(asha, made.row.id, 'p9', true)).ok).toBe(true);
     expect((await sent())[0]!.state).toBe('accepted');
     expect((await fit.inviteMembers(asha, made.row.id, [{ id: 'p9', name: 'Pia Sen', initials: 'PS' }])).ok).toBe(false);
   });

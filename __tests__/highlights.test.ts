@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { data } from '@/data';
-import { highlights } from './fixtures/mocks/highlights';
-import { matches } from './fixtures/mocks/matches';
-import { players } from './fixtures/mocks/people';
-import { teams } from './fixtures/mocks/teams';
-import { tournaments } from './fixtures/mocks/tournaments';
+import { highlights } from '@/mocks/highlights';
+import { matches } from '@/mocks/matches';
+import { players } from '@/mocks/people';
+import { teams } from '@/mocks/teams';
+import { tournaments } from '@/mocks/tournaments';
 import { closeMini, miniAllowed, isMiniTucked, openFromDock, showMini, tuckMini } from '@/state/miniPlayer';
 import { categoriesIn, filterMatches, filterVideos, finishedMatches, loadCatalog, matchStats, nextMatches, ordinal, relatedTo, searchAll, startingAt, statsOf, type Catalog } from '@/screens/highlights/model';
 

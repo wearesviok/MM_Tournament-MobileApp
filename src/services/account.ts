@@ -1,11 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { OfflineError } from '@/data/DataService';
+import { previewScenario } from '@/data/previewScenario';
+import { DEMO_USER } from '@/mocks/demoUser';
 import { NotConnectedError } from '@/services/notConnected';
 import { type AccountSettings, defaultSettings, type Dob, type Gender, type Guardian, isMinor, type PersonalInfo, profileFilled, shareIdentity, type SkillLevel, type SportEntry, type SportsProfile } from '@/account/details';
-import type { ActivityItem, TournamentEntry } from '@/account/lists';
+import type { ActivityItem, Certificate, TournamentEntry } from '@/account/lists';
 import type { AccountOverview, AccountRole, Verification } from '@/account/model';
 import { allAwards, type Award } from '@/account/awards';
 import { toAnswer } from '@/account/challenges';
-import { dayKey, type AccountRecord, type PlayerMatch, type ScheduledMatch } from '@/account/report';
+import { addDays, dayKey, type AccountRecord, type PlayerMatch, type ScheduledMatch } from '@/account/report';
 import { en } from '@/i18n/en';
 import { arrangeTournaments } from '@/organise/rules';
 import type { OrgTournamentSummary } from '@/organise/types';
@@ -16,7 +19,8 @@ import { myCompleted, myUpcoming } from '@/services/tournaments';
 import type { MyResult } from '@/squad/types';
 
 /**
- * My Account data, in the shape the real `GET /me/account` will return (TODO(api)): the player's own (for now empty)
+ * My Account data. DESIGN PHASE: a typed mock with the same shape the real `GET /me/account` will return
+ * (TODO(api)). Sample results exist only in development builds; production shows the player's real (for now empty)
  * record. The last good answer is kept on the phone so the page still shows it offline.
  */
 
@@ -39,6 +43,9 @@ export type AccountLoad = { data: AccountOverview; stale: boolean; savedAt?: num
 
 const cacheKey = (userId: string) => `mm.account.v5:${userId}`;
 const ROLE_KEY = 'mm.account.role.v1';
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const EMPTY_RECORD: AccountRecord = { matches: [], upcoming: [], tournaments: [], awards: [] };
 
 async function rolesFor(): Promise<AccountRole[]> {
   // Organiser only when the account holds an organiser account (the organise server checks each action again).
@@ -84,6 +91,7 @@ const playerMatch = (r: MyResult): PlayerMatch => {
 };
 
 export type AccountData = { record: AccountRecord; entries: TournamentEntry[]; challenges: TeamChallengeRow[]; awards: Award[] };
+const NO_DATA: AccountData = { record: EMPTY_RECORD, entries: [], challenges: [], awards: [] };
 
 /**
  * The player's one record: verified results from the Squad backend (squad matches and challenges), official tournament
@@ -99,7 +107,7 @@ export async function loadAccountData(user: AccountUser): Promise<AccountData> {
     .filter((c) => c.category !== 'fitness' && (c.status === 'accepted' || c.status === 'match_day'))
     .map((c) => {
       const us = teamName.get(String(c.fromTeamId)) ?? user.name;
-      const venue = groundById(c.groundId)?.name ?? c.place ?? '';
+      const venue = groundById(c.groundId).name;
       return { id: c.id, challengeId: c.id, date: c.date, time: c.time, sport: c.sport, source: 'challenge', title: `${us} vs ${c.opponent.name}`, detail: venue, us, them: c.opponent.name, venue };
     });
   const tournamentsNext: ScheduledMatch[] = entries
@@ -119,23 +127,23 @@ export async function loadAccountData(user: AccountUser): Promise<AccountData> {
   };
 }
 
-async function build(user: AccountUser): Promise<AccountOverview> {
+async function build(user: AccountUser, fresh: boolean): Promise<AccountOverview> {
   const sports = user.sports.map((s) => s.sport);
   await asPlayer(user);
-  const [data, mine] = await Promise.all([loadAccountData(user), squads.mySquads()]);
+  const [data, mine] = fresh ? [NO_DATA, null] : await Promise.all([loadAccountData(user), squads.mySquads()]);
   const personal = await readPersonal(user);
   return {
     mmId: user.mmId,
     name: user.name,
     photo: user.photo,
-    roles: await rolesFor(),
-    verification: personal.verification,
+    roles: fresh ? ['player'] : await rolesFor(),
+    verification: fresh ? { mobile: { state: 'verified' }, email: { state: 'todo' }, player: { state: 'todo' }, age: { state: 'todo' } } : personal.verification,
     profileFilled: profileFilled(personal, { picture: !!user.photo || !!user.avatar, sport: sports.length > 0 }),
     share: shareIdentity(personal, new Date()),
     sports,
     record: data.record,
     waiting: {
-      teamInvites: mine.invitations.length,
+      teamInvites: mine?.invitations.length ?? 0,
       // Only ones this player may answer (captain or admin of the team, or their own).
       challengesToAnswer: data.challenges.filter((c) => toAnswer(c) && canManageResult(c)).length,
       // TODO(api): referees are not linked to an account yet, so the role never shows.
@@ -144,18 +152,23 @@ async function build(user: AccountUser): Promise<AccountOverview> {
   };
 }
 
-/** GET /me/account. When it fails: the last saved copy (`stale: true`), or the error when there is none. */
+/** GET /me/account. Offline: the last saved copy (`stale: true`), or an OfflineError when there is none. */
 export async function loadAccount(user: AccountUser): Promise<AccountLoad> {
-  try {
-    const data = await build(user);
-    AsyncStorage.setItem(cacheKey(user.id), JSON.stringify({ at: Date.now(), data })).catch(() => {});
-    return { data, stale: false };
-  } catch (e) {
+  const scenario = previewScenario.get();
+  if (scenario === 'loading') return new Promise<AccountLoad>(() => {});
+  await wait(350);
+  if (scenario === 'offline') {
     const raw = await AsyncStorage.getItem(cacheKey(user.id)).catch(() => null);
-    if (!raw) throw e;
-    const saved = JSON.parse(raw) as { at: number; data: AccountOverview };
-    return { data: saved.data, stale: true, savedAt: saved.at };
+    if (raw) {
+      const saved = JSON.parse(raw) as { at: number; data: AccountOverview };
+      return { data: saved.data, stale: true, savedAt: saved.at };
+    }
+    throw new OfflineError();
   }
+  if (scenario === 'error') throw new Error('Something went wrong on our side.');
+  const data = await build(user, scenario === 'empty');
+  if (scenario !== 'empty') AsyncStorage.setItem(cacheKey(user.id), JSON.stringify({ at: Date.now(), data })).catch(() => {});
+  return { data, stale: false };
 }
 
 /** The last role the player used (one account, several roles). */
@@ -168,10 +181,12 @@ export const saveLastRole = (r: AccountRole) => AsyncStorage.setItem(ROLE_KEY, r
 // ---------- Personal Information (private: GET /me/personal, never in public responses, logs or analytics) ----------
 type PersonalExtras = Partial<Pick<PersonalInfo, 'email' | 'state' | 'district' | 'city' | 'bio' | 'guardian'>> & { emailVerified?: boolean };
 const personalKey = (id: string) => `mm.personal.v1:${id}`;
+const SAMPLE_EXTRAS: PersonalExtras = { email: 'arun.t@example.com', state: 'Kerala', district: 'Ernakulam', city: 'Kakkanad', bio: 'Doubles player. Free on weekends.' };
 
 async function readExtras(id: string): Promise<PersonalExtras> {
   const raw = await AsyncStorage.getItem(personalKey(id)).catch(() => null);
-  return raw ? (JSON.parse(raw) as PersonalExtras) : {};
+  if (raw) return JSON.parse(raw) as PersonalExtras;
+  return id === DEMO_USER.id ? SAMPLE_EXTRAS : {};
 }
 
 async function readPersonal(user: AccountUser): Promise<PersonalInfo> {
@@ -198,12 +213,24 @@ async function readPersonal(user: AccountUser): Promise<PersonalInfo> {
     city: x.city ?? '',
     bio: x.bio ?? '',
     verification,
+    playerCheckedOn: checked && __DEV__ ? addDays(dayKey(new Date()), -45) : undefined,
     guardian: x.guardian ?? null,
   };
 }
 
-export const loadPersonal = (user: AccountUser) => readPersonal(user);
-/** Before a tournament entry: under 18 needs guardian consent. TODO(api): the server checks it too. */
+/** Loading, offline, error and empty previews (development), and the fake latency. */
+export async function respond<T>(fn: () => Promise<T>, empty?: () => T): Promise<T> {
+  const scenario = previewScenario.get();
+  if (scenario === 'loading') return new Promise<T>(() => {});
+  await wait(300);
+  if (scenario === 'offline') throw new OfflineError();
+  if (scenario === 'error') throw new Error('Something went wrong on our side.');
+  if (scenario === 'empty' && empty) return empty();
+  return fn();
+}
+
+export const loadPersonal = (user: AccountUser) => respond(() => readPersonal(user));
+/** Before a tournament entry (no preview states): under 18 needs guardian consent. TODO(api): the server checks it too. */
 export const entryPersonal = (user: AccountUser) => readPersonal(user);
 
 /** PATCH /me/personal. A new email is saved unverified until its code is entered. */
@@ -211,6 +238,7 @@ export async function savePersonal(user: AccountUser, patch: PersonalExtras): Pr
   const cur = await readExtras(user.id);
   const next: PersonalExtras = { ...cur, ...patch };
   if (patch.email !== undefined && patch.email !== cur.email) next.emailVerified = false;
+  await wait(250);
   await AsyncStorage.setItem(personalKey(user.id), JSON.stringify(next));
 }
 
@@ -225,12 +253,32 @@ const LEVELS: SkillLevel[] = ['beginner', 'intermediate', 'advanced', 'professio
 const asLevel = (l?: string): SkillLevel | undefined => (LEVELS.includes(l as SkillLevel) ? (l as SkillLevel) : undefined);
 
 export async function loadSportsProfile(user: AccountUser): Promise<SportsProfile> {
-  const raw = await AsyncStorage.getItem(sportsKey(user.id)).catch(() => null);
-  if (raw) return JSON.parse(raw) as SportsProfile;
-  const sports: SportEntry[] = user.sports.map((s) => ({ sport: s.sport, position: s.position, level: asLevel(user.skills?.find((k) => k.sport === s.sport)?.level) }));
-  return { sports, availability: {}, places: [] };
+  return respond(
+    async () => {
+      const raw = await AsyncStorage.getItem(sportsKey(user.id)).catch(() => null);
+      if (raw) return JSON.parse(raw) as SportsProfile;
+      const sports: SportEntry[] = user.sports.map((s, i) => ({
+        sport: s.sport,
+        position: s.position,
+        level: asLevel(user.skills?.find((k) => k.sport === s.sport)?.level) ?? (__DEV__ ? (i === 0 ? 'intermediate' : 'beginner') : undefined),
+        format: __DEV__ ? (i === 0 ? 'Best of 3 games' : '5-a-side') : undefined,
+      }));
+      return __DEV__
+        ? {
+            sports,
+            availability: { 2: ['evening'], 5: ['morning', 'afternoon', 'evening'], 6: ['morning', 'afternoon', 'evening'] },
+            places: [
+              { area: 'Kadavanthra', km: 10 },
+              { area: 'Kakkanad', km: 5 },
+            ],
+          }
+        : { sports, availability: {}, places: [] };
+    },
+    () => ({ sports: [], availability: {}, places: [] }),
+  );
 }
 export async function saveSportsProfile(user: AccountUser, p: SportsProfile): Promise<void> {
+  await wait(250);
   await AsyncStorage.setItem(sportsKey(user.id), JSON.stringify(p));
 }
 
@@ -238,11 +286,13 @@ export async function saveSportsProfile(user: AccountUser, p: SportsProfile): Pr
 const settingsKey = (id: string) => `mm.settings.v1:${id}`;
 /** Privacy lives on the Squad backend (it enforces it); the rest are this account's own switches. */
 export async function loadSettings(user: AccountUser): Promise<AccountSettings> {
-  await asPlayer(user);
+  return respond(async () => {
+    await asPlayer(user);
     const [raw, me, blocked] = await Promise.all([AsyncStorage.getItem(settingsKey(user.id)).catch(() => null), squads.getPlayer(user.id), squads.listBlocked()]);
     const base = defaultSettings(isMinor(user.dob ?? null, new Date()));
     const saved = raw ? (JSON.parse(raw) as Partial<AccountSettings>) : {};
     return { ...base, ...saved, publicProfile: me.privacy?.profile === 'public', showRanking: me.privacy?.showStats ?? base.showRanking, blocked };
+  });
 }
 export async function saveSettings(user: AccountUser, s: AccountSettings): Promise<void> {
   await asPlayer(user);
@@ -268,6 +318,8 @@ const REG_REASON: Record<string, string> = {
   'partner-pending': 'Waiting for your partner to accept',
   waitlisted: 'On the waiting list',
 };
+
+const CERT: Record<number, Certificate['kind']> = { 0: 'participation', 1: 'winner', 2: 'runner_up', 3: 'third' };
 
 export type MyTournamentsPage = { entries: TournamentEntry[]; organising: OrgTournamentSummary[] };
 /** My Tournaments: the ones the player organises (any status, last one added first) and the ones they entered. */
@@ -319,6 +371,8 @@ async function tournamentEntries(): Promise<TournamentEntry[]> {
       place: c.result.place,
       result: c.result.label.charAt(0) + c.result.label.slice(1).toLowerCase(),
       reason: c.result.summary,
+      // TODO(api): GET /me/certificates. Development sample: a certificate for each placed finish.
+      certificate: __DEV__ && c.result.place ? { kind: CERT[c.result.place]!, url: `https://example.com/certificates/${c.registrationId}.pdf` } : undefined,
     });
   }
   // Organise-run tournaments the player entered (the ones they organise are listed apart).
@@ -336,11 +390,60 @@ async function tournamentEntries(): Promise<TournamentEntry[]> {
       reason: m.status === 'registered' ? 'Waiting for the organiser' : undefined,
     });
   }
+  if (__DEV__) {
+    list.push(
+      {
+        id: 'dev-wait',
+        tournamentId: 'dev-wait',
+        name: 'Kochi Monsoon Cup',
+        sport: 'football',
+        startDate: addDays(today, 17),
+        endDate: addDays(today, 17),
+        team: 'Vyttila FC',
+        status: 'pending',
+      },
+      {
+        id: 'dev-na',
+        tournamentId: 'dev-na',
+        name: 'Aluva Doubles Night',
+        sport: 'badminton',
+        startDate: addDays(today, 38),
+        endDate: addDays(today, 38),
+        team: null,
+        status: 'not_approved',
+        reason: 'This category is full',
+      },
+      {
+        id: 'dev-wd',
+        tournamentId: 'dev-wd',
+        name: 'Vypin Open',
+        sport: 'badminton',
+        startDate: addDays(today, -5),
+        endDate: addDays(today, -5),
+        team: null,
+        status: 'withdrawn',
+        reason: 'You withdrew',
+        refund: '₹400',
+      },
+    );
+  }
   return list;
 }
 
 // ---------- Notifications › Activity ----------
-/** What the player did. TODO(api): GET /me/activity. */
+/** What the player did. TODO(api): GET /me/activity. Development sample only. */
 export async function loadActivity(): Promise<ActivityItem[]> {
-  return [];
+  return respond(
+    async () => {
+      if (!__DEV__) return [];
+      const ago = (h: number) => new Date(Date.now() - h * 3600000).toISOString();
+      return [
+        { id: 'ac1', at: ago(50), kind: 'entered', name: 'Kochi Fives Cup' },
+        { id: 'ac2', at: ago(74), kind: 'challenged', name: 'Vypin Shuttlers' },
+        { id: 'ac3', at: ago(150), kind: 'paid', name: 'Kochi Shuttle Open', amount: 800 },
+        { id: 'ac4', at: ago(220), kind: 'withdrew', name: 'Vypin Open' },
+      ];
+    },
+    () => [],
+  );
 }

@@ -1,7 +1,7 @@
 import { REVIEW_CHECKLIST } from '@/organise/config';
 import { addDays, materialChanges, suggestedSchedule, tournamentIssues, ymd } from '@/organise/rules';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
-import { seedOrganise } from './fixtures/seedOrganise';
+import { seedOrganise } from '@/organise/server/seed';
 import { createStore } from '@/organise/server/store';
 import { OrganiseError } from '@/organise/server/errors';
 

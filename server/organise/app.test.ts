@@ -1,7 +1,7 @@
 import { createSign, generateKeyPairSync } from 'node:crypto';
 import { createOrganiseServer } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
-import { seedOrganise } from '../../__tests__/fixtures/seedOrganise';
+import { seedOrganise } from '../../src/organise/server/seed';
 import { createApp } from './app';
 import { tokenVerifier } from './auth';
 import { openDb } from './db';

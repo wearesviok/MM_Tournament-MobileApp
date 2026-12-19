@@ -4,13 +4,13 @@ import type { AccountUser } from './account';
 import { matchStart } from './challengeLifecycle';
 import { matchMins } from '@/config/challengeSports';
 import { notifyChallenge } from './challengeNotify';
-import { accessOf, deny, mayCreate, notAvailable, mayJoin, startProblem, type Access, type Denied, type Done } from './challengeRules';
+import { accessOf, deny, mayCreate, mayJoin, startProblem, type Access, type Denied, type Done } from './challengeRules';
 import { groundById, groundsAt, ME, registerChallengeSource, type TeamChallengeRow } from './teamChallenges';
 import { haversineKm, type LatLng } from './tournaments';
 
 /**
  * Open challenges: anyone who meets the rules can join until registration closes or it is full.
- * In-app, empty until the API exists. Every rule (organizer only, limits, deadline, duplicates, age, skill) runs here.
+ * In-app typed mock. Every rule (organizer only, limits, deadline, duplicates, age, skill) runs here.
  * TODO(api): GET/POST /challenges/open · POST /challenges/open/:id/{join,withdraw,approve,reject,remove,close,cancel,result}
  */
 export type OpenMode = 'individual' | 'team';
@@ -121,15 +121,60 @@ export function joinProblem(c: OpenChallenge, user: Pick<AccountUser, 'id' | 'sk
   return null;
 }
 
-// ── Store (empty until the API exists) ────
-let rows: OpenChallenge[] = [];
+// ── Store (development samples; nothing is listed in production until the API exists) ────
+const P = (id: string, name: string, initials: string, daysAgo = 1, detail?: string, verified = true): OpenPerson => ({ id, name, initials, detail, verified, at: Date.now() - daysAgo * DAY });
+const crew = [P('MM_310003', 'Rahul Menon', 'RM', 1, 'Intermediate'), P('MM_204876', 'Anjali Menon', 'AM', 2, 'Advanced'), P('MM_310018', 'Kevin Joseph', 'KJ', 1, 'Intermediate'), P('MM_310007', 'Joel Paul', 'JP', 3, 'Intermediate', false), P('MM_310008', 'Basil George', 'BG', 5, 'Intermediate', false), P('MM_310005', 'Nihal Shaji', 'NS', 2, 'Advanced')];
+const ymd = (n: number) => {
+  const d = new Date(Date.now() + n * DAY);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** A ground that takes the sport and is free then (samples must obey the same rule as the form). */
+const freeGround = (sport: string, date: string, time: string, prefer: string) => {
+  const free = groundsAt(sport, date, time).filter((g) => g.free);
+  return (free.find((g) => g.id === prefer) ?? free[0] ?? groundsAt(sport, date, time)[0])!.id;
+};
+type Seed = Partial<OpenChallenge> & Pick<OpenChallenge, 'id' | 'title' | 'sport' | 'format' | 'date' | 'time' | 'organizer' | 'max' | 'slots'> & { ground: string };
+const seed = ({ ground, ...s }: Seed): OpenChallenge => ({
+  description: '',
+  rules: '',
+  skill: 'any',
+  ages: 'any',
+  mode: 'individual',
+  approval: false,
+  deadline: matchStart(s) - 11 * HOUR,
+  groundId: freeGround(s.sport, s.date, s.time, ground),
+  city: 'Kochi',
+  participants: [s.organizer],
+  requests: [],
+  left: [],
+  createdAt: Date.now() - 2 * DAY,
+  ...s,
+});
+let rows: OpenChallenge[] | null = null;
 let me: AccountUser | null = null;
-const all = () => rows;
-/** The signed-in player. */
+function samples(user: AccountUser | null): OpenChallenge[] {
+  if (!__DEV__) return [];
+  const mine = P(user?.id ?? ME, user?.name ?? 'You', (user?.name ?? 'You').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase(), 3);
+  const nikhil = P('MM_310021', 'Nikhil P.', 'NP', 4);
+  const asha = P('MM_310022', 'Asha V.', 'AV', 3);
+  const club = P('smp-shuttle-club', 'Kaloor Shuttle Club', 'KS', 6);
+  return [
+    seed({ id: 'oc-sunday', title: 'Sunday 7-a-side', sport: 'football', format: '7s', date: ymd(2), time: '07:00', ground: 'vyttila', organizer: nikhil, max: 14, slots: 10, skill: 'intermediate', featured: true, participants: [nikhil, ...crew.slice(0, 5)], description: 'Friendly game. Two halves of 25 minutes. Bibs provided.', rules: 'Turf shoes only. Rolling subs. Be there 15 minutes early.' }),
+    seed({ id: 'oc-smash', title: 'Smash evening', sport: 'badminton', format: 'singles', date: ymd(8), time: '17:30', ground: 'shuttle', organizer: club, max: 16, slots: 15, approval: true, featured: true, participants: [club, ...crew.slice(0, 2)], description: 'Round robin singles. Shuttles provided.', rules: 'Non-marking shoes only.' }),
+    seed({ id: 'oc-volley', title: 'Sunset volley', sport: 'volleyball', format: '6s', date: ymd(9), time: '16:30', ground: 'kaloor', organizer: asha, max: 12, slots: 11, skill: 'beginner', createdAt: Date.now() - 5 * HOUR, participants: [asha, crew[3]!], description: 'New players welcome.' }),
+    seed({ id: 'oc-box', title: 'Box cricket night', sport: 'cricket', format: 'box', date: ymd(4), time: '19:00', ground: 'infopark', organizer: P('MM_310023', 'Dev S.', 'DS', 2), max: 2, slots: 1, mode: 'team', description: 'One team wanted. 8 overs a side.', rules: 'Tennis ball.' }),
+    seed({ id: 'oc-u18', title: 'Under 18 pickleball', sport: 'pickleball', format: 'singles', date: ymd(5), time: '16:00', ground: 'edappally', organizer: club, max: 8, slots: 7, ages: 'u18', createdAt: Date.now() - 20 * HOUR }),
+    // My own, and one I joined: same ids as the older samples in teamChallenges.ts, so each shows once.
+    seed({ id: 'op-1', title: 'Weekend T10', sport: 'cricket', format: 't10', date: ymd(3), time: '09:00', ground: 'kaloor', organizer: mine, max: 22, slots: 18, approval: true, participants: [mine, ...crew.slice(0, 3)], requests: [P('MM_660392', 'Sanju Varghese', 'SV', 0.2, 'Advanced'), P('MM_310002', 'Akhil Raj', 'AR', 0.1, 'Intermediate', false)], description: 'Friendly T10.', rules: 'Tennis ball. Bring your own bat.' }),
+    seed({ id: 'op-2', title: 'Football 7s', sport: 'football', format: '7s', date: ymd(6), time: '17:00', ground: 'maidaan', organizer: nikhil, max: 14, slots: 12, participants: [nikhil, crew[5]!, mine] }),
+  ];
+}
+const all = () => (rows ??= samples(me));
+/** The signed-in player (samples include a challenge of theirs). */
 export function bindOpenUser(user: AccountUser | null) {
   if (user?.id === me?.id) return;
   me = user;
-  rows = [];
+  rows = null;
 }
 const subs = new Set<() => void>();
 export const onOpenChange = (fn: () => void) => {
@@ -164,7 +209,7 @@ export function browseOpen(list: OpenListRow[], tab: OpenTab, f: OpenFilters, no
       (!f.sport || c.sport === f.sport) &&
       (!f.format || c.format === f.format) &&
       (!f.skill || c.skill === 'any' || c.skill === f.skill) &&
-      (!f.city || groundById(c.groundId)?.area === f.city) &&
+      (!f.city || groundById(c.groundId).area === f.city) &&
       inDate(c, f.date, now)
     );
   });
@@ -174,13 +219,9 @@ export function browseOpen(list: OpenListRow[], tab: OpenTab, f: OpenFilters, no
   if (tab === 'trending') return hit.filter((c) => heat(c, now) > 0).sort((a, b) => heat(b, now) - heat(a, now) || soon(a, b));
   return hit.sort((a, b) => b.createdAt - a.createdAt);
 }
-const distanceTo = (groundId: string, centre?: LatLng) => {
-  const g = groundById(groundId);
-  return centre && g ? haversineKm(centre, g) : undefined;
-};
 export async function listOpenChallenges(centre?: LatLng): Promise<OpenListRow[]> {
   await wait();
-  return all().map((c) => ({ ...c, distanceKm: distanceTo(c.groundId, centre) }));
+  return all().map((c) => ({ ...c, distanceKm: centre ? haversineKm(centre, groundById(c.groundId)) : undefined }));
 }
 /** Requests are for the organizer only. */
 export async function getOpenChallenge(id: string, viewerId?: string): Promise<OpenChallenge | null> {
@@ -198,7 +239,6 @@ export async function createOpenChallenge(user: AccountUser, d: OpenDraft): Prom
   await wait();
   const bad = mayCreate(await accessOf(user));
   if (bad) return bad;
-  if (!groundsAt(d.sport, d.date, d.time).length) return notAvailable();
   const fields = { ...stepProblems(d, 0), ...stepProblems(d, 1), ...stepProblems(d, 2) };
   if (Object.keys(fields).length) return deny('invalid', Object.values(fields)[0]!, fields);
   if (all().some((c) => c.organizer.id === user.id && !c.cancelled && c.date === d.date && c.time === d.time && c.sport === d.sport)) return deny('duplicate', 'You already have an open challenge in this sport at this time.');

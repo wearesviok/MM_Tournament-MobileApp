@@ -2,17 +2,7 @@
 import { byClosestFinish, finishProgress, toLiveCardModel } from '@/components/live/liveCardModel';
 import type { Match } from '@/data/types';
 
-jest.mock('@/data', () => {
-  const teams: Record<string, object> = {
-    't-kak-strikers': { id: 't-kak-strikers', name: 'Kakkanad Strikers', shortName: 'KKS', color: '#123456' },
-    't-edp-eagles': { id: 't-edp-eagles', name: 'Edappally Eagles', shortName: 'EDE', color: '#654321' },
-  };
-  return {
-    data: { getTeam: (id: string) => teams[id] },
-    groundById: () => ({ name: 'Vyttila Cricket Ground' }),
-    tournamentById: () => ({ name: 'Kochi T20 Premier Cup' }),
-  };
-});
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const base: Omit<Match, 'sport' | 'score'> = {
   id: 'm1',

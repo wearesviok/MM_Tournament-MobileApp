@@ -119,6 +119,7 @@ function Running({ c, today, meId }: { c: FitnessChallenge; today: string; meId:
             <Bar pct={pct(done, target)} label={`${Math.round(pct(done, target))} percent of the whole challenge`} />
             <T size={13} w={600} color={ch.mutedOnNavy}>
               {num(Math.round(done * 10) / 10)} of {num(target)} {ACTIVITIES[c.activity].unit}
+              {c.sample && !solo ? ' · sample data' : ''}
             </T>
           </>
         ) : (

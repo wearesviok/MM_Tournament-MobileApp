@@ -13,6 +13,19 @@ const NONE: Badge = Object.freeze({});
 /** Profile colour choices (10). */
 export const BADGE_PALETTE = ['#C8323B', '#E8590C', '#F5B700', '#2F9E44', '#0F6B70', '#1E56C8', '#5B3FA0', '#C2255C', '#7A4A12', '#3B4766'];
 
+// Sample teams / players who picked a colour (Kaloor Knights, Anjali S. and others keep the default).
+const SAMPLE: Record<string, Badge> = __DEV__
+  ? {
+      'xt-edp-eagles': { color: '#C8323B' },
+      'xt-kochi-knights': { color: '#5B3FA0' },
+      'xt-warriors-cc': { color: '#0F6B70' },
+      'xt-infopark-xi': { color: '#1E56C8' },
+      'xt-aluva-panthers': { color: '#7A4A12' },
+      'xt-trp-tuskers': { color: '#3B4766' },
+      'p-rahul': { color: '#F5B700' },
+    }
+  : {};
+
 const KEY = 'mm.badges.v1';
 let saved: Record<string, Badge> = {};
 let loaded = false;
@@ -33,7 +46,7 @@ function load() {
 
 export function badgeOf(id: string): Badge {
   load();
-  return saved[id] ?? NONE;
+  return saved[id] ?? SAMPLE[id] ?? NONE;
 }
 
 /** Save a badge (logo, colour, or `{}` for the default). */

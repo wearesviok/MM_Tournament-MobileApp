@@ -3,15 +3,20 @@ import { tournamentApi } from '@/api/client';
 import { apiConfig } from '@/api/config';
 import { ApiError } from '@/api/errors';
 import { OfflineError } from '@/data/DataService';
+import { sampleVenues } from '@/mocks/venues';
 import type { AdminVenue, Listing, ListingDetails, Paper, Venue, VenueDetails, VenuePage } from '@/venues/types';
 import { uploadPart } from './uploadPart';
 
 const id = encodeURIComponent;
 
-/** Every listed venue, nearest to `at` first. */
-export const listVenues = (at: { lat: number; lng: number }) => tournamentApi.get<Venue[]>('/venues', { query: at });
-/** One listed venue, for its own page. 404 once it is suspended or removed. */
-export const getVenue = (venueId: string, at: { lat: number; lng: number }) => tournamentApi.get<VenuePage>(`/venues/${id(venueId)}`, { query: at });
+/** SAMPLE DATA on this branch. Every listed venue, nearest to `at` first. */
+export const listVenues = (at: { lat: number; lng: number }) => Promise.resolve<Venue[]>(sampleVenues(at));
+/** SAMPLE DATA on this branch. One listed venue, for its own page. */
+export const getVenue = async (venueId: string, at: { lat: number; lng: number }): Promise<VenuePage> => {
+  const v = sampleVenues(at).find((x) => x.id === venueId);
+  if (!v) throw new ApiError(404, 'NOT_FOUND', 'This venue is no longer listed.');
+  return v;
+};
 /** Sends a venue that isn't listed. It stays hidden until MM Admin approves it. */
 export const sendVenue = (v: VenueDetails & { runsIt: boolean }) => tournamentApi.post<Venue>('/venues', v); // the server ignores the admin-only details
 /** Returns the new photo's id. With a `label`, the photo takes the place of the venue's earlier one with that label. */

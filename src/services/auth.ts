@@ -1,5 +1,7 @@
 import { usersApi, usersApiAs, type ApiClient } from '@/api/client';
 import { isApiError } from '@/api/errors';
+import { asAppSport } from '@/data/sportsCatalog';
+import { DEMO_CODE, DEMO_PHONE, DEMO_TOKEN, DEMO_USER } from '@/mocks/demoUser';
 import { meFailureKeepsSession } from '@/state/sessionRules';
 import { dobToIso, meToSessionUser } from '@/api/mappers/users';
 import { memoryTokenStore, savedTokenStore, tokenStore, type StoredTokens, type TokenStore } from '@/api/tokens';
@@ -7,6 +9,18 @@ import type { Me, OtpChannel, OtpSent, SaveInterestsBody, VerifyResponse } from 
 import type { OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
 
 export type { Dob, Gender, OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
+
+/** The demo player, with the changes made since the app opened. */
+let demo: SessionUser = DEMO_USER;
+const isDemo = () => tokenStore.peekAccess() === DEMO_TOKEN;
+const withSkills = (u: SessionUser, skills: ProfileSport[]): SessionUser => ({
+  ...u,
+  skills,
+  sports: skills.flatMap((s) => {
+    const sport = asAppSport(s.sport);
+    return sport ? [{ sport, position: u.sports.find((x) => x.sport === sport)?.position }] : [];
+  }),
+});
 
 /** The OTP request being verified (from the last send / resend). */
 let requestId: string | null = null;
@@ -29,7 +43,8 @@ const sent = (phone: string, r: OtpSent) => {
   resendAt = Date.now() + r.resendAfterSec * 1000;
 };
 
-const askForCode = async (phone: string) => sent(phone, await usersApi.post<OtpSent>('/auth/otp/send', { phone }, { auth: 'none' }));
+const askForCode = async (phone: string) =>
+  phone === DEMO_PHONE ? sent(phone, { requestId: 'demo', resendAfterSec: 30 } as OtpSent) : sent(phone, await usersApi.post<OtpSent>('/auth/otp/send', { phone }, { auth: 'none' }));
 
 /**
  * All phone numbers here are E.164 (+919876543210). 'already-sent': the server sent this number a code less than a
@@ -54,7 +69,7 @@ export async function sendOtp(phone: string): Promise<'sent' | 'already-sent'> {
 }
 
 export async function resendOtp(phone: string): Promise<void> {
-  if (!requestId || sentTo !== phone) return askForCode(phone);
+  if (!requestId || sentTo !== phone || phone === DEMO_PHONE) return askForCode(phone);
   try {
     sent(phone, await usersApi.post<OtpSent>('/auth/otp/resend', { requestId }, { auth: 'none' }));
   } catch (e) {
@@ -65,6 +80,12 @@ export async function resendOtp(phone: string): Promise<void> {
 }
 
 export async function verifyOtp(phone: string, code: string): Promise<VerifyOutcome> {
+  if (phone === DEMO_PHONE) {
+    if (code !== DEMO_CODE) return { ok: false, code: 'INVALID_OTP', message: 'Wrong code.' };
+    await tokenStore.save({ accessToken: DEMO_TOKEN, refreshToken: DEMO_TOKEN });
+    used = true;
+    return { ok: true, user: demo, isNewUser: false, profileComplete: true };
+  }
   try {
     const r = await usersApi.post<VerifyResponse>(
       '/auth/otp/verify',
@@ -90,6 +111,7 @@ const interestsBody = (skills: ProfileSport[]): SaveInterestsBody => ({
 });
 
 export async function saveProfile(p: OnboardingProfile): Promise<SessionUser> {
+  if (isDemo()) return (demo = withSkills({ ...demo, name: p.name, dob: p.dob, gender: p.gender }, p.sports));
   await usersApi.put<Me>('/me/profile', { fullName: p.name, dateOfBirth: dobToIso(p.dob), gender: p.gender });
   const r = await usersApi.put<{ user: Me }>('/me/interests', interestsBody(p.sports));
   return meToSessionUser(r.user);
@@ -97,15 +119,21 @@ export async function saveProfile(p: OnboardingProfile): Promise<SessionUser> {
 
 /** Change name, date of birth and gender. */
 export async function updateProfile(p: Pick<OnboardingProfile, 'name' | 'dob' | 'gender'>): Promise<void> {
+  if (isDemo()) {
+    demo = { ...demo, name: p.name, dob: p.dob, gender: p.gender };
+    return;
+  }
   await usersApi.put<Me>('/me/profile', { fullName: p.name, dateOfBirth: dobToIso(p.dob), gender: p.gender });
 }
 
 export async function fetchMe(): Promise<SessionUser | null> {
+  if (isDemo()) return demo;
   const me = await usersApi.get<Me>('/me');
   return me ? meToSessionUser(me) : null;
 }
 
 export async function updateSkills(skills: ProfileSport[]): Promise<SessionUser> {
+  if (isDemo()) return (demo = withSkills(demo, skills));
   const r = await usersApi.put<{ user: Me }>('/me/interests', interestsBody(skills));
   return meToSessionUser(r.user);
 }
@@ -118,6 +146,7 @@ export async function hasStoredSession(): Promise<boolean> {
 async function endLogin(api: ApiClient, store: TokenStore): Promise<void> {
   try {
     const t = await store.load();
+    if (t?.accessToken === DEMO_TOKEN) return; // no server knows this login
     try {
       await api.post('/auth/logout', t ? { refreshToken: t.refreshToken } : {});
     } catch {

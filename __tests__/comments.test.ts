@@ -4,8 +4,9 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 
 const me = { id: 'MM-1', name: 'Arun Thomas' };
 
-it('a video starts with no comments (no sample data)', () => {
-  expect(commentsOf('h1')).toEqual([]);
+it('a sample video starts with its sample comments, another one with none', () => {
+  expect(commentsOf('h1').length).toBeGreaterThan(0);
+  expect(commentsOf('nope')).toEqual([]);
 });
 
 it('a new comment comes last under its own video and only its writer can delete it', async () => {

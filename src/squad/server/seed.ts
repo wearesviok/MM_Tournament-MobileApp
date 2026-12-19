@@ -1,6 +1,6 @@
 import { NAME_COLORS, type SquadSkill } from '@/config/squad';
-import type { SquadLocation } from '@/squad/types';
-import type { SquadServer } from '@/squad/server/server';
+import type { SquadLocation } from '../types';
+import type { SquadServer } from './server';
 import { SEED_PHOTO } from './seedPhoto';
 
 /**

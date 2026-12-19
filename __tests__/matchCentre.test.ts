@@ -3,7 +3,7 @@ import { toLiveCardModel } from '@/components/live/liveCardModel';
 import { boardSides, momentsOf, shareText, situationOf, updatedAgo, winnerOf } from '@/components/live/matchCentreModel';
 import { data } from '@/data';
 import type { Match } from '@/data/types';
-import { matches } from './fixtures/mocks/matches';
+import { matches } from '@/mocks/matches';
 
 jest.mock('@/data', () => require('./fixtures/data'));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));

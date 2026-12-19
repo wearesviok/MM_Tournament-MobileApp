@@ -3,7 +3,7 @@ import { removalOf } from '@/organise/rules';
 import { OrganiseError } from '@/organise/server/errors';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
-import { seedOrganise } from './fixtures/seedOrganise';
+import { seedOrganise } from '@/organise/server/seed';
 
 const ARUN: Ctx = { userId: 'MM_482913', name: 'Arun Thomas' };
 const ANJALI: Ctx = { userId: 'MM_310002', name: 'Anjali Menon' };

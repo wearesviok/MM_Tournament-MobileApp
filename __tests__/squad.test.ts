@@ -4,7 +4,7 @@ import { createInAppMessages } from '@/messaging/inAppMessages';
 import { createSquadServer, type Ctx } from '@/squad/server/server';
 import { isSquadError, type SquadErrorCode } from '@/squad/server/errors';
 import { createStore } from '@/squad/server/store';
-import { seedSquads } from './fixtures/seedSquads';
+import { seedSquads } from '@/squad/server/seed';
 import type { CreateSquadInput } from '@/squad/types';
 
 const KOCHI = { state: 'Kerala', district: 'Ernakulam', city: 'Kochi' };

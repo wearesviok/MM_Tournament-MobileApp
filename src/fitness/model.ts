@@ -22,6 +22,8 @@ export type FitnessChallenge = {
   members: Member[];
   createdAt: number;
   cancelledAt?: number;
+  /** Development sample: teammates' numbers are made up, and the screen says so. */
+  sample?: boolean;
 };
 type Spec = { label: string; short: string; unit: string; per: string; presets: number[]; step: number; min: number; max: number };
 /** `max` is also the most one day may hold when typed in by hand. */

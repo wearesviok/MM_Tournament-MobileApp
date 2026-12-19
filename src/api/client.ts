@@ -3,6 +3,7 @@ import { ApiError } from './errors';
 import { tokenStore, type TokenStore } from './tokens';
 import type { RefreshResponse } from './types';
 import { OfflineError } from '@/data/DataService';
+import { DEMO_TOKEN } from '@/mocks/demoUser';
 
 export type RequestOptions = {
   query?: Record<string, string | number | boolean | undefined>;
@@ -138,7 +139,8 @@ export function createApiClient(d: {
   async function request<T>(method: string, path: string, body: unknown, o?: RequestOptions): Promise<T> {
     const url = buildUrl(d.baseUrl, path, o?.query);
     const useAuth = (o?.auth ?? 'optional') !== 'none';
-    const token = useAuth ? d.tokens.peekAccess() : null;
+    const held = useAuth ? d.tokens.peekAccess() : null;
+    const token = held === DEMO_TOKEN ? null : held; // the demo player is a guest to real servers
     try {
       return await send<T>(fetchImpl, timeoutMs, url, method, body, token);
     } catch (e) {

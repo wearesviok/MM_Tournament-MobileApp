@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { isMinor } from '@/account/details';
+import { sampleComments } from '@/mocks/comments';
 import type { SessionUser } from '@/services/auth.model';
 import { useSession } from '@/state/session';
 
@@ -61,7 +62,7 @@ export async function removeComment(id: string, userId: string) {
   await save();
 }
 /** Oldest first. */
-export const commentsOf = (videoId: string, own = written) => own.filter((x) => x.videoId === videoId);
+export const commentsOf = (videoId: string, own = written) => [...sampleComments, ...own].filter((x) => x.videoId === videoId);
 
 export function useComments(videoId: string): { list: VideoComment[]; me: string | null } {
   const { user, isGuest } = useSession();

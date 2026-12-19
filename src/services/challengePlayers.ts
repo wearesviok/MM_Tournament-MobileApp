@@ -6,13 +6,10 @@ import { allMyTeamChallenges } from './teamChallenges';
 /**
  * Players to challenge: the Squad service's player search (name or MM ID; it already hides private profiles,
  * blocked players and under-18s from adults they aren't connected to) plus the verified mark.
+ * TODO(api): the player list does not return `verified` yet; these sample ids stand in during development.
  */
-/** TODO(api): the player list does not return `verified` yet, so nobody is marked verified. */
-export const isVerifiedPlayer = (id: string): boolean => {
-  void id;
-  return false;
-};
-
+const SAMPLE_VERIFIED = new Set(__DEV__ ? ['MM_204876', 'MM_310003', 'MM_310011', 'MM_310012', 'MM_310013', 'MM_310005', 'MM_310006', 'MM_310009', 'MM_660392', 'MM_310001', 'MM_310014', 'MM_905113', 'MM_310018'] : []);
+export const isVerifiedPlayer = (id: string) => SAMPLE_VERIFIED.has(id);
 export type ChallengePlayer = { id: string; name: string; initials: string; avatar?: PlayerCard['avatar']; verified: boolean; sport?: string; position?: string; skill?: PlayerCard['sport']['skill']; city?: string };
 
 const toPlayer = (p: PlayerCard): ChallengePlayer => ({

@@ -1,6 +1,6 @@
 import { createInAppMessages } from '@/messaging/inAppMessages';
 import { isSquadError } from '@/squad/server/errors';
-import { seedSquads } from './fixtures/seedSquads';
+import { seedSquads } from '@/squad/server/seed';
 import { createSquadServer, type Ctx } from '@/squad/server/server';
 import { createStore } from '@/squad/server/store';
 

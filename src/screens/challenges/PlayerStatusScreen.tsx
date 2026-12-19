@@ -6,7 +6,7 @@ import { playerFormatsOf } from '@/config/challengeFormats';
 import { T } from '@/screens/onboarding/kit';
 import { LIFECYCLE, matchStart } from '@/services/challengeLifecycle';
 import type { Done } from '@/services/challengeRules';
-import { answerPlayerChallenge, cancelPlayerChallenge, confirmPlayerMatch, setPartner } from '@/services/playerChallenges';
+import { answerPlayerChallenge, cancelPlayerChallenge, confirmPlayerMatch, previewReply, setPartner } from '@/services/playerChallenges';
 import { groundById, type TeamChallengeRow } from '@/services/teamChallenges';
 import { useSession } from '@/state/session';
 import { ch } from '@/theme';
@@ -15,7 +15,7 @@ import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { PeoplePicker, type Pickable } from './PeoplePicker';
 import { shortDate } from './TeamChallengeList';
-import { Btn, Card, Confirm, InfoRow, Muted, Navy, Page, Person, Pill, Row, Rows, Section, Sheet, useRun } from './ui';
+import { Btn, Card, Confirm, DevReply, InfoRow, Muted, Navy, Page, Person, Pill, Row, Rows, Section, Sheet, useRun } from './ui';
 
 type Step = { title: string; sub?: string; state: 'done' | 'now' | 'next' };
 const timeOf = (ts: number) => {
@@ -36,6 +36,7 @@ export function PlayerStatusScreen({ row, onRow }: { row: TeamChallengeRow; onRo
   const doubles = playerFormatsOf(row.sport).some((f) => f.partner && f.label === row.format);
   const expires = Math.min(row.createdAt + LIFECYCLE.pendingExpiryHours * 3600000, matchStart(row));
   const act = (key: string, p: () => Promise<Done<TeamChallengeRow>>, say?: string) => user && run(key, p, onRow, say);
+  const meFirst = received ? row.needsConfirm === 'us' : true;
   const steps: Step[] = [
     { title: received ? `${them} challenged you` : 'Invitation sent', sub: timeOf(row.createdAt), state: 'done' },
     { title: received ? 'You accept or decline' : `${them} accepts or declines`, sub: pending ? `No reply by ${timeOf(expires)}: the invitation expires` : 'Accepted', state: pending ? 'now' : 'done' },
@@ -60,7 +61,7 @@ export function PlayerStatusScreen({ row, onRow }: { row: TeamChallengeRow; onRo
       <Rows>
         <Row title={head} sub={note} right={<Pill label={pending ? 'Pending' : 'To confirm'} tone="wait" />} />
         <InfoRow icon="calendar-outline" title={`${shortDate(row.date, true)} · ${fmtTime(row.time)}`} sub="Date and time" />
-        <InfoRow icon="location-outline" title={ground?.name ?? 'Ground to be confirmed'} sub={ground && `${ground.area}, Kochi`} action={ground && 'Map'} onAction={ground && (() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${ground.lat},${ground.lng}`))} />
+        <InfoRow icon="location-outline" title={ground.name} sub={`${ground.area}, Kochi`} action="Map" onAction={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${ground.lat},${ground.lng}`)} />
         {!!row.rules && <InfoRow icon="ribbon-outline" title={row.rules} sub="Match rules" />}
         {!!row.message && <InfoRow icon="chatbubble-outline" title={row.message} sub={received ? `Message from ${them}` : 'Your message'} />}
         {doubles && !pending && <InfoRow icon="person-add-outline" title={row.partner?.name ?? 'Add your partner'} sub="Your doubles partner" action={row.partner ? 'Change' : 'Add'} onAction={() => setPick(row.partner ? [{ ...row.partner, initials: '' }] : [])} />}
@@ -91,6 +92,8 @@ export function PlayerStatusScreen({ row, onRow }: { row: TeamChallengeRow; onRo
         </Card>
       </Section>
       {pending && !received && <Btn kind="danger" label="Cancel invitation" busy={busy === 'cancel'} onPress={() => setAsk({ title: 'Cancel this invitation?', text: `${row.opponent.name} will be told. You can send a new one any time.`, yes: 'Cancel it', run: () => act('cancel', () => cancelPlayerChallenge(user!, row.id), 'Invitation cancelled') })} />}
+      {pending && !received && <DevReply text={`Reply as ${them}, whose phone is not connected yet.`} actions={[{ label: 'Accept', onPress: () => act('dev', () => previewReply(user!, row.id, 'accept')) }, { label: 'Decline', onPress: () => act('dev', () => previewReply(user!, row.id, 'decline')) }]} />}
+      {!meFirst && !pending && <DevReply text={`Reply as ${them}, whose phone is not connected yet.`} actions={[{ label: 'Confirm match', onPress: () => act('dev', () => previewReply(user!, row.id, 'confirm')) }]} />}
       <Confirm ask={ask} onClose={() => setAsk(null)} />
       <Sheet
         visible={!!partner}

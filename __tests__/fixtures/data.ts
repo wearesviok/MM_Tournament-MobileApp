@@ -1,10 +1,10 @@
 import { OfflineError, type DataService } from '@/data/DataService';
-import { grounds } from './mocks/grounds';
-import { highlights } from './mocks/highlights';
-import { matches } from './mocks/matches';
-import { coaches, players } from './mocks/people';
-import { teamById, teams } from './mocks/teams';
-import { tournaments } from './mocks/tournaments';
+import { grounds } from '@/mocks/grounds';
+import { highlights } from '@/mocks/highlights';
+import { matches } from '@/mocks/matches';
+import { coaches, players } from '@/mocks/people';
+import { teamById, teams } from '@/mocks/teams';
+import { tournaments } from '@/mocks/tournaments';
 
 /**
  * Test stand-in for `@/data`, filled with made-up matches and teams:

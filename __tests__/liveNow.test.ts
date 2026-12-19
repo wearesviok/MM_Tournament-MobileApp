@@ -1,7 +1,7 @@
 /// <reference types="jest" />
 import type { Match } from '@/data/types';
-import { matches } from './fixtures/mocks/matches';
-import { tournaments } from './fixtures/mocks/tournaments';
+import { matches } from '@/mocks/matches';
+import { tournaments } from '@/mocks/tournaments';
 import { filterLive, liveTournaments } from '@/screens/tournament/liveNow';
 
 jest.mock('@/data', () => require('./fixtures/data'));

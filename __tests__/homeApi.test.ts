@@ -3,6 +3,17 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 import { toLiveCardModel } from '@/components/live/liveCardModel';
 import { data, groundById, OfflineError } from '@/data';
 
+// The app shows sample data on this branch; these tests keep the real backend service working.
+jest.mock('@/data', () => {
+  const { refCache } = jest.requireActual('@/data/refCache');
+  return {
+    ...jest.requireActual('@/data'),
+    data: jest.requireActual('@/data/apiDataService').apiDataService,
+    groundById: (id: string) => refCache.grounds.get(id),
+    tournamentById: (id: string) => refCache.tournaments.get(id),
+  };
+});
+
 const liveMatch = {
   id: 'mat_1', tournamentId: 'trn_1', sport: 'football', status: 'live', homeTeamId: 'ent_h', awayTeamId: 'ent_a',
   home: { id: 'ent_h', name: 'Vyttila FC', shortName: 'VYT', color: '#071B49' },

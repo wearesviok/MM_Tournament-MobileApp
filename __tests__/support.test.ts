@@ -1,4 +1,4 @@
-import { seedOrganise } from './fixtures/seedOrganise';
+import { seedOrganise } from '@/organise/server/seed';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { OrganiseError } from '@/organise/server/errors';
 import { createStore } from '@/organise/server/store';

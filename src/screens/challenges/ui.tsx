@@ -466,6 +466,23 @@ export function Person({ id, name, initials, size = 44 }: { id: string; name: st
   const { user } = useSession();
   return user && user.id === id ? <MyAvatar user={user} size={size} /> : <Crest id={id} name={name} initials={initials} size={size} />;
 }
+/** Development only: plays the other person's part. Never rendered in a release. */
+export function DevReply({ text, actions }: { text: string; actions: { label: string; onPress: () => void }[] }) {
+  if (!__DEV__) return null;
+  return (
+    <View style={s.dev}>
+      <T size={12} w={700} color={ch.muted}>
+        Development only. {text}
+      </T>
+      <View style={s.wrap}>
+        {actions.map((a) => (
+          <Btn key={a.label} small kind="grey" label={a.label} onPress={a.onPress} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** Runs a service call once at a time; a refusal shows its reason (with the way to fix it). `inline`: give `denied` to the open Sheet instead, since a message on the page would be behind it. */
 export function useRun({ inline }: { inline?: boolean } = {}) {
   const [denied, setDenied] = useState<Denied | null>(null);

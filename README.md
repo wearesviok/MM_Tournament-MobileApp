@@ -2,13 +2,16 @@
 
 A mobile sports app for Ernakulam, Kerala: tournaments, live scores, highlights, grounds and a verified Sports Passport.
 
-**Being connected to the backend, one step at a time.** The app has no mock data.
+**This is the `sajin-test` branch: the latest app filled with sample data.** `main` has no mock data.
+
+Log in as the sample player (squads, chats, organisations, match history) with **94470 55120**, code **123456**. It needs no server. Any other number uses the real login below.
 
 | Area | Status |
 |---|---|
 | Login, profile, sports, sign out | Connected to `mm-users` |
-| Organising a tournament, and the Tournaments page | Connected to the Organise server in this repository: `pnpm organise:server` (`docs/organise/API.md`) |
-| Home, registration, payment, teams, challenges, clubs | Not connected yet: pages are empty and actions say "coming soon" (`src/services/notConnected.ts`) |
+| Organising a tournament, and the Tournaments page | Sample data on the phone. Set `EXPO_PUBLIC_ORGANISE_API_URL` to use the Organise server: `pnpm organise:server` (`docs/organise/API.md`) |
+| Home, highlights, registration, payment, teams, challenges, clubs, Explore Venues | Sample data (`src/mocks/` and the services) |
+| Listing your own ground, venue checks | Need the tournament backend |
 
 ## Run
 
@@ -38,7 +41,8 @@ src/components/   ui/ (Button, Card, Chip, Header, TabBar, LiveBadge, ScoreCard,
 src/theme/        colour, type, spacing, radius, shadow, motion tokens
 src/api/          HTTP client (token refresh), config, token storage, wire types
 src/services/     auth (connected), tournaments, challenges, team challenges
-src/data/         DataService interface, empty implementation, useAsync
+src/data/         DataService interface, sample (used here) and API implementations, useAsync
+src/mocks/        sample data and the demo player
 src/i18n/         English strings (Malayalam can be added later)
 src/state/        session (signed-in player, area), onboarding, login gate
 docs/screens.md   screen inventory for phase 2

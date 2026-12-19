@@ -1,5 +1,5 @@
 import { REVIEW_CHECKLIST } from '@/organise/config';
-import { seedOrganise } from './fixtures/seedOrganise';
+import { seedOrganise } from '@/organise/server/seed';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
 import type { FileRef, OrganisationInput } from '@/organise/types';
