@@ -73,7 +73,10 @@ async function send<T>(
   }
   const err = json?.error;
   if (err && typeof err.code === 'string') {
-    throw new ApiError(res.status, err.code, String(err.message ?? GENERIC), err.fields);
+    const e = new ApiError(res.status, err.code, String(err.message ?? GENERIC), err.fields);
+    const wait = Number(res.headers?.get?.('Retry-After'));
+    if (wait > 0) e.retryAfterSec = wait;
+    throw e;
   }
   throw new ApiError(res.status, `HTTP_${res.status}`, GENERIC);
 }

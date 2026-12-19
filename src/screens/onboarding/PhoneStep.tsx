@@ -87,9 +87,10 @@ export function PhoneStep() {
     if (!valid || busy) return;
     setBusy(true);
     try {
-      await sendOtp(number);
+      const result = await sendOtp(number);
       otp.reset();
       setSent(true);
+      if (result === 'already-sent') showToast('We already sent you a code. Enter it below.');
     } catch (e) {
       showToast(authErrorMessage(e));
     } finally {

@@ -13,6 +13,8 @@ let requestId: string | null = null;
 let sentTo: string | null = null;
 /** Its code has logged someone in, so it can't be used again. */
 let used = false;
+/** The server's usual wait between codes, for when it doesn't say how long is left. */
+const DEFAULT_WAIT_SEC = 60;
 let channel: OtpChannel = 'sms';
 let resendAt = 0;
 /** Where the last code was sent, so the OTP page can say where to look. */
@@ -27,25 +29,38 @@ const sent = (phone: string, r: OtpSent) => {
   resendAt = Date.now() + r.resendAfterSec * 1000;
 };
 
-/** All phone numbers here are E.164 (+919876543210). */
-export async function sendOtp(phone: string): Promise<void> {
+const askForCode = async (phone: string) => sent(phone, await usersApi.post<OtpSent>('/auth/otp/send', { phone }, { auth: 'none' }));
+
+/**
+ * All phone numbers here are E.164 (+919876543210). 'already-sent': the server sent this number a code less than a
+ * minute ago and won't send another yet. That code still works, so the player can go on and type it, also when the app
+ * was closed in between and no longer knows the request: the server then finds it by the phone number.
+ */
+export async function sendOtp(phone: string): Promise<'sent' | 'already-sent'> {
   try {
-    sent(phone, await usersApi.post<OtpSent>('/auth/otp/send', { phone }, { auth: 'none' }));
+    await askForCode(phone);
+    return 'sent';
   } catch (e) {
-    // Went back and asked again for the same number: the code already sent is still good, so carry on with it.
-    if (isApiError(e, 'OTP_RESEND_COOLDOWN') && requestId && sentTo === phone && !used) return;
-    throw e;
+    if (!isApiError(e, 'OTP_RESEND_COOLDOWN')) throw e;
+    if (sentTo !== phone || used) {
+      requestId = null;
+      sentTo = phone;
+      used = false;
+      channel = 'sms';
+      resendAt = Date.now() + (e.retryAfterSec ?? DEFAULT_WAIT_SEC) * 1000;
+    }
+    return 'already-sent';
   }
 }
 
 export async function resendOtp(phone: string): Promise<void> {
-  if (!requestId || sentTo !== phone) return sendOtp(phone);
+  if (!requestId || sentTo !== phone) return askForCode(phone);
   try {
     sent(phone, await usersApi.post<OtpSent>('/auth/otp/resend', { requestId }, { auth: 'none' }));
   } catch (e) {
     if (!isApiError(e, 'OTP_EXPIRED')) throw e;
     requestId = null; // the server no longer knows this request: start a new one
-    await sendOtp(phone);
+    await askForCode(phone);
   }
 }
 
@@ -53,7 +68,7 @@ export async function verifyOtp(phone: string, code: string): Promise<VerifyOutc
   try {
     const r = await usersApi.post<VerifyResponse>(
       '/auth/otp/verify',
-      { requestId, phone, otp: code },
+      { requestId: requestId ?? undefined, phone, otp: code }, // left out when unknown: the server refuses null
       { auth: 'none' },
     );
     await tokenStore.save({ accessToken: r.tokens.accessToken, refreshToken: r.tokens.refreshToken });

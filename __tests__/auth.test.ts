@@ -52,26 +52,48 @@ describe('auth', () => {
     expect(otpResendAt()).toBeLessThanOrEqual(Date.now() + 60_000);
   });
 
+  const cooldown = (left?: number) => Object.assign(new ApiError(429, 'OTP_RESEND_COOLDOWN', 'wait'), { retryAfterSec: left });
+  const verifiedWith = async (phone: string) => {
+    post.mockResolvedValueOnce({ tokens, user: me, isNewUser: false });
+    await verifyOtp(phone, '123456');
+    return (post.mock.calls.at(-1)![1] as { requestId?: string }).requestId;
+  };
+
   it('going back and asking again for the same number keeps the code already sent', async () => {
     post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
-    await sendOtp(PHONE);
-    const cooldown = new ApiError(429, 'OTP_RESEND_COOLDOWN', 'wait');
-    post.mockRejectedValueOnce(cooldown);
-    await expect(sendOtp(PHONE)).resolves.toBeUndefined();
-    post.mockRejectedValueOnce(cooldown);
-    await expect(sendOtp('+919800000002')).rejects.toBe(cooldown);
-    post.mockRejectedValueOnce(cooldown);
-    await expect(resendOtp(PHONE)).rejects.toBe(cooldown);
+    await expect(sendOtp(PHONE)).resolves.toBe('sent');
+    post.mockRejectedValueOnce(cooldown());
+    await expect(sendOtp(PHONE)).resolves.toBe('already-sent');
+    post.mockRejectedValueOnce(cooldown());
+    await expect(resendOtp(PHONE)).rejects.toMatchObject({ code: 'OTP_RESEND_COOLDOWN' });
+    expect(await verifiedWith(PHONE)).toBe('otp_1');
   });
 
-  it('a code that already logged in is not carried on with: the wait is shown instead', async () => {
+  it('after a restart the code already sent can still be typed: the request is found by the phone number', async () => {
+    const other = '+919800000002';
+    const before = Date.now();
+    post.mockRejectedValueOnce(cooldown(25));
+    await expect(sendOtp(other)).resolves.toBe('already-sent');
+    expect(otpResendAt()).toBeGreaterThanOrEqual(before + 25_000);
+    expect(otpResendAt()).toBeLessThanOrEqual(Date.now() + 25_000);
+    // Asking for a new one too early still says so, instead of claiming it was sent.
+    post.mockRejectedValueOnce(cooldown());
+    await expect(resendOtp(other)).rejects.toMatchObject({ code: 'OTP_RESEND_COOLDOWN' });
+    expect(await verifiedWith(other)).toBeUndefined();
+  });
+
+  it('a request that already logged in is not used again', async () => {
     post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
     await sendOtp(PHONE);
-    post.mockResolvedValueOnce({ tokens, user: me, isNewUser: false });
-    await verifyOtp(PHONE, '123456');
-    const cooldown = new ApiError(429, 'OTP_RESEND_COOLDOWN', 'wait');
-    post.mockRejectedValueOnce(cooldown);
-    await expect(sendOtp(PHONE)).rejects.toBe(cooldown);
+    await verifiedWith(PHONE);
+    post.mockRejectedValueOnce(cooldown());
+    await sendOtp(PHONE);
+    expect(await verifiedWith(PHONE)).toBeUndefined();
+  });
+
+  it('other send errors are passed on', async () => {
+    post.mockRejectedValueOnce(new ApiError(429, 'RATE_LIMIT_EXCEEDED', 'later'));
+    await expect(sendOtp(PHONE)).rejects.toMatchObject({ code: 'RATE_LIMIT_EXCEEDED' });
   });
 
   it('a request the server no longer knows is replaced by a new one on resend', async () => {

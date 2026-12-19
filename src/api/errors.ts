@@ -2,6 +2,8 @@ export class ApiError extends Error {
   status: number;
   code: string;
   fields?: Record<string, string>;
+  /** Seconds the server asked us to wait (`Retry-After`), when it said so. */
+  retryAfterSec?: number;
 
   constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
     super(message);
