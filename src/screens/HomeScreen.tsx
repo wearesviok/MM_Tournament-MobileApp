@@ -163,7 +163,7 @@ export function HomeScreen() {
             </View>
           ) : slides.length > 0 ? (
             <View style={[styles.carousel, styles.bleed]}>
-              <LiveCarousel key={sport ?? 'all'} slides={slides} autoMs={CAROUSEL_MS} onOpenMatch={openMatch} onOpenPromo={openPromo} />
+              <LiveCarousel key={sport ?? 'all'} slides={slides} autoMs={CAROUSEL_MS} loop onOpenMatch={openMatch} onOpenPromo={openPromo} />
             </View>
           ) : null}
 
