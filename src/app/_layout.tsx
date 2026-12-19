@@ -4,11 +4,13 @@ import * as NativeSplash from 'expo-splash-screen';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GuestWall } from '@/components/GuestWall';
 import { ChallengeBridge } from '@/components/ChallengeBridge';
 import { NotificationBridge } from '@/components/NotificationBridge';
 import { MiniPlayer } from '@/screens/highlights/MiniPlayer';
 import { useTrackLastScreen } from '@/services/support';
 import { FontsReadyContext, FontsSettledContext } from '@/state/fontsReady';
+import { guestCanOpen } from '@/state/guestPages';
 import { JoinProvider } from '@/state/join';
 import { LoginGateProvider } from '@/state/loginGate';
 import { SessionProvider } from '@/state/session';
@@ -37,6 +39,7 @@ export default function RootLayout() {
               <NotificationBridge />
               <ChallengeBridge />
               <Stack
+                screenLayout={({ route, children }) => <GuestWall open={guestCanOpen(route.name)}>{children}</GuestWall>}
                 screenOptions={{
                   headerShown: false,
                   contentStyle: { backgroundColor: colors.background },

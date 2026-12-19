@@ -105,11 +105,12 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     pending.current = null;
   }, []);
 
-  // Sign in: number and code only, then back here. Create account goes on to the profile, then opens Home.
+  // One Sign Up button for everyone: a number with an account comes straight back here after the code; a new one goes on
+  // to the profile, then opens Home.
   // `useSaved` fills in the number of the login kept on this phone.
-  const go = ({ signIn = false, useSaved = false } = {}) => {
+  const go = ({ useSaved = false } = {}) => {
     setVisible(false);
-    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(signIn && { signIn: '1' }), ...(useSaved && { useSaved: '1' }) } });
+    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(useSaved && { useSaved: '1' }) } });
   };
 
   // The saved player is back in one tap, without a code, and always lands on Home (the effect above opens it).
@@ -120,7 +121,7 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     setOffline(false);
     try {
       if (await logInSaved()) setVisible(false);
-      else go({ signIn: true, useSaved: true }); // the login has ended: their number is filled in and a code is sent
+      else go({ useSaved: true }); // the login has ended: their number is filled in and a code is sent
     } catch {
       pending.current = tapped; // still a guest: another account resumes what they tapped
       setOffline(true);
@@ -170,13 +171,10 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
                       {t('savedLogin.offline')}
                     </Text>
                   )}
-                  <Button label={t('savedLogin.another')} onPress={() => go({ signIn: true })} variant="secondary" fullWidth />
+                  <Button label={t('savedLogin.another')} onPress={() => go()} variant="secondary" fullWidth />
                 </>
               ) : (
-                <>
-                  <Button label={t('auth.createAccount')} onPress={() => go()} fullWidth />
-                  <Button label={t('auth.signIn')} onPress={() => go({ signIn: true })} variant="secondary" fullWidth />
-                </>
+                <Button label={t('auth.signUp')} onPress={() => go()} fullWidth />
               )}
               <Button
                 label={t('auth.continueGuest')}
@@ -201,7 +199,7 @@ export function useLoginGate(): Gate {
   return g;
 }
 
-/** Opens a tournament's details. Guests get the sign-in sheet first; a shared link still opens the page directly. */
+/** Opens a tournament's details. Guests get the sign-in sheet first; a shared link shows them a sign-in page (GuestWall). */
 export function useOpenTournament(): (id: string) => void {
   const { requireAuth } = useLoginGate();
   return useCallback((id: string) => requireAuth('joinTournament', () => router.push({ pathname: '/tournament/[id]', params: { id } })), [requireAuth]);

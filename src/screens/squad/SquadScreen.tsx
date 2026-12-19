@@ -223,6 +223,7 @@ export function SquadScreen() {
 /** `inbox`: squad invitations + incoming connection requests, shown on the bell. */
 function SquadHello({ badge, onAvatar, inbox }: { badge: React.ReactNode; onAvatar: () => void; inbox: number }) {
   const { me, isGuest } = useSquadSession();
+  const { requireAuth } = useLoginGate();
   const j = useJoin();
   const [areaOpen, setAreaOpen] = useState(false);
   const unread = isGuest ? 0 : inbox;
@@ -239,7 +240,7 @@ function SquadHello({ badge, onAvatar, inbox }: { badge: React.ReactNode; onAvat
         avatar={badge}
         onAvatar={onAvatar}
         onLocation={() => setAreaOpen(true)}
-        onNotifications={() => router.push('/notifications')}
+        onNotifications={() => requireAuth('account', () => router.push('/notifications'))}
       />
       <AreaSheet
         visible={areaOpen}
