@@ -17,7 +17,7 @@ type State = {
   mode: 'guest' | 'registered';
   /** Null for guests, and while a signed-in player's profile is still loading (or the phone is offline). */
   user: SessionUser | null;
-  /** Player who logged out and chose to keep their login on this phone. Only who they are: logging in still takes a code. */
+  /** Player who logged out and chose to keep their login on this phone. Who they are; the login itself is in secure storage. */
   saved: SavedLogin | null;
   lang: Lang;
   area: Area;
@@ -33,8 +33,10 @@ type Session = State & {
   completeProfile: (user: SessionUser) => void;
   /** Replace the player's sports + levels (PUT /me/interests). */
   updateSkills: (skills: ProfileSport[]) => Promise<void>;
-  /** Sign out on the server, back to the splash and onboarding. `save` keeps who they are on this phone for next time. */
+  /** Sign out, back to the splash and onboarding. `save` keeps the login on this phone for next time; else the server ends it. */
   logOut: (save: boolean) => void;
+  /** One tap: back in as the saved player. False when their login has ended and a code is needed. Throws when offline. */
+  logInSaved: () => Promise<boolean>;
   forgetSaved: () => void;
   /** Sign out on the server and forget everything: next launch shows the splash + onboarding again. */
   resetOnboarding: () => Promise<void>;
@@ -147,11 +149,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         update({ user: { ...user, ...(await loadLook(user.id)) } });
       },
       logOut: (save) => {
-        update({ hasOnboarded: false, mode: 'guest', user: null, saved: savedAfterLogout(state.saved, state.user, save) });
+        const saved = savedAfterLogout(state.saved, state.user, save);
+        update({ hasOnboarded: false, mode: 'guest', user: null, saved });
+        if (save && state.user) {
+          auth.logoutKeepingLogin().catch(() => {});
+          return;
+        }
+        if (!saved) auth.forgetSavedLogin().catch(() => {});
         auth.logout().catch(() => {}); // revokes the login on the server and clears the tokens, also when offline
       },
-      forgetSaved: () => update({ saved: null }),
+      logInSaved: async () => {
+        const user = await auth.continueSavedLogin();
+        if (!user) return false;
+        update({ hasOnboarded: true, mode: 'registered', user: { ...user, ...(await loadLook(user.id)) } });
+        return true;
+      },
+      forgetSaved: () => {
+        update({ saved: null });
+        auth.forgetSavedLogin().catch(() => {});
+      },
       resetOnboarding: async () => {
+        await auth.forgetSavedLogin();
         await auth.logout();
         update({ hasOnboarded: false, mode: 'guest', user: null, saved: null });
       },

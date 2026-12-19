@@ -1,14 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { MyAvatar } from '@/components/ui/MyAvatar';
+import { PressableScale } from '@/components/ui/Pressable';
 import { Text } from '@/components/ui/Text';
 import { useT } from '@/i18n';
 import type { en } from '@/i18n/en';
-import { colors, spacing } from '@/theme';
+import { colors, shadow, spacing } from '@/theme';
 import { setAccountGate } from './accountGate';
 import { firstNameOf } from './savedLogin';
 import { useSession } from './session';
@@ -49,11 +50,14 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
 };
 
 export function LoginGateProvider({ children }: { children: ReactNode }) {
-  const { isGuest, saved } = useSession();
+  const { isGuest, saved, logInSaved } = useSession();
   const { t } = useT();
   const pathname = usePathname();
   const [action, setAction] = useState<GateAction | null>(null);
   const [visible, setVisible] = useState(false);
+  /** Logging in with the saved login: running, and whether the last try found no connection. */
+  const [busy, setBusy] = useState(false);
+  const [offline, setOffline] = useState(false);
   const returnTo = useRef('/');
   /** Intended action to resume after a successful sign-in. */
   const pending = useRef<(() => void) | null>(null);
@@ -78,6 +82,7 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
       returnTo.current = pathname;
       pending.current = onAllowed ?? null;
       setAction(a);
+      setOffline(false);
       setVisible(true);
     },
     [isGuest, pathname],
@@ -93,6 +98,20 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
   const go = (useSaved = false) => {
     setVisible(false);
     router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(useSaved && { useSaved: '1' }) } });
+  };
+
+  // The saved player is back in one tap, without a code; the effect above then opens what they tapped (their picture = their profile).
+  const goSaved = async () => {
+    setBusy(true);
+    setOffline(false);
+    try {
+      if (await logInSaved()) setVisible(false);
+      else go(true); // the login has ended: their number is filled in and a code is sent
+    } catch {
+      setOffline(true);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const value = useMemo(() => ({ requireAuth }), [requireAuth]);
@@ -119,18 +138,23 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
             <View style={styles.actions}>
               {saved ? (
                 <>
-                  <View style={styles.saved}>
-                    <MyAvatar user={saved} size={44} />
+                  <PressableScale onPress={goSaved} disabled={busy} accessibilityRole="button" accessibilityLabel={t('savedLogin.continueAs', { name: saved.name })} accessibilityState={{ busy, disabled: busy }} style={styles.saved}>
+                    <MyAvatar user={saved} size={52} />
                     <View style={styles.who}>
-                      <Text variant="bodyStrong" numberOfLines={1}>
-                        {saved.name}
+                      <Text variant="button" color="onLime" numberOfLines={1}>
+                        {t('savedLogin.continueAs', { name: firstNameOf(saved.name) })}
                       </Text>
-                      <Text variant="caption" color="textSecondary" numberOfLines={1}>
+                      <Text variant="caption" color="onLime" numberOfLines={1}>
                         {saved.id}
                       </Text>
                     </View>
-                  </View>
-                  <Button label={t('savedLogin.continueAs', { name: firstNameOf(saved.name) })} onPress={() => go(true)} fullWidth />
+                    <View style={styles.arrow}>{busy ? <ActivityIndicator color={colors.lime} /> : <Ionicons name="arrow-forward" size={20} color={colors.lime} />}</View>
+                  </PressableScale>
+                  {offline && (
+                    <Text variant="caption" align="center" accessibilityRole="alert">
+                      {t('savedLogin.offline')}
+                    </Text>
+                  )}
                   <Button label={t('savedLogin.another')} onPress={() => go()} variant="secondary" fullWidth />
                 </>
               ) : (
@@ -181,7 +205,8 @@ const styles = StyleSheet.create({
   },
   copy: { maxWidth: 340, marginBottom: spacing.md },
   actions: { alignSelf: 'stretch', gap: spacing.md },
-  saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: spacing.md },
+  saved: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 72, borderRadius: 36, paddingVertical: 10, paddingLeft: 10, paddingRight: 14, backgroundColor: colors.lime, boxShadow: shadow.limeGlow },
   who: { flex: 1, minWidth: 0 },
+  arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
   ghost: { alignSelf: 'center' },
 });

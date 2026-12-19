@@ -193,9 +193,10 @@ export const en = {
     logIn: 'Log in',
     another: 'Use another account',
     guest: 'Continue as guest',
-    remove: 'Remove saved login',
+    remove: 'Remove this account',
     continueAs: 'Continue as {name}',
-    body: 'Log in to carry on from here.',
+    body: 'One tap and you are back in.',
+    offline: 'You are offline. Check your connection, then try again.',
   },
   /** Contextual login-required copy (screen 7). */
   gate: {
@@ -469,7 +470,7 @@ export const en = {
     logout: {
       button: 'Log out',
       title: 'Save your login?',
-      body: 'Next time, your number is already filled in on this phone. We send you a code to log in.',
+      body: 'Next time, log in on this phone with one tap, without a code. Don’t save on a shared phone.',
       save: 'Save and log out',
       noSave: 'Log out without saving',
       stay: 'Stay signed in',

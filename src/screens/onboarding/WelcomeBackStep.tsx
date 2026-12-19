@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Logo } from '@/components/brand/Logo';
 import { MyAvatar } from '@/components/ui/MyAvatar';
@@ -12,15 +13,31 @@ import { useSession } from '@/state/session';
 import { ob } from '@/theme';
 import { PressScale, SIDE, T } from './kit';
 
-/** Shown in place of Welcome when a login is saved on this phone: one tap fills in their number, and the code logs them in. */
+/** Shown in place of Welcome when a login is saved on this phone: one tap logs them in; a code is only needed when that login has ended. */
 export function WelcomeBackStep({ saved }: { saved: SavedLogin }) {
   const insets = useSafeAreaInsets();
   const { t } = useT();
-  const { set } = useOnboarding();
-  const { forgetSaved } = useSession();
+  const { set, showToast } = useOnboarding();
+  const { forgetSaved, logInSaved } = useSession();
+  const [busy, setBusy] = useState(false);
   const phone = maskedPhone(saved.phone);
+  const name = firstNameOf(saved.name);
+  // "WELCOME BACK," fills one line; the name under it is as big as its length allows.
+  const room = useWindowDimensions().width - SIDE * 2;
+  const helloSize = Math.min(52, Math.floor(room * 0.133));
+  const nameSize = Math.max(30, Math.min(80, Math.floor(room / (name.length * 0.72))));
 
-  const logIn = () => router.push({ pathname: '/onboarding/phone', params: { useSaved: '1' } });
+  const logIn = async () => {
+    setBusy(true);
+    try {
+      if (await logInSaved()) router.replace('/(tabs)');
+      else router.push({ pathname: '/onboarding/phone', params: { useSaved: '1' } });
+    } catch {
+      showToast(t('savedLogin.offline'));
+    } finally {
+      setBusy(false);
+    }
+  };
   const guest = () => {
     set({ isGuest: true });
     router.push('/onboarding/done');
@@ -37,35 +54,49 @@ export function WelcomeBackStep({ saved }: { saved: SavedLogin }) {
         <Logo width={120} color={ob.lime} />
         <View style={styles.flex} />
 
-        <T size={42} w={900} lh={45} upper accessibilityRole="header">
-          {t('savedLogin.welcome')}
-          {'\n'}
-          <T size={42} w={900} lh={45} upper color={ob.lime}>
-            {firstNameOf(saved.name)}
+        <View accessible accessibilityRole="header" accessibilityLabel={`${t('savedLogin.welcome')} ${name}`}>
+          <T size={helloSize} w={900} lh={Math.round(helloSize * 1.08)} upper numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
+            {t('savedLogin.welcome')}
           </T>
-        </T>
-        <View style={styles.card}>
-          <MyAvatar user={saved} size={56} ring={{ width: 3, color: ob.lime }} />
+          <T size={nameSize} w={900} lh={Math.round(nameSize * 1.04)} upper color={ob.lime} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>
+            {name}
+          </T>
+        </View>
+        {/* The whole card is the Log in button. */}
+        <PressScale
+          scale={0.98}
+          onPress={logIn}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('savedLogin.logIn')}, ${saved.name}`}
+          wrapStyle={styles.cardWrap}
+          style={styles.card}
+        >
+          <MyAvatar user={saved} size={68} ring={{ width: 3, color: ob.lime }} />
           <View style={styles.who}>
-            <T size={17} w={800} color={ob.ink} numberOfLines={1}>
+            <T size={20} w={800} color={ob.ink} numberOfLines={1}>
               {saved.name}
             </T>
-            <T size={13} w={600} color={ob.kicker} numberOfLines={1}>
+            <T size={14} w={600} color={ob.kicker} numberOfLines={1}>
               {saved.id}
             </T>
             {phone && (
-              <T size={13} w={600} color={ob.kicker} numberOfLines={1}>
+              <T size={14} w={600} color={ob.kicker} numberOfLines={1}>
                 {phone}
               </T>
             )}
           </View>
-          <PressScale onPress={forgetSaved} accessibilityRole="button" accessibilityLabel={t('savedLogin.remove')} style={styles.remove}>
-            <Ionicons name="close" size={20} color={ob.kicker} />
-          </PressScale>
-        </View>
-        <PressScale scale={0.98} onPress={logIn} accessibilityRole="button" style={[styles.btn, styles.lime]}>
-          <T size={17} w={800} color={ob.ink}>
-            {t('savedLogin.logIn')}
+          <View style={styles.go}>
+            <View style={styles.arrow}>
+              <Ionicons name="arrow-forward" size={28} color={ob.blue} />
+            </View>
+            <T size={13} w={800} color={ob.ink} numberOfLines={1}>
+              {t('savedLogin.logIn')}
+            </T>
+          </View>
+        </PressScale>
+        <PressScale onPress={forgetSaved} accessibilityRole="button" wrapStyle={styles.removeWrap} style={styles.remove}>
+          <T size={14} w={600} color={ob.white72}>
+            {t('savedLogin.remove')}
           </T>
         </PressScale>
 
@@ -89,11 +120,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ob.blue },
   scroll: { flexGrow: 1, paddingHorizontal: SIDE },
   flex: { flexGrow: 1, minHeight: 24 },
-  card: { marginTop: 24, marginBottom: 14, borderRadius: 24, backgroundColor: ob.white, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 14, paddingRight: 6 },
+  cardWrap: { marginTop: 24 },
+  card: { borderRadius: 28, backgroundColor: ob.white, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 18, paddingLeft: 18, paddingRight: 16 },
   who: { flex: 1, minWidth: 0, gap: 1 },
-  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  go: { alignItems: 'center', gap: 5 },
+  arrow: { width: 60, height: 60, borderRadius: 30, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
+  removeWrap: { alignSelf: 'flex-start', marginTop: 4 },
+  remove: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   btn: { minHeight: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  lime: { backgroundColor: ob.lime },
   outline: { borderWidth: 1.5, borderColor: ob.white30 },
   guest: { minHeight: 48, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
 });

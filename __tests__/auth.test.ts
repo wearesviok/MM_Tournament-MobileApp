@@ -1,13 +1,14 @@
 jest.mock('@/api/client', () => ({ usersApi: { post: jest.fn(), put: jest.fn(), get: jest.fn() } }));
 jest.mock('@/api/tokens', () => ({
   tokenStore: { save: jest.fn(async () => {}), clear: jest.fn(async () => {}), load: jest.fn(async () => null), peekAccess: jest.fn(() => null) },
+  savedTokenStore: { save: jest.fn(async () => {}), clear: jest.fn(async () => {}), load: jest.fn(async () => null), peekAccess: jest.fn(() => null) },
 }));
 
 import { usersApi } from '@/api/client';
-import { tokenStore } from '@/api/tokens';
+import { savedTokenStore, tokenStore } from '@/api/tokens';
 import { ApiError } from '@/api/errors';
 import { OfflineError } from '@/data/DataService';
-import { logout, otpChannel, otpResendAt, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth';
+import { continueSavedLogin, forgetSavedLogin, logout, logoutKeepingLogin, otpChannel, otpResendAt, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth';
 
 const PHONE = '+919800000001';
 const post = usersApi.post as jest.Mock;
@@ -116,5 +117,66 @@ describe('auth.api resend fallback', () => {
     u.post.mockResolvedValueOnce({ requestId: 'otp_9', expiresInSec: 300, resendAfterSec: 30 });
     await fresh.resendOtp(PHONE);
     expect(u.post).toHaveBeenCalledWith('/auth/otp/send', { phone: PHONE }, { auth: 'none' });
+  });
+});
+
+describe('saved login', () => {
+  const get = usersApi.get as jest.Mock;
+  const load = tokenStore.load as jest.Mock;
+  const loadSaved = savedTokenStore.load as jest.Mock;
+  const old = { accessToken: 'a', refreshToken: 'r' };
+  const rotated = { accessToken: 'a2', refreshToken: 'r2' };
+
+  it('save and log out keeps the login on the phone and does not end it on the server', async () => {
+    load.mockResolvedValueOnce(old);
+    await logoutKeepingLogin();
+    expect(savedTokenStore.save).toHaveBeenCalledWith(old);
+    expect(tokenStore.clear).toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('a login saved earlier is ended before another replaces it', async () => {
+    load.mockResolvedValueOnce(rotated);
+    loadSaved.mockResolvedValueOnce(old);
+    post.mockResolvedValueOnce(undefined);
+    await logoutKeepingLogin();
+    expect(post).toHaveBeenCalledWith('/auth/logout', { refreshToken: 'r' }, { auth: 'none' });
+    expect(savedTokenStore.save).toHaveBeenCalledWith(rotated);
+  });
+
+  it('continues without a code', async () => {
+    loadSaved.mockResolvedValueOnce(old);
+    get.mockResolvedValueOnce(me);
+    expect(await continueSavedLogin()).toMatchObject({ name: 'Arun' });
+    expect(tokenStore.save).toHaveBeenCalledWith(old);
+    expect(savedTokenStore.clear).toHaveBeenCalled();
+    expect(tokenStore.clear).not.toHaveBeenCalled();
+  });
+
+  it('asks for a code when nothing is saved or the server ended the login', async () => {
+    expect(await continueSavedLogin()).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+    loadSaved.mockResolvedValueOnce(old);
+    get.mockRejectedValueOnce(new ApiError(401, 'UNAUTHORIZED', 'no'));
+    expect(await continueSavedLogin()).toBeNull();
+    expect(savedTokenStore.clear).toHaveBeenCalled();
+    expect(tokenStore.clear).toHaveBeenCalled();
+  });
+
+  it('offline keeps the newest login for the next try and signs nobody in', async () => {
+    loadSaved.mockResolvedValueOnce(old);
+    get.mockRejectedValueOnce(new OfflineError());
+    load.mockResolvedValueOnce(rotated);
+    await expect(continueSavedLogin()).rejects.toBeInstanceOf(OfflineError);
+    expect(savedTokenStore.save).toHaveBeenCalledWith(rotated);
+    expect(savedTokenStore.clear).not.toHaveBeenCalled();
+    expect(tokenStore.clear).toHaveBeenCalled();
+  });
+
+  it('removing it ends it on the server, also when that call fails', async () => {
+    loadSaved.mockResolvedValueOnce(old);
+    post.mockRejectedValueOnce(new OfflineError());
+    await expect(forgetSavedLogin()).resolves.toBeUndefined();
+    expect(savedTokenStore.clear).toHaveBeenCalled();
   });
 });

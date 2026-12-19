@@ -16,10 +16,9 @@ export type TokenStore = {
   peekAccess(): string | null;
 };
 
-const ACCESS_KEY = 'mm.auth.access';
-const REFRESH_KEY = 'mm.auth.refresh';
-
-export function createTokenStore(backend: KeyValueBackend): TokenStore {
+export function createTokenStore(backend: KeyValueBackend, name = 'mm.auth'): TokenStore {
+  const ACCESS_KEY = `${name}.access`;
+  const REFRESH_KEY = `${name}.refresh`;
   let mem: StoredTokens | null = null;
   return {
     async load() {
@@ -85,6 +84,7 @@ export const webSessionBackend: KeyValueBackend = {
   },
 };
 
-export const tokenStore: TokenStore = createTokenStore(
-  Platform.OS === 'web' ? webSessionBackend : secureStoreBackend,
-);
+const backend = Platform.OS === 'web' ? webSessionBackend : secureStoreBackend;
+export const tokenStore: TokenStore = createTokenStore(backend);
+/** The login of a player who chose "Save and log out": never sent with a request until they continue as themselves. */
+export const savedTokenStore: TokenStore = createTokenStore(backend, 'mm.saved');

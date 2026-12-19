@@ -1,6 +1,6 @@
 import type { SessionUser } from '@/services/auth.model';
 
-/** Who is kept on this phone: enough to greet them and fill in their number. No tokens, so it can't log anyone in. */
+/** Who is kept on this phone: enough to greet them and fill in their number. The login itself is in secure storage (savedTokenStore), never here. */
 export type SavedLogin = Pick<SessionUser, 'id' | 'name' | 'photo' | 'avatar' | 'phone'>;
 
 /**

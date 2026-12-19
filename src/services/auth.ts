@@ -1,7 +1,8 @@
 import { usersApi } from '@/api/client';
 import { isApiError } from '@/api/errors';
+import { meFailureKeepsSession } from '@/state/sessionRules';
 import { dobToIso, meToSessionUser } from '@/api/mappers/users';
-import { tokenStore } from '@/api/tokens';
+import { savedTokenStore, tokenStore } from '@/api/tokens';
 import type { Me, OtpChannel, OtpSent, SaveInterestsBody, VerifyResponse } from '@/api/types';
 import type { OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
 
@@ -112,5 +113,50 @@ export async function logout(): Promise<void> {
     requestId = null;
     sentTo = null;
     await tokenStore.clear();
+  }
+}
+
+/** Ends the login kept by logoutKeepingLogin(), on the server too. */
+export async function forgetSavedLogin(): Promise<void> {
+  const t = await savedTokenStore.load().catch(() => null);
+  await savedTokenStore.clear().catch(() => {});
+  if (t) await usersApi.post('/auth/logout', { refreshToken: t.refreshToken }, { auth: 'none' }).catch(() => {});
+}
+
+/** "Save and log out": signed out here, but the login stays in the phone's secure storage for continueSavedLogin(). */
+export async function logoutKeepingLogin(): Promise<void> {
+  const t = await tokenStore.load().catch(() => null);
+  if (!t) return logout();
+  await forgetSavedLogin(); // one saved login at a time
+  try {
+    await savedTokenStore.save(t);
+  } catch {
+    return logout(); // can't be kept: next time takes a code
+  }
+  requestId = null;
+  sentTo = null;
+  await tokenStore.clear();
+}
+
+/** Back in with the saved login, without a code. Null when there is none or the server ended it. Throws when offline; it is then kept. */
+export async function continueSavedLogin(): Promise<SessionUser | null> {
+  const t = await savedTokenStore.load();
+  if (!t) return null;
+  await tokenStore.save(t);
+  try {
+    const user = await fetchMe();
+    await savedTokenStore.clear();
+    if (!user) await tokenStore.clear();
+    return user;
+  } catch (e) {
+    // The refresh may have replaced the tokens before the failure: keep the newest.
+    const latest = await tokenStore.load();
+    await tokenStore.clear();
+    if (!meFailureKeepsSession(e)) {
+      await savedTokenStore.clear();
+      return null;
+    }
+    if (latest) await savedTokenStore.save(latest);
+    throw e;
   }
 }
