@@ -26,7 +26,13 @@ The contract between the app (`src/services/squads.ts`) and the backend. Types: 
 | GET | `/squad/players/{id}` | anyone | Privacy applies: `detailsVisible=false` hides stats, history and squads. A private profile returns 404 to anyone else. |
 | GET | `/squad/players/{id}/invitable-squads` | user | Squads the caller can invite this player into. |
 | POST | `/squad/me/opponent-chats` | user | `{id, name, initials}`. Opens or reuses the chat with the opposing team of a challenge. The backend adds that team's captain. |
-| GET | `/squad/me/chats` | user | Messages page: every chat I am in, newest first, each marked `player` or `team`, with the last message and my unread count. |
+| GET | `/squad/me/chats` | user | Messages page: every chat I am in, newest first, each marked `player`, `team` or `group`, with the last message and my unread count. |
+| GET | `/squad/me/group-players?groupId=` | user | Connections I can add to a new group, or to a group I run. |
+| POST | `/squad/groups` | user | `{name (2–40), userIds}`. Starts a group chat with at least 2 connections; I become its admin. |
+| GET | `/squad/groups/{id}` | member | Name, admin and members (me first). |
+| PATCH | `/squad/groups/{id}` | group admin | `{name}`. |
+| PUT / DELETE | `/squad/groups/{id}/members/{userId}` | group admin | Add a connection / remove a member. Up to 50 members. Never puts together players who blocked each other, or an adult with a player under 18 they are not connected to. |
+| POST | `/squad/groups/{id}/leave` | member | If the admin leaves, whoever joined first becomes admin. |
 | POST | `/squad/players/{id}/message` | user | Opens or reuses a DM in Messages. Follows the player's message permission. |
 | PATCH | `/squad/me` | user | `availability`, `location`, `privacy`. Only the player can set their own availability. |
 | PUT | `/squad/me/avatar` | user | `{nameColor?, iconId?, photo?: null}`. Returns `UserAvatar`. `nameColor` must be one of the 8 name colours and `iconId` one of the built-in icons (else `VALIDATION`). Picking an icon clears the photo, and `photo: null` removes it. The name colour always stays. |

@@ -34,10 +34,10 @@ export type AvatarUpdate = {
 
 export type UserLite = { id: string; name: string; initials: string; avatar: UserAvatar };
 
-/** One row of the Messages page: a chat with a player, or with a team (my squad's group chat, or one I wrote to). */
+/** One row of the Messages page: a chat with a player, with a team (my squad's group chat, or one I wrote to), or a group players made. */
 export type ChatRow = {
   conversationId: string;
-  group: 'player' | 'team';
+  group: 'player' | 'team' | 'group';
   title: string;
   user: UserLite | null;
   squad: { id: string; name: string; initials: string; color: string; logo: string | null } | null;
@@ -45,7 +45,14 @@ export type ChatRow = {
   opponent: { id: string; name: string; initials: string } | null;
   last: { text: string; senderName: string; mine: boolean; sentAt: string } | null;
   unread: number;
+  /** A group's picture: two of its other members. Empty for the rest. */
+  faces: UserLite[];
 };
+
+/** Someone in (or who can be added to) a group chat. `sport` and `city` are null when their profile is not open to me. */
+export type GroupPlayer = UserLite & { sport: string | null; city: string | null };
+/** A group chat players made themselves. Only the admin (who made it) adds, removes and renames. */
+export type ChatGroup = { conversationId: string; name: string; isAdmin: boolean; adminId: string; members: GroupPlayer[] };
 
 // ---------- Players ----------
 export type PlayerSportStats = {

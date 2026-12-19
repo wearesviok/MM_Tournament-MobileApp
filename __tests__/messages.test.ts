@@ -1,5 +1,5 @@
 import { createInAppMessages } from '@/messaging/inAppMessages';
-import { chatTime, inGroup, lastLine, unreadIn } from '@/screens/messages/model';
+import { chatTime, dayLabel, firstUnread, inGroup, lastLine, layoutMessages, unreadIn } from '@/screens/messages/model';
 import { createSquadServer } from '@/squad/server/server';
 
 const as = (userId: string) => ({ userId });
@@ -66,4 +66,20 @@ test('the chat with a challenge opponent is under Teams once written in, one per
   expect((await server.messageOpponent(as('b'), team)).conversationId).toBe(conversationId);
   expect(await server.listChats(as('b'))).toMatchObject([{ group: 'team', title: 'Kochi Knights', opponent: team }]);
   expect((await server.messageOpponent(as('c'), team)).conversationId).not.toBe(conversationId);
+});
+
+test('a chat is split by day, by new messages, and by who wrote', () => {
+  const now = new Date(2026, 11, 19, 20, 0);
+  const m = (id: string, senderId: string, day: number, h: number) => ({ id, conversationId: 'g', senderId, senderName: senderId, text: id, sentAt: new Date(2026, 11, day, h).toISOString() });
+  const msgs = [m('1', 'f', 18, 9), m('2', 'f', 19, 9), m('3', 'f', 19, 10), m('4', 'me', 19, 11), m('5', 'f', 19, 12), m('6', 'v', 19, 13)];
+  expect(firstUnread(msgs, 'me', 2)).toBe('5');
+  expect(firstUnread(msgs, 'me', 0)).toBeNull();
+  const rows = layoutMessages(msgs, '3', now);
+  expect(rows.map((r) => r.day)).toEqual(['Yesterday', 'Today', null, null, null, null]);
+  expect(rows.map((r) => r.first)).toEqual([true, true, true, true, true, true]);
+  expect(rows.map((r) => r.last)).toEqual([true, true, true, true, true, true]);
+  const plain = layoutMessages(msgs, null, now);
+  expect(plain[1]).toMatchObject({ first: true, last: false });
+  expect(plain[2]).toMatchObject({ first: false, last: true, isNew: false });
+  expect(dayLabel(new Date(2026, 11, 14, 9).toISOString(), now)).toMatch(/Mon,? 14 Dec/);
 });

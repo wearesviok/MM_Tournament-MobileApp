@@ -281,15 +281,17 @@ export function H({
   color = sq.text,
   upper = true,
   style,
+  oneLine,
 }: {
   children: ReactNode;
   size?: number;
   color?: string;
   upper?: boolean;
   style?: StyleProp<ViewStyle>;
+  oneLine?: boolean;
 }) {
   return (
-    <T size={size} w={800} color={color} upper={upper} lh={size + 4} accessibilityRole="header" style={[{ fontFamily: fontFamily.bodyHeavyItalic }, style as never]}>
+    <T numberOfLines={oneLine ? 1 : undefined} size={size} w={800} color={color} upper={upper} lh={size + 4} accessibilityRole="header" style={[{ fontFamily: fontFamily.bodyHeavyItalic }, style as never]}>
       {children}
     </T>
   );

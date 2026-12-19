@@ -25,7 +25,9 @@ import {
 } from '@/config/squad';
 import type { MessagingPort } from '@/messaging/port';
 import type {
+  ChatGroup,
   ChatRow,
+  GroupPlayer,
   Achievement,
   AvatarUpdate,
   CreateSquadInput,
@@ -87,6 +89,10 @@ import {
 export type Ctx = { userId: string | null };
 
 const DAY = 86_400_000;
+/** Group chats players make: the name, how many others it starts with, and the most members. */
+const GROUP_NAME = { min: 2, max: 40 };
+const GROUP_MIN_OTHERS = 2;
+const GROUP_MAX = 50;
 const MANAGE_ROLES: readonly SquadRole[] = ['admin', 'captain'];
 /** Under-18 profiles start private: only connections and squadmates see the details. */
 const MINOR_PRIVACY = { profile: 'members', messages: 'friends', showStats: false } as const;
@@ -162,6 +168,8 @@ export function createSquadServer(opts: SquadServerOptions) {
   const teamChats = new Map<string, string>();
   /** Chats with a challenge's opposing team (conversation → team). */
   const opponentChats = new Map<string, { id: string; name: string; initials: string }>();
+  /** Group chats players made (conversation → admin, and members in the order they joined). */
+  const groups = new Map<string, { adminId: string; members: string[] }>();
   const messaging = opts.messaging;
   const withLocks = createLocks();
   const now = () => s.clock.now();
@@ -296,6 +304,38 @@ export function createSquadServer(opts: SquadServerOptions) {
   const canFollowUser = (viewer: string | null, t: UserRow) => !!viewer && viewer !== t.id && !isBlocked(viewer, t.id) && !ageBlocked(viewer, t) && t.privacy.profile !== 'private';
   const canMessageUser = (viewer: string | null, t: UserRow) =>
     !!viewer && viewer !== t.id && !isBlocked(viewer, t.id) && !ageBlocked(viewer, t) && (t.privacy.messages === 'everyone' || (t.privacy.messages === 'friends' && friendStatus(viewer, t.id) === 'friends'));
+  const groupPlayer = (viewer: string, id: string): GroupPlayer => {
+    const t = userOr404(id);
+    const open = detailsVisible(viewer, t);
+    return { ...lite(t, viewer), sport: open ? (sportsOf(s, id)[0]?.sport ?? null) : null, city: (open && locationFor(viewer, t).city) || null };
+  };
+  /** Could `a` and `b` share a group: not blocked, and no adult with a player under 18 they are not connected to. */
+  const canShareGroup = (a: string, b: string) => a === b || (!isBlocked(a, b) && !ageBlocked(a, userOr404(b)) && !ageBlocked(b, userOr404(a)));
+  /** Only connections who take messages from me, and who can share a group with everyone already in it. */
+  const canAddToGroup = (by: string, id: string, members: string[]) =>
+    s.users.has(id) && friendStatus(by, id) === 'friends' && canMessageUser(by, userOr404(id)) && members.every((m) => canShareGroup(m, id));
+  const groupOr404 = (userId: string, conversationId: string) => {
+    const g = groups.get(conversationId);
+    if (!g?.members.includes(userId)) throw new SquadError('NOT_FOUND', 'You are not in this group.');
+    return g;
+  };
+  const adminGroup = (userId: string, conversationId: string) => {
+    const g = groupOr404(userId, conversationId);
+    if (g.adminId !== userId) throw new SquadError('FORBIDDEN', 'Only the group admin can do this.');
+    return g;
+  };
+  const groupView = (userId: string, conversationId: string): ChatGroup => {
+    const g = groupOr404(userId, conversationId);
+    return {
+      conversationId,
+      name: messaging.getConversation(conversationId, userId).title,
+      isAdmin: g.adminId === userId,
+      adminId: g.adminId,
+      members: [...g.members].sort((a, b) => Number(b === userId) - Number(a === userId)).map((id) => groupPlayer(userId, id)),
+    };
+  };
+  const cannotAdd = (by: string, id: string) => new SquadError('FORBIDDEN', `${s.users.has(id) ? lite(userOr404(id), by).name : 'This player'} can't be added to this group.`);
+
   /** Squads the viewer may invite `target` into right now (role, room, not already in it, sport fits). */
   const invitableSquads = (viewer: string | null, t: UserRow) => {
     if (!viewer || viewer === t.id || t.availability === 'not_available' || isBlocked(viewer, t.id) || ageBlocked(viewer, t)) return [];
@@ -982,7 +1022,69 @@ export function createSquadServer(opts: SquadServerOptions) {
       opponentChats.set(conversationId, { id: team.id, name: team.name, initials: team.initials });
       return { conversationId, title: team.name, kind: 'group' as const };
     },
-    /** The Messages page: every chat I am in, newest first. Chats nobody has written in yet are left out, except my squads'. */
+    /** Connections I can add: to a new group, or to a group I run (`groupId`). */
+    async listGroupPlayers(ctx: Ctx, q: { groupId?: string } = {}): Promise<GroupPlayer[]> {
+      const u = requireUser(ctx);
+      const inIt = q.groupId ? adminGroup(u.id, q.groupId).members : [u.id];
+      return [...s.users.keys()]
+        .filter((id) => !inIt.includes(id) && canAddToGroup(u.id, id, inIt))
+        .map((id) => groupPlayer(u.id, id))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async createGroup(ctx: Ctx, input: { name: string; userIds: string[] }) {
+      const u = requireUser(ctx);
+      const name = str(input?.name, 'Group name', GROUP_NAME);
+      const ids = [...new Set(Array.isArray(input.userIds) ? input.userIds : [])].filter((id) => id !== u.id);
+      if (ids.length < GROUP_MIN_OTHERS) throw new SquadError('VALIDATION', `Add at least ${GROUP_MIN_OTHERS} players.`);
+      if (ids.length >= GROUP_MAX) throw new SquadError('VALIDATION', `A group can have ${GROUP_MAX} members.`);
+      const members = [u.id];
+      for (const id of ids) {
+        if (!canAddToGroup(u.id, id, members)) throw cannotAdd(u.id, id);
+        members.push(id);
+      }
+      const conversationId = messaging.createGroup({ key: `group:${newId(s, 'grp')}`, title: name, memberIds: members });
+      groups.set(conversationId, { adminId: u.id, members });
+      return { conversationId, title: name };
+    },
+    async getGroup(ctx: Ctx, conversationId: string): Promise<ChatGroup> {
+      return groupView(requireUser(ctx).id, conversationId);
+    },
+    async renameGroup(ctx: Ctx, conversationId: string, name: string): Promise<ChatGroup> {
+      const u = requireUser(ctx);
+      adminGroup(u.id, conversationId);
+      messaging.renameGroup(conversationId, str(name, 'Group name', GROUP_NAME));
+      return groupView(u.id, conversationId);
+    },
+    async addToGroup(ctx: Ctx, conversationId: string, userId: string): Promise<ChatGroup> {
+      const u = requireUser(ctx);
+      const g = adminGroup(u.id, conversationId);
+      if (!g.members.includes(userId)) {
+        if (g.members.length >= GROUP_MAX) throw new SquadError('VALIDATION', `A group can have ${GROUP_MAX} members.`);
+        if (!canAddToGroup(u.id, userId, g.members)) throw cannotAdd(u.id, userId);
+        g.members.push(userId);
+        messaging.addMember(conversationId, userId);
+      }
+      return groupView(u.id, conversationId);
+    },
+    async removeFromGroup(ctx: Ctx, conversationId: string, userId: string): Promise<ChatGroup> {
+      const u = requireUser(ctx);
+      const g = adminGroup(u.id, conversationId);
+      if (userId === u.id) throw new SquadError('VALIDATION', 'To go, leave the group.');
+      g.members = g.members.filter((id) => id !== userId);
+      messaging.removeMember(conversationId, userId);
+      return groupView(u.id, conversationId);
+    },
+    /** The admin leaving hands the group to whoever joined first. */
+    async leaveGroup(ctx: Ctx, conversationId: string): Promise<{ left: true }> {
+      const u = requireUser(ctx);
+      const g = groupOr404(u.id, conversationId);
+      g.members = g.members.filter((id) => id !== u.id);
+      messaging.removeMember(conversationId, u.id);
+      if (g.adminId === u.id && g.members[0]) g.adminId = g.members[0];
+      if (!g.members.length) groups.delete(conversationId);
+      return { left: true };
+    },
+    /** The Messages page: every chat I am in, newest first. Chats nobody has written in yet are left out, except my squads' and groups. */
     async listChats(ctx: Ctx): Promise<ChatRow[]> {
       const u = requireUser(ctx);
       const rows = messaging.listForUser(u.id).flatMap((c): ChatRow[] => {
@@ -994,16 +1096,18 @@ export function createSquadServer(opts: SquadServerOptions) {
         if ((c.archived || opponent) && !c.lastMessage) return [];
         const user = other ? lite(other, u.id) : null;
         const last = c.lastMessage;
+        const made = groups.get(c.id);
         return [
           {
             conversationId: c.id,
-            group: c.kind === 'group' || sq ? 'team' : 'player',
+            group: made ? 'group' : c.kind === 'group' || sq ? 'team' : 'player',
             title: sq?.name ?? user?.name ?? c.title,
             user,
             squad: sq ? { id: sq.id, name: sq.name, initials: initialsOf(sq.name), color: sq.color, logo: sq.logo } : null,
             opponent,
             last: last && { text: last.text, senderName: last.senderName, mine: last.senderId === u.id, sentAt: last.sentAt },
             unread: c.unread,
+            faces: (made?.members ?? []).filter((id) => id !== u.id).slice(0, 2).map((id) => lite(userOr404(id), u.id)),
           },
         ];
       });
