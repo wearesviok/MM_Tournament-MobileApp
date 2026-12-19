@@ -38,8 +38,7 @@ export function OrganiseHomeScreen() {
   }, [meId]);
   useFocusEffect(load);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/tournaments'));
-  const admin = canSeeAdminConsole() ? () => router.push('/mm-admin') : undefined;
-  if (me && !error && orgs && trns.length === 0) return <OrganiseStart onBack={back} admin={admin} />;
+  if (me && !error && orgs && trns.length === 0) return <OrganiseStart onBack={back} />;
   const mine = trns.filter((t) => t.organiserKind === 'individual');
 
   return (

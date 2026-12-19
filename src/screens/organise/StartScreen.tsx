@@ -3,10 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ORG_CAN_PREPARE } from '@/organise/config';
 import { individualIssues } from '@/organise/rules';
 import type { IndividualProfile, MyOrganisation } from '@/organise/types';
@@ -57,7 +56,7 @@ const orgNext = (o: MyOrganisation) =>
  * "Organising as" sit at the bottom above the CTA: Individual organiser or Organisation. The choice is remembered. Continue skips the details / registration when
  * they are already complete and goes straight to step 1.
  */
-export function OrganiseStart({ onBack, admin }: { onBack: () => void; admin?: () => void }) {
+export function OrganiseStart({ onBack }: { onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const { requireAuth } = useLoginGate();
   const { me } = useOrganiseSession();
@@ -113,18 +112,11 @@ export function OrganiseStart({ onBack, admin }: { onBack: () => void; admin?: (
             <Pressable onPress={onBack} style={s.circle} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4}>
               <Ionicons name="chevron-back" size={22} color={NAVY} />
             </Pressable>
-            <View style={s.row}>
-              {admin ? (
-                <Pressable onPress={admin} style={[s.circle, s.circleSmall]} accessibilityRole="button" accessibilityLabel="Open MM Admin console (development)">
-                  <Ionicons name="shield-half" size={16} color={NAVY} />
-                </Pressable>
-              ) : null}
-              <View style={s.pill}>
-                <Ionicons name="shield-checkmark" size={14} color={LIME} />
-                <T size={13} w={700} color={fk.white}>
-                  Organise
-                </T>
-              </View>
+            <View style={s.pill}>
+              <Ionicons name="shield-checkmark" size={14} color={LIME} />
+              <T size={13} w={700} color={fk.white}>
+                Organise
+              </T>
             </View>
           </View>
         </View>
@@ -176,7 +168,6 @@ export function OrganiseStart({ onBack, admin }: { onBack: () => void; admin?: (
 
 /** Deep-navy neumorphic radio card: raised with a gradient when not picked; pressed-in, lime border and dot when picked. */
 function WhoCard({ c, on, onPress, minHeight, onHeight }: { c: (typeof CARDS)[number]; on: boolean; onPress: () => void; minHeight: number; onHeight: (h: number) => void }) {
-  const gid = `who${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <Pressable
       onPress={onPress}
@@ -186,18 +177,6 @@ function WhoCard({ c, on, onPress, minHeight, onHeight }: { c: (typeof CARDS)[nu
       accessibilityState={{ checked: on }}
       accessibilityLabel={`${c.title}. ${c.body}`}
     >
-      {!on ? (
-        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Defs>
-            <LinearGradient id={gid} x1="0.1" y1="0" x2="0.9" y2="1">
-              <Stop offset="0" stopColor="#13265C" />
-              <Stop offset="0.55" stopColor="#0F1F4F" />
-              <Stop offset="1" stopColor="#0B1840" />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" rx={19} ry={19} fill={`url(#${gid})`} />
-        </Svg>
-      ) : null}
       <View style={[s.tile, { backgroundColor: on ? LIME : '#0F1F4F' }]}>
         <Ionicons name={c.icon} size={22} color={on ? NAVY : fk.white} />
       </View>
@@ -218,13 +197,11 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: fk.white },
   flex: { flex: 1, minWidth: 0 },
   scroll: { flexGrow: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // The photo takes the space left above the content; shown whole (its own bottom fades to white), never cropped.
   hero: { flex: 1, minHeight: HERO_MIN, backgroundColor: fk.white },
   heroImg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   topRow: { position: 'absolute', left: 18, right: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   circle: { width: 46, height: 46, borderRadius: 23, backgroundColor: fk.white, alignItems: 'center', justifyContent: 'center', boxShadow: RAISED_WHITE },
-  circleSmall: { width: 34, height: 34, borderRadius: 17 },
   pill: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: NAVY, flexDirection: 'row', alignItems: 'center', gap: 6 },
   content: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 8 },
   headline: { marginBottom: 18 },
@@ -232,7 +209,8 @@ const s = StyleSheet.create({
   band: { alignSelf: 'flex-start', backgroundColor: LIME, borderRadius: 6, paddingHorizontal: 8, marginLeft: -8, marginTop: 2 },
   cards: { gap: 14, marginTop: 10 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14 },
-  cardOff: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.06)', boxShadow: RAISED_NAVY },
+  // The gradient is the card's own background, so it always fills the card. (An SVG kept its first, smaller size on iPhone.)
+  cardOff: { backgroundColor: '#0F1F4F', backgroundImage: 'linear-gradient(155deg, #13265C 0%, #0F1F4F 55%, #0B1840 100%)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.06)', boxShadow: RAISED_NAVY },
   cardOn: { backgroundColor: '#0D1B45', borderWidth: 2, borderColor: LIME, boxShadow: PRESSED_NAVY },
   tile: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', boxShadow: TILE },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center', boxShadow: RADIO_IN },
