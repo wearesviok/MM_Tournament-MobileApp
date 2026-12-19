@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import { useT, type TKey } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { MINI_HEIGHT, openFromDock, useMini, useMiniTucked } from '@/state/miniPlayer';
 import type { SessionUser } from '@/services/auth.model';
+import { DOUBLE_TAP_MS, isDoubleTap, scrollToTop } from '@/state/scrollTop';
 import { useSession } from '@/state/session';
 import { colors } from '@/theme';
 import { dockSection } from './dockSection';
@@ -172,6 +173,7 @@ function DockBar({
   onTab,
   onTabLongPress,
   onProfile,
+  onDouble,
 }: {
   /** The tab to light up, if any (a key of TABS). */
   active: string | null;
@@ -180,6 +182,8 @@ function DockBar({
   onTab: (name: string) => void;
   onTabLongPress?: (name: string) => void;
   onProfile: () => void;
+  /** A double tap took that page to its top. */
+  onDouble?: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
@@ -217,6 +221,12 @@ function DockBar({
     if (!on && Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
   };
 
+  /** Second quick tap on a button: its page goes to the top. Otherwise the button's own action. */
+  const tap = (name: string, act: () => void) => {
+    if (isDoubleTap(name) && scrollToTop(name)) onDouble?.();
+    else act();
+  };
+
   const measured = (i: number, w: number) => setLabelW((prev) => (prev[i] === w ? prev : tabs.map((_, j) => (j === i ? w : (prev[j] ?? 0)))));
 
   return (
@@ -249,7 +259,7 @@ function DockBar({
                 reduced={reduced}
                 onPress={() => {
                   tick(focused);
-                  onTab(name);
+                  tap(name, () => onTab(name));
                 }}
                 onLongPress={() => onTabLongPress?.(name)}
               />
@@ -264,7 +274,7 @@ function DockBar({
         label={profileLabel}
         onPress={() => {
           tick(profileOn);
-          onProfile();
+          tap('profile', onProfile);
         }}
       />
     </Animated.View>
@@ -277,13 +287,20 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
   const { isGuest } = useSession();
   const { requireAuth } = useLoginGate();
   const active = state.routes[state.index]?.name ?? null;
+  // Highlights pressed while on its page opens the videos: wait, in case it is the first half of a double tap.
+  const videos = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const cancelVideos = () => clearTimeout(videos.current);
+  useEffect(() => () => clearTimeout(videos.current), []);
   const press = (name: string) => {
+    cancelVideos();
     const key = state.routes.find((r) => r.name === name)?.key;
     if (!key) return;
-    // Screens can listen to tabPress (e.g. scroll to top when the active tab is tapped again).
     const event = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
     if (name !== active && !event.defaultPrevented) navigateToTab(key);
-    if (name === 'highlights' && !event.defaultPrevented) openFromDock(name === active);
+    if (name === 'highlights' && !event.defaultPrevented) {
+      if (name === active) videos.current = setTimeout(() => openFromDock(true), DOUBLE_TAP_MS);
+      else openFromDock(false);
+    }
   };
   return (
     <DockBar
@@ -293,7 +310,11 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
       onTab={press}
       onTabLongPress={(name) => emitter.emit({ type: 'tabLongPress', target: state.routes.find((r) => r.name === name)?.key })}
       // My picture opens My Account; guests get the same sign-in sheet as everywhere else.
-      onProfile={() => requireAuth('passport', () => router.navigate('/profile'))}
+      onProfile={() => {
+        cancelVideos();
+        requireAuth('passport', () => router.navigate('/profile'));
+      }}
+      onDouble={cancelVideos}
     />
   );
 }

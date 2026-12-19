@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { PageBackground } from '@/components/ui/PageBackground';
 import { useTabBarSpace } from '@/components/ui/TabBar';
@@ -11,6 +11,7 @@ import { T } from '@/screens/onboarding/kit';
 import { listTournaments, type JoinTournamentItem, type ListParams, type ListResult } from '@/services/tournaments';
 import { TournamentHeader } from './HelloHeader';
 import { PageDots } from '@/components/ui/PageDots';
+import { useScrollTop } from '@/state/useScrollTop';
 import { useJoin } from '@/state/join';
 import { useT } from '@/i18n';
 import { useOpenTournament } from '@/state/loginGate';
@@ -88,6 +89,8 @@ export function TournamentListScreen() {
   // Featured cards: the next card peeks in by ~24 pt.
   const featW = useWindowDimensions().width - 40 - 24;
   const tabSpace = useTabBarSpace();
+  const list = useRef<FlatList>(null);
+  useScrollTop('tournaments', list);
   const { user } = useSession();
   const j = useJoin();
   const { ensureLocation } = j;
@@ -357,6 +360,7 @@ export function TournamentListScreen() {
         <TournamentHeader />
       </PageTop>
       <FlatList
+        ref={list}
         data={rows}
         keyExtractor={(t) => t.id}
         renderItem={({ item }) => <TournamentRow t={item} onPress={open} style={styles.rowWrap} registered={j.registeredIds.has(item.id)} />}

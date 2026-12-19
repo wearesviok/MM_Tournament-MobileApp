@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { CommunityBubbles } from '@/components/home/CommunityBubbles';
 import { CorporateBanner } from '@/components/home/CorporateBanner';
@@ -26,6 +26,7 @@ import { data, useAsync, type Area, type Group, type HomePromo, type Match, type
 import { CORE_SPORTS } from '@/data/types';
 import { useT } from '@/i18n';
 import { useLoginGate, useOpenTournament } from '@/state/loginGate';
+import { useScrollTop } from '@/state/useScrollTop';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { colors, lv, radius, spacing, touch } from '@/theme';
@@ -50,6 +51,8 @@ export function HomeScreen() {
   const { area, setArea, isGuest, user } = useSession();
   const { requireAuth } = useLoginGate();
   const tabSpace = useTabBarSpace();
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTop('index', list);
   const { width } = useWindowDimensions();
   const toast = useToast();
 
@@ -128,6 +131,7 @@ export function HomeScreen() {
         />
       </PageTop>
       <ScrollView
+        ref={list}
         style={styles.flex}
         contentContainerStyle={{ paddingBottom: tabSpace }}
         showsVerticalScrollIndicator={false}

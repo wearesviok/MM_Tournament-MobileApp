@@ -15,6 +15,7 @@ import { loadAccount, loadLastRole, saveLastRole, type AccountLoad } from '@/ser
 import { useNotificationCenter } from '@/services/notifyCenter';
 import { refreshSupportUnread, useSupportUnread } from '@/services/support';
 import type { SessionUser } from '@/services/auth.model';
+import { useScrollTop } from '@/state/useScrollTop';
 import { useSession } from '@/state/session';
 import { ac } from '@/theme';
 import { LogoutDialog, RoleSheet } from './AccountDialogs';
@@ -218,6 +219,8 @@ export function AccountScreen({ user }: { user: SessionUser }) {
 
 function Page({ insets, refreshing, onRefresh, children }: { insets: { top: number; bottom: number }; refreshing: boolean; onRefresh: () => void; children: React.ReactNode }) {
   const dockSpace = useTabBarSpace();
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTop('profile', list);
   return (
     <View style={st.root}>
       <StatusBar style="dark" />
@@ -233,6 +236,7 @@ function Page({ insets, refreshing, onRefresh, children }: { insets: { top: numb
         </Svg>
       </View>
       <ScrollView
+        ref={list}
         contentContainerStyle={[st.content, { paddingTop: insets.top + 16, paddingBottom: dockSpace }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >

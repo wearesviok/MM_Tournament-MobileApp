@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { ProfileHeader } from '@/components/home/ProfileHeader';
 import { PageBackground } from '@/components/ui/PageBackground';
@@ -19,6 +19,7 @@ import { browseOpen, myPart } from '@/services/openChallenges';
 import { groundById, searchTeams, type ChallengeCategory, type TeamHit } from '@/services/teamChallenges';
 import { interestSport, TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { useJoin } from '@/state/join';
+import { useScrollTop } from '@/state/useScrollTop';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ch, fontFamily, lv } from '@/theme';
@@ -99,6 +100,8 @@ function SectionTitle({ title, right }: { title: string; right?: React.ReactNode
  */
 export function ChallengesScreen() {
   const tabSpace = useTabBarSpace();
+  const list = useRef<FlatList>(null);
+  useScrollTop('challenges', list);
   const { width } = useWindowDimensions();
   const toast = useToast();
   const { requireAuth } = useLoginGate();
@@ -450,6 +453,7 @@ export function ChallengesScreen() {
         />
       </PageTop>
       <FlatList
+        ref={list}
         data={searching ? results : []}
         keyExtractor={(c) => c.id}
         renderItem={({ item }) => <ChallengeCard c={item} onPress={onOpenResult} style={styles.resultRow} />}

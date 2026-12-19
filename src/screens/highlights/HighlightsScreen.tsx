@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { NeuTabs } from '@/components/ui/NeuTabs';
@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { TournamentHeader } from '@/screens/join/HelloHeader';
 import { T } from '@/screens/onboarding/kit';
 import { FilterMenu, OptionSheet, SearchFilterRow } from '@/screens/squad/kit';
+import { useScrollTop } from '@/state/useScrollTop';
 import { ch, lv } from '@/theme';
 import { dayOf } from '../tournament/hubModel';
 import { useAllMyTeamNames } from '../tournament/TournamentHubScreen';
@@ -112,6 +113,8 @@ function Results({ c, q, f }: { c: Catalog; q: string; f: Filters }) {
 export function HighlightsScreen() {
   const { t } = useT();
   const space = useTabBarSpace();
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollTop('highlights', list);
   const p = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>(TABS.find((x) => x === p.tab) ?? 'liveScore');
   const [text, setText] = useState('');
@@ -154,6 +157,7 @@ export function HighlightsScreen() {
         <TournamentHeader />
       </PageTop>
       <ScrollView
+        ref={list}
         contentContainerStyle={{ paddingBottom: space + 12 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
