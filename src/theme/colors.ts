@@ -420,6 +420,7 @@ export const ch = {
   startTop: '#1A2A57', // gradient 145°: #1A2A57 0% → navy 70%
   startRaised: '6px 6px 14px rgba(11,22,51,0.35), -6px -6px 14px #FFFFFF, inset 1px 1px 2px rgba(255,255,255,0.14), inset -3px -3px 6px rgba(0,0,0,0.35)',
   startPressed: '2px 2px 6px rgba(11,22,51,0.3), -2px -2px 6px #FFFFFF, inset 4px 4px 10px rgba(0,0,0,0.5), inset -3px -3px 8px rgba(255,255,255,0.08)',
+  startGlow: '0px 0px 18px rgba(215,255,0,0.60)', // pressed: lime around the card
   /** The chosen one of two neumorphic cards: the same light and shade on lime (Highlights tabs). */
   limeRaised: '6px 6px 14px rgba(11,22,51,0.26), -6px -6px 14px #FFFFFF, inset 2px 2px 4px rgba(255,255,255,0.75), inset -3px -3px 7px rgba(96,116,0,0.38)',
   limePressed: '2px 2px 6px rgba(11,22,51,0.2), -2px -2px 6px #FFFFFF, inset 4px 4px 9px rgba(96,116,0,0.5), inset -3px -3px 7px rgba(255,255,255,0.6)',
