@@ -40,6 +40,14 @@ export function createTokenStore(backend: KeyValueBackend, name = 'mm.auth'): To
   };
 }
 
+/** Tokens held only while they are used: nothing is written to the phone. */
+export function memoryTokenStore(t: StoredTokens): TokenStore {
+  const m = new Map<string, string>();
+  const store = createTokenStore({ get: async (k) => m.get(k) ?? null, set: async (k, v) => void m.set(k, v), remove: async (k) => void m.delete(k) });
+  store.save(t);
+  return store;
+}
+
 export const secureStoreBackend: KeyValueBackend = {
   get: async (k) => {
     try {

@@ -1,8 +1,8 @@
-import { usersApi } from '@/api/client';
+import { usersApi, usersApiAs, type ApiClient } from '@/api/client';
 import { isApiError } from '@/api/errors';
 import { meFailureKeepsSession } from '@/state/sessionRules';
 import { dobToIso, meToSessionUser } from '@/api/mappers/users';
-import { savedTokenStore, tokenStore } from '@/api/tokens';
+import { memoryTokenStore, savedTokenStore, tokenStore, type StoredTokens, type TokenStore } from '@/api/tokens';
 import type { Me, OtpChannel, OtpSent, SaveInterestsBody, VerifyResponse } from '@/api/types';
 import type { OnboardingProfile, ProfileSport, SessionUser, VerifyOutcome } from './auth.model';
 
@@ -95,39 +95,49 @@ export async function hasStoredSession(): Promise<boolean> {
   return (await tokenStore.load()) !== null;
 }
 
-export async function logout(): Promise<void> {
+/** Ends the login in `store` on the server. Best effort: never throws. */
+async function endLogin(api: ApiClient, store: TokenStore): Promise<void> {
   try {
-    const t = await tokenStore.load();
+    const t = await store.load();
     try {
-      await usersApi.post('/auth/logout', t ? { refreshToken: t.refreshToken } : {});
+      await api.post('/auth/logout', t ? { refreshToken: t.refreshToken } : {});
     } catch {
       /* fall through: a rotated token below still gets revoked */
     }
     // An expired access token makes the call refresh first, which rotates the refresh token; the retried call
     // still carries the old one. Revoke the new one too so no live session is left on the server.
-    const after = t ? await tokenStore.load() : null;
-    if (t && after && after.refreshToken !== t.refreshToken) await usersApi.post('/auth/logout', { refreshToken: after.refreshToken });
+    const after = t ? await store.load() : null;
+    if (t && after && after.refreshToken !== t.refreshToken) await api.post('/auth/logout', { refreshToken: after.refreshToken });
   } catch {
     /* ignore: local tokens are cleared regardless */
-  } finally {
-    requestId = null;
-    sentTo = null;
-    await tokenStore.clear();
   }
 }
+
+export async function logout(): Promise<void> {
+  await endLogin(usersApi, tokenStore);
+  requestId = null;
+  sentTo = null;
+  await tokenStore.clear();
+}
+
+/** The server only ends a login for the player it belongs to, so the call is made as that player. */
+const endSaved = (t: StoredTokens): Promise<void> => {
+  const store = memoryTokenStore(t);
+  return endLogin(usersApiAs(store), store);
+};
 
 /** Ends the login kept by logoutKeepingLogin(), on the server too. */
 export async function forgetSavedLogin(): Promise<void> {
   const t = await savedTokenStore.load().catch(() => null);
   await savedTokenStore.clear().catch(() => {});
-  if (t) await usersApi.post('/auth/logout', { refreshToken: t.refreshToken }, { auth: 'none' }).catch(() => {});
+  if (t) await endSaved(t);
 }
 
 /** "Save and log out": signed out here, but the login stays in the phone's secure storage for continueSavedLogin(). */
 export async function logoutKeepingLogin(): Promise<void> {
   const t = await tokenStore.load().catch(() => null);
   if (!t) return logout();
-  await forgetSavedLogin(); // one saved login at a time
+  const before = await savedTokenStore.load().catch(() => null);
   try {
     await savedTokenStore.save(t);
   } catch {
@@ -136,6 +146,7 @@ export async function logoutKeepingLogin(): Promise<void> {
   requestId = null;
   sentTo = null;
   await tokenStore.clear();
+  if (before) await endSaved(before); // one saved login at a time
 }
 
 /** Back in with the saved login, without a code. Null when there is none or the server ended it. Throws when offline; it is then kept. */

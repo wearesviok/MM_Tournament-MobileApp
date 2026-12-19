@@ -100,14 +100,17 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(useSaved && { useSaved: '1' }) } });
   };
 
-  // The saved player is back in one tap, without a code; the effect above then opens what they tapped (their picture = their profile).
+  // The saved player is back in one tap, without a code, and always lands on their profile (the effect above opens it).
   const goSaved = async () => {
+    const tapped = pending.current;
+    pending.current = () => router.navigate('/profile');
     setBusy(true);
     setOffline(false);
     try {
       if (await logInSaved()) setVisible(false);
       else go(true); // the login has ended: their number is filled in and a code is sent
     } catch {
+      pending.current = tapped; // still a guest: another account resumes what they tapped
       setOffline(true);
     } finally {
       setBusy(false);

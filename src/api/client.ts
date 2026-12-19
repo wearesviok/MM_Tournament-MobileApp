@@ -169,3 +169,9 @@ const refresh = createRefresher({
 
 export const usersApi: ApiClient = createApiClient({ baseUrl: apiConfig.usersBaseUrl, tokens: tokenStore, refresh });
 export const tournamentApi: ApiClient = createApiClient({ baseUrl: apiConfig.apiBaseUrl, tokens: tokenStore, refresh });
+
+/** The users API as another login than the one signed in, for ending a saved login. */
+export function usersApiAs(tokens: TokenStore): ApiClient {
+  const refreshIt = createRefresher({ usersBaseUrl: apiConfig.usersBaseUrl, tokens, fetchImpl: globalFetch, onAuthLost: () => {} });
+  return createApiClient({ baseUrl: apiConfig.usersBaseUrl, tokens, refresh: refreshIt });
+}

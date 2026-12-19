@@ -1,10 +1,14 @@
-jest.mock('@/api/client', () => ({ usersApi: { post: jest.fn(), put: jest.fn(), get: jest.fn() } }));
+jest.mock('@/api/client', () => {
+  const asSaved = { post: jest.fn() };
+  return { usersApi: { post: jest.fn(), put: jest.fn(), get: jest.fn() }, usersApiAs: jest.fn(() => asSaved) };
+});
 jest.mock('@/api/tokens', () => ({
+  memoryTokenStore: (t: unknown) => ({ load: async () => t }),
   tokenStore: { save: jest.fn(async () => {}), clear: jest.fn(async () => {}), load: jest.fn(async () => null), peekAccess: jest.fn(() => null) },
   savedTokenStore: { save: jest.fn(async () => {}), clear: jest.fn(async () => {}), load: jest.fn(async () => null), peekAccess: jest.fn(() => null) },
 }));
 
-import { usersApi } from '@/api/client';
+import { usersApi, usersApiAs } from '@/api/client';
 import { savedTokenStore, tokenStore } from '@/api/tokens';
 import { ApiError } from '@/api/errors';
 import { OfflineError } from '@/data/DataService';
@@ -122,6 +126,7 @@ describe('auth.api resend fallback', () => {
 
 describe('saved login', () => {
   const get = usersApi.get as jest.Mock;
+  const postAsSaved = usersApiAs(tokenStore).post as jest.Mock;
   const load = tokenStore.load as jest.Mock;
   const loadSaved = savedTokenStore.load as jest.Mock;
   const old = { accessToken: 'a', refreshToken: 'r' };
@@ -135,12 +140,11 @@ describe('saved login', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('a login saved earlier is ended before another replaces it', async () => {
+  it('a login saved earlier is ended when another replaces it', async () => {
     load.mockResolvedValueOnce(rotated);
     loadSaved.mockResolvedValueOnce(old);
-    post.mockResolvedValueOnce(undefined);
     await logoutKeepingLogin();
-    expect(post).toHaveBeenCalledWith('/auth/logout', { refreshToken: 'r' }, { auth: 'none' });
+    expect(postAsSaved).toHaveBeenCalledWith('/auth/logout', { refreshToken: 'r' });
     expect(savedTokenStore.save).toHaveBeenCalledWith(rotated);
   });
 
@@ -175,8 +179,9 @@ describe('saved login', () => {
 
   it('removing it ends it on the server, also when that call fails', async () => {
     loadSaved.mockResolvedValueOnce(old);
-    post.mockRejectedValueOnce(new OfflineError());
+    postAsSaved.mockRejectedValueOnce(new OfflineError());
     await expect(forgetSavedLogin()).resolves.toBeUndefined();
+    expect(postAsSaved).toHaveBeenCalledWith('/auth/logout', { refreshToken: 'r' }); // as the saved player
     expect(savedTokenStore.clear).toHaveBeenCalled();
   });
 });
