@@ -10,7 +10,6 @@ import { useT } from '@/i18n';
 import { useOnboarding } from '@/state/onboarding';
 import { firstNameOf, maskedPhone, type SavedLogin } from '@/state/savedLogin';
 import { useSession } from '@/state/session';
-import { NavyFill } from '@/screens/squad/kit';
 import { lv, ob } from '@/theme';
 import { PressScale, SIDE, T } from './kit';
 
@@ -74,17 +73,16 @@ export function WelcomeBackStep({ saved }: { saved: SavedLogin }) {
             accessibilityState={{ busy, disabled: busy }}
             style={styles.card}
           >
-            <NavyFill radius={CARD_RADIUS} />
             <MyAvatar user={saved} size={68} ring={{ width: 3, color: ob.lime }} />
             <View style={styles.who}>
-              <T size={20} w={800} numberOfLines={1}>
+              <T size={20} w={800} color={ob.ink} numberOfLines={1}>
                 {saved.name}
               </T>
-              <T size={14} w={600} color={ob.white72} numberOfLines={1}>
+              <T size={14} w={600} color={CARD_TEXT} numberOfLines={1}>
                 {saved.id}
               </T>
               {phone && (
-                <T size={14} w={600} color={ob.white72} numberOfLines={1}>
+                <T size={14} w={600} color={CARD_TEXT} numberOfLines={1}>
                   {phone}
                 </T>
               )}
@@ -92,7 +90,7 @@ export function WelcomeBackStep({ saved }: { saved: SavedLogin }) {
             <View style={styles.arrow}>{busy ? <ActivityIndicator color={ob.blue} /> : <Ionicons name="arrow-forward" size={24} color={ob.blue} />}</View>
           </PressScale>
           <PressScale onPress={() => !busy && forgetSaved()} accessibilityRole="button" accessibilityLabel={t('savedLogin.remove')} wrapStyle={styles.removeWrap} style={styles.remove}>
-            <Ionicons name="close" size={20} color={ob.white72} />
+            <Ionicons name="close" size={20} color={CARD_TEXT} />
           </PressScale>
         </View>
 
@@ -112,7 +110,8 @@ export function WelcomeBackStep({ saved }: { saved: SavedLogin }) {
   );
 }
 
-const CARD_RADIUS = 28;
+/** Grey for the small text on the white card (6:1). */
+const CARD_TEXT = '#56617C';
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: ob.blue },
@@ -122,11 +121,9 @@ const styles = StyleSheet.create({
   cardWrap: { marginTop: 48, marginBottom: 70 },
   card: {
     minHeight: 120,
-    borderRadius: CARD_RADIUS,
-    borderWidth: 1,
-    borderColor: ob.white8,
-    backgroundColor: ob.blue,
-    boxShadow: lv.neuRaised,
+    borderRadius: 28,
+    backgroundColor: ob.cool,
+    boxShadow: lv.neuWhite,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,

@@ -212,6 +212,8 @@ export const lv = {
   // Neumorphic surfaces on lv.bg: light from the top-left, dark shade to the bottom-right.
   neuRaised: '-6px -6px 16px rgba(255,255,255,0.085), 8px 8px 20px rgba(0,0,0,0.7)',
   neuRaisedSm: '-3px -3px 7px rgba(255,255,255,0.09), 4px 4px 9px rgba(0,0,0,0.7)',
+  /** A white card raised from the navy page: neuRaised outside, a soft bevel inside (Welcome back). */
+  neuWhite: '-6px -6px 16px rgba(255,255,255,0.085), 8px 8px 20px rgba(0,0,0,0.7), inset 2px 2px 4px #FFFFFF, inset -4px -4px 9px rgba(11,22,51,0.16)',
   neuInset: 'inset 3px 3px 6px rgba(0,0,0,0.7), inset -2px -2px 5px rgba(255,255,255,0.09)',
   // Home action cards (owner spec, Dec 2026): navy gradient fill, thin light border, lime-glow icon badge.
   cardTop: '#0E1C3E',

@@ -7,6 +7,7 @@ import type { ProfileSport, SessionUser } from '@/services/auth.model';
 import { loadLook, saveLook } from '@/services/look';
 import { meFailureKeepsSession } from './sessionRules';
 import { currentPhotoUri } from '@/services/photoFiles';
+import { savedTokenStore } from '@/api/tokens';
 import { savedAfterLogout, type SavedLogin } from './savedLogin';
 
 /** English only for now. Add 'ml' (and src/i18n/ml.ts) later. */
@@ -81,6 +82,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         /* unreadable: start fresh */
       }
       const signedIn = await auth.hasStoredSession().catch(() => false);
+      // The Welcome back card opens the account in one tap, so it is shown only while its login is still on this phone.
+      if (stored.saved && !(await savedTokenStore.load().catch(() => null))) delete stored.saved;
       if (!alive) return;
       setState({
         ...DEFAULTS,
