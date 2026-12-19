@@ -7,7 +7,7 @@ import { marginText, outcomeOf, type Score } from '@/services/challengeLifecycle
 import { DISPUTE_REASON_MAX, myTeamById, type MyTeamInfo, type TeamChallengeRow } from '@/services/teamChallenges';
 import { ch, fontFamily } from '@/theme';
 import { Heavy } from './ChallengeSheet';
-import { placeOf, shortDate, TeamCrest } from './TeamChallengeList';
+import { placeOf, shortDate, TeamCrest } from './rowBasics';
 
 export type ResultMode = 'enter' | 'confirm';
 const UNIT_LABEL = { runs: 'RUNS', goals: 'GOALS', sets: 'SETS', time: 'TIME (MIN)' } as const;

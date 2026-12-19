@@ -13,7 +13,6 @@ import {
   declineTeamChallenge,
   disputeResult,
   enterResult,
-  groundById,
   myTeamFor,
   removeTeamChallenge,
   type MyTeamInfo,
@@ -23,28 +22,19 @@ import {
 import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
-import { Crest } from './Crest';
 import { DirLine, titleOf } from './Direction';
 import { fmtTime } from './logic';
 import { sportName } from './parts';
 import { ResultSheet, type ResultMode } from './ResultSheets';
+import { MONTHS, parse, placeOf, shortDate, TeamCrest } from './rowBasics';
+
+export { placeOf, shortDate, TeamCrest } from './rowBasics';
 
 /** One challenge card (40 px crest + 2 × 12 px padding + borders, rounded up). */
 export const ROW_H = 68;
 const CARD_GAP = 8;
 /** The boxed list grows with its cards up to 3 tall (≈ 222 px); more scroll inside it. */
 export const LIST_H = ROW_H * 3 + CARD_GAP * 2;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const parse = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y!, m! - 1, d!);
-};
-/** "Sat 12 Dec" (withDay) or "12 Dec". */
-export const shortDate = (iso: string, withDay = false) => {
-  const d = parse(iso);
-  return `${withDay ? `${DOW[d.getDay()]} ` : ''}${d.getDate()} ${MONTHS[d.getMonth()]}`;
-};
 const dayOf = (ts: number) => {
   const d = new Date(ts);
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
@@ -92,11 +82,6 @@ export function StatusPill({ s, label, tone }: { s: TeamStatus; label?: string; 
   );
 }
 
-/** Team / player crest in their own badge (logo, profile colour or default): see Crest. `onNavy` is kept for callers. */
-export function TeamCrest({ id, name, initials, size = 40 }: { id: string; name: string; initials: string; size?: number; onNavy?: boolean }) {
-  return <Crest id={id} name={name} initials={initials} size={size} label={`${name} (team)`} />;
-}
-
 /** A 3 px-stroke ✕ drawn with two bars (icon fonts can't set the stroke). */
 export function XMark({ size = 14, color }: { size?: number; color: string }) {
   const bar = { position: 'absolute' as const, width: size, height: 3, borderRadius: 1.5, backgroundColor: color };
@@ -108,8 +93,6 @@ export function XMark({ size = 14, color }: { size?: number; color: string }) {
   );
 }
 
-/** The place: a ground for matches, free text for fitness / open ("With Anjali N."). */
-export const placeOf = (r: Pick<TeamChallengeRow, 'place' | 'groundId'>) => r.place ?? groundById(r.groundId).name;
 const details = (r: TeamChallengeRow) => `${sportName(r.sport)} · ${shortDate(r.date, true)} · ${fmtTime(r.time)} · ${placeOf(r)}`;
 const DAY = 86400000;
 /** Whole days from `today` (yyyy-mm-dd) to the match date. */
