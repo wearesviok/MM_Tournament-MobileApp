@@ -35,6 +35,8 @@ import { colors, lv, radius, spacing, touch } from '@/theme';
 const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${Math.floor(n / 5) * 5}+` : String(n));
 
 const PAD = 14;
+/** Time on each live / promo card (owner request, Dec 2026). */
+const CAROUSEL_MS = 1050;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 /** Explore sports: the app's sports (CORE_SPORTS), all in one row. */
 const TILE_SPORTS: readonly Sport[] = CORE_SPORTS;
@@ -161,7 +163,7 @@ export function HomeScreen() {
             </View>
           ) : slides.length > 0 ? (
             <View style={[styles.carousel, styles.bleed]}>
-              <LiveCarousel key={sport ?? 'all'} slides={slides} onOpenMatch={openMatch} onOpenPromo={openPromo} />
+              <LiveCarousel key={sport ?? 'all'} slides={slides} autoMs={CAROUSEL_MS} onOpenMatch={openMatch} onOpenPromo={openPromo} />
             </View>
           ) : null}
 

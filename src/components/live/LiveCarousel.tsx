@@ -31,7 +31,7 @@ export function LiveCarouselSkeleton() {
 /**
  * "Live Tournaments" snap carousel: live match cards (closest finish first, ordered
  * by the caller) followed by promo slides, with lime pill page dots underneath.
- * Auto-advances every 6 s while the screen is focused. A swipe inside stops it
+ * Auto-advances every `autoMs` (6 s unless given) while the screen is focused. A swipe inside stops it
  * (the user is reading a card); a tap inside starts it again. No auto-advance
  * under Reduce Motion. Must sit in a full-width (edge-to-edge) container.
  *
@@ -45,6 +45,7 @@ export function LiveCarousel({
   frame,
   maxCard = Infinity,
   auto = true,
+  autoMs = AUTO_MS,
   onPage,
   renderLive,
 }: {
@@ -54,6 +55,8 @@ export function LiveCarousel({
   frame?: number;
   maxCard?: number;
   auto?: boolean;
+  /** Time on each card. Keep it above AUTO_SETTLE_MS, or a swipe can't be told from the carousel's own move. */
+  autoMs?: number;
   onPage?: (i: number) => void;
   renderLive?: (m: Match, width: number, front: boolean) => ReactElement;
 }) {
@@ -80,9 +83,9 @@ export function LiveCarousel({
           listRef.current?.scrollToOffset({ offset: next * step, animated: true });
           return next;
         });
-      }, AUTO_MS);
+      }, autoMs);
       return () => clearInterval(id);
-    }, [auto, count, step, reduced, userTookOver]),
+    }, [auto, autoMs, count, step, reduced, userTookOver]),
   );
 
   // A finger moving > 10 pt sideways is a swipe (stop); a touch without a swipe is a tap (resume).
