@@ -25,7 +25,6 @@ Image.loadAsync(HERO).catch(() => {});
 const NAVY = '#071B49';
 const LIME = '#D7FF00';
 const MUTED = '#5B6A94';
-const MUTED_ON_NAVY = '#A9B3D1';
 const RAISED_WHITE = '4px 4px 10px rgba(150,163,190,0.45), -4px -4px 10px #FFFFFF';
 const RAISED_NAVY = '10px 10px 22px rgba(7,27,73,0.30), -8px -8px 18px #FFFFFF, inset 2px 2px 3px rgba(255,255,255,0.10), inset -3px -3px 8px rgba(0,0,0,0.35)';
 const PRESSED_NAVY = '6px 6px 16px rgba(7,27,73,0.22), -6px -6px 14px #FFFFFF, inset 5px 5px 12px #071233, inset -4px -4px 10px #1C3576';
@@ -36,13 +35,9 @@ const CHOICE_KEY = 'mm.organise.as.v1';
 
 type Who = 'ind' | 'org';
 const CARDS: { id: Who; title: string; icon: keyof typeof Ionicons.glyphMap; body: string }[] = [
-  { id: 'ind', title: 'Individual organiser', icon: 'person', body: 'A local tournament you run yourself. Mera Maidaan plans, approves and runs it on a quotation.' },
+  { id: 'ind', title: 'Individual', icon: 'person', body: 'A local tournament you run yourself. Mera Maidaan plans, approves and runs it on a quotation.' },
   { id: 'org', title: 'Organisation', icon: 'business', body: 'Club, academy, school, college or association. Run it yourself, with our help, or by us.' },
 ];
-const NOTE: Record<Who, string> = {
-  ind: 'You send the request; we check it and send a quotation. Every tournament is verified.',
-  org: 'Your organisation is verified once. Every tournament is still checked before it goes live.',
-};
 
 /** Where an organisation goes next: registration (new, or MM asked for changes), else straight to step 1. */
 const orgNext = (o: MyOrganisation) =>
@@ -63,8 +58,6 @@ export function OrganiseStart({ onBack }: { onBack: () => void }) {
   const [who, setWho] = useState<Who>('ind');
   const [data, setData] = useState<{ orgs: MyOrganisation[]; profile: IndividualProfile | null } | null>(null);
   const [pick, setPick] = useState(false);
-  // Both cards take the height of the taller one, whatever the width (their copy wraps differently).
-  const [cardH, setCardH] = useState(0);
   const meId = me?.id ?? null;
 
   useEffect(() => {
@@ -138,12 +131,13 @@ export function OrganiseStart({ onBack }: { onBack: () => void }) {
           </T>
           <View style={s.cards} accessibilityRole="radiogroup" accessibilityLabel="Organising as">
             {CARDS.map((c) => (
-              <WhoCard key={c.id} c={c} on={who === c.id} onPress={() => choose(c.id)} minHeight={cardH} onHeight={(h) => setCardH((x) => Math.max(x, Math.ceil(h)))} />
+              <WhoCard key={c.id} c={c} on={who === c.id} onPress={() => choose(c.id)} />
             ))}
           </View>
-          <View style={s.note}>
+          {/* What the picked one means. Room for two lines, so the page doesn't move when the choice changes. */}
+          <View style={s.note} accessibilityLiveRegion="polite">
             <T size={13} color={MUTED} lh={18}>
-              {NOTE[who]}
+              {CARDS.find((c) => c.id === who)!.body}
             </T>
           </View>
         </View>
@@ -167,12 +161,11 @@ export function OrganiseStart({ onBack }: { onBack: () => void }) {
 }
 
 /** Deep-navy neumorphic radio card: raised with a gradient when not picked; pressed-in, lime border and dot when picked. */
-function WhoCard({ c, on, onPress, minHeight, onHeight }: { c: (typeof CARDS)[number]; on: boolean; onPress: () => void; minHeight: number; onHeight: (h: number) => void }) {
+function WhoCard({ c, on, onPress }: { c: (typeof CARDS)[number]; on: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
-      style={[s.card, on ? s.cardOn : s.cardOff, { minHeight }]}
+      style={[s.card, on ? s.cardOn : s.cardOff]}
       accessibilityRole="radio"
       accessibilityState={{ checked: on }}
       accessibilityLabel={`${c.title}. ${c.body}`}
@@ -180,14 +173,9 @@ function WhoCard({ c, on, onPress, minHeight, onHeight }: { c: (typeof CARDS)[nu
       <View style={[s.tile, { backgroundColor: on ? LIME : '#0F1F4F' }]}>
         <Ionicons name={c.icon} size={22} color={on ? NAVY : fk.white} />
       </View>
-      <View style={s.flex}>
-        <T size={17} w={800} color={fk.white}>
-          {c.title}
-        </T>
-        <T size={13} color={MUTED_ON_NAVY} lh={17}>
-          {c.body}
-        </T>
-      </View>
+      <T size={17} w={800} color={fk.white} style={s.flex}>
+        {c.title}
+      </T>
       <View style={[s.radio, { borderColor: on ? LIME : 'rgba(255,255,255,0.30)' }]}>{on ? <View style={s.dot} /> : null}</View>
     </Pressable>
   );
@@ -215,5 +203,5 @@ const s = StyleSheet.create({
   tile: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', boxShadow: TILE },
   radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center', boxShadow: RADIO_IN },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: LIME },
-  note: { marginTop: 16 },
+  note: { marginTop: 16, minHeight: 36 },
 });
