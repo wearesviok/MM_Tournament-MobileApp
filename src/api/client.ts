@@ -38,18 +38,20 @@ async function send<T>(
   token: string | null,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // A photo upload: fetch writes the multipart header itself, and it gets longer than a JSON call.
+  const form = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), form ? timeoutMs * 4 : timeoutMs);
   let res: Response;
   let text: string;
   try {
     res = await fetchImpl(url, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : form ? (body as FormData) : JSON.stringify(body),
       signal: controller.signal,
     });
     text = res.status === 204 ? '' : await res.text();

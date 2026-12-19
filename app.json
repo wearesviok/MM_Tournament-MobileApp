@@ -47,7 +47,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Mera Maidaan uses your photos so you can add a team or player badge.",
+          "photosPermission": "Mera Maidaan uses your photos so you can add a team or player badge, or the photos and papers of a ground you list.",
           "cameraPermission": false
         }
       ],

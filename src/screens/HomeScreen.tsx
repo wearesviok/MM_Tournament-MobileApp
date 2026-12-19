@@ -207,8 +207,7 @@ export function HomeScreen() {
               metaValue={countLabel(st?.availableVenues)}
               metaLabel={t('home.metaVenues')}
               metaLoading={stats.status === 'loading'}
-              // No venues page yet: say so instead of opening nothing.
-              onPress={() => toast.show(t('home.venuesSoon'))}
+              onPress={() => router.push('/venues')}
             />
           </View>
 

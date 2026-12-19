@@ -275,6 +275,8 @@ export function AdminScreen() {
               <EmptyNote title="No organisations waiting" />
             ))}
 
+          {/* Venues players find in Explore Venues live on the tournament server; below are organisers' own venues. */}
+          {tab === 'venues' && <Btn kind="navy" icon="location" label="Explore Venues: check and edit" onPress={() => router.push('/venues/checks')} />}
           {tab === 'venues' &&
             (q.venues.length ? (
               q.venues.map((v) => (
