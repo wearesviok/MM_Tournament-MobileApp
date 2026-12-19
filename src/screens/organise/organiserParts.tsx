@@ -14,6 +14,7 @@ import { T } from '@/screens/onboarding/kit';
 import { H, sq } from '@/screens/squad/kit';
 import { organise } from '@/services/organise';
 import { dateLabel, TournamentStatusPill } from './kit';
+import { removeLabel } from './RemoveTournament';
 
 const TROPHY = require('../../../assets/images/cards/trophy.png') as number;
 
@@ -219,6 +220,8 @@ function OrganiserSheet({ o, visible, onClose }: { o: MyOrganisation; visible: b
 
 /** What the tournament is waiting for, if anything. */
 function noteOf(t: OrgTournamentSummary, ind: boolean): string | null {
+  if (t.withdrawal) return 'Asked to withdraw: waiting for Mera Maidaan';
+  if (t.status === 'withdrawn') return null;
   if (t.status === 'draft') return `Step ${Math.min(3, Math.max(1, t.lastStep))} of 3`;
   if (t.status === 'changes_required') return t.reviewNote ? `MM: ${t.reviewNote}` : null;
   if (t.changesPendingReview) return 'Changes waiting for MM review';
@@ -236,48 +239,57 @@ export const openTournament = (t: OrgTournamentSummary) =>
     ? router.push({ pathname: '/organise/new', params: { id: t.id } })
     : router.push({ pathname: manages(t) ? '/organise/manage/[id]' : '/organise/tournament/[id]', params: { id: t.id } });
 
-export function TournamentCard({ t }: { t: OrgTournamentSummary }) {
+/** `onRemove` puts an ✕ on it: deletes a draft, or asks Mera Maidaan to withdraw it (RemoveTournamentSheet). */
+export function TournamentCard({ t, onRemove }: { t: OrgTournamentSummary; onRemove?: () => void }) {
+  const remove = onRemove ? removeLabel(t) : null;
   const action = edits(t) ? 'Continue' : manages(t) ? 'Manage' : 'View';
   const note = noteOf(t, isIndividual(t));
   const sport = t.sport as Sport;
   return (
-    <PressableScale
-      onPress={() => openTournament(t)}
-      accessibilityRole="button"
-      accessibilityLabel={[t.name, sportName(t.sport), dateLabel(t.startDate), t.venueName, t.status, note, action].filter(Boolean).join(', ')}
-      style={styles.trn}
-    >
-      <Image source={venuePhoto(sport)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={PHOTO_POSITION} transition={0} />
-      <View style={[StyleSheet.absoluteFill, styles.shade]} />
-      <View style={styles.trnTop}>
-        <TournamentStatusPill s={t.status} phase={t.phase} />
-        <View style={styles.sport}>
-          <SportIcon sport={sport} size={18} color="onNavy" />
-        </View>
-      </View>
-      <View style={styles.trnBottom}>
-        <View style={styles.trnText}>
-          <H size={21} upper={false} color={sq.white}>
-            {t.name}
-          </H>
-          <View style={styles.meta}>
-            <Meta icon="calendar-outline">{dateLabel(t.startDate)}</Meta>
-            {t.venueName ? <Meta icon="location-outline">{t.venueName}</Meta> : null}
+    <View>
+      <PressableScale
+        onPress={() => openTournament(t)}
+        accessibilityRole="button"
+        accessibilityLabel={[t.name, sportName(t.sport), dateLabel(t.startDate), t.venueName, t.status, note, action].filter(Boolean).join(', ')}
+        style={styles.trn}
+      >
+        <Image source={venuePhoto(sport)} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition={PHOTO_POSITION} transition={0} />
+        <View style={[StyleSheet.absoluteFill, styles.shade]} />
+        <View style={styles.trnTop}>
+          <TournamentStatusPill s={t.status} phase={t.phase} />
+          <View style={[styles.sport, remove && styles.besideRemove]}>
+            <SportIcon sport={sport} size={18} color="onNavy" />
           </View>
-          {note ? (
-            <T size={12.5} w={700} color={sq.lime} lh={17} numberOfLines={2}>
-              {note}
+        </View>
+        <View style={styles.trnBottom}>
+          <View style={styles.trnText}>
+            <H size={21} upper={false} color={sq.white}>
+              {t.name}
+            </H>
+            <View style={styles.meta}>
+              <Meta icon="calendar-outline">{dateLabel(t.startDate)}</Meta>
+              {t.venueName ? <Meta icon="location-outline">{t.venueName}</Meta> : null}
+            </View>
+            {note ? (
+              <T size={12.5} w={700} color={sq.lime} lh={17} numberOfLines={2}>
+                {note}
+              </T>
+            ) : null}
+          </View>
+          <View style={styles.go}>
+            <T size={13} w={800} color={sq.navy}>
+              {action}
             </T>
-          ) : null}
+            <Ionicons name="chevron-forward" size={15} color={sq.navy} />
+          </View>
         </View>
-        <View style={styles.go}>
-          <T size={13} w={800} color={sq.navy}>
-            {action}
-          </T>
-          <Ionicons name="chevron-forward" size={15} color={sq.navy} />
-        </View>
-      </View>
-    </PressableScale>
+      </PressableScale>
+      {remove ? (
+        <PressableScale onPress={onRemove} accessibilityRole="button" accessibilityLabel={remove} hitSlop={8} style={styles.removeTrn}>
+          <Ionicons name="close" size={19} color={sq.white} />
+        </PressableScale>
+      ) : null}
+    </View>
   );
 }
 
@@ -334,6 +346,8 @@ const styles = StyleSheet.create({
   shade: { backgroundImage: 'linear-gradient(180deg, rgba(11,22,51,0.25) 0%, rgba(11,22,51,0.45) 35%, rgba(11,22,51,0.96) 100%)' },
   trnTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sport: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  besideRemove: { marginRight: 42 },
+  removeTrn: { position: 'absolute', right: 14, top: 12, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   trnBottom: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   trnText: { flex: 1, minWidth: 0, gap: 5 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 },

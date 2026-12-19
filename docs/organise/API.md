@@ -1,15 +1,30 @@
 # Organise API (Phase 1–2)
 
 The tournament-organising backend: organisations, members, venues, tournaments, MM review and MM services.
-The app calls it through `src/services/organise.ts`. By default it runs in-app (`src/organise/server`) and saves to the device.
-Set `EXPO_PUBLIC_ORGANISE_API_URL` to call a real server instead.
+The rules are in `src/organise/server`. `server/organise` serves them to every phone; the app calls it through `src/services/organise.ts`.
+
+## The server
+
+`pnpm organise:server` (needs [Bun](https://bun.sh) and `mm-users` running) listens on port 8002, where the app looks for it by default.
+
+| Setting | Default | |
+|---|---|---|
+| PORT | 8002 | |
+| ORGANISE_DB | `.organise/organise.db` | One SQLite file: the data, and the uploaded photos and papers. Back it up; it holds ID papers, so keep it private. |
+| MM_USERS_JWKS_URL | `http://localhost:8001/.well-known/jwks.json` | The keys that sign access tokens |
+| ORGANISE_PUBLIC_URL | the address the request came to | Used in photo links. Set it behind a proxy. |
+| ORGANISE_ALLOW_MOVE | off (`pnpm organise:server` turns it on) | Phones bring the tournaments they saved before this server existed, with their status as it was. **Development only: leave it off in production.** |
+
+Run one copy of it: it answers one call at a time and keeps the data in memory, saving each change before it answers.
+The app uses `EXPO_PUBLIC_ORGANISE_API_URL` for another address; `device` keeps Organise on the phone with no server (the tests do this).
 
 ## Transport
 
 Every endpoint is `POST {BASE}/organise/{name}`, or `POST {BASE}/organise/admin/{name}` for admin endpoints.
 
 - Body: `{ "args": [...] }`. The arguments are the ones listed below, without `ctx`.
-- Auth: `Authorization: Bearer <token>`. The server takes the user id from the token. MM Admin endpoints also need the `mm_admin` role in the token.
+- Auth: `Authorization: Bearer <token>`. The server takes the user id from the token. MM Admin endpoints also need the `admin` role in the token. `publishedTournaments` and `publicTournament` work signed out.
+- Files: `POST {BASE}/organise/files` (multipart, `file`) returns `{ uri, mimeType, sizeBytes }` to use as a FileRef. The type is read from the file itself. Links are signed and end after 1–2 days; every answer carries fresh ones.
 - Success: `{ "data": ... }`.
 - Error: `{ "error": { "code", "message", "fields?" } }`, with these HTTP statuses:
 
@@ -151,6 +166,9 @@ Venue verification (`pending | verified | rejected`) is separate from organisati
 | submitTournament | id | Needs no issues, an organisation in `ORG_CAN_PREPARE` (or an individual with identity verified or uploaded). Creates a service request per selected service, plus one `mm_organised` or `mm_managed` request for those models, which stays `requested` until MM quotes it. |
 | publishTournament | id | Only when `approved`, with the publish permission, both tournament checks passed (tournament details, venue & services) and the organisation verified: `canPublish` on the view. The tournament's `checks` hold only those two; the organisation's own verification is shown in Profile. MM Organised ("We run it") also needs the quotation accepted and the agreement signed. Publishing opens registration on `schedule.regOpen`, or now if that date has passed ("On approval"). Individuals can’t publish. |
 | deleteDraft | id | Drafts only |
+| deleteTournament | id | Drafts, and ones that were refused or withdrawn. Its entries, matches and requests go with it |
+| requestWithdrawal | id, note | Submitted, approved or published (not finished) tournaments: the organiser says why (5+ characters) and Mera Maidaan decides |
+| cancelWithdrawal | id | Takes the request back |
 | respondToServiceRequest | requestId, 'accept' \| 'cancel' | Accept a quotation, or cancel before MM confirms |
 | publishedTournaments | – | Public. Published tournaments of verified organisations only, so a suspended organisation's tournaments are hidden. |
 
@@ -177,6 +195,7 @@ Schedule rules:
 | adminReviewVenue | venueId, 'verify' \| 'reject', note | |
 | adminGetTournament | id | The tournament, the live venues next to the snapshots, and the rule issues |
 | adminReviewTournament | id, action, note, checklist | `approve` needs every item of `REVIEW_CHECKLIST` and no rejected venue; for individuals also a verified identity and a confirmed MM Managed request (quotation and agreement accepted). `reject` on an individual's request sends it back as `changes_required` so they can resubmit. `clear_changes` accepts the changes made after approval. |
+| adminReviewWithdrawal | id, `accept` or `keep`, note | Accept: status `withdrawn`, hidden from players, open service requests cancelled, registered teams told. Keep: a note is required |
 | adminPublishTournament | id | Publish on the organisation's behalf |
 | adminUpdateServiceRequest | requestId, { status, quote?, assignee?, note? } | Allowed moves: requested → quotation_sent (needs a quote: amount, note, scope?, validUntil?) → [organiser accepts before validUntil] → confirmed → assigned (needs an assignee) → in_progress → completed. An `mm_managed` quote needs the tournament under review, and `confirmed` needs the signed agreement. Cancel is allowed before in_progress. |
 | adminOrgAudit | orgId | |

@@ -6,7 +6,7 @@ import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import type { CompletedEntry, UpcomingEntry } from '@/services/tournaments';
 import { jt } from '@/theme';
-import { dayLabel, inr, km, parseDay, time12, toDay } from './format';
+import { dayLabel, inr, away, parseDay, time12, toDay } from './format';
 
 /** "Today" / "Tomorrow" / "In 3 days" until a yyyy-mm-dd date. */
 export function relDays(d: string) {
@@ -155,7 +155,8 @@ export const UpcomingCard = memo(function UpcomingCard({
               {dayLabel(t.startDate)} · {time12(t.startTime)}
             </T>
             <T size={12.5} color={jt.mute} numberOfLines={1}>
-              {t.venue.name} · {km(t.distanceKm)}
+              {t.venue.name}
+              {away(t)}
             </T>
           </View>
           <View style={styles.when}>

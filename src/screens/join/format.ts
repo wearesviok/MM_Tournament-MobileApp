@@ -48,6 +48,9 @@ export const teamSize = (min: number, max: number) => (min === max ? `${min} pla
 /** "1.2 km", "14 km"; under 100 m reads "<0.1 km", never "0.0 km". */
 export const km = (n: number) => `${n < 0.1 ? '<0.1' : n < 10 ? n.toFixed(1) : Math.round(n)} km`;
 
+/** " · 3.2 km" after a venue, or nothing when the organiser didn't put it on the map. */
+export const away = (t: { distanceKm: number; venue: { approx?: boolean } }) => (t.venue.approx ? '' : ` · ${km(t.distanceKm)}`);
+
 /** "Report by" time: start − reportMinutesBefore. */
 export function reportBy(t: Pick<JoinTournament, 'startTime' | 'reportMinutesBefore'>) {
   const [h, m] = t.startTime.split(':').map(Number);

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { LayoutAnimation, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { T } from '@/screens/onboarding/kit';
@@ -32,10 +32,11 @@ const openOrganise = () => {
 /**
  * Deep-navy neumorphic "Organise a tournament" card on the Tournaments page. Tapping the card (or the round toggle)
  * shows or hides the 3 ways to run a tournament; it never navigates. Only "Start organising" opens /organise (the
- * start screen). Closed whenever the tab mounts.
+ * start screen). Leaving the page, to another tab or a page on top, closes it again.
  */
 export function OrganiseCard() {
   const [open, setOpen] = useState(false);
+  useFocusEffect(useCallback(() => () => setOpen(false), []));
   // The 3 ways share one height: the tallest row's (bodies wrap to 1 or 2 lines). Re-measured when the width changes.
   const [wayH, setWayH] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const measureWay = (w: number, h: number) => setWayH((x) => (x.w !== w ? { w, h } : h > x.h ? { w, h } : x));

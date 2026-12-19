@@ -6,7 +6,8 @@ import { DATE_PRESETS, type DatePreset } from '@/screens/join/format';
 import { AREA_CENTRES, myUpcoming, type LatLng, type QuickFilters, type SortKey, type UpcomingEntry } from '@/services/tournaments';
 import { useSession } from './session';
 
-const KEY = 'mm.join.v1';
+// v2: the first choice is now every date within 25 km, so a new tournament isn't hidden.
+const KEY = 'mm.join.v2';
 
 export type LocationStatus = 'pending' | 'granted' | 'denied';
 export type MySub = 'upcoming' | 'completed';
@@ -58,8 +59,8 @@ export function JoinProvider({ children }: { children: ReactNode }) {
   const [area, setLocalArea] = useState<Area>(sessionArea);
   const [gps, setGps] = useState<LatLng | null>(null);
   const [locationStatus, setStatus] = useState<LocationStatus>('pending');
-  const [rangeKm, setRangeKm] = useState(5);
-  const [datePreset, setDatePreset] = useState<DatePreset>('month');
+  const [rangeKm, setRangeKm] = useState(25);
+  const [datePreset, setDatePreset] = useState<DatePreset>('any');
   const [sport, setSport] = useState<string | undefined>();
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<QuickFilters>({});

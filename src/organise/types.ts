@@ -280,6 +280,8 @@ export type OrgTournament = TournamentDraft & {
   submittedAt: string | null;
   approvedAt: string | null;
   publishedAt: string | null;
+  /** The organiser asked to withdraw it; Mera Maidaan decides. Optional so data saved before it existed loads. */
+  withdrawal?: { note: string; by: string; at: string } | null;
 };
 /** One of the checks a tournament waits on before it can be published (organisation tournaments: 4). */
 export type StatusCheck = { id: 'organisation' | 'representative' | 'tournament' | 'venue' | 'identity' | 'agreement'; label: string; status: 'ok' | 'wait' | 'bad'; note: string };
@@ -312,6 +314,9 @@ export type OrgTournamentSummary = Pick<OrgTournament, 'id' | 'orgId' | 'status'
   model: ManagementModel;
   phase: TournamentPhase | null;
   orgName: string;
+  withdrawal: { note: string; by: string; at: string } | null;
+  /** In the caller's own list: their role lets them delete it or ask to withdraw it. */
+  canRemove?: boolean;
 };
 
 /** A published tournament, for Explore (players can see and register). */
@@ -320,7 +325,8 @@ export type PublishedTournament = {
   name: string;
   sport: string;
   orgName: string;
-  venue: { name: string; area: string; lat: number; lng: number } | null;
+  /** `location` is null when the organiser didn't put it on the map. */
+  venue: { name: string; area: string; location: { lat: number; lng: number } | null } | null;
   format: string;
   startDate: string;
   endDate: string;
@@ -348,6 +354,8 @@ export type AdminQueue = {
   venues: (Venue & { orgName: string })[];
   tournaments: (OrgTournamentSummary & { submittedAt: string | null })[];
   publishing: OrgTournamentSummary[];
+  /** Organisers who asked to withdraw a tournament. `teams`: registered and not rejected. */
+  withdrawals: (OrgTournamentSummary & { teams: number })[];
   services: (ServiceRequest & { tournamentName: string; orgName: string; startDate: string })[];
   /** The two organisation checks, as separate items. */
   checks: (OrganisationVerification & { orgName: string; detail: string })[];
@@ -355,7 +363,7 @@ export type AdminQueue = {
   identities: (IndividualProfile & { requests: number })[];
   /** Individual (MM Managed) requests: review, quotation, agreement. */
   requests: (OrgTournamentSummary & { submittedAt: string | null; requestId: string | null; requestStatus: ServiceStatus | null; organiserName: string })[];
-  counts: { organisations: number; venues: number; tournaments: number; publishing: number; services: number; checks: number; identities: number; requests: number };
+  counts: { organisations: number; venues: number; tournaments: number; publishing: number; services: number; checks: number; identities: number; requests: number; withdrawals: number };
 };
 export type CheckAction = 'start_review' | 'verify' | 'request_changes' | 'reject';
 export type OrgAction = 'start_review' | 'verify' | 'request_changes' | 'reject' | 'suspend' | 'reinstate';

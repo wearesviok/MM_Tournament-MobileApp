@@ -63,16 +63,20 @@
     "web": "expo start --web",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p server/organise",
     "lint": "expo lint",
     "doctor": "expo-doctor",
-    "test": "jest"
+    "test": "jest && bun test server/organise",
+    "organise:server": "ORGANISE_ALLOW_MOVE=1 bun server/organise/main.ts"
   },
   "private": true,
   "jest": {
     "preset": "jest-expo",
     "testMatch": [
       "**/__tests__/**/*.test.ts?(x)"
+    ],
+    "setupFiles": [
+      "./__tests__/fixtures/onDevice.js"
     ]
   }
 }

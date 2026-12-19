@@ -4,7 +4,7 @@ import type { OrgTournamentSummary } from './types';
  * Profile › My tournaments (boards TProfileOrg, TProfileOrgOk): every tournament the signed-in person organises or plays
  * in, as one list. `GET /me/tournaments` returns these rows.
  */
-export type MyTournamentStatus = 'draft' | 'in_review' | 'quotation_sent' | 'needs_changes' | 'approved' | 'registered' | 'confirmed' | 'published' | 'live' | 'completed';
+export type MyTournamentStatus = 'draft' | 'in_review' | 'quotation_sent' | 'needs_changes' | 'approved' | 'registered' | 'confirmed' | 'published' | 'live' | 'completed' | 'withdrawn';
 export type MyTournamentRow = {
   id: string;
   name: string;
@@ -21,8 +21,8 @@ export type MyTournamentRow = {
 export function organiserRow(t: OrgTournamentSummary): MyTournamentRow {
   const ind = t.organiserKind === 'individual';
   const status: MyTournamentStatus =
-    t.status === 'draft'
-      ? 'draft'
+    t.status === 'draft' || t.status === 'withdrawn'
+      ? t.status
       : t.status === 'changes_required' || t.status === 'rejected' || t.status === 'suspended'
         ? 'needs_changes'
         : t.status === 'published'
@@ -64,6 +64,7 @@ const RANK: Record<MyTournamentStatus, number> = {
   needs_changes: 2,
   draft: 3,
   completed: 4,
+  withdrawn: 4,
 };
 export function sortMyTournaments(rows: MyTournamentRow[]): MyTournamentRow[] {
   return [...rows].sort((a, b) => {
@@ -97,6 +98,7 @@ export const MY_STATUS: Record<MyTournamentStatus, { label: string; bg: string; 
   published: { label: 'Published', bg: '#E3F7E9', fg: '#15803D' },
   live: { label: 'Live', bg: '#D7FF00', fg: '#071B49' },
   completed: { label: 'Completed', bg: '#F1F4FA', fg: '#5B6A94' },
+  withdrawn: { label: 'Withdrawn', bg: '#F1F4FA', fg: '#5B6A94' },
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

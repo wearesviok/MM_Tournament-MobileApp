@@ -1,13 +1,19 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { onOrganiseChange } from '@/organise/server';
+import { onOrganiseChange, organiseServer, organiseServerReady } from '@/organise/server';
 import type { AppNotification } from '@/organise/types';
 import { organise, organiseIsRemote } from '@/services/organise';
 
 /**
  * The notification centre: the signed-in user's notifications, the unread count, and an event for each new arrival
- * (Profile refreshes its organiser accounts on it; phones show it as a push). In-app mode refreshes on every change
- * to the backend; with a real server it polls once a minute (pushes arrive on their own).
+ * (Profile refreshes its organiser accounts on it; phones show it as a push). Organise ones come from its server, asked
+ * once a minute. Challenge ones are still made on the phone (see challengeNotify), and are mixed in here.
  */
+/** Challenge notifications made on this phone. */
+const onPhone = async (userId: string): Promise<AppNotification[]> => {
+  if (!organiseIsRemote) return []; // Organise itself runs here: they are in its list.
+  await organiseServerReady();
+  return (await organiseServer.myNotifications({ userId })).filter((n) => n.id.startsWith('ntf-c-'));
+};
 type CenterState = { list: AppNotification[] | null; unread: number };
 let state: CenterState = { list: null, unread: 0 };
 let known: Set<string> | null = null;
@@ -26,7 +32,8 @@ export async function refreshNotifications(): Promise<void> {
   const who = user;
   if (!who) return;
   try {
-    const list = await organise.myNotifications();
+    const [server, phone] = await Promise.all([organise.myNotifications(), onPhone(who)]);
+    const list = phone.length ? [...server, ...phone].sort((a, b) => b.at.localeCompare(a.at)) : server;
     if (who !== user) return;
     const fresh = known ? list.filter((n) => !known!.has(n.id) && !n.read) : [];
     known = new Set(list.map((n) => n.id));
@@ -54,13 +61,19 @@ export function startNotificationCenter(userId: string | null) {
   set({ list: null, unread: 0 });
   if (!userId) return;
   refreshNotifications();
-  if (organiseIsRemote) {
-    const timer = setInterval(refreshNotifications, 60_000);
-    stop = () => clearInterval(timer);
-  } else stop = onOrganiseChange(soon);
+  const off = onOrganiseChange(soon);
+  const timer = organiseIsRemote ? setInterval(refreshNotifications, 60_000) : null;
+  stop = () => {
+    off();
+    if (timer) clearInterval(timer);
+  };
 }
 
 export async function markRead(ids?: string[]) {
+  if (organiseIsRemote && user) {
+    await organiseServerReady();
+    await organiseServer.markNotificationsRead({ userId: user }, ids);
+  }
   await organise.markNotificationsRead(ids);
   await refreshNotifications();
 }

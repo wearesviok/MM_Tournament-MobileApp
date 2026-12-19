@@ -533,7 +533,7 @@ export function createOperations(d: OpsDeps) {
       const u = requireUser(ctx);
       return clone(
         Object.values(s().entries)
-          .filter((e) => e.captainId === u.id && e.status !== 'withdrawn')
+          .filter((e) => e.captainId === u.id && e.status !== 'withdrawn' && s().tournaments[e.tournamentId]?.status !== 'withdrawn')
           .map((e) => {
             const t = s().tournaments[e.tournamentId]!;
             return { ...e, tournamentName: t.basics.name, sport: t.basics.sport, startDate: t.schedule.startDate, venueName: t.venues.find((v) => v.primary)?.name ?? null };

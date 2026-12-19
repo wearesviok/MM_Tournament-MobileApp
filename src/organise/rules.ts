@@ -313,6 +313,18 @@ export function phaseOf(t: Pick<OrgTournament, 'status' | 'schedule'>, today: st
 }
 
 /**
+ * What the ✕ on an organiser's tournament does (owner's rule, Dec 2026): their own drafts, and ones that were refused or
+ * withdrawn, are deleted. Anything Mera Maidaan has or has published needs its OK ('ask', then 'asked' until it
+ * decides). A finished one stays for its players.
+ */
+export type Removal = 'delete' | 'ask' | 'asked';
+export function removalOf(t: { status: OrgTournament['status']; phase: TournamentPhase | null; withdrawal?: OrgTournament['withdrawal'] }): Removal | null {
+  if (['draft', 'rejected', 'withdrawn'].includes(t.status)) return 'delete';
+  if (t.phase === 'completed') return null;
+  return t.withdrawal ? 'asked' : 'ask';
+}
+
+/**
  * A tournament that keeps its organisation from being deleted: teams may be in it (published and not over yet), or
  * Mera Maidaan is working on it. Drafts and refused ones go with the organisation; finished ones stay for the players.
  */

@@ -7,7 +7,8 @@ A mobile sports app for Ernakulam, Kerala: tournaments, live scores, highlights,
 | Area | Status |
 |---|---|
 | Login, profile, sports, sign out | Connected to `mm-users` |
-| Home, tournaments, registration, payment, teams, challenges, clubs | Not connected yet: pages are empty and actions say "coming soon" (`src/services/notConnected.ts`) |
+| Organising a tournament, and the Tournaments page | Connected to the Organise server in this repository: `pnpm organise:server` (`docs/organise/API.md`) |
+| Home, registration, payment, teams, challenges, clubs | Not connected yet: pages are empty and actions say "coming soon" (`src/services/notConnected.ts`) |
 
 ## Run
 

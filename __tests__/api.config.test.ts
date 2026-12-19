@@ -13,14 +13,16 @@ describe('devHostFrom', () => {
 });
 
 describe('resolveApiConfig', () => {
-  it('defaults to dev host ports 8001 / 8000', () =>
+  it('defaults to dev host ports 8001 / 8000 / 8002', () =>
     expect(resolveApiConfig({ hostUri: '10.0.0.5:8081' })).toEqual({
-      usersBaseUrl: 'http://10.0.0.5:8001/v1', apiBaseUrl: 'http://10.0.0.5:8000/v1',
+      usersBaseUrl: 'http://10.0.0.5:8001/v1', apiBaseUrl: 'http://10.0.0.5:8000/v1', organiseBaseUrl: 'http://10.0.0.5:8002/v1',
     }));
   it('env wins and loses its trailing slash', () =>
     expect(resolveApiConfig({ usersUrl: 'https://u.example/v1/', apiUrl: 'https://t.example/v1', hostUri: '10.0.0.5:8081' }))
       .toMatchObject({ usersBaseUrl: 'https://u.example/v1', apiBaseUrl: 'https://t.example/v1' }));
 });
+
+it('Organise can stay on the phone', () => expect(resolveApiConfig({ organiseUrl: 'device' }).organiseBaseUrl).toBeNull());
 
 it('isApiError compares codes case-insensitively', () => {
   const e = new ApiError(409, 'slot_taken', 'Full');

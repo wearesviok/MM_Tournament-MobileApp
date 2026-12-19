@@ -8,6 +8,7 @@ export function statusPill(t: Pick<OrgTournamentView, 'status' | 'checks' | 'man
   if (t.status === 'published') return { label: 'Published', tone: 'green' };
   if (t.status === 'rejected') return { label: 'Not approved', tone: 'red' };
   if (t.status === 'suspended') return { label: 'Suspended', tone: 'red' };
+  if (t.status === 'withdrawn') return { label: 'Withdrawn', tone: 'grey' };
   if (t.status === 'draft') return { label: 'Draft', tone: 'grey' };
   if (t.status === 'changes_required' || t.checks.some((c) => c.status === 'bad')) return { label: 'Needs changes', tone: 'red' };
   if (t.status === 'approved' && t.checks.every((c) => c.status === 'ok') && agreementDone(t))
@@ -76,11 +77,11 @@ export function publishNote(
  * Which version of the status screen an organisation tournament gets (boards TOrgStatus, TOrgStatusFix, TOrgStatusReady).
  * Any failed check → fix; both checks approved → ready (or waiting on the organisation / the "We run it" agreement); otherwise review.
  */
-export type OrgScreenState = 'draft' | 'review' | 'fix' | 'ready' | 'waiting_org' | 'waiting_agreement' | 'published' | 'rejected' | 'suspended';
+export type OrgScreenState = 'draft' | 'review' | 'fix' | 'ready' | 'waiting_org' | 'waiting_agreement' | 'published' | 'rejected' | 'suspended' | 'withdrawn';
 export function orgScreenState(t: Pick<OrgTournamentView, 'status' | 'checks' | 'org' | 'management' | 'requests'>): OrgScreenState {
   if (t.status === 'published') return 'published';
   if (t.status === 'rejected') return 'rejected';
-  if (t.status === 'suspended') return 'suspended';
+  if (t.status === 'suspended' || t.status === 'withdrawn') return t.status;
   if (t.status === 'draft') return 'draft';
   if (t.status === 'changes_required' || t.checks.some((c) => c.status === 'bad')) return 'fix';
   if (t.checks.length && t.checks.every((c) => c.status === 'ok')) {

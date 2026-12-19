@@ -10,7 +10,7 @@ import { catalogById } from '@/data/sportsCatalog';
 import { CatalogGlyph, PressScale, T } from '@/screens/onboarding/kit';
 import { spotsLeft, type JoinTournamentItem, type Level, type QuickFilters, type SortKey } from '@/services/tournaments';
 import { jt } from '@/theme';
-import { closesIn, dateSpan, DATE_PRESETS, dayLabel, FEES, feeUnitLabel, inr, km, presetRangeLabel, RANGES, time12, type DatePreset, teamSize } from './format';
+import { away, closesIn, DATE_PRESETS, dateSpan, dayLabel, FEES, feeUnitLabel, inr, presetRangeLabel, RANGES, teamSize, time12, type DatePreset } from './format';
 
 export const select = () => {
   if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
@@ -80,7 +80,7 @@ export const TournamentRow = memo(function TournamentRow({
       scale={0.98}
       onPress={() => onPress(t)}
       accessibilityRole="button"
-      accessibilityLabel={`${registered ? 'Registered. ' : ''}${t.name}. ${dayLabel(t.startDate)}, ${time12(t.startTime)}. ${t.venue.name}, ${km(t.distanceKm)}. ${inr(t.fee)} per ${feeUnitLabel(t.feeUnit)}. ${spotsLeft(t)} spots left`}
+      accessibilityLabel={`${registered ? 'Registered. ' : ''}${t.name}. ${dayLabel(t.startDate)}, ${time12(t.startTime)}. ${t.venue.name}${away(t)}. ${inr(t.fee)} per ${feeUnitLabel(t.feeUnit)}. ${t.opensOn ? `Registration opens ${dayLabel(t.opensOn)}` : `${spotsLeft(t)} spots left`}`}
       wrapStyle={style}
       style={[styles.row, (selected || registered) && styles.rowSelected]}
     >
@@ -93,11 +93,18 @@ export const TournamentRow = memo(function TournamentRow({
           {dayLabel(t.startDate)} · {time12(t.startTime)}
         </T>
         <T size={12.5} color={jt.mute} numberOfLines={1}>
-          {t.venue.name} · {km(t.distanceKm)}
+          {t.venue.name}
+          {away(t)}
         </T>
         <View style={styles.rowBottom}>
           {registered ? <RegisteredPill /> : <FeePill fee={t.fee} unit={feeUnitLabel(t.feeUnit)} />}
-          <SlotsMini t={t} />
+          {t.opensOn ? (
+            <T size={12} w={800} color={jt.blue} numberOfLines={1}>
+              Opens {dayLabel(t.opensOn).replace(/^\S+ /, '')}
+            </T>
+          ) : (
+            <SlotsMini t={t} />
+          )}
         </View>
       </View>
     </PressScale>
@@ -143,7 +150,8 @@ export function FeaturedCard({ t, onPress, registered, width }: { t: JoinTournam
       <View style={styles.meta}>
         <MaterialCommunityIcons name="map-marker-outline" size={15} color={jt.lime} />
         <T size={13} color={jt.white80} numberOfLines={1} style={styles.flex}>
-          {t.venue.name}, {t.venue.area} · {km(t.distanceKm)}
+          {t.venue.name}, {t.venue.area}
+          {away(t)}
         </T>
       </View>
       <View style={styles.prizeBox}>

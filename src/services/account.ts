@@ -7,6 +7,8 @@ import { allAwards, type Award } from '@/account/awards';
 import { toAnswer } from '@/account/challenges';
 import { dayKey, type AccountRecord, type PlayerMatch, type ScheduledMatch } from '@/account/report';
 import { en } from '@/i18n/en';
+import { arrangeTournaments } from '@/organise/rules';
+import type { OrgTournamentSummary } from '@/organise/types';
 import { organise } from '@/services/organise';
 import { bindSquadSession, squadIdentity, squads, squadsIsRemote } from '@/services/squads';
 import { allMyTeamChallenges, canManageResult, groundById, myTeams, type TeamChallengeRow } from '@/services/teamChallenges';
@@ -267,7 +269,12 @@ const REG_REASON: Record<string, string> = {
   waitlisted: 'On the waiting list',
 };
 
-export const loadTournamentEntries = (): Promise<TournamentEntry[]> => tournamentEntries();
+export type MyTournamentsPage = { entries: TournamentEntry[]; organising: OrgTournamentSummary[] };
+/** My Tournaments: the ones the player organises (any status, last one added first) and the ones they entered. */
+export async function loadMyTournamentsPage(): Promise<MyTournamentsPage> {
+  const [entries, organising] = await Promise.all([tournamentEntries(), organise.listOrgTournaments()]);
+  return { entries, organising: arrangeTournaments(organising) };
+}
 
 async function tournamentEntries(): Promise<TournamentEntry[]> {
   const today = dayKey(new Date());
@@ -314,7 +321,7 @@ async function tournamentEntries(): Promise<TournamentEntry[]> {
       reason: c.result.summary,
     });
   }
-  // Organise-run tournaments the player entered (organiser rows belong to Tournament Management).
+  // Organise-run tournaments the player entered (the ones they organise are listed apart).
   for (const m of mine.filter((x) => x.role === 'player')) {
     if (list.some((e) => e.tournamentId === m.id)) continue;
     list.push({

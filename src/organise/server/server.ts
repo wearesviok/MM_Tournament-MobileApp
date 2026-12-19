@@ -4,6 +4,7 @@ import {
   formatLabel,
   KERALA_DISTRICTS,
   MM_ADMIN_IDS,
+  WITHDRAW_NOTE_MIN,
   MM_RUN_MODELS,
   ORG_CAN_PREPARE,
   MAX_ORGANISATIONS,
@@ -30,6 +31,7 @@ import {
   materialChanges,
   organisationIssues,
   holdsOrganisation,
+  removalOf,
   phaseOf,
   requiredOrgDocs,
   tournamentIssues,
@@ -111,7 +113,8 @@ const SERVICE_FLOW: Record<ServiceStatus, readonly ServiceStatus[]> = {
   cancelled: [],
 };
 
-export function createOrganiseServer(opts: { store?: Store; onChange?: () => void } = {}) {
+export function createOrganiseServer(opts: { store?: Store; onChange?: () => void; adminIds?: () => readonly string[] } = {}) {
+  const adminIds = opts.adminIds ?? (() => MM_ADMIN_IDS);
   const store = opts.store ?? createStore();
   const s = () => store.data;
   const now = () => store.clock.now();
@@ -130,7 +133,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
     if (ctx.name && u.name !== ctx.name) u.name = ctx.name;
     return u;
   };
-  const isAdmin = (ctx: Ctx) => !!ctx.admin && !!ctx.userId && MM_ADMIN_IDS.includes(ctx.userId);
+  const isAdmin = (ctx: Ctx) => !!ctx.admin && !!ctx.userId && adminIds().includes(ctx.userId);
   const requireAdmin = (ctx: Ctx) => {
     const u = requireUser(ctx);
     if (!isAdmin(ctx)) throw new OrganiseError('FORBIDDEN', 'Only Mera Maidaan admins can do this.');
@@ -328,9 +331,12 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
   /** Players see a tournament once it is published by a verified organisation, or by MM for an individual. */
   const isPublic = (t: OrgTournament) => t.status === 'published' && (t.organiser.kind === 'individual' || s().organisations[t.orgId]?.status === 'verified');
 
+  /** Teams (or players) registered and not rejected or withdrawn. */
+  const teamsIn = (tid: string) => Object.values(s().entries).filter((e) => e.tournamentId === tid && (e.status === 'pending' || e.status === 'approved'));
+
   // ---------- status ----------
   const stageOf = (t: OrgTournament): RequestStage | null => {
-    if (t.organiser.kind !== 'individual') return null;
+    if (t.organiser.kind !== 'individual' || t.status === 'withdrawn') return null;
     if (t.status === 'draft') return 'draft';
     if (t.status === 'submitted') return 'submitted';
     if (t.status === 'published') {
@@ -373,7 +379,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
     const trn: StatusCheck =
       t.status === 'approved' || t.status === 'published'
         ? { id: 'tournament', label: 'Tournament details', status: 'ok', note: `Approved ${shortDate(t.approvedAt)}` }
-        : t.status === 'changes_required' || t.status === 'rejected' || t.status === 'suspended'
+        : t.status === 'changes_required' || t.status === 'rejected' || t.status === 'suspended' || t.status === 'withdrawn'
           ? { id: 'tournament', label: 'Tournament details', status: 'bad', note: t.reviewNote ?? 'Changes needed' }
           : t.status === 'draft'
             ? { id: 'tournament', label: 'Tournament details', status: 'wait', note: 'Not submitted yet' }
@@ -422,6 +428,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
     model: t.management.model,
     phase: phaseOf(t, today()),
     orgName: t.organiser.kind === 'individual' ? (s().individuals[t.organiser.profileId]?.name ?? '') : (s().organisations[t.orgId]?.name ?? ''),
+    withdrawal: t.withdrawal ? clone(t.withdrawal) : null,
     organiserKind: t.organiser.kind,
     stage: stageOf(t),
   });
@@ -470,7 +477,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       name: t.basics.name,
       sport: t.basics.sport,
       orgName: organiserCard(t).name,
-      venue: v?.location ? { name: v.name, area: v.address.city, lat: v.location.lat, lng: v.location.lng } : null,
+      venue: v ? { name: v.name, area: v.address.city || v.address.district, location: v.location ? { lat: v.location.lat, lng: v.location.lng } : null } : null,
       format: `${cfg?.durationUnit === 'overs' ? `T${t.format.matchDuration} · ` : ''}${formatLabel(t.format.type)}`,
       startDate: t.schedule.startDate,
       endDate: t.schedule.endDate,
@@ -1122,7 +1129,10 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       return Object.values(s().tournaments)
         .filter((t) => mine.has(t.orgId))
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .map(summary);
+        .map((t) => {
+          const role = t.organiser.kind === 'organisation' ? roleIn(t.orgId, u.id) : null;
+          return { ...summary(t), canRemove: t.organiser.kind === 'individual' || (!!role && ROLE_PERMISSIONS[role].includes('create_tournament')) };
+        });
     },
     async getOrgTournament(ctx: Ctx, tid: string): Promise<OrgTournamentView> {
       const t = tournamentOr404(tid);
@@ -1202,7 +1212,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       const { role } = editTournament(ctx, t);
       if (t.status === 'submitted' || t.status === 'under_review')
         throw new OrganiseError('INVALID_STATUS', 'Mera Maidaan is reviewing this tournament. You can edit it after the review.');
-      if (t.status === 'rejected' || t.status === 'suspended') throw new OrganiseError('INVALID_STATUS', 'This tournament can’t be edited.');
+      if (['rejected', 'suspended', 'withdrawn'].includes(t.status)) throw new OrganiseError('INVALID_STATUS', 'This tournament can’t be edited.');
       const before = clone(t);
       if (patch.basics) {
         const b = patch.basics;
@@ -1378,6 +1388,43 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       audit(ctx, 'tournament', t.id, 'deleted');
       return changed({ ok: true as const });
     },
+    /** The ✕ on a draft, or on one that was refused or withdrawn: it goes, with everything that belongs to it. */
+    async deleteTournament(ctx: Ctx, tid: string): Promise<{ ok: true }> {
+      const t = tournamentOr404(tid);
+      editTournament(ctx, t);
+      if (removalOf({ ...t, phase: phaseOf(t, today()) }) !== 'delete') throw new OrganiseError('INVALID_STATUS', 'Only Mera Maidaan can withdraw this tournament.');
+      for (const r of Object.values(s().requests)) if (r.tournamentId === tid) delete s().requests[r.id];
+      for (const e of Object.values(s().entries)) if (e.tournamentId === tid) delete s().entries[e.id];
+      for (const m of Object.values(s().matches)) if (m.tournamentId === tid) delete s().matches[m.id];
+      for (const c of Object.values(s().complaints)) if (c.tournamentId === tid) delete s().complaints[c.id];
+      s().announcements = s().announcements.filter((x) => x.tournamentId !== tid);
+      s().media = s().media.filter((x) => x.tournamentId !== tid);
+      delete s().tournaments[tid];
+      audit(ctx, 'tournament', tid, 'deleted', t.basics.name || null);
+      return changed({ ok: true as const });
+    },
+    /** The organiser can't take back a tournament Mera Maidaan has: they say why, and an admin decides. */
+    async requestWithdrawal(ctx: Ctx, tid: string, note: string): Promise<OrgTournamentSummary> {
+      const t = tournamentOr404(tid);
+      const { u } = editTournament(ctx, t);
+      const kind = removalOf({ ...t, phase: phaseOf(t, today()) });
+      if (kind === 'asked') throw new OrganiseError('CONFLICT', 'Mera Maidaan already has your request.');
+      if (kind !== 'ask') throw new OrganiseError('INVALID_STATUS', kind ? 'You can delete this one yourself.' : 'It is over, so it can’t be withdrawn.');
+      const why = trim(note, 500);
+      if (why.length < WITHDRAW_NOTE_MIN) throw new OrganiseError('VALIDATION', 'Tell Mera Maidaan why.', { note: 'required' });
+      t.withdrawal = { note: why, by: u.name, at: iso() };
+      audit(ctx, 'tournament', tid, 'withdrawal_requested', why);
+      notify([...adminIds()], `Withdraw ${t.basics.name}?`, why, '/mm-admin');
+      return changed(summary(t));
+    },
+    async cancelWithdrawal(ctx: Ctx, tid: string): Promise<OrgTournamentSummary> {
+      const t = tournamentOr404(tid);
+      editTournament(ctx, t);
+      if (!t.withdrawal) throw new OrganiseError('INVALID_STATUS', 'There is no request to take back.');
+      t.withdrawal = null;
+      audit(ctx, 'tournament', tid, 'withdrawal_cancelled');
+      return changed(summary(t));
+    },
     /** The organisation accepts MM's quotation, or cancels a request MM hasn't confirmed. */
     async respondToServiceRequest(ctx: Ctx, requestId: string, action: 'accept' | 'cancel'): Promise<ServiceRequest> {
       const r = s().requests[requestId];
@@ -1415,7 +1462,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       const q = trim(text, 600);
       if (q.length < 5) throw new OrganiseError('VALIDATION', 'Write your question.', { text: 'required' });
       audit(ctx, 'service', r.id, 'question', q);
-      notify([...MM_ADMIN_IDS], `Question on ${r.name}`, q, '/mm-admin');
+      notify([...adminIds()], `Question on ${r.name}`, q, '/mm-admin');
       return changed({ ok: true as const });
     },
 
@@ -1442,6 +1489,10 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
         .sort((a, b) => (a.submittedAt ?? '').localeCompare(b.submittedAt ?? ''))
         .map((t) => ({ ...summary(t), submittedAt: t.submittedAt }));
       const publishing = ts.filter((t) => t.status === 'approved').map(summary);
+      const withdrawals = ts
+        .filter((t) => t.withdrawal && t.status !== 'withdrawn')
+        .sort((a, b) => a.withdrawal!.at.localeCompare(b.withdrawal!.at))
+        .map((t) => ({ ...summary(t), teams: teamsIn(t.id).length }));
       const services = Object.values(s().requests)
         .filter((r) => r.status !== 'completed' && r.status !== 'cancelled')
         .map((r) => {
@@ -1474,6 +1525,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
         venues,
         tournaments,
         publishing,
+        withdrawals,
         services,
         checks,
         identities,
@@ -1487,6 +1539,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
           checks: checks.length,
           identities: identities.length,
           requests: requests.length,
+          withdrawals: withdrawals.length,
         },
       };
     },
@@ -1676,6 +1729,34 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
         notify(people, `${name}: ${{ suspend: 'suspended', reinstate: 'reinstated', clear_changes: 'changes accepted' }[action]}`, trim(note), link);
       return changed(tournamentView(t, null));
     },
+    /** An organiser's withdrawal request. Accepted: players no longer see it and its teams are told. Kept: the organiser is told why. */
+    async adminReviewWithdrawal(ctx: Ctx, tid: string, action: 'accept' | 'keep', note = ''): Promise<OrgTournamentSummary> {
+      requireAdmin(ctx);
+      const t = tournamentOr404(tid);
+      if (!t.withdrawal) throw new OrganiseError('INVALID_STATUS', 'There is no withdrawal request for this tournament.');
+      const why = trim(note, 500);
+      if (action === 'keep' && why.length < WITHDRAW_NOTE_MIN) throw new OrganiseError('VALIDATION', 'Tell the organiser why (a short note).', { note: 'required' });
+      const name = t.basics.name;
+      const people = [...peopleOf(t), t.createdBy];
+      const link = `/organise/tournament/${tid}`;
+      if (action === 'accept') {
+        const players = teamsIn(tid).map((e) => e.captainId);
+        t.status = 'withdrawn';
+        t.reviewNote = why || null;
+        t.changesPendingReview = false;
+        for (const r of Object.values(s().requests))
+          if (r.tournamentId === tid && r.status !== 'completed') {
+            r.status = 'cancelled';
+            r.updatedAt = iso();
+          }
+        notify(people, `${name} is withdrawn`, why || 'Players no longer see it.', link);
+        notify(players, `${name} won’t take place`, 'The organiser withdrew it.');
+      } else notify(people, `${name} was not withdrawn`, why, link);
+      t.withdrawal = null;
+      t.updatedAt = iso();
+      audit(ctx, 'tournament', tid, action === 'accept' ? 'withdrawn' : 'withdrawal_refused', why || null);
+      return changed(summary(t));
+    },
     async adminPublishTournament(ctx: Ctx, tid: string): Promise<OrgTournamentView> {
       requireAdmin(ctx);
       const t = tournamentOr404(tid);
@@ -1736,7 +1817,7 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
         .filter((e) => e.captainId === u.id && (e.status === 'pending' || e.status === 'approved'))
         .flatMap((e): MyTournamentRow[] => {
           const t = s().tournaments[e.tournamentId];
-          if (!t) return [];
+          if (!t || t.status === 'withdrawn') return [];
           const { startDate, endDate } = t.schedule;
           return [
             {

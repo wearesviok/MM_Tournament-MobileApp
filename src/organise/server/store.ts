@@ -51,6 +51,8 @@ export type StoreData = {
   supportRequests?: Record<string, SupportRequest>;
   supportMessages?: SupportMessage[];
   supportSeq?: number;
+  /** Server only: the MM Admin accounts seen so far (the role itself comes from each access token). */
+  admins?: string[];
 };
 
 export const emptyData = (): StoreData => ({

@@ -222,7 +222,7 @@ export function WizardScreen() {
     return next;
   };
   const individual = who?.kind === 'ind';
-  const locked = !!t && (t.status === 'submitted' || t.status === 'under_review' || t.status === 'rejected' || t.status === 'suspended');
+  const locked = !!t && (t.status === 'submitted' || t.status === 'under_review' || t.status === 'rejected' || t.status === 'suspended' || t.status === 'withdrawn');
 
   /** Create the tournament the first time something is saved. Returns its id and view. */
   const ensure = async (draft: Draft) => {

@@ -26,7 +26,8 @@ export type JoinTournament = {
   endDate?: string;
   startTime: string; // "07:00" 24 h
   reportMinutesBefore: number;
-  venue: { name: string; area: string; lat: number; lng: number };
+  /** `approx`: the organiser didn't put it on the map, so no distance is shown and it has no pin. */
+  venue: { name: string; area: string; lat: number; lng: number; approx?: boolean };
   format: string; // "T10 · Knockout"
   entryMode: EntryMode;
   squadMin: number;
@@ -39,6 +40,8 @@ export type JoinTournament = {
   prizeSplit: [number, number, number];
   level: Level;
   registrationClosesAt: string; // ISO datetime
+  /** yyyy-mm-dd, when registration hasn't opened yet. */
+  opensOn?: string;
   featured: boolean;
   rules: string[];
   /** Initials + kit colour of a few registered teams/players (API data). */
@@ -159,8 +162,8 @@ export const isOrganiserTournamentId = (id: string) => id.startsWith('trn_');
 
 /** A tournament published by a verified organisation (Organise module), in the Explore shape. */
 const LEVEL: Record<string, Level> = { 'All levels': 'All levels', Beginner: 'Beginner friendly', Intermediate: 'Intermediate+', Advanced: 'Intermediate+' };
-function fromOrganiser(t: PublishedTournament): JoinTournament | null {
-  if (!t.venue) return null;
+function fromOrganiser(t: PublishedTournament, today: string): JoinTournament {
+  const at = t.venue?.location;
   return {
     id: t.id,
     name: t.name,
@@ -170,7 +173,7 @@ function fromOrganiser(t: PublishedTournament): JoinTournament | null {
     endDate: t.endDate === t.startDate ? undefined : t.endDate,
     startTime: '07:00',
     reportMinutesBefore: 30,
-    venue: t.venue,
+    venue: { name: t.venue?.name ?? 'Venue to be announced', area: t.venue?.area ?? 'Kerala', ...(at ?? { ...AREA_CENTRES.Kaloor, approx: true }) },
     format: t.format,
     entryMode: t.mode === 'individual' ? 'solo' : t.mode,
     squadMin: Math.min(t.teamSize, t.squadSize),
@@ -183,19 +186,22 @@ function fromOrganiser(t: PublishedTournament): JoinTournament | null {
     prizeSplit: t.prizeSplit,
     level: LEVEL[t.skill] ?? 'Open',
     registrationClosesAt: new Date(`${t.regClose}T23:59:00`).toISOString(),
+    opensOn: t.regOpen > today ? t.regOpen : undefined,
     featured: false,
     rules: t.rules,
     registeredPreview: t.preview.map((initials) => ({ initials, color: '#0B1633' })),
   };
 }
-/** The tournaments organisations published (and MM approved), once registration has opened. */
+/** Every tournament an organiser published (and MM approved), also before registration opens. One request serves calls made together. */
+let asking: Promise<PublishedTournament[]> | null = null;
 async function allTournaments(): Promise<JoinTournament[]> {
   const today = todayIso();
-  const published = await organise.publishedTournaments().catch(() => [] as PublishedTournament[]);
-  return published
-    .filter((t) => t.regOpen <= today && isActiveSport(t.sport))
-    .map(fromOrganiser)
-    .filter((t): t is JoinTournament => !!t)
+  asking ??= organise.publishedTournaments().finally(() => {
+    asking = null;
+  });
+  return (await asking)
+    .filter((t) => isActiveSport(t.sport))
+    .map((t) => fromOrganiser(t, today))
     .map(closeBeforeStart);
 }
 
@@ -208,7 +214,7 @@ export async function listTournaments(p: ListParams): Promise<ListResult> {
     (t) =>
       spotsLeft(t) > 0 && // full tournaments are hidden (no waitlist yet)
       !isClosed(t) &&
-      t.distanceKm <= p.rangeKm &&
+      (t.venue.approx || t.distanceKm <= p.rangeKm) &&
       (!p.dateFrom || t.startDate >= p.dateFrom) &&
       (!p.dateTo || t.startDate <= p.dateTo) &&
       (!p.sport || t.sport === p.sport) &&
@@ -243,7 +249,7 @@ export async function listTournaments(p: ListParams): Promise<ListResult> {
 
 /** TODO(api): GET /tournaments/:id */
 export async function getTournament(id: string, from?: LatLng): Promise<JoinTournamentItem | null> {
-  const t = (await allTournaments()).find((x) => x.id === id);
+  const t = (await allTournaments().catch(() => [] as JoinTournament[])).find((x) => x.id === id);
   if (!t) return null;
   return { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 };
 }

@@ -15,7 +15,7 @@ import { useSession } from '@/state/session';
 import { useLoginGate } from '@/state/loginGate';
 import { useToast } from '@/state/toast';
 import { jt } from '@/theme';
-import { dateSpan, feeUnitLabel, inr, km, time12, teamSize } from './format';
+import { dateSpan, feeUnitLabel, inr, away, time12, teamSize } from './format';
 import { HeaderMenu } from '@/screens/support/parts';
 import { select } from './parts';
 
@@ -298,7 +298,8 @@ export function TournamentDetailScreen() {
                 {t.venue.name}
               </T>
               <T size={12.5} color={jt.mute} numberOfLines={1}>
-                {t.venue.area}, Kochi · {km(t.distanceKm)}
+                {t.venue.area}, Kochi
+                {away(t)}
               </T>
             </View>
             <Pressable onPress={directions} accessibilityRole="button" accessibilityLabel={`Directions to ${t.venue.name}`} style={styles.dirBtn}>

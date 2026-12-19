@@ -64,9 +64,9 @@ export function TournamentMapScreen() {
   const { from, to } = presetRange(j.datePreset);
   useEffect(() => {
     let alive = true;
-    listTournaments({ ...j.centre, rangeKm: j.rangeKm, dateFrom: from, dateTo: to, sport: j.sport, q: j.q, filters: j.filters, sort: 'nearest', pageSize: 500 }).then((r) => {
-      if (alive) setItems(r.items);
-    });
+    listTournaments({ ...j.centre, rangeKm: j.rangeKm, dateFrom: from, dateTo: to, sport: j.sport, q: j.q, filters: j.filters, sort: 'nearest', pageSize: 500 })
+      .then((r) => alive && setItems(r.items.filter((t) => !t.venue.approx)))
+      .catch(() => alive && setItems([]));
     return () => {
       alive = false;
     };

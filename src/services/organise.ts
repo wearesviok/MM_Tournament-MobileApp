@@ -1,18 +1,24 @@
+import { organiseApi, type ApiClient } from '@/api/client';
+import { ApiError } from '@/api/errors';
+import { tokenStore } from '@/api/tokens';
+import { OfflineError } from '@/data/DataService';
 import { organiseServer, organiseServerReady, OrganiseError, type Ctx, type OrganiseServer } from '@/organise/server';
-import type { OrganiseErrorCode } from '@/organise/server/errors';
+import { ORGANISE_ERRORS, type OrganiseErrorCode } from '@/organise/server/errors';
+import type { FileRef } from '@/organise/types';
+import { moveOnce } from './organiseMove';
+import { uploadPart } from './uploadPart';
 
 /**
  * Organise service used by the screens. Two transports with one contract:
- * - in-app (default): calls the Organise backend running in-process (src/organise/server), saved on the device.
- *   Every rule (roles, verification gating, status changes, validation) runs there, not in the UI.
- * - HTTP: set EXPO_PUBLIC_ORGANISE_API_URL to call the REST API in docs/organise/API.md with the bearer token.
+ * - HTTP (default): the shared server (server/organise), with the signed-in player's access token. One organiser's
+ *   tournament is then seen by everyone. EXPO_PUBLIC_ORGANISE_API_URL changes its address.
+ * - in-app (EXPO_PUBLIC_ORGANISE_API_URL=device, and tests): the same rules (src/organise/server) in-process, saved on the device.
+ * Every rule (roles, verification gating, status changes, validation) runs in the server, not in the UI.
  */
 export type OrganiseIdentity = { id: string; name: string } | null;
 let identity: OrganiseIdentity = null;
-let authToken: string | null = null;
-export const bindOrganiseSession = (who: OrganiseIdentity, token: string | null = null) => {
+export const bindOrganiseSession = (who: OrganiseIdentity) => {
   identity = who;
-  authToken = token;
 };
 
 type Fn = (ctx: Ctx, ...a: never[]) => Promise<unknown>;
@@ -38,41 +44,67 @@ function inApp<T>(admin: boolean): T {
 }
 
 // ---------- HTTP transport ----------
-// Each endpoint is `POST {BASE}/organise/{name}` with `{ args: [...] }` (see docs/organise/API.md for the REST mapping).
-const BASE = process.env.EXPO_PUBLIC_ORGANISE_API_URL;
-function http<T>(admin: boolean): T {
+const isRef = (x: object): x is FileRef => 'uri' in x && 'mimeType' in x && 'sizeBytes' in x;
+/** Photos and papers still on the phone go up first; the call then carries the server's link. `lose`: one that is gone becomes null. */
+async function uploaded(api: ApiClient, x: unknown, lose = false): Promise<unknown> {
+  if (Array.isArray(x)) return Promise.all(x.map((y) => uploaded(api, y, lose)));
+  if (!x || typeof x !== 'object') return x;
+  if (isRef(x)) {
+    if (/^(https?|data):/.test(x.uri)) return x;
+    try {
+      const form = new FormData();
+      form.append('file', await uploadPart(x.uri), x.name);
+      return { ...x, ...(await api.post<Pick<FileRef, 'uri' | 'mimeType' | 'sizeBytes'>>('/organise/files', form)) };
+    } catch (e) {
+      if (lose && !(e instanceof OfflineError)) return null;
+      throw e;
+    }
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(x)) out[k] = await uploaded(api, v, lose);
+  return out;
+}
+
+const asOrganiseError = (e: unknown): unknown => {
+  if (e instanceof OfflineError) return new OrganiseError('CONFLICT', 'Unable to reach the server. Check your connection.');
+  if (e instanceof ApiError) return new OrganiseError(e.code in ORGANISE_ERRORS ? (e.code as OrganiseErrorCode) : 'CONFLICT', e.message, e.fields);
+  return e;
+};
+
+// Each endpoint is `POST {BASE}/organise/{name}` with `{ args: [...] }` (docs/organise/API.md). The server takes who is
+// calling from the access token; `api` renews an ended one.
+function http<T>(api: ApiClient, admin: boolean): T {
   const call =
     (name: string) =>
     async (...args: unknown[]) => {
-      let res: Response;
       try {
-        res = await fetch(`${BASE}/organise/${admin ? 'admin/' : ''}${name}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
-          body: JSON.stringify({ args }),
-        });
-      } catch {
-        throw new OrganiseError('CONFLICT', 'Unable to reach the server. Check your connection.');
+        if (identity) await moveOnce(api, identity.id, (x, lose) => uploaded(api, x, lose));
+        return await api.post(`/organise/${admin ? 'admin/' : ''}${name}`, { args: await uploaded(api, args) });
+      } catch (e) {
+        throw asOrganiseError(e);
       }
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const e = json?.error ?? {};
-        throw new OrganiseError((e.code as OrganiseErrorCode) ?? 'CONFLICT', e.message ?? 'Request failed', e.fields);
-      }
-      return json.data;
     };
   return Object.fromEntries(names(admin).map((n) => [n, call(n)])) as T;
 }
 
-export const organise: OrganiseClient = BASE ? http(false) : inApp(false);
+export const organise: OrganiseClient = organiseApi ? http(organiseApi, false) : inApp(false);
 /** True when the Organise API is a real server (HTTP); false for the in-app backend. */
-export const organiseIsRemote = !!BASE;
+export const organiseIsRemote = !!organiseApi;
 /** MM Admin console only. Never shown to ordinary users (the screen is gated, and the server checks the role). */
-export const organiseAdmin: OrganiseAdminClient = BASE ? http(true) : inApp(true);
-export const organiseReady = () => (BASE ? Promise.resolve() : organiseServerReady());
+export const organiseAdmin: OrganiseAdminClient = organiseApi ? http(organiseApi, true) : inApp(true);
+export const organiseReady = () => (organiseApi ? Promise.resolve() : organiseServerReady());
 
-/** The MM Admin console is reachable in development builds, or for accounts the server marks as MM Admin. */
-export const canSeeAdminConsole = () => __DEV__;
+/** The signed-in account's MM Admin role, read from its access token only to show the console. The server checks it on every call. */
+const hasAdminRole = () => {
+  try {
+    const claims = tokenStore.peekAccess()!.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/');
+    return (JSON.parse(atob(claims)) as { roles?: string[] }).roles?.includes('admin') ?? false;
+  } catch {
+    return false;
+  }
+};
+/** The MM Admin console: for MM Admin accounts. With Organise on the phone itself, development builds only. */
+export const canSeeAdminConsole = () => (organiseApi ? hasAdminRole() : __DEV__);
 
 export { OrganiseError, isOrganiseError } from '@/organise/server';
 export const errorText = (e: unknown) => (e instanceof OrganiseError ? e.message : 'Something went wrong. Try again.');

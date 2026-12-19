@@ -12,13 +12,13 @@ import { canSeeAdminConsole, errorText, organiseAdmin } from '@/services/organis
 
 import { AdminSupportPanel } from '@/screens/support/AdminSupportPanel';
 import { useToast } from '@/state/toast';
-import { Banner, dateLabel, inr, Input, KV, NumberInput, OrgStatusPill, Segments, ServiceStatusPill, TournamentStatusPill, VenueStatusPill } from './kit';
+import { Banner, dateLabel, inr, Input, KV, NumberInput, OrgStatusPill, Segments, ServiceStatusPill, TournamentStatusPill, useOrganiseSession, VenueStatusPill } from './kit';
 
 type Monitor = Awaited<ReturnType<typeof organiseAdmin.adminMonitor>>;
 type Complaints = Awaited<ReturnType<typeof organiseAdmin.adminComplaints>>;
 type AuditLog = Awaited<ReturnType<typeof organiseAdmin.adminAudit>>;
 
-type Tab = 'checks' | 'identities' | 'requests' | 'organisations' | 'venues' | 'tournaments' | 'publishing' | 'services' | 'monitor' | 'complaints' | 'support' | 'audit';
+type Tab = 'checks' | 'identities' | 'requests' | 'organisations' | 'venues' | 'tournaments' | 'publishing' | 'withdrawals' | 'services' | 'monitor' | 'complaints' | 'support' | 'audit';
 type Queue = AdminQueue['counts'];
 const TABS: { id: Tab; label: string }[] = [
   { id: 'checks', label: 'Org checks' },
@@ -28,6 +28,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'venues', label: 'Venues' },
   { id: 'tournaments', label: 'Tournaments' },
   { id: 'publishing', label: 'To publish' },
+  { id: 'withdrawals', label: 'Withdrawals' },
   { id: 'services', label: 'Services' },
   { id: 'monitor', label: 'Live' },
   { id: 'complaints', label: 'Complaints' },
@@ -57,6 +58,7 @@ export function AdminScreen() {
   const [open, setOpen] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  useOrganiseSession(); // draws again once the saved sign-in is read
   const allowed = canSeeAdminConsole();
   const openComplaints = complaints?.filter((c) => c.status === 'open' || c.status === 'in_review').length ?? 0;
   const liveCount = monitor?.reduce((n, t) => n + t.live.length, 0) ?? 0;
@@ -352,6 +354,43 @@ export function AdminScreen() {
               ))
             ) : (
               <EmptyNote title="Nothing waiting to be published" />
+            ))}
+
+          {tab === 'withdrawals' &&
+            (q.withdrawals.length ? (
+              q.withdrawals.map((t) => (
+                <Card key={t.id} style={styles.gap8}>
+                  <Head
+                    title={t.name}
+                    sub={`${t.orgName} · ${sportName(t.sport)} · ${dateLabel(t.startDate)}`}
+                    right={<TournamentStatusPill s={t.status} phase={t.phase} />}
+                    onPress={() => toggle(t.id)}
+                    open={open === t.id}
+                  />
+                  <T size={13.5} color={sq.text} lh={19}>
+                    {t.withdrawal?.by}: “{t.withdrawal?.note}”
+                  </T>
+                  {open === t.id && (
+                    <>
+                      <T size={12.5} color={t.teams ? sq.red : sq.muted} lh={17}>
+                        {t.teams ? `${t.teams} registered. They are told it won’t take place; any money they paid has to be returned.` : 'Nobody has registered.'}
+                      </T>
+                      <Input label="Note to the organiser" multiline value={note} onChange={setNote} hint="Required to keep it." />
+                      <Actions<'accept' | 'keep'>
+                        busy={busy}
+                        keyPrefix={t.id}
+                        items={[
+                          ['accept', 'Withdraw it', 'danger'],
+                          ['keep', 'Keep it', 'outline'],
+                        ]}
+                        onPress={(a) => run(`${t.id}${a}`, () => organiseAdmin.adminReviewWithdrawal(t.id, a, note), a === 'accept' ? 'Withdrawn' : 'The organiser is told')}
+                      />
+                    </>
+                  )}
+                </Card>
+              ))
+            ) : (
+              <EmptyNote title="No withdrawal requests" />
             ))}
 
           {tab === 'monitor' &&

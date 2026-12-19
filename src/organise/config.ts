@@ -790,7 +790,7 @@ export const SERVICE_STATUS_LABEL: Record<ServiceStatus, string> = {
 };
 
 // ---------- Tournament statuses ----------
-export const TOURNAMENT_STATUSES = ['draft', 'submitted', 'under_review', 'changes_required', 'approved', 'rejected', 'published', 'suspended'] as const;
+export const TOURNAMENT_STATUSES = ['draft', 'submitted', 'under_review', 'changes_required', 'approved', 'rejected', 'published', 'suspended', 'withdrawn'] as const;
 export type TournamentStatus = (typeof TOURNAMENT_STATUSES)[number];
 
 /** Fields whose change after approval needs MM review (logged with before / after). */
@@ -812,6 +812,9 @@ export const MATERIAL_FIELDS = [
   'prizes.runnerUp',
   'prizes.refundPolicy',
 ] as const;
+
+/** Shortest comment an organiser can send with a withdrawal request. */
+export const WITHDRAW_NOTE_MIN = 5;
 
 /** MM Admin accounts. Phase 2: a role on the verified access token, checked by the backend. */
 export const MM_ADMIN_IDS: readonly string[] = ['MM_admin01'];

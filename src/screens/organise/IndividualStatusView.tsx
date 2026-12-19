@@ -37,7 +37,8 @@ export function IndividualStatusView({ t, reload }: { t: OrgTournamentView; relo
   const review = sentBack ? t.audit.find((a) => a.action === 'request_changes' || a.action === 'reject') : null;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/organise'));
 
-  const stageLabel = sentBack ? 'Changes needed' : (REQUEST_STAGES[at]?.label ?? 'Draft');
+  const gone = t.status === 'withdrawn';
+  const stageLabel = gone ? 'Withdrawn' : sentBack ? 'Changes needed' : (REQUEST_STAGES[at]?.label ?? 'Draft');
 
   return (
     <View style={st.root}>
@@ -46,7 +47,7 @@ export function IndividualStatusView({ t, reload }: { t: OrgTournamentView; relo
         title="Your request"
         sub={`${t.basics.name || 'Untitled'} · MM Managed`}
         onBack={back}
-        right={<StatusPill label={stageLabel} tone={sentBack ? 'red' : (STAGE_TONE[stage] ?? 'amber')} />}
+        right={<StatusPill label={stageLabel} tone={gone ? 'grey' : sentBack ? 'red' : (STAGE_TONE[stage] ?? 'amber')} />}
       />
       <ScrollView contentContainerStyle={[ks.body, { paddingBottom: dockSpace }]}>
         <Card style={st.head}>
@@ -76,58 +77,63 @@ export function IndividualStatusView({ t, reload }: { t: OrgTournamentView; relo
           </View>
         ) : null}
 
-        {req ? <QuotationCard req={req} reload={reload} /> : null}
+        {gone ? <InfoNote>You asked to withdraw it. Players no longer see it.{t.reviewNote ? ` Mera Maidaan: ${t.reviewNote}` : ''}</InfoNote> : null}
+        {req && !gone ? <QuotationCard req={req} reload={reload} /> : null}
 
-        <Card style={st.tracker}>
-          <Label>Request status</Label>
-          {REQUEST_STAGES.map((x, i) => {
-            const done = !sentBack ? i < at || (i === at && (x.id === 'completed' || x.id === 'confirmed')) : i < at;
-            const cur = i === at;
-            const date = t.stageDates[x.id];
-            return (
-              <View key={x.id} style={st.stage}>
-                <View style={st.rail}>
-                  <View style={[st.dot, done ? st.dotDone : cur ? (sentBack ? st.dotBad : st.dotCur) : null]}>
-                    {done ? <Ionicons name="checkmark" size={12} color={fk.white} /> : cur && sentBack ? <Ionicons name="close" size={12} color={fk.white} /> : null}
+        {gone ? null : (
+          <>
+            <Card style={st.tracker}>
+              <Label>Request status</Label>
+              {REQUEST_STAGES.map((x, i) => {
+                const done = !sentBack ? i < at || (i === at && (x.id === 'completed' || x.id === 'confirmed')) : i < at;
+                const cur = i === at;
+                const date = t.stageDates[x.id];
+                return (
+                  <View key={x.id} style={st.stage}>
+                    <View style={st.rail}>
+                      <View style={[st.dot, done ? st.dotDone : cur ? (sentBack ? st.dotBad : st.dotCur) : null]}>
+                        {done ? <Ionicons name="checkmark" size={12} color={fk.white} /> : cur && sentBack ? <Ionicons name="close" size={12} color={fk.white} /> : null}
+                      </View>
+                      {i < REQUEST_STAGES.length - 1 ? <View style={[st.line, i < at && { backgroundColor: fk.green }]} /> : null}
+                    </View>
+                    <View style={[ks.flex, st.stageText]}>
+                      <T size={14} w={cur ? 800 : 600} color={i <= at ? fk.navy : '#9AA3BC'}>
+                        {x.label}
+                      </T>
+                      {date && i <= at ? <Meta size={12}>{short(date)}</Meta> : null}
+                    </View>
                   </View>
-                  {i < REQUEST_STAGES.length - 1 ? <View style={[st.line, i < at && { backgroundColor: fk.green }]} /> : null}
-                </View>
-                <View style={[ks.flex, st.stageText]}>
-                  <T size={14} w={cur ? 800 : 600} color={i <= at ? fk.navy : '#9AA3BC'}>
-                    {x.label}
-                  </T>
-                  {date && i <= at ? <Meta size={12}>{short(date)}</Meta> : null}
-                </View>
-              </View>
-            );
-          })}
-        </Card>
+                );
+              })}
+            </Card>
 
-        <Card style={st.checks}>
-          <Label>Mera Maidaan checks</Label>
-          {t.checks.map((c) => (
-            <View key={c.id} style={st.row}>
-              <Ionicons
-                name={c.status === 'ok' ? 'checkmark-circle' : c.status === 'bad' ? 'close-circle' : 'time'}
-                size={20}
-                color={c.status === 'ok' ? fk.green : c.status === 'bad' ? fk.red : fk.amber}
-              />
-              <View style={ks.flex}>
-                <T size={14} w={700} color={fk.navy}>
-                  {c.label}
-                </T>
-                <Meta size={12}>{c.note}</Meta>
-              </View>
-            </View>
-          ))}
-        </Card>
+            <Card style={st.checks}>
+              <Label>Mera Maidaan checks</Label>
+              {t.checks.map((c) => (
+                <View key={c.id} style={st.row}>
+                  <Ionicons
+                    name={c.status === 'ok' ? 'checkmark-circle' : c.status === 'bad' ? 'close-circle' : 'time'}
+                    size={20}
+                    color={c.status === 'ok' ? fk.green : c.status === 'bad' ? fk.red : fk.amber}
+                  />
+                  <View style={ks.flex}>
+                    <T size={14} w={700} color={fk.navy}>
+                      {c.label}
+                    </T>
+                    <Meta size={12}>{c.note}</Meta>
+                  </View>
+                </View>
+              ))}
+            </Card>
 
-        {stage === 'draft' ? <InfoNote>This request isn’t submitted yet. Finish it and submit it for MM verification.</InfoNote> : null}
+          </>
+        )}
+        {stage === 'draft' && !gone ? <InfoNote>This request isn’t submitted yet. Finish it and submit it for MM verification.</InfoNote> : null}
         {stage === 'confirmed' ? <InfoNote>Confirmed. Mera Maidaan is preparing and will publish your tournament.</InfoNote> : null}
       </ScrollView>
       {sentBack ? (
         <Footer onBack={back} label="Edit and resubmit" onNext={() => router.push({ pathname: '/organise/new', params: { id: t.id, open: 'venue' } })} />
-      ) : stage === 'draft' ? (
+      ) : stage === 'draft' && !gone ? (
         <Footer onBack={back} label="Continue request" onNext={() => router.push({ pathname: '/organise/new', params: { id: t.id } })} />
       ) : null}
       <AppDock />

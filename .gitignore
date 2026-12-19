@@ -54,3 +54,6 @@ yarn-error.*
 
 # pnpm
 .pnpm-store/
+
+# the Organise server's data (photos and papers too)
+.organise/

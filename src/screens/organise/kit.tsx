@@ -40,6 +40,7 @@ const TRN_TONE: Record<TournamentStatus, [string, Tone]> = {
   approved: ['Approved', 'lime'],
   rejected: ['Rejected', 'red'],
   published: ['Published', 'green'],
+  withdrawn: ['Withdrawn', 'grey'],
   suspended: ['Suspended', 'red'],
 };
 const PHASE: Record<TournamentPhase, string> = {

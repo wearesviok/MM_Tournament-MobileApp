@@ -63,6 +63,7 @@ const STATUS_CARD_TEXT: Record<OrgScreenState, { tag: string; head: string; line
   published: { tag: 'Published', head: 'Live on Mera Maidaan', line: 'Players see it in Explore with the MM Verified badge.' },
   rejected: { tag: 'Not approved', head: 'Mera Maidaan didn’t approve it', line: '' },
   suspended: { tag: 'Suspended', head: 'Hidden from players', line: '' },
+  withdrawn: { tag: 'Withdrawn', head: 'Taken down', line: 'You asked for it. Players no longer see it.' },
 };
 
 /** A check's status as an icon and a word (never colour alone). */
@@ -295,7 +296,7 @@ function StatusCard({ t, state, fixes }: { t: OrgTournamentView; state: OrgScree
   const review: Seg =
     state === 'draft'
       ? { label: 'In review', sub: 'Next', color: OFF }
-      : state === 'fix' || state === 'rejected' || state === 'suspended'
+      : state === 'fix' || state === 'rejected' || state === 'suspended' || state === 'withdrawn'
         ? { label: state === 'fix' ? 'Needs a change' : text.tag, sub: shortDate(state === 'fix' ? askedAt : t.updatedAt), color: RED }
         : state === 'review'
           ? { label: 'In review', sub: 'Now', color: LIME }
@@ -308,6 +309,7 @@ function StatusCard({ t, state, fixes }: { t: OrgTournamentView; state: OrgScree
     fix: 'Step 2 of 3, needs a change',
     rejected: 'Step 2 of 3, not approved',
     suspended: 'Step 3 of 3, suspended',
+    withdrawn: 'Withdrawn',
     waiting_org: 'Step 2 of 3, approved, waiting for your organisation',
     waiting_agreement: 'Step 2 of 3, approved, waiting for the quotation',
     ready: 'Step 3 of 3, ready to publish',

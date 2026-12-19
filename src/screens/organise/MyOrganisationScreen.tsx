@@ -13,6 +13,7 @@ import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { useOrganiseSession } from './kit';
 import { NewBtn, OrganiserCard, openTournament, PlusBtn, TournamentCard } from './organiserParts';
+import { RemoveTournamentSheet } from './RemoveTournament';
 import { FilterBtn, filterText, TournamentFilterSheet } from './TournamentFilterSheet';
 
 /**
@@ -31,6 +32,7 @@ export function MyOrganisationScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [filter, setFilter] = useState(ALL_TOURNAMENTS);
   const [sheet, setSheet] = useState(false);
+  const [removing, setRemoving] = useState<OrgTournamentSummary | null>(null);
   const [ask, setAsk] = useState<Confirm | null>(null);
   const meId = me?.id ?? null;
 
@@ -143,7 +145,7 @@ export function MyOrganisationScreen() {
               </View>
             ) : null}
             {shown.map((t) => (
-              <TournamentCard key={t.id} t={t} />
+              <TournamentCard key={t.id} t={t} onRemove={() => setRemoving(t)} />
             ))}
             {shown.length ? null : list.length ? (
               <EmptyNote title="No tournaments match" body="Change the dates or sport." />
@@ -155,6 +157,7 @@ export function MyOrganisationScreen() {
       </ScrollView>
       <AppDock />
       <TournamentFilterSheet visible={sheet} list={list} value={filter} onApply={setFilter} onClose={() => setSheet(false)} />
+      <RemoveTournamentSheet t={removing} onClose={() => setRemoving(null)} onDone={load} />
       <ConfirmSheet ask={ask} onClose={() => setAsk(null)} />
     </View>
   );

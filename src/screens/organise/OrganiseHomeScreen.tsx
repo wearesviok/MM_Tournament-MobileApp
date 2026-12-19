@@ -12,6 +12,7 @@ import { errorText, organise } from '@/services/organise';
 import { useLoginGate } from '@/state/loginGate';
 import { useOrganiseSession } from './kit';
 import { NewBtn, OrganiserCard, TournamentCard } from './organiserParts';
+import { RemoveTournamentSheet } from './RemoveTournament';
 import { OrganiseStart } from './StartScreen';
 
 /**
@@ -26,6 +27,7 @@ export function OrganiseHomeScreen() {
   const { me, hydrated } = useOrganiseSession();
   const [orgs, setOrgs] = useState<MyOrganisation[] | null>(null);
   const [trns, setTrns] = useState<OrgTournamentSummary[]>([]);
+  const [removing, setRemoving] = useState<OrgTournamentSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const meId = me?.id ?? null;
 
@@ -70,12 +72,12 @@ export function OrganiseHomeScreen() {
               <View style={styles.stack}>
                 <SectionLabel right={<NewBtn />}>Your requests · MM Managed</SectionLabel>
                 {mine.map((t) => (
-                  <TournamentCard key={t.id} t={t} />
+                  <TournamentCard key={t.id} t={t} onRemove={() => setRemoving(t)} />
                 ))}
               </View>
             ) : null}
             {waiting.map((o) => (
-              <OrgBlock key={o.id} o={o} trns={rest.filter((t) => t.orgId === o.id)} />
+              <OrgBlock key={o.id} o={o} trns={rest.filter((t) => t.orgId === o.id)} onRemove={setRemoving} />
             ))}
             {waiting.length && canAddOrganisation(orgs) ? (
               <Btn kind="ghost" icon="add" label="Register another organisation" onPress={() => router.push('/organise/register')} />
@@ -83,12 +85,13 @@ export function OrganiseHomeScreen() {
           </>
         )}
       </ScrollView>
+      <RemoveTournamentSheet t={removing} onClose={() => setRemoving(null)} onDone={load} />
       <AppDock />
     </View>
   );
 }
 
-function OrgBlock({ o, trns }: { o: MyOrganisation; trns: OrgTournamentSummary[] }) {
+function OrgBlock({ o, trns, onRemove }: { o: MyOrganisation; trns: OrgTournamentSummary[]; onRemove: (t: OrgTournamentSummary) => void }) {
   const canEdit = o.permissions.includes('manage_org');
   const canCreate = o.permissions.includes('create_tournament');
   // Verification status lives in Profile › Organiser accounts; this block is about the organisation's tournaments.
@@ -110,7 +113,7 @@ function OrgBlock({ o, trns }: { o: MyOrganisation; trns: OrgTournamentSummary[]
       ) : null}
       {trns.length === 0 && canPrepare ? <EmptyNote title="No tournaments yet" body="Create one: it saves as a draft until you submit it for MM approval." /> : null}
       {trns.map((t) => (
-        <TournamentCard key={t.id} t={t} />
+        <TournamentCard key={t.id} t={t} onRemove={() => onRemove(t)} />
       ))}
     </View>
   );

@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 
-export type ApiConfig = { usersBaseUrl: string; apiBaseUrl: string };
+/** `organiseBaseUrl` is null when Organise runs on the phone itself (tests, or a build without its server). */
+export type ApiConfig = { usersBaseUrl: string; apiBaseUrl: string; organiseBaseUrl: string | null };
 
 let tunnelWarned = false;
 
@@ -12,7 +13,7 @@ export function devHostFrom(hostUri: string | null | undefined): string {
   if (host.endsWith('.exp.direct')) {
     if (!tunnelWarned) {
       tunnelWarned = true;
-      console.warn('Tunnel mode: set EXPO_PUBLIC_USERS_API_URL / EXPO_PUBLIC_API_URL');
+      console.warn('Tunnel mode: set EXPO_PUBLIC_USERS_API_URL / EXPO_PUBLIC_API_URL / EXPO_PUBLIC_ORGANISE_API_URL');
     }
     return 'localhost';
   }
@@ -24,12 +25,14 @@ const stripSlash = (url: string) => url.replace(/\/+$/, '');
 export function resolveApiConfig(input: {
   usersUrl?: string;
   apiUrl?: string;
+  organiseUrl?: string;
   hostUri?: string | null;
 }): ApiConfig {
   const host = devHostFrom(input.hostUri);
   return {
     usersBaseUrl: stripSlash(input.usersUrl || `http://${host}:8001/v1`),
     apiBaseUrl: stripSlash(input.apiUrl || `http://${host}:8000/v1`),
+    organiseBaseUrl: input.organiseUrl === 'device' ? null : stripSlash(input.organiseUrl || `http://${host}:8002/v1`),
   };
 }
 
@@ -37,5 +40,6 @@ export function resolveApiConfig(input: {
 export const apiConfig: ApiConfig = resolveApiConfig({
   usersUrl: process.env.EXPO_PUBLIC_USERS_API_URL,
   apiUrl: process.env.EXPO_PUBLIC_API_URL,
+  organiseUrl: process.env.EXPO_PUBLIC_ORGANISE_API_URL,
   hostUri: Constants.expoConfig?.hostUri,
 });

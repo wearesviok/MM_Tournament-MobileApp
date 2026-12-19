@@ -174,6 +174,8 @@ const refresh = createRefresher({
 
 export const usersApi: ApiClient = createApiClient({ baseUrl: apiConfig.usersBaseUrl, tokens: tokenStore, refresh });
 export const tournamentApi: ApiClient = createApiClient({ baseUrl: apiConfig.apiBaseUrl, tokens: tokenStore, refresh });
+/** Null when Organise runs on the phone itself. */
+export const organiseApi: ApiClient | null = apiConfig.organiseBaseUrl ? createApiClient({ baseUrl: apiConfig.organiseBaseUrl, tokens: tokenStore, refresh }) : null;
 
 /** The users API as another login than the one signed in, for ending a saved login. */
 export function usersApiAs(tokens: TokenStore): ApiClient {
