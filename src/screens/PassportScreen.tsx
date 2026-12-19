@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
@@ -10,16 +9,20 @@ import { useT } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { colors, gutter, radius, spacing } from '@/theme';
+import { MyPassport } from './passport/MyPassport';
 import { PassportArt, PitchBackdrop } from './welcome/Illustrations';
 
-/** Passport tab: the "Build your Sports Passport" prompt for guests. Signed-in players go to My Account. */
+/** MM Passport tab: the player's own passport, or the "Build your Sports Passport" prompt for guests. Not My Account, which is /profile. */
 export function PassportScreen() {
+  const { isGuest } = useSession();
+  return isGuest ? <GuestPassport /> : <MyPassport />;
+}
+
+function GuestPassport() {
   const { t, dict } = useT();
   const { requireAuth } = useLoginGate();
-  const { isGuest } = useSession();
   const tabSpace = useTabBarSpace();
 
-  if (!isGuest) return <Redirect href="/profile" />;
   return (
     <View style={styles.root}>
       <StatusBar style="light" />

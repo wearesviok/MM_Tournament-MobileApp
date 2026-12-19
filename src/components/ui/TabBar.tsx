@@ -13,12 +13,9 @@ import { useScrollUnder } from '@/components/ui/useScrollUnder';
 import { useT, type TKey } from '@/i18n';
 import { useLoginGate } from '@/state/loginGate';
 import { MINI_HEIGHT, openFromDock, useMini, useMiniTucked } from '@/state/miniPlayer';
-import type { SessionUser } from '@/services/auth.model';
 import { DOUBLE_TAP_MS, isDoubleTap, scrollToTop } from '@/state/scrollTop';
-import { useSession } from '@/state/session';
 import { colors } from '@/theme';
 import { dockSection } from './dockSection';
-import { MyAvatar } from './MyAvatar';
 import { Text } from './Text';
 
 type IconKind = 'home' | 'trophy' | 'swords' | 'play' | 'users' | 'badge';
@@ -163,8 +160,8 @@ function usePressScale() {
 /**
  * "Split dock": a glass pill with Home / Tournament / Challenge / Highlights (when on)
  * (inactive = ink icon only; active = expanding Maidaan Blue capsule with a
- * lime icon + white label) and a separate glass circle for Profile / Passport (initials,
- * photo or a badge icon for guests). Hides with the keyboard.
+ * lime icon + white label) and a separate glass circle for MM Passport: the
+ * badge icon, on lime while the passport is open. My Account is not here: the picture in the page headers opens it. Hides with the keyboard.
  */
 function DockBar({
   active,
@@ -189,7 +186,6 @@ function DockBar({
   const { width: screenW } = useWindowDimensions();
   const { t } = useT();
   const reduced = useReducedMotion();
-  const { user, isGuest } = useSession();
   const kbOpen = useKeyboardOpen();
   const under = useScrollUnder();
 
@@ -270,11 +266,10 @@ function DockBar({
 
       <PassportButton
         focused={profileOn}
-        user={isGuest ? null : user}
         label={profileLabel}
         onPress={() => {
           tick(profileOn);
-          tap('profile', onProfile);
+          tap(PASSPORT, onProfile);
         }}
       />
     </Animated.View>
@@ -284,7 +279,6 @@ function DockBar({
 /** The dock of the tabs navigator. */
 export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { t } = useT();
-  const { isGuest } = useSession();
   const { requireAuth } = useLoginGate();
   const active = state.routes[state.index]?.name ?? null;
   // Highlights pressed while on its page opens the videos: wait, in case it is the first half of a double tap.
@@ -306,13 +300,13 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
     <DockBar
       active={active}
       profileOn={active === PASSPORT}
-      profileLabel={isGuest ? t('tabs.passportA11y') : t('account.dock.myAccount')}
+      profileLabel={t('tabs.passport')}
       onTab={press}
       onTabLongPress={(name) => emitter.emit({ type: 'tabLongPress', target: state.routes.find((r) => r.name === name)?.key })}
-      // My picture opens My Account; guests get the same sign-in sheet as everywhere else.
+      // Guests get the same sign-in sheet as everywhere else.
       onProfile={() => {
         cancelVideos();
-        requireAuth('passport', () => router.navigate('/profile'));
+        requireAuth('passport', () => press(PASSPORT));
       }}
       onDouble={cancelVideos}
     />
@@ -325,27 +319,20 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
  */
 export function AppDock() {
   const { t } = useT();
-  const { isGuest } = useSession();
   const { requireAuth } = useLoginGate();
   // The page's own path: a page underneath must not change its highlight when another opens on top.
   const [path] = useState(usePathname());
   const section = dockSection(path);
-  const inAccount = section === 'profile';
-  const toAccount = inAccount || !isGuest;
   return (
     <DockBar
       active={section}
-      profileOn={inAccount}
-      profileLabel={toAccount ? t('account.dock.myAccount') : t('tabs.passportA11y')}
+      profileOn={false}
+      profileLabel={t('tabs.passport')}
       onTab={(name) => {
         router.dismissTo(name === 'index' ? '/(tabs)' : `/(tabs)/${name as 'tournaments' | 'challenges' | 'highlights'}`);
         if (name === 'highlights') openFromDock(false);
       }}
-      onProfile={() => {
-        if (path === '/profile') return;
-        if (toAccount) router.dismissTo('/profile');
-        else requireAuth('passport', () => router.navigate('/profile'));
-      }}
+      onProfile={() => requireAuth('passport', () => router.dismissTo('/(tabs)/passport'))}
     />
   );
 }
@@ -420,13 +407,10 @@ function PillTab({
 
 function PassportButton({
   focused,
-  user,
   label,
   onPress,
 }: {
   focused: boolean;
-  /** Null for guests. */
-  user: SessionUser | null;
   label: string;
   onPress: () => void;
 }) {
@@ -443,12 +427,8 @@ function PassportButton({
           accessibilityState={{ selected: focused }}
           style={styles.circlePress}
         >
-          <View style={[styles.ring, focused && styles.ringOn]}>
-            {!user ? (
-              <DockIcon kind="badge" size={ICON} color={colors.ink} />
-            ) : (
-              <MyAvatar user={user} size={48} ring={null} />
-            )}
+          <View style={[styles.spot, focused && styles.spotOn]}>
+            <DockIcon kind="badge" size={ICON} color={focused ? colors.onLime : colors.ink} />
           </View>
         </Pressable>
       </Glass>
@@ -473,7 +453,6 @@ const styles = StyleSheet.create({
   measure: { position: 'absolute', opacity: 0, left: 0, right: 0, top: 0, alignItems: 'flex-start', pointerEvents: 'none' },
   circle: { width: DOCK_HEIGHT, height: DOCK_HEIGHT, borderRadius: DOCK_HEIGHT / 2 },
   circlePress: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  // 2 pt ring, 2 pt offset around the 48 pt inner circle.
-  ring: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: colors.transparent, alignItems: 'center', justifyContent: 'center' },
-  ringOn: { borderColor: colors.blue },
+  spot: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  spotOn: { backgroundColor: colors.lime },
 });

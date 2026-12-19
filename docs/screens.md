@@ -119,7 +119,7 @@ Status legend: ✅ designed · 🟡 placeholder route (next batch)
 - **Inactive tabs**: icon + 8.5 pt label, or icon-only at ≤ 360 pt (the accessibility label keeps the full name).
 - Haptic selection feedback on native.
 - Tab screens pad their content with `useTabBarSpace()` (dock + inset + gap + 24).
-- **Passport**: guest prompt; signed in → Profile and settings (`/profile`).
+- **Passport**: guest prompt; signed in → the player's own MM Passport (name, MM-ID, verified record, sports, last results). My Account is separate (`/profile`, from the header picture).
 
 ## 3 · Live Scores 🟡 · Match Centre 🟡
 - **Routes**: `/live`, `/match/[id]`
