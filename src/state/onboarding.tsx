@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Dob, Gender, ProfileSport } from '@/services/auth';
+import { INDIA, type Country } from '@/data/countries';
+import type { Dob, Gender, ProfileSport, VerifyOutcome } from '@/services/auth.model';
 
 export type OnboardingState = {
-  phone: string; // 10 digits, no spaces
+  country: Country; // of the mobile number
+  phone: string; // digits only, without the country code
   name: string;
   dob: Dob;
   gender: Gender | null;
@@ -18,7 +20,7 @@ type Ctx = OnboardingState & {
   showToast: (msg: string) => void;
 };
 
-const INITIAL: OnboardingState = { phone: '', name: '', dob: { dd: '', mm: '', yyyy: '' }, gender: null, sports: [], isGuest: false };
+export const INITIAL: OnboardingState = { country: INDIA, phone: '', name: '', dob: { dd: '', mm: '', yyyy: '' }, gender: null, sports: [], isGuest: false };
 
 const OnboardingCtx = createContext<Ctx | null>(null);
 
@@ -59,6 +61,10 @@ export function ageFromDob({ dd, mm, yyyy }: Dob, now = new Date()): number | nu
   return age;
 }
 
-/** Valid Indian mobile: 10 digits starting 6–9. */
-export const isValidIndianMobile = (digits: string) => /^[6-9]\d{9}$/.test(digits);
-export const formatMobile = (digits: string) => (digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits);
+/** 60 → "1:00", 5 → "0:05". */
+export const countdownText = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+/** After a successful OTP: a finished profile goes straight to Done, anything else to About you. */
+export function nextRouteAfterVerify(o: Extract<VerifyOutcome, { ok: true }>): '/onboarding/done' | '/onboarding/about' {
+  return o.profileComplete ? '/onboarding/done' : '/onboarding/about';
+}

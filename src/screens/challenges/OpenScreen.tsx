@@ -53,7 +53,7 @@ export function OpenScreen() {
         <Seg label="Open challenges" items={TABS} value={tab} onChange={setTab} />
         <ChipRow>
           <Pick any="All sports" title="Sport" value={f.sport} onChange={(sport) => set({ sport, format: undefined })} options={OPEN_CHALLENGE_SPORTS.map((v) => ({ v, label: sportName(v) }))} />
-          <Pick any="Any place" title="Location" value={f.city} onChange={(city) => set({ city })} options={[...new Set((list ?? []).map((c) => groundById(c.groundId).area))].map((v) => ({ v, label: v }))} />
+          <Pick any="Any place" title="Location" value={f.city} onChange={(city) => set({ city })} options={[...new Set((list ?? []).flatMap((c) => groundById(c.groundId)?.area ?? []))].map((v) => ({ v, label: v }))} />
           <Pick any="Any date" title="Date" value={f.date} onChange={(date) => set({ date })} options={[{ v: 'weekend', label: 'This weekend' }, { v: 'week', label: 'Next 7 days' }, { v: 'month', label: 'Next 30 days' }]} />
           <Pick any="Any level" title="Skill level" value={f.skill} onChange={(skill) => set({ skill })} options={SKILL_LEVELS.map((l) => ({ v: l.id, label: l.label }))} />
         </ChipRow>

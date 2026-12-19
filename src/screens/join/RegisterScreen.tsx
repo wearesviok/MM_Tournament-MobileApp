@@ -30,6 +30,9 @@ import {
   type Quote,
   type RegisterInput,
 } from '@/services/tournaments';
+import { authErrorMessage } from '@/services/authErrors';
+import { actionErrorMessage } from '@/services/notConnected';
+import { displayPhone } from '@/services/phone';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
@@ -87,7 +90,7 @@ export function RegisterScreen() {
   const insets = useSafeAreaInsets();
   const j = useJoin();
   const toast = useToast();
-  const { user, completeProfile } = useSession();
+  const { user, updateSkills } = useSession();
   const [t, setT] = useState<JoinTournamentItem | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
   const [teams, setTeams] = useState<MyTeam[] | null>(null);
@@ -104,7 +107,7 @@ export function RegisterScreen() {
 
   useEffect(() => {
     getTournament(id, j.centre).then((r) => {
-      if (!r) return;
+      if (!r) return router.replace({ pathname: '/tournament/[id]', params: { id } }); // shows "not found"
       setT(r);
       if (r.entryMode === 'team') setMode('team');
       if (r.entryMode === 'solo') setMode('solo');
@@ -112,8 +115,12 @@ export function RegisterScreen() {
     });
   }, [id, j.centre]);
   useEffect(() => {
-    if (t) getQuote(t, mode ?? (t.entryMode === 'team' ? 'team' : 'solo')).then(setQuote);
-  }, [t, mode]);
+    if (t) getQuote(t, mode ?? (t.entryMode === 'team' ? 'team' : 'solo')).then(setQuote).catch((e) => {
+      toast.show(actionErrorMessage(e));
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)/tournaments');
+    });
+  }, [t, mode, toast]);
   useEffect(() => {
     if (mode !== 'doubles') return;
     let alive = true;
@@ -132,7 +139,7 @@ export function RegisterScreen() {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('');
-  const phone = user?.phone ? `+91 ${user.phone.slice(0, 5)} ${user.phone.slice(5)}` : '+91 •••••';
+  const phone = user?.phone ? displayPhone(user.phone) : '+91 •••••';
 
   if (!t || !quote)
     return (
@@ -194,7 +201,7 @@ export function RegisterScreen() {
         j.bump();
         if (router.canGoBack()) router.back();
         else router.replace({ pathname: '/tournament/[id]', params: { id: t.id } });
-      } else toast.show('Something went wrong. Please try again.');
+      } else toast.show(actionErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -280,7 +287,7 @@ export function RegisterScreen() {
                       {user?.name ?? 'You'}
                     </T>
                     <T size={12.5} color={jt.mute} numberOfLines={1}>
-                      {phone} · Passport verified
+                      {phone}
                     </T>
                   </View>
                 </View>
@@ -565,9 +572,11 @@ export function RegisterScreen() {
       <SkillSheet
         sport={sheet === 'level' && sport ? sport : null}
         onConfirm={(level: SkillLevel) => {
-          if (user) completeProfile({ ...user, skills: [...(user.skills ?? []).filter((s) => s.sport !== t.sport), { sport: t.sport, level }] });
-          toast.show(`${sport?.name} · ${skillLevel(level).label}`);
           setSheet(null);
+          if (!user) return;
+          updateSkills([...(user.skills ?? []).filter((s) => s.sport !== t.sport), { sport: t.sport, level }])
+            .then(() => toast.show(`${sport?.name} · ${skillLevel(level).label}`))
+            .catch((e) => toast.show(authErrorMessage(e)));
         }}
         onRemove={() => setSheet(null)}
         onClose={() => setSheet(null)}

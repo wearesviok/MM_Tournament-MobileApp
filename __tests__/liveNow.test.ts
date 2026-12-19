@@ -1,9 +1,10 @@
 /// <reference types="jest" />
 import type { Match } from '@/data/types';
-import { matches } from '@/mocks/matches';
-import { tournaments } from '@/mocks/tournaments';
+import { matches } from './fixtures/mocks/matches';
+import { tournaments } from './fixtures/mocks/tournaments';
 import { filterLive, liveTournaments } from '@/screens/tournament/liveNow';
 
+jest.mock('@/data', () => require('./fixtures/data'));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const live = liveTournaments(tournaments, matches);

@@ -1,7 +1,8 @@
+import './fixtures/officials';
 import { pinLookup, REVIEW_CHECKLIST } from '@/organise/config';
 import { defaultDraft, issueCount, managementIssues, tournamentIssues, ymd } from '@/organise/rules';
 import { OrganiseError } from '@/organise/server/errors';
-import { seedOrganise } from '@/organise/server/seed';
+import { seedOrganise } from './fixtures/seedOrganise';
 import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
 import type { FileRef, OrganisationInput, VenueSnapshot } from '@/organise/types';

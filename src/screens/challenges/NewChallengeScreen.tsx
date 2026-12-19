@@ -8,7 +8,8 @@ import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { dayLabel, time12, toDay } from '@/screens/join/format';
 import { ChoiceChips } from '@/screens/join/parts';
 import { PressScale, T } from '@/screens/onboarding/kit';
-import { createChallenge, getChallenge, myTeams, TEAMS, VENUES, type Challenge, type Side } from '@/services/challenges';
+import { createChallenge, getChallenge, GROUNDS, myTeams, teamDirectory, type Challenge, type Side } from '@/services/challenges';
+import { actionErrorMessage } from '@/services/notConnected';
 import type { MyTeam } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
 import { useToast } from '@/state/toast';
@@ -43,7 +44,8 @@ export function NewChallengeScreen() {
   const [level, setLevel] = useState<SkillLevel>('intermediate');
   const [date, setDate] = useState(nextDays(7)[6]!);
   const [time, setTime] = useState('07:00');
-  const [venue, setVenue] = useState(VENUES[0]!);
+  const [venue, setVenue] = useState<Challenge['venue'] | undefined>(GROUNDS[0]);
+  const [missing, setMissing] = useState(false);
   const [teams, setTeams] = useState<MyTeam[] | null>(null);
   const [asTeam, setAsTeam] = useState<string | undefined>();
   const [note, setNote] = useState('');
@@ -53,7 +55,7 @@ export function NewChallengeScreen() {
     (async () => {
       if (rematchOf) {
         const c = await getChallenge(rematchOf);
-        if (!c) return;
+        if (!c) return setMissing(true);
         setBase(c);
         setOpponent(opponentOf(c) ?? null);
         setSport(c.sport);
@@ -64,14 +66,14 @@ export function NewChallengeScreen() {
         const mineSide = c.challenger.id === opponentOf(c)?.id ? c.opponent : c.challenger;
         if (mineSide && mineSide.kind === 'team') setAsTeam(mineSide.id);
       } else if (teamId) {
-        const t = TEAMS.find((x) => x.id === teamId);
-        if (!t) return;
+        const t = (await teamDirectory()).find((x) => x.id === teamId);
+        if (!t) return setMissing(true);
         setOpponent({ id: t.id, name: t.name, initials: t.initials, color: t.color, kind: 'team' });
         setSport(t.sport);
         setFormat(FORMATS[t.sport]?.[0] ?? 'Friendly');
         setLevel(t.level);
-      }
-    })();
+      } else setMissing(true);
+    })().catch(() => setMissing(true));
   }, [rematchOf, teamId]);
   useEffect(() => {
     myTeams(sport).then((m) => {
@@ -83,20 +85,34 @@ export function NewChallengeScreen() {
   if (!opponent)
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={jt.blue} />
+        {missing ? (
+          <>
+            <T size={15} color={jt.mute}>
+              This team or challenge could not be found.
+            </T>
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/challenges'))} accessibilityRole="button" hitSlop={10}>
+              <T size={15} w={800} color={jt.blue}>
+                Go back
+              </T>
+            </Pressable>
+          </>
+        ) : (
+          <ActivityIndicator color={jt.blue} />
+        )}
       </View>
     );
 
   const formats = [...new Set([format, ...(FORMATS[sport] ?? [])].filter(Boolean))];
   const send = async () => {
+    if (!venue) return;
     setBusy(true);
     try {
       await createChallenge({ sport, format, level, date, time, venue, asTeamId: asTeam, opponent, note: note.trim() || undefined, rematchOf: base?.id });
       j.bump();
       toast.show(`Challenge sent to ${opponent.name}`);
       router.back();
-    } catch {
-      toast.show('Could not send. Please try again.');
+    } catch (e) {
+      toast.show(actionErrorMessage(e, 'Could not send. Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -164,7 +180,13 @@ export function NewChallengeScreen() {
           <T size={13} w={800} em={0.16} color={jt.mute} style={styles.label}>
             VENUE
           </T>
-          <ChoiceChips options={VENUES.map((v) => ({ label: v.name, v: v.name }))} value={venue.name} onPick={(n) => setVenue(VENUES.find((v) => v.name === n)!)} />
+          {GROUNDS.length > 0 ? (
+            <ChoiceChips options={GROUNDS.map((v) => ({ label: v.name, v: v.name }))} value={venue?.name ?? ''} onPick={(n) => setVenue(GROUNDS.find((v) => v.name === n))} />
+          ) : (
+            <T size={13.5} color={jt.mute}>
+              {venue?.name ?? 'No grounds yet. Grounds near you will appear here.'}
+            </T>
+          )}
 
           <T size={13} w={800} em={0.16} color={jt.mute} style={styles.label}>
             NOTE (OPTIONAL)
@@ -186,10 +208,10 @@ export function NewChallengeScreen() {
               {dayLabel(date)} · {time12(time)}
             </T>
             <T size={14} w={900} color={jt.ink} numberOfLines={1}>
-              {venue.name}
+              {venue?.name ?? 'No ground chosen'}
             </T>
           </View>
-          <PressScale scale={0.97} onPress={send} disabled={busy || !format} accessibilityRole="button" accessibilityLabel={base ? 'Send rematch' : 'Send challenge'} style={styles.cta}>
+          <PressScale scale={0.97} onPress={send} disabled={busy || !format || !venue} accessibilityRole="button" accessibilityLabel={base ? 'Send rematch' : 'Send challenge'} style={styles.cta}>
             {busy && <ActivityIndicator color={jt.lime} size="small" />}
             <T size={15} w={900} color={jt.lime} em={0.06}>
               {busy ? 'SENDING…' : base ? 'SEND REMATCH' : 'SEND CHALLENGE'}
@@ -203,7 +225,7 @@ export function NewChallengeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: jt.cool },
-  loading: { flex: 1, backgroundColor: jt.cool, alignItems: 'center', justifyContent: 'center' },
+  loading: { flex: 1, gap: 14, backgroundColor: jt.cool, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },
   scroll: { paddingHorizontal: 20 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },

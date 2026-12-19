@@ -1,3 +1,4 @@
+import { displayPhone } from '@/services/phone';
 import type { Verification } from './model';
 import type { DayKey } from './report';
 
@@ -75,14 +76,8 @@ export function shareIdentity(p: PersonalInfo, now: Date): ShareIdentity | null 
   return { name, photo };
 }
 
-/** "94470 55120" → "+91 94470 55120". */
-export const phoneText = (phone: string | null) =>
-  phone
-    ? `+91 ${phone
-        .replace(/\D/g, '')
-        .slice(-10)
-        .replace(/(\d{5})(\d{5})/, '$1 $2')}`
-    : '';
+/** "94470 55120" → "+91 94470 55120"; numbers of other countries keep their code. */
+export const phoneText = (phone: string | null) => (phone ? displayPhone(phone) : '');
 export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e.trim());
 export const validPhone = (p: string) => /^[6-9]\d{9}$/.test(p.replace(/\D/g, '').slice(-10)) && p.replace(/\D/g, '').length >= 10;
 

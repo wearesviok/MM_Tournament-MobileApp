@@ -1,11 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { signInWithApple, signInWithGoogle, sendOtp } from '@/services/auth';
-import { formatMobile, isValidIndianMobile, useOnboarding } from '@/state/onboarding';
+import { flag, INDIA } from '@/data/countries';
+import { sendOtp } from '@/services/auth';
+import { authErrorMessage } from '@/services/authErrors';
+import { formatNational, isValidMobile, parseTyped, toE164 } from '@/services/phone';
+import { useOnboarding } from '@/state/onboarding';
+import { useSession } from '@/state/session';
 import { fontFamily, ob } from '@/theme';
+import { CountrySheet } from './CountrySheet';
 import { BackButton, CtaRow, PressScale, Progress, Screen, Sub, T, Title } from './kit';
 
 /** Multicolour Google "G" (brand mark). */
@@ -23,34 +28,43 @@ function GoogleG() {
   );
 }
 
-/** Step 1 of 2: Indian mobile number → OTP. Google / Apple skip straight to About you. */
+/** Step 1 of 2: country (India unless changed) + mobile number → OTP. Google / Apple are shown but not available yet. */
 export function PhoneStep() {
-  const { phone, set } = useOnboarding();
-  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const { country, phone, set, showToast } = useOnboarding();
+  const { saved } = useSession();
+  const { returnTo, useSaved } = useLocalSearchParams<{ returnTo?: string; useSaved?: string }>();
   useEffect(() => {
     if (returnTo) set({ returnTo });
   }, [returnTo, set]);
+  // "Welcome back": the number of the login kept on this phone. The code still proves it is theirs.
+  const savedPhone = useSaved ? saved?.phone : undefined;
+  useEffect(() => {
+    if (!savedPhone) return;
+    const { country: c, digits } = parseTyped(savedPhone, INDIA);
+    set({ country: c, phone: digits });
+  }, [savedPhone, set]);
   const [focused, setFocused] = useState(false);
   const [busy, setBusy] = useState(false);
-  const valid = isValidIndianMobile(phone);
-  const invalid = phone.length === 10 && !valid;
+  const [picking, setPicking] = useState(false);
+  const valid = isValidMobile(country, phone);
+  // Only India has a fixed length, so only there can we tell a finished number is wrong.
+  const invalid = country === INDIA && phone.length === 10 && !valid;
 
   const getOtp = async () => {
     if (!valid || busy) return;
     setBusy(true);
     try {
-      await sendOtp(phone);
+      await sendOtp(toE164(country, phone));
       router.push('/onboarding/otp');
+    } catch (e) {
+      showToast(authErrorMessage(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const social = async (provider: 'google' | 'apple') => {
-    const res = await (provider === 'google' ? signInWithGoogle() : signInWithApple());
-    if (res.name) set({ name: res.name });
-    router.push('/onboarding/about');
-  };
+  // Still takes the press (a `disabled` Pressable would swallow it) so we can say why.
+  const social = () => showToast('Google and Apple sign-in are coming soon');
 
   return (
     <Screen
@@ -62,7 +76,7 @@ export function PhoneStep() {
       }
       footer={
         <>
-          <CtaRow label="Get OTP" onPress={getOtp} disabled={!valid || busy} />
+          <CtaRow label={busy ? 'Sending…' : 'Get OTP'} onPress={getOtp} disabled={!valid || busy} />
           <View style={styles.divider}>
             <View style={styles.line} />
             <T size={11} w={800} em={0.32} color={ob.white60}>
@@ -73,18 +87,24 @@ export function PhoneStep() {
           <View style={styles.socialRow}>
             <PressScale
               scale={0.97}
-              onPress={() => social('google')}
+              onPress={social}
               accessibilityRole="button"
               accessibilityLabel="Continue with Google"
+              accessibilityState={{ disabled: true }}
+              accessibilityHint="Coming soon"
+              wrapStyle={styles.soon}
               style={styles.social}
             >
               <GoogleG />
             </PressScale>
             <PressScale
               scale={0.97}
-              onPress={() => social('apple')}
+              onPress={social}
               accessibilityRole="button"
               accessibilityLabel="Continue with Apple"
+              accessibilityState={{ disabled: true }}
+              accessibilityHint="Coming soon"
+              wrapStyle={styles.soon}
               style={styles.social}
             >
               <Ionicons name="logo-apple" size={28} color={ob.black} />
@@ -97,24 +117,42 @@ export function PhoneStep() {
       }
     >
       <Title>{"What's your\nmobile number?"}</Title>
-      <Sub>{"We'll send a 4-digit OTP to verify it"}</Sub>
+      <Sub>{"We'll send a 6-digit OTP to verify it"}</Sub>
 
       <View style={[styles.field, { borderBottomColor: focused ? ob.lime : ob.white30 }]}>
-        <T size={28} w={700} color={ob.white55}>
-          +91
-        </T>
+        <Pressable
+          onPress={() => setPicking(true)}
+          disabled={busy}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`Country: ${country.name}, plus ${country.dial}`}
+          accessibilityHint="Opens the list of countries"
+          style={styles.country}
+        >
+          <T size={22} maxFontSizeMultiplier={1}>
+            {flag(country.iso)}
+          </T>
+          <T size={24} w={700} color={ob.white72} maxFontSizeMultiplier={1}>
+            +{country.dial}
+          </T>
+          <Ionicons name="chevron-down" size={16} color={ob.white55} />
+        </Pressable>
         <TextInput
-          value={formatMobile(phone)}
-          onChangeText={(v) => set({ phone: v.replace(/\D/g, '').slice(0, 10) })}
+          value={formatNational(country, phone)}
+          onChangeText={(v) => {
+            const typed = parseTyped(v, country);
+            set({ country: typed.country, phone: typed.digits });
+          }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onSubmitEditing={getOtp}
-          placeholder="00000 00000"
+          placeholder={country === INDIA ? '00000 00000' : 'Mobile number'}
           placeholderTextColor={ob.white22}
-          keyboardType="number-pad"
+          keyboardType="phone-pad"
+          editable={!busy}
           textContentType="telephoneNumber"
           autoComplete="tel-national"
-          maxLength={11}
+          maxLength={20} // room to paste "+91 98765 43210"
           autoFocus
           selectionColor={ob.lime}
           accessibilityLabel="Mobile number"
@@ -126,14 +164,17 @@ export function PhoneStep() {
           Enter a valid Indian mobile number
         </T>
       )}
+      <CountrySheet visible={picking} selected={country} onPick={(c) => set({ country: c, phone: parseTyped(phone, c).digits })} onClose={() => setPicking(false)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   head: { gap: 18 },
+  soon: { opacity: 0.5 },
   field: { marginTop: 40, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, paddingBottom: 8 },
-  input: { outlineWidth: 0, flex: 1, minWidth: 0, fontFamily: fontFamily.bodyHeavy, fontSize: 30, letterSpacing: 1.2, color: ob.white, paddingVertical: 4 },
+  country: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  input: { outlineWidth: 0, flex: 1, minWidth: 0, fontFamily: fontFamily.bodyHeavy, fontSize: 26, letterSpacing: 1, color: ob.white, paddingVertical: 4 },
   error: { marginTop: 10 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flex: 1, height: 1, backgroundColor: ob.white20 },

@@ -10,7 +10,8 @@ import { ACTIVE_CATALOG, asAppSport, catalogById } from '@/data/sportsCatalog';
 import type { Sport } from '@/data/types';
 import { useT } from '@/i18n';
 import { loadSportsProfile, saveSportsProfile } from '@/services/account';
-import { useSession, type MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
+import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -33,7 +34,7 @@ export function SportGlyph({ id, size = 22, color = ac.lime }: { id: string; siz
 }
 
 /** My Account › My Sports (board "Account · My Sports"). Uses the sports catalog. */
-export function SportsScreen({ user }: { user: MockUser }) {
+export function SportsScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const load = usePageLoad(`sports:${user.id}`, () => loadSportsProfile(user));
   const [local, setLocal] = useState<SportsProfile | null>(null);
@@ -45,7 +46,7 @@ export function SportsScreen({ user }: { user: MockUser }) {
   );
 }
 
-function Body({ p, user, onChange }: { p: SportsProfile; user: MockUser; onChange: (p: SportsProfile) => void }) {
+function Body({ p, user, onChange }: { p: SportsProfile; user: SessionUser; onChange: (p: SportsProfile) => void }) {
   const { dict } = useT();
   const A = dict.account;
   const S = A.sports;

@@ -9,7 +9,7 @@ import { dayKey, type PlayerMatch, type ScheduledMatch } from '@/account/report'
 import { OfflineError } from '@/data/DataService';
 import { useT } from '@/i18n';
 import { loadAccount } from '@/services/account';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { AccountPage, Btn, Card, Divider, EmptyBlock, Pill, SectionHead, TabChips, usePageLoad } from './kit';
@@ -25,7 +25,7 @@ const matchPage = (m: { challengeId?: string; tournamentId?: string }) =>
 const openDirections = (venue: string) => Linking.openURL(directionsUrl(venue)).catch(() => {});
 
 /** My Account › My Matches: Upcoming, Live, Completed (verified results only count). */
-export function MatchesScreen({ user }: { user: MockUser }) {
+export function MatchesScreen({ user }: { user: SessionUser }) {
   const { tab: initial } = useLocalSearchParams<{ tab?: MatchesTab }>();
   const { dict } = useT();
   const M = dict.account.matches;

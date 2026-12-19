@@ -1,7 +1,7 @@
 import { playerFormat } from '@/config/challengeFormats';
 import type { AccountUser } from './account';
 import { notifyChallenge } from './challengeNotify';
-import { accessOf, deny, mayCreate, mayJoin, startProblem, type Done } from './challengeRules';
+import { accessOf, deny, mayCreate, mayJoin, notAvailable, startProblem, type Done } from './challengeRules';
 import { acceptTeamChallenge, addPlayerRow, declineTeamChallenge, groundsAt, ME, playerRows, removeTeamChallenge, updatePlayerRow, type ResultAction, type TeamChallengeRow } from './teamChallenges';
 
 /**
@@ -30,7 +30,7 @@ export function draftProblem(d: PlayerDraft, meId: string, rows: TeamChallengeRo
 }
 
 export async function sendPlayerChallenge(user: AccountUser, d: PlayerDraft): Promise<Done<TeamChallengeRow>> {
-  const bad = mayCreate(await accessOf(user)) ?? draftProblem(d, user.id, playerRows());
+  const bad = mayCreate(await accessOf(user)) ?? (groundsAt(d.sport, d.date, d.time).length ? null : notAvailable()) ?? draftProblem(d, user.id, playerRows());
   if (bad) return bad;
   const f = playerFormat(d.sport, d.format)!;
   const row: TeamChallengeRow = {
@@ -88,21 +88,3 @@ export async function cancelPlayerChallenge(user: AccountUser, id: string): Prom
 
 export const setPartner = async (id: string, partner: { id: string; name: string }): Promise<Done<TeamChallengeRow>> =>
   done(await updatePlayerRow(id, (r) => r.status === 'accepted' && r.opponent.id !== partner.id, (r) => ({ ...r, partner })));
-
-/** Development only: stands in for the other player's phone, so the whole flow can be walked through. */
-export async function previewReply(user: AccountUser, id: string, reply: 'accept' | 'decline' | 'confirm'): Promise<Done<TeamChallengeRow>> {
-  if (!__DEV__) return deny('not_allowed', 'Development only.');
-  const res = done(
-    await updatePlayerRow(
-      id,
-      (r) => (reply === 'confirm' ? r.needsConfirm === 'them' : r.status === 'pending' && r.direction === 'sent'),
-      (r) => (reply === 'accept' ? { ...r, status: 'accepted', needsConfirm: 'us' } : reply === 'decline' ? { ...r, status: 'declined', closedAt: Date.now() } : { ...r, needsConfirm: undefined }),
-    ),
-  );
-  if (res.ok) {
-    const n = res.row.opponent.name;
-    const say = reply === 'accept' ? [`${n} accepted your challenge`, 'Confirm the match to make it final.'] : reply === 'decline' ? [`${n} declined your challenge`, 'You can challenge someone else.'] : ['Match confirmed', `${n} confirmed the match.`];
-    notifyChallenge([user.id], say[0]!, say[1]!, link(id), reply === 'decline' ? 'info' : 'ok');
-  }
-  return res;
-}

@@ -112,7 +112,6 @@ export const ActionCard = memo(function ActionCard({
   /** Text before the value, e.g. "From". */
   metaPrefix?: string;
   metaLoading?: boolean;
-  isSample?: boolean;
   hint?: string;
   onPress: () => void;
 }) {

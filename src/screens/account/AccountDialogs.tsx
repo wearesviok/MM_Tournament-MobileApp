@@ -9,7 +9,7 @@ import { useSession } from '@/state/session';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 
-/** "Save your login?": saving keeps the player on this phone for a one-tap log in. A tap outside and Android Back stay signed in. */
+/** "Save your login?": saving keeps the player's name and number on this phone for next time. A tap outside and Android Back stay signed in. */
 export function LogoutDialog({ open, onStay, onLogout }: { open: boolean; onStay: () => void; onLogout: (save: boolean) => void }) {
   const { t } = useT();
   const { user } = useSession();

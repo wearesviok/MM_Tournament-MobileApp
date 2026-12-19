@@ -49,7 +49,7 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
 };
 
 export function LoginGateProvider({ children }: { children: ReactNode }) {
-  const { isGuest, saved, logInSaved } = useSession();
+  const { isGuest, saved } = useSession();
   const { t } = useT();
   const pathname = usePathname();
   const [action, setAction] = useState<GateAction | null>(null);
@@ -89,15 +89,10 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
   }, [requireAuth]);
 
   // Sign-in / create account = the onboarding phone → OTP → profile flow; Done returns here.
-  const go = () => {
+  // `useSaved` fills in the number of the login kept on this phone.
+  const go = (useSaved = false) => {
     setVisible(false);
-    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current } });
-  };
-
-  // The saved player is back in one tap; the effect above then resumes what they tapped.
-  const goSaved = () => {
-    setVisible(false);
-    logInSaved();
+    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(useSaved && { useSaved: '1' }) } });
   };
 
   const value = useMemo(() => ({ requireAuth }), [requireAuth]);
@@ -135,13 +130,13 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
                       </Text>
                     </View>
                   </View>
-                  <Button label={t('savedLogin.continueAs', { name: firstNameOf(saved.name) })} onPress={goSaved} fullWidth />
-                  <Button label={t('savedLogin.another')} onPress={go} variant="secondary" fullWidth />
+                  <Button label={t('savedLogin.continueAs', { name: firstNameOf(saved.name) })} onPress={() => go(true)} fullWidth />
+                  <Button label={t('savedLogin.another')} onPress={() => go()} variant="secondary" fullWidth />
                 </>
               ) : (
                 <>
-                  <Button label={t('auth.createAccount')} onPress={go} fullWidth />
-                  <Button label={t('auth.signIn')} onPress={go} variant="secondary" fullWidth />
+                  <Button label={t('auth.createAccount')} onPress={() => go()} fullWidth />
+                  <Button label={t('auth.signIn')} onPress={() => go()} variant="secondary" fullWidth />
                 </>
               )}
               <Button

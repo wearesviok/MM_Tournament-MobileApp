@@ -20,4 +20,4 @@ export function TeamCrest({ id, name, initials, size = 40 }: { id: string; name:
 }
 
 /** The place: a ground for matches, free text for fitness / open ("With Anjali N."). */
-export const placeOf = (r: Pick<TeamChallengeRow, 'place' | 'groundId'>) => r.place ?? groundById(r.groundId).name;
+export const placeOf = (r: Pick<TeamChallengeRow, 'place' | 'groundId'>) => r.place ?? groundById(r.groundId)?.name ?? 'Ground to be confirmed';

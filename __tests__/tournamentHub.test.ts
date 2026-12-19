@@ -2,10 +2,11 @@
 import { winnerOf } from '@/components/live/matchCentreModel';
 import { data } from '@/data';
 import type { Match } from '@/data/types';
-import { matches } from '@/mocks/matches';
-import { tournaments } from '@/mocks/tournaments';
+import { matches } from './fixtures/mocks/matches';
+import { tournaments } from './fixtures/mocks/tournaments';
 import { buildHub, dayOf, shortStage, stageOf, tableColumns } from '@/screens/tournament/hubModel';
 
+jest.mock('@/data', () => require('./fixtures/data'));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const hubOf = (id: string) => {

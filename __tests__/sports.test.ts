@@ -1,12 +1,6 @@
 import { TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { ACTIVE_CATALOG, asAppSport, SPLASH_STRIP } from '@/data/sportsCatalog';
 import { CORE_SPORTS, isActiveSport } from '@/data/types';
-import { grounds } from '@/mocks/grounds';
-import { sampleGroups } from '@/mocks/groups';
-import { matches } from '@/mocks/matches';
-import { highlights } from '@/mocks/highlights';
-import { coaches, players } from '@/mocks/people';
-import { tournaments } from '@/mocks/tournaments';
 import { FILTER_SPORTS } from '@/services/challengeBrowse';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
@@ -24,12 +18,5 @@ describe('the app runs five sports', () => {
     expect(asAppSport('tennis')).toBeUndefined();
     expect(asAppSport('volleyball')).toBe('volleyball');
     expect(isActiveSport('kabaddi')).toBe(false);
-  });
-
-  it('mock feeds only carry the five sports', () => {
-    for (const x of [...tournaments, ...matches, ...sampleGroups, ...highlights]) expect(FIVE).toContain(x.sport);
-    for (const g of grounds) g.sports.forEach((s) => expect(FIVE).toContain(s));
-    for (const c of coaches) c.sports.forEach((s) => expect(FIVE).toContain(s));
-    for (const p of players) p.sports.forEach((s) => expect(FIVE).toContain(s.sport));
   });
 });

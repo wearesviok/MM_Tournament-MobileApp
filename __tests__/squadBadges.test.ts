@@ -3,7 +3,7 @@ import { AVATAR_ICONS, defaultNameColor, initialsColorOn, LIME_NAME_COLOR, NAME_
 import { createInAppMessages } from '@/messaging/inAppMessages';
 import { badgeFace } from '@/squad/avatar';
 import { isSquadError } from '@/squad/server/errors';
-import { seedSquads } from '@/squad/server/seed';
+import { seedSquads } from './fixtures/seedSquads';
 import { createSquadServer } from '@/squad/server/server';
 import { createStore } from '@/squad/server/store';
 import { sportTiers, tiersSpoken, type TierInput } from '@/squad/tiers';

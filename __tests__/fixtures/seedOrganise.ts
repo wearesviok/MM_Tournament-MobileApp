@@ -1,7 +1,8 @@
-import { REVIEW_CHECKLIST } from '../config';
-import { addDays, suggestedSchedule, ymd } from '../rules';
-import type { FileRef, OrganisationInput, StepPatch, Venue, VenueInput } from '../types';
-import type { Ctx, OrganiseServer } from './server';
+import './officials';
+import { REVIEW_CHECKLIST } from '@/organise/config';
+import { addDays, suggestedSchedule, ymd } from '@/organise/rules';
+import type { FileRef, OrganisationInput, StepPatch, Venue, VenueInput } from '@/organise/types';
+import type { Ctx, OrganiseServer } from '@/organise/server/server';
 
 const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
 const MEERA: Ctx = { userId: 'MM-204876', name: 'Meera Nair' };

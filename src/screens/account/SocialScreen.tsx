@@ -13,7 +13,7 @@ import { loadSettings, saveSettings } from '@/services/account';
 import { loadSocial } from '@/services/accountPages';
 import { squadErrorText, squads } from '@/services/squads';
 import type { PlayerCard, ReportReason } from '@/squad/types';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -30,7 +30,7 @@ const openPlayer = (id: string) => router.push({ pathname: '/squad/player/[id]',
 const findPlayers = () => router.push({ pathname: '/(tabs)/players', params: { section: 'players' } });
 
 /** My Account › Social & Connections: the Squad tab's own connections and follows. */
-export function SocialScreen({ user }: { user: MockUser }) {
+export function SocialScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const A = dict.account;
   const S = A.social;

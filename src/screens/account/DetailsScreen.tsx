@@ -9,7 +9,7 @@ import { dayKey } from '@/account/report';
 import { useT } from '@/i18n';
 import { BadgesCard } from '@/screens/challenges/BadgesCard';
 import { loadPersonal } from '@/services/account';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -18,7 +18,7 @@ import { MyAvatar } from '@/components/ui/MyAvatar';
 import { PhotoSheet } from './PhotoSheet';
 
 /** My Account › Personal Information (board "Account · Personal Information"). */
-export function DetailsScreen({ user }: { user: MockUser }) {
+export function DetailsScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const load = usePageLoad(`personal:${user.id}`, () => loadPersonal(user), `${user.name}|${user.photo ?? ''}|${user.phone ?? ''}`);
   const p = load.data;
@@ -29,7 +29,7 @@ export function DetailsScreen({ user }: { user: MockUser }) {
   );
 }
 
-function Body({ p, user }: { p: PersonalInfo; user: MockUser }) {
+function Body({ p, user }: { p: PersonalInfo; user: SessionUser }) {
   const { dict } = useT();
   const A = dict.account;
   const D = A.details;

@@ -8,7 +8,7 @@ import { tournamentSections, type TournamentEntry } from '@/account/lists';
 import { dayKey } from '@/account/report';
 import { useT } from '@/i18n';
 import { loadTournamentEntries } from '@/services/account';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -22,7 +22,7 @@ const openEntry = (e: TournamentEntry) => router.push({ pathname: '/tournament/[
 const join = (...xs: (string | null | undefined | false)[]) => xs.filter(Boolean).join(' · ');
 
 /** My Account › My Tournaments: one page in the order the player needs it, no tabs (board "AccountTourClear"). */
-export function TournamentsScreen({ user }: { user: MockUser }) {
+export function TournamentsScreen({ user }: { user: SessionUser }) {
   const { filter } = useLocalSearchParams<{ filter?: string }>();
   const { dict } = useT();
   const T = dict.account.tournaments;

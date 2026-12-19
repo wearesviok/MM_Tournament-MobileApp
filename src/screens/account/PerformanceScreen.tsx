@@ -6,7 +6,7 @@ import { monthlyTrend, performanceReport, sportStats, type TrendMonth } from '@/
 import { dayKey, hasDraws, type Report } from '@/account/report';
 import { useT } from '@/i18n';
 import { loadPerformance, type PerformanceData } from '@/services/accountPages';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import type { MyRanking } from '@/squad/types';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
@@ -15,7 +15,7 @@ import { NavyCard, Row } from './pageParts';
 import { sportLabel } from './SportsScreen';
 
 /** My Account › My Performance: the main page's verified results, by sport. */
-export function PerformanceScreen({ user }: { user: MockUser }) {
+export function PerformanceScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const P = dict.account.performance;
   const load = usePageLoad(`performance:${user.id}`, () => loadPerformance(user), user.sports.map((s) => s.sport).join(','));

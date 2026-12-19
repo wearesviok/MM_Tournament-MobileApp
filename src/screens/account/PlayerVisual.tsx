@@ -8,7 +8,7 @@ import { hasDraws, meterLayout, METER_TRACK, type MatchOutcome, type Report } fr
 import { initials } from '@/account/lists';
 import { initialsColorOn } from '@/config/squad';
 import { useT } from '@/i18n';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { POP } from '@/account/pop';
@@ -39,7 +39,7 @@ export function PlayerVisual({
   onShare,
   shareRef,
 }: {
-  user: MockUser;
+  user: SessionUser;
   onPhoto: () => void;
   photoRef?: Ref<ComponentRef<typeof View>>;
   report: Report;

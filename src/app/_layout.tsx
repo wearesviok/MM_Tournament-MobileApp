@@ -48,7 +48,6 @@ export default function RootLayout() {
                 {/* Splash hands over to Welcome with no slide (same blue). */}
                 <Stack.Screen name="onboarding" options={{ animation: 'none', gestureEnabled: false, contentStyle: { backgroundColor: ob.blue } }} />
                 <Stack.Screen name="(tabs)" options={{ animation: 'none', gestureEnabled: false }} />
-                <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="highlights/watch" options={{ animation: 'fade', animationDuration: 200 }} />
                 <Stack.Screen name="tournament/map" options={{ animation: 'fade' }} />
                 <Stack.Screen name="registered/[id]" options={{ gestureEnabled: false, contentStyle: { backgroundColor: ob.blue } }} />

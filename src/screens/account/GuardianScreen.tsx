@@ -6,14 +6,14 @@ import { validPhone, type PersonalInfo } from '@/account/details';
 import { useT } from '@/i18n';
 import { Input } from '@/screens/organise/kit';
 import { loadPersonal, saveGuardian } from '@/services/account';
-import type { MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
 import { useToast } from '@/state/toast';
 import { ac } from '@/theme';
 import { AT } from './AccountText';
 import { AccountPage, Btn, Card, usePageLoad } from './kit';
 
 /** Guardian details and consent (players under 18), required before any tournament entry. */
-export function GuardianScreen({ user }: { user: MockUser }) {
+export function GuardianScreen({ user }: { user: SessionUser }) {
   const { dict } = useT();
   const load = usePageLoad(`personal:${user.id}`, () => loadPersonal(user), user.name);
   return (
@@ -23,7 +23,7 @@ export function GuardianScreen({ user }: { user: MockUser }) {
   );
 }
 
-function Form({ p, user }: { p: PersonalInfo; user: MockUser }) {
+function Form({ p, user }: { p: PersonalInfo; user: SessionUser }) {
   const { dict } = useT();
   const A = dict.account;
   const G = A.guardianForm;

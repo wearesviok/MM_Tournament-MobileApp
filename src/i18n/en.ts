@@ -12,8 +12,6 @@ export const en = {
     close: 'Close',
     share: 'Share',
     views: '{n} views',
-    previewLabel: 'DESIGN PREVIEW',
-    previewBody: 'Mock data · nothing is saved or sent',
     book: 'Book',
     save: 'Save {name}',
     goalOfWeek: 'Goal of the Week',
@@ -232,7 +230,6 @@ export const en = {
     cannot: 'Sign in to',
     canList: ['Browse tournaments and grounds', 'Follow live scores', 'Watch public highlights', 'Share anything'],
     cannotList: ['Join games and tournaments', 'Follow, save and like', 'Book grounds and create teams', 'Build your Sports Passport'],
-    previewStates: 'Preview states (design only)',
   },
   rewards: {
     title: 'Earn More Rewards',
@@ -472,7 +469,7 @@ export const en = {
     logout: {
       button: 'Log out',
       title: 'Save your login?',
-      body: 'Next time, log in with one tap on this phone.',
+      body: 'Next time, your number is already filled in on this phone. We send you a code to log in.',
       save: 'Save and log out',
       noSave: 'Log out without saving',
       stay: 'Stay signed in',
@@ -567,6 +564,7 @@ export const en = {
       nameErr: 'Enter your full name',
       dobHint: 'DD / MM / YYYY',
       dobErr: 'Enter a real date of birth',
+      genderErr: 'Choose your gender',
       emailErr: 'Enter a valid email',
       phoneErr: 'Enter a 10-digit mobile number',
       bioHint: 'Up to 160 characters',

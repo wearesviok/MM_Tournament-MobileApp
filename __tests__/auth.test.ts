@@ -1,0 +1,120 @@
+jest.mock('@/api/client', () => ({ usersApi: { post: jest.fn(), put: jest.fn(), get: jest.fn() } }));
+jest.mock('@/api/tokens', () => ({
+  tokenStore: { save: jest.fn(async () => {}), clear: jest.fn(async () => {}), load: jest.fn(async () => null), peekAccess: jest.fn(() => null) },
+}));
+
+import { usersApi } from '@/api/client';
+import { tokenStore } from '@/api/tokens';
+import { ApiError } from '@/api/errors';
+import { OfflineError } from '@/data/DataService';
+import { logout, otpChannel, otpResendAt, resendOtp, saveProfile, sendOtp, verifyOtp } from '@/services/auth';
+
+const PHONE = '+919800000001';
+const post = usersApi.post as jest.Mock;
+const put = usersApi.put as jest.Mock;
+const tokens = { accessToken: 'a', refreshToken: 'r', expiresInSec: 3600 };
+const me = {
+  id: 'u1', phone: PHONE, fullName: 'Arun', dateOfBirth: '2001-04-09', gender: 'male', avatarUrl: null, location: null,
+  isProfileComplete: true, hasSelectedInterests: true, isMinor: false, sports: [{ sport: 'table-tennis', level: 'beginner' }],
+};
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('auth', () => {
+  it('send, verify, resend', async () => {
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 30 });
+    await sendOtp(PHONE);
+    expect(post).toHaveBeenCalledWith('/auth/otp/send', { phone: PHONE }, { auth: 'none' });
+
+    post.mockResolvedValueOnce({ tokens, user: me, isNewUser: false });
+    const out = await verifyOtp(PHONE, '123456');
+    expect(post).toHaveBeenLastCalledWith('/auth/otp/verify', { requestId: 'otp_1', phone: PHONE, otp: '123456' }, { auth: 'none' });
+    expect(tokenStore.save).toHaveBeenCalledWith({ accessToken: 'a', refreshToken: 'r' });
+    expect(out).toMatchObject({ ok: true, isNewUser: false, profileComplete: true });
+
+    expect(otpChannel()).toBe('sms');
+    post.mockResolvedValueOnce({ requestId: 'otp_2', expiresInSec: 300, resendAfterSec: 30, channel: 'whatsapp' });
+    await resendOtp(PHONE);
+    expect(post).toHaveBeenLastCalledWith('/auth/otp/resend', { requestId: 'otp_1' }, { auth: 'none' });
+    expect(otpChannel()).toBe('whatsapp');
+  });
+
+  it('remembers when the next code may be asked for, from the server', async () => {
+    const before = Date.now();
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
+    await sendOtp(PHONE);
+    expect(otpResendAt()).toBeGreaterThanOrEqual(before + 60_000);
+    expect(otpResendAt()).toBeLessThanOrEqual(Date.now() + 60_000);
+  });
+
+  it('going back and asking again for the same number keeps the code already sent', async () => {
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
+    await sendOtp(PHONE);
+    const cooldown = new ApiError(429, 'OTP_RESEND_COOLDOWN', 'wait');
+    post.mockRejectedValueOnce(cooldown);
+    await expect(sendOtp(PHONE)).resolves.toBeUndefined();
+    post.mockRejectedValueOnce(cooldown);
+    await expect(sendOtp('+919800000002')).rejects.toBe(cooldown);
+    post.mockRejectedValueOnce(cooldown);
+    await expect(resendOtp(PHONE)).rejects.toBe(cooldown);
+  });
+
+  it('a request the server no longer knows is replaced by a new one on resend', async () => {
+    post.mockResolvedValueOnce({ requestId: 'otp_1', expiresInSec: 300, resendAfterSec: 60 });
+    await sendOtp(PHONE);
+    post.mockRejectedValueOnce(new ApiError(410, 'OTP_EXPIRED', 'gone'));
+    post.mockResolvedValueOnce({ requestId: 'otp_2', expiresInSec: 300, resendAfterSec: 60 });
+    await resendOtp(PHONE);
+    expect(post).toHaveBeenLastCalledWith('/auth/otp/send', { phone: PHONE }, { auth: 'none' });
+  });
+
+  it('maps ApiError on verify without saving tokens', async () => {
+    post.mockRejectedValueOnce(new ApiError(401, 'INVALID_OTP', 'Incorrect OTP. Try again'));
+    const out = await verifyOtp(PHONE, '123456');
+    expect(out).toEqual({ ok: false, code: 'INVALID_OTP', message: 'Incorrect OTP. Try again' });
+    expect(tokenStore.save).not.toHaveBeenCalled();
+  });
+
+  it('saveProfile puts profile then interests', async () => {
+    put.mockResolvedValueOnce(me).mockResolvedValueOnce({ interests: [], user: me });
+    const u = await saveProfile({
+      name: 'Arun', dob: { dd: '09', mm: '04', yyyy: '2001' }, gender: 'male', sports: [{ sport: 'table-tennis', level: 'beginner' }],
+    });
+    expect(put.mock.calls[0]).toEqual(['/me/profile', { fullName: 'Arun', dateOfBirth: '2001-04-09', gender: 'male' }]);
+    expect(put.mock.calls[1]).toEqual(['/me/interests', { interests: [{ interestId: 'table-tennis', skillLevel: 'beginner' }] }]);
+    expect(u.id).toBe('u1');
+  });
+
+  it('logout clears tokens even when post rejects', async () => {
+    post.mockRejectedValueOnce(new Error('boom'));
+    await logout();
+    expect(tokenStore.clear).toHaveBeenCalled();
+  });
+
+  it('logout also revokes the refresh token a 401-refresh rotated in during the call', async () => {
+    const load = tokenStore.load as jest.Mock;
+    load.mockResolvedValueOnce({ accessToken: 'a1', refreshToken: 'r1' }).mockResolvedValueOnce({ accessToken: 'a2', refreshToken: 'r2' });
+    post.mockResolvedValue(undefined);
+    await logout();
+    expect(post).toHaveBeenNthCalledWith(1, '/auth/logout', { refreshToken: 'r1' });
+    expect(post).toHaveBeenNthCalledWith(2, '/auth/logout', { refreshToken: 'r2' });
+    expect(tokenStore.clear).toHaveBeenCalled();
+    post.mockReset();
+  });
+
+  it('lets OfflineError propagate from verify', async () => {
+    post.mockRejectedValueOnce(new OfflineError());
+    await expect(verifyOtp(PHONE, '123456')).rejects.toBeInstanceOf(OfflineError);
+  });
+});
+
+describe('auth.api resend fallback', () => {
+  it('falls back to send when no requestId', async () => {
+    jest.resetModules();
+    const fresh = require('@/services/auth');
+    const { usersApi: u } = require('@/api/client');
+    u.post.mockResolvedValueOnce({ requestId: 'otp_9', expiresInSec: 300, resendAfterSec: 30 });
+    await fresh.resendOtp(PHONE);
+    expect(u.post).toHaveBeenCalledWith('/auth/otp/send', { phone: PHONE }, { auth: 'none' });
+  });
+});

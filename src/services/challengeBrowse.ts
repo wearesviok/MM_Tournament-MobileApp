@@ -1,5 +1,5 @@
 import { cardBucket } from './challengeLifecycle';
-import { groundById, teamCode, type ChallengeCategory, type TeamChallengeRow } from './teamChallenges';
+import { groundById, type ChallengeCategory, type TeamChallengeRow } from './teamChallenges';
 import { CORE_SPORTS } from '@/data/types';
 
 /**
@@ -52,7 +52,7 @@ export function showStatus(r: TeamChallengeRow, today: string): ShowStatus {
 
 /** The sport used by the filter (fitness: running / walking). */
 export const sportKey = (r: Pick<TeamChallengeRow, 'sport' | 'activity'>) => r.activity ?? r.sport;
-const placeText = (r: TeamChallengeRow) => r.place ?? groundById(r.groundId).name;
+const placeText = (r: TeamChallengeRow) => r.place ?? groundById(r.groundId)?.name ?? '';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const ymdOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -104,7 +104,7 @@ function inPeriod(date: string, p: Period, today: string) {
 export function matchesQuery(r: TeamChallengeRow, q: string) {
   const t = q.trim().toLowerCase();
   if (!t) return true;
-  const hay = [r.opponent.name, r.opponent.short, r.title ?? '', r.category === 'team' ? teamCode(r.opponent.id) : '', r.sport, r.activity ?? '', placeText(r)]
+  const hay = [r.opponent.name, r.opponent.short, r.title ?? '', r.category === 'team' ? (r.opponent.code ?? '') : '', r.sport, r.activity ?? '', placeText(r)]
     .join(' ')
     .toLowerCase();
   return hay.includes(t) || hay.includes(t.replace(/^mm-?/, 'mm-'));
