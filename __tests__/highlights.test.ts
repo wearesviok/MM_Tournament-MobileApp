@@ -98,7 +98,7 @@ describe('lists', () => {
     expect(c.teams.get('t-alv-royals')!.titles.map((t) => t.id)).toEqual(['tr-veterans-cricket']);
   });
   it('shows a bowler’s wickets first, and spells places', () => {
-    expect(statsOf(c.players.get('MM-482914')!)[0]).toEqual({ label: 'Wickets', value: '9' });
+    expect(statsOf(c.players.get('MM_482914')!)[0]).toEqual({ label: 'Wickets', value: '9' });
     expect([1, 2, 3, 4, 11, 12, 21].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '21st']);
   });
 });

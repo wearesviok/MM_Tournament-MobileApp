@@ -220,7 +220,7 @@ export type PlayerPerformance = Partial<Record<'runs' | 'strikeRate' | 'wickets'
 
 /** What anyone (incl. guests) may see about a player. */
 export type PublicPlayer = {
-  id: string; // MM-XXXXXX
+  id: string; // MM_ + 16 lowercase letters and digits
   /** Already privacy-reduced for minors ("Arjun M."). */
   displayName: string;
   isMinor: boolean;

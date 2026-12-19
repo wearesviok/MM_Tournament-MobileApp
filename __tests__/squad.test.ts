@@ -566,11 +566,11 @@ describe('Squad: discovery, ranking, statistics, privacy', () => {
   test('the seed obeys every rule', async () => {
     const { server, as } = setup();
     await seedSquads(server);
-    const me = await server.mySquads(as('MM-482913'));
+    const me = await server.mySquads(as('MM_482913'));
     expect(me.limits.squads).toBe(2);
     expect(me.invitations).toHaveLength(1);
     expect(me.requests).toHaveLength(1);
-    const full = (await server.listSquads(as('MM-482913'), { sport: 'football', q: 'Aluva' })).items[0]!;
+    const full = (await server.listSquads(as('MM_482913'), { sport: 'football', q: 'Aluva' })).items[0]!;
     expect(full).toMatchObject({ members: 5, maxMembers: 5, slots: 0, recruitment: 'closed' });
   });
 });

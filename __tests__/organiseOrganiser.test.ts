@@ -7,10 +7,10 @@ import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
 import type { FileRef, OrganisationInput, VenueSnapshot } from '@/organise/types';
 
-const ANAND: Ctx = { userId: 'MM-551204', name: 'Anand Krishnan' };
-const RAHUL: Ctx = { userId: 'MM-551301', name: 'Rahul Menon' };
-const NEW: Ctx = { userId: 'MM-700001', name: 'Divya Raj' };
-const ADMIN: Ctx = { userId: 'MM-ADMIN-01', admin: true };
+const ANAND: Ctx = { userId: 'MM_551204', name: 'Anand Krishnan' };
+const RAHUL: Ctx = { userId: 'MM_551301', name: 'Rahul Menon' };
+const NEW: Ctx = { userId: 'MM_700001', name: 'Divya Raj' };
+const ADMIN: Ctx = { userId: 'MM_admin01', admin: true };
 const ALL = Object.fromEntries(REVIEW_CHECKLIST.map((c) => [c.id, true]));
 const TODAY = ymd(new Date(2026, 11, 13));
 const face: FileRef = { uri: 'test://face.jpg', name: 'face.jpg', mimeType: 'image/jpeg', sizeBytes: 60_000 };

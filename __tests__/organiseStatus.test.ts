@@ -7,9 +7,9 @@ import { createStore } from '@/organise/server/store';
 import type { FileRef, OrgTournamentView, StatusCheck } from '@/organise/types';
 import { fixTarget, managementLine, orgScreenState, publishNote, statusPill } from '@/screens/organise/statusModel';
 
-const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
-const NEW: Ctx = { userId: 'MM-700001', name: 'Divya Raj' };
-const ADMIN: Ctx = { userId: 'MM-ADMIN-01', admin: true };
+const ARUN: Ctx = { userId: 'MM_482913', name: 'Arun Thomas' };
+const NEW: Ctx = { userId: 'MM_700001', name: 'Divya Raj' };
+const ADMIN: Ctx = { userId: 'MM_admin01', admin: true };
 const ALL = Object.fromEntries(REVIEW_CHECKLIST.map((c) => [c.id, true]));
 const TODAY = ymd(new Date(2026, 11, 13));
 const pdf = (name: string): FileRef => ({ uri: `test://${name}`, name: `${name}.pdf`, mimeType: 'application/pdf', sizeBytes: 90_000 });

@@ -137,7 +137,7 @@ describe('clubs and payments', () => {
 
 describe('one record behind every page', () => {
   const user = {
-    id: 'MM-482913',
+    id: 'MM_482913',
     name: 'Anu Mary Joseph',
     dob: { dd: '14', mm: '06', yyyy: '1998' },
     sports: [{ sport: 'football' }, { sport: 'cricket' }, { sport: 'badminton' }],

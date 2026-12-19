@@ -2,13 +2,13 @@ import { firstNameOf, maskedPhone, savedAfterLogout } from '@/state/savedLogin';
 import type { SessionUser } from '@/services/auth.model';
 
 const player = (id: string, name: string): SessionUser => ({ id, name, role: 'athlete', verified: true, sports: [], phone: '9876543210', dob: { dd: '01', mm: '02', yyyy: '2000' } });
-const sajin = player('MM-1', 'Sajin K');
-const arun = player('MM-2', 'Arun Thomas');
+const sajin = player('MM_1', 'Sajin K');
+const arun = player('MM_2', 'Arun Thomas');
 
 test('saving keeps the player who logs out, with their latest profile', () => {
-  expect(savedAfterLogout(null, sajin, true)).toEqual({ id: 'MM-1', name: 'Sajin K', phone: '9876543210' }); // nothing else is kept
-  expect(savedAfterLogout(arun, sajin, true)?.id).toBe('MM-1');
-  expect(savedAfterLogout(player('MM-1', 'Old name'), sajin, true)?.name).toBe('Sajin K');
+  expect(savedAfterLogout(null, sajin, true)).toEqual({ id: 'MM_1', name: 'Sajin K', phone: '9876543210' }); // nothing else is kept
+  expect(savedAfterLogout(arun, sajin, true)?.id).toBe('MM_1');
+  expect(savedAfterLogout(player('MM_1', 'Old name'), sajin, true)?.name).toBe('Sajin K');
 });
 
 test('logging out without saving forgets only that player', () => {

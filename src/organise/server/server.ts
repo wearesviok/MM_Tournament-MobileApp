@@ -864,8 +864,8 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       const { role: mine } = requirePerm(ctx, orgId, 'manage_members');
       if (!ORG_ROLES.includes(input.role)) throw new OrganiseError('VALIDATION', 'Pick a role.', { role: 'invalid' });
       if (input.role === 'owner' && mine !== 'owner') throw new OrganiseError('FORBIDDEN', 'Only an owner can add another owner.');
-      const userId = trim(input.userId, 40).toUpperCase();
-      if (!/^MM-[A-Z0-9-]{4,}$/.test(userId)) throw new OrganiseError('VALIDATION', 'Enter their Mera Maidaan ID, like MM-482913.', { userId: 'invalid' });
+      const userId = trim(input.userId, 40).toLowerCase().replace(/^mm_/, 'MM_'); // phone keyboards capitalise
+      if (!/^MM_[a-z0-9]{4,}$/.test(userId)) throw new OrganiseError('VALIDATION', 'Enter their Mera Maidaan ID, like MM_k3j9x0a1b2c3d4e5.', { userId: 'invalid' });
       if (s().members.some((m) => m.orgId === orgId && m.userId === userId)) throw new OrganiseError('DUPLICATE_MEMBER', 'They are already a member.');
       const name = trim(input.name, 80) || s().users[userId]?.name || userId;
       s().users[userId] ??= { id: userId, name };

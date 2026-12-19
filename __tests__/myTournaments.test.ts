@@ -4,9 +4,9 @@ import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
 import type { OrgTournamentSummary } from '@/organise/types';
 
-const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
-const CAPTAIN: Ctx = { userId: 'MM-50001', name: 'Kakkanad Strikers captain' };
-const NOBODY: Ctx = { userId: 'MM-799999', name: 'New Person' };
+const ARUN: Ctx = { userId: 'MM_482913', name: 'Arun Thomas' };
+const CAPTAIN: Ctx = { userId: 'MM_50001', name: 'Kakkanad Strikers captain' };
+const NOBODY: Ctx = { userId: 'MM_799999', name: 'New Person' };
 
 const summary = (over: Partial<OrgTournamentSummary>): OrgTournamentSummary =>
   ({

@@ -812,7 +812,7 @@ export const MATERIAL_FIELDS = [
 ] as const;
 
 /** MM Admin accounts. Phase 2: a role on the verified access token, checked by the backend. */
-export const MM_ADMIN_IDS: readonly string[] = ['MM-ADMIN-01'];
+export const MM_ADMIN_IDS: readonly string[] = ['MM_admin01'];
 
 /** MM Admin's review checklist. Every item must be ticked before a tournament can be approved. */
 export const REVIEW_CHECKLIST = [

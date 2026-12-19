@@ -98,7 +98,7 @@ export function MembersScreen() {
             <>
               <SectionLabel>Add a member</SectionLabel>
               <Card style={styles.card}>
-                <Input label="Mera Maidaan ID" required value={newId} onChange={setNewId} placeholder="MM-310001" hint="They find it on their Passport." />
+                <Input label="Mera Maidaan ID" required value={newId} onChange={setNewId} placeholder="MM_k3j9x0a1b2c3d4e5" hint="They find it on their Passport." />
                 <Input label="Name" value={newName} onChange={setNewName} />
                 <Select
                   label="Role"

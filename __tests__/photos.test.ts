@@ -53,8 +53,8 @@ describe('profile photos', () => {
       bindSquadSession(squadIdentity({ id, name: 'Anu Joseph', photo: photo(1).uri, dob: { dd: '01', mm: '01', yyyy }, sports: [{ sport: 'football' }] }));
       return (await squads.getPlayer(id)).avatar.photoUrl;
     };
-    expect(await badge('MM-700001', '1998')).toBe(photo(1).uri);
-    expect(await badge('MM-700002', '2015')).toBeNull();
+    expect(await badge('MM_700001', '1998')).toBe(photo(1).uri);
+    expect(await badge('MM_700002', '2015')).toBeNull();
   });
 });
 
