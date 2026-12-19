@@ -1,29 +1,59 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useOnboarding } from '@/state/onboarding';
 import { useSession } from '@/state/session';
 import { ob } from '@/theme';
+import { ROUND, ROUND_AT, TickRound } from './TickRound';
 import { T } from './kit';
 
-const AUTO_MS = 2000;
+/** From the words starting to Home opening. */
+const READ_MS = 2500;
+const BAR_W = 120;
 
-/** "You're in": lime check pops in, a thin bar fills, then Home opens by itself (stack reset). */
+/** Rises into place `delay` ms after the page opens. */
+function Rise({ delay, children }: { delay: number; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.set(reduced ? withTiming(1, { duration: 200 }) : withDelay(delay, withTiming(1, { duration: 480, easing: Easing.out(Easing.cubic) })));
+  }, [v, delay, reduced]);
+  const a = useAnimatedStyle(() => ({ opacity: v.get(), transform: [{ translateY: reduced ? 0 : 18 * (1 - v.get()) }] }));
+  return <Animated.View style={[styles.rise, a]}>{children}</Animated.View>;
+}
+
+/**
+ * "You're in": the lime round beats once, the words rise one after another, a thin bar fills, then Home opens by itself
+ * (stack reset). Straight after "Verified" (`verified`) the round is already there; otherwise it pops in first.
+ */
 export function DoneStep() {
   const reduced = useReducedMotion();
   const { name, isGuest, returnTo } = useOnboarding();
   const { finishOnboarding } = useSession();
-  const pop = useSharedValue(0);
+  const { verified } = useLocalSearchParams<{ verified?: string }>();
+  const start = verified ? 60 : 420; // when the words begin
+  const pop = useSharedValue(verified ? 1 : 0);
+  const tick = useSharedValue(verified ? 1 : 0);
+  const beat = useSharedValue(1);
+  const ring = useSharedValue(0);
+  const leave = useSharedValue(0);
   const bar = useSharedValue(0);
   const firstName = name.trim().split(/\s+/)[0] ?? '';
 
   useEffect(() => {
     if (isGuest) finishOnboarding('guest');
-    pop.value = reduced ? withTiming(1, { duration: 200 }) : withSpring(1, { duration: 500, dampingRatio: 0.55 });
-    bar.value = withTiming(1, { duration: 1900, easing: Easing.linear });
+    if (!verified) {
+      pop.set(reduced ? withTiming(1, { duration: 200 }) : withSpring(1, { duration: 480, dampingRatio: 0.6 }));
+      tick.set(reduced ? 1 : withDelay(220, withTiming(1, { duration: 340, easing: Easing.out(Easing.cubic) })));
+    }
+    leave.set(withDelay(start, withTiming(1, { duration: 220 })));
+    if (!reduced) {
+      beat.set(withDelay(start, withSequence(withTiming(1.14, { duration: 170, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 300, easing: Easing.inOut(Easing.quad) }))));
+      ring.set(withDelay(start, withTiming(1, { duration: 950, easing: Easing.out(Easing.cubic) })));
+    }
+    bar.set(withDelay(start + 500, withTiming(1, { duration: READ_MS - 700, easing: Easing.linear })));
     const t = setTimeout(() => {
       // Signed in from a gated action: go back to where the guest was (the gate resumes the action).
       if (returnTo) {
@@ -33,43 +63,81 @@ export function DoneStep() {
       // Leave onboarding for good: Back can't return here.
       router.dismissAll();
       router.replace('/(tabs)');
-    }, AUTO_MS);
+    }, start + READ_MS);
     return () => clearTimeout(t);
     // Run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const popStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, pop.value * 2), transform: [{ scale: 0.4 + 0.6 * pop.value }] }));
-  const barStyle = useAnimatedStyle(() => ({ width: 120 * bar.value }));
+  const ringStyle = useAnimatedStyle(() => ({ opacity: ring.get() === 0 ? 0 : 0.75 * (1 - ring.get()), transform: [{ scale: 1 + 1.7 * ring.get() }] }));
+  const verifiedStyle = useAnimatedStyle(() => ({ opacity: 1 - leave.get(), transform: [{ translateY: reduced ? 0 : -14 * leave.get() }] }));
+  const barStyle = useAnimatedStyle(() => ({ width: BAR_W * bar.get() }));
+  const who = isGuest || !firstName ? 'guest' : `${firstName}!`;
 
   return (
     <View style={styles.root} accessibilityLiveRegion="polite">
       <StatusBar style="light" />
-      <Animated.View style={[styles.check, popStyle]}>
-        <Ionicons name="checkmark" size={56} color={ob.ink} />
-      </Animated.View>
-      <T size={12} w={800} em={0.3} color={ob.lime} style={styles.kicker}>
-        {"YOU'RE IN"}
-      </T>
-      <T size={34} w={900} align="center" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.title} accessibilityRole="header">
-        {isGuest || !firstName ? 'Welcome, guest' : `Welcome, ${firstName}!`}
-      </T>
-      <T size={17} color={ob.white80} style={styles.sub}>
-        {isGuest ? 'Have a look around' : 'Your passport is ready'}
-      </T>
-      <View style={styles.track}>
-        <Animated.View style={[styles.fill, barStyle]} />
+      <Animated.View style={[styles.ring, ringStyle]} />
+      <TickRound pop={pop} tick={tick} beat={beat} />
+      {!!verified && (
+        <Animated.View style={[styles.words, verifiedStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <T size={34} w={900} align="center">
+            Verified
+          </T>
+        </Animated.View>
+      )}
+      <View style={styles.words}>
+        <Rise delay={start + 120}>
+          <T size={12} w={800} em={0.3} color={ob.lime}>
+            {"YOU'RE IN"}
+          </T>
+        </Rise>
+        <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={`Welcome, ${who}`}>
+          <Rise delay={start + 200}>
+            <T size={34} w={900}>
+              Welcome,
+            </T>
+          </Rise>
+          <Rise delay={start + 320}>
+            <T size={34} w={900} align="center" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              {who}
+            </T>
+          </Rise>
+        </View>
+        <Rise delay={start + 440}>
+          <T size={17} color={ob.white80} align="center" style={styles.sub}>
+            {isGuest ? 'Have a look around' : 'Your passport is ready'}
+          </T>
+        </Rise>
+        <Rise delay={start + 500}>
+          <View style={styles.track}>
+            <Animated.View style={[styles.fill, barStyle]} />
+          </View>
+        </Rise>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: ob.blue, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28 },
-  check: { width: 110, height: 110, borderRadius: 55, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
-  kicker: { marginTop: 28 },
-  title: { marginTop: 10 },
-  sub: { marginTop: 8 },
-  track: { marginTop: 34, width: 120, height: 4, borderRadius: 2, backgroundColor: ob.white20, overflow: 'hidden' },
+  root: { flex: 1, backgroundColor: ob.blue, overflow: 'hidden' },
+  ring: {
+    position: 'absolute',
+    left: '50%',
+    top: `${ROUND_AT * 100}%`,
+    width: ROUND,
+    height: ROUND,
+    marginLeft: -ROUND / 2,
+    marginTop: -ROUND / 2,
+    borderRadius: ROUND / 2,
+    borderWidth: 2,
+    borderColor: ob.lime,
+  },
+  // Same place as the word on the Verified page.
+  words: { position: 'absolute', left: 0, right: 0, top: `${ROUND_AT * 100}%`, marginTop: ROUND / 2 + 20, paddingHorizontal: 28, alignItems: 'center' },
+  rise: { maxWidth: '100%' },
+  title: { marginTop: 8, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 9 },
+  sub: { marginTop: 6 },
+  track: { marginTop: 26, width: BAR_W, height: 4, borderRadius: 2, backgroundColor: ob.white18, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2, backgroundColor: ob.lime },
 });

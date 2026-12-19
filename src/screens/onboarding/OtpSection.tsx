@@ -167,7 +167,13 @@ export function OtpSection({
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.get() }] }));
 
-  // autoFocus alone misses in a browser: the section is still hidden when its entering animation starts.
+  // Own fade instead of `entering`: in a browser that keeps the section hidden at first, and a hidden field can't take focus.
+  const appear = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    appear.set(withTiming(1, { duration: 380, easing: Easing.out(Easing.cubic) }));
+  }, [appear]);
+  const appearStyle = useAnimatedStyle(() => ({ opacity: appear.get(), transform: [{ translateY: 22 * (1 - appear.get()) }] }));
+  // After the number field has let go of the focus.
   useEffect(() => {
     const t = setTimeout(() => input.current?.focus(), 120);
     return () => clearTimeout(t);
@@ -211,7 +217,7 @@ export function OtpSection({
   const note = quiet ? 'Verifying…' : error;
 
   return (
-    <Animated.View entering={reduced ? undefined : FadeInDown.duration(380)}>
+    <Animated.View style={appearStyle}>
       <T size={24} w={900} accessibilityRole="header" style={styles.title}>
         Enter the OTP
       </T>

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Pressable, StyleSheet, TextInput, useWindowDimensions, View, type LayoutRectangle, type ScrollView } from 'react-native';
+import { BackHandler, Keyboard, Pressable, StyleSheet, TextInput, View, type LayoutRectangle, type ScrollView } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { flag, INDIA } from '@/data/countries';
 import { isActiveSport } from '@/data/types';
@@ -58,7 +58,6 @@ export function PhoneStep() {
   const numberInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   const boxes = useRef<React.ComponentRef<typeof View>>(null);
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const tight = useWindowDimensions().width < 360; // the whole number has to fit beside Edit
   const number = toE164(country, phone);
   const valid = isValidMobile(country, phone);
   // Only India has a fixed length, so only there can we tell a finished number is wrong.
@@ -72,7 +71,9 @@ export function PhoneStep() {
     // Pre-fill About you and the sports, and let Done greet a returning player by name.
     set({ name: res.user.name, dob: res.user.dob ?? INITIAL.dob, gender: res.user.gender ?? null, sports: (res.user.skills ?? []).filter((s) => isActiveSport(s.sport)), isGuest: false });
     setTimeout(() => {
-      router.push(next);
+      // A returning player: Welcome takes over the Verified page in place, without a page slide.
+      if (next === '/onboarding/done') router.push({ pathname: next, params: { verified: '1' } });
+      else router.push(next);
       // Once this page is covered, put it back to the number, for anyone who comes Back to it.
       setTimeout(() => {
         setMerging(null);
@@ -233,12 +234,7 @@ export function PhoneStep() {
           />
           {sent && (
             <PressScale onPress={edit} disabled={checking} accessibilityRole="button" accessibilityLabel="Edit mobile number" hitSlop={4} style={styles.edit}>
-              <Ionicons name="pencil" size={15} color={ob.lime} />
-              {!tight && (
-                <T size={14} w={800} color={ob.lime} maxFontSizeMultiplier={1.1}>
-                  Edit
-                </T>
-              )}
+              <Ionicons name="pencil" size={18} color={ob.lime} />
             </PressScale>
           )}
         </View>
@@ -262,7 +258,7 @@ const styles = StyleSheet.create({
   country: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   input: { outlineWidth: 0, outlineStyle: 'solid', flex: 1, minWidth: 0, fontFamily: fontFamily.bodyHeavy, fontSize: 26, letterSpacing: 1, color: ob.white, paddingVertical: 4 },
   inputLocked: { color: ob.white50, fontSize: 22, letterSpacing: 0 },
-  edit: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: ob.lime14 },
+  edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: ob.lime14 },
   error: { marginTop: 10 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flex: 1, height: 1, backgroundColor: ob.white20 },

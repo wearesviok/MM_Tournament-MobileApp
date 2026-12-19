@@ -18,7 +18,11 @@ export default function OnboardingLayout() {
           }}
         >
           <Stack.Screen name="index" options={{ animation: 'none' }} />
-          <Stack.Screen name="done" options={{ gestureEnabled: false }} />
+          <Stack.Screen
+            name="done"
+            // Straight from "Verified": the same round stays in place, so nothing may slide.
+            options={({ route }) => ({ gestureEnabled: false, animation: (route.params as { verified?: string } | undefined)?.verified ? 'none' : 'slide_from_right' })}
+          />
         </Stack>
         <Toast />
       </View>
