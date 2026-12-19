@@ -7,6 +7,7 @@ import { ACTIVE_CATALOG, type CatalogSport } from '@/data/sportsCatalog';
 import { saveProfile } from '@/services/auth';
 import { authErrorMessage } from '@/services/authErrors';
 import { useOnboarding } from '@/state/onboarding';
+import { useLoginGate } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { ob } from '@/theme';
 import { BackButton, CatalogGlyph, CtaRow, Kicker, Progress, Screen, SIDE, Sub, T, Title } from './kit';
@@ -59,6 +60,7 @@ export function SportsStep() {
   const ob_ = useOnboarding();
   const { sports, set, showToast } = ob_;
   const { completeProfile } = useSession();
+  const { dropPending } = useLoginGate();
   const [sheet, setSheet] = useState<CatalogSport | null>(null);
   const [saving, setSaving] = useState(false);
   const tileW = Math.floor((width - SIDE * 2 - GAP) / 2);
@@ -95,7 +97,11 @@ export function SportsStep() {
     setSaving(true);
     try {
       const profile = { phone: ob_.phone || undefined, name: ob_.name.trim(), dob: ob_.dob, gender: ob_.gender ?? 'other', sports };
-      completeProfile(await saveProfile(profile));
+      const user = await saveProfile(profile);
+      // A new account always starts on Home, wherever the guest was.
+      dropPending();
+      set({ returnTo: undefined });
+      completeProfile(user);
       router.push('/onboarding/done');
     } catch (e) {
       showToast(authErrorMessage(e));

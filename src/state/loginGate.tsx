@@ -24,6 +24,8 @@ type Gate = {
    * user has signed in (after returning to the screen they started from).
    */
   requireAuth: (action: GateAction, onAllowed?: () => void) => void;
+  /** A new account starts on Home (owner's rule, Dec 2026): what the guest had tapped is not resumed. */
+  dropPending: () => void;
 };
 
 const Ctx = createContext<Gate | null>(null);
@@ -99,11 +101,15 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     return () => setAccountGate(null);
   }, [requireAuth]);
 
-  // Sign-in / create account = the onboarding phone → OTP → profile flow; Done returns here.
+  const dropPending = useCallback(() => {
+    pending.current = null;
+  }, []);
+
+  // Sign in: number and code only, then back here. Create account goes on to the profile, then opens Home.
   // `useSaved` fills in the number of the login kept on this phone.
-  const go = (useSaved = false) => {
+  const go = ({ signIn = false, useSaved = false } = {}) => {
     setVisible(false);
-    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(useSaved && { useSaved: '1' }) } });
+    router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(signIn && { signIn: '1' }), ...(useSaved && { useSaved: '1' }) } });
   };
 
   // The saved player is back in one tap, without a code, and always lands on Home (the effect above opens it).
@@ -114,7 +120,7 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     setOffline(false);
     try {
       if (await logInSaved()) setVisible(false);
-      else go(true); // the login has ended: their number is filled in and a code is sent
+      else go({ signIn: true, useSaved: true }); // the login has ended: their number is filled in and a code is sent
     } catch {
       pending.current = tapped; // still a guest: another account resumes what they tapped
       setOffline(true);
@@ -123,7 +129,7 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const value = useMemo(() => ({ requireAuth }), [requireAuth]);
+  const value = useMemo(() => ({ requireAuth, dropPending }), [requireAuth, dropPending]);
 
   return (
     <Ctx.Provider value={value}>
@@ -164,12 +170,12 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
                       {t('savedLogin.offline')}
                     </Text>
                   )}
-                  <Button label={t('savedLogin.another')} onPress={() => go()} variant="secondary" fullWidth />
+                  <Button label={t('savedLogin.another')} onPress={() => go({ signIn: true })} variant="secondary" fullWidth />
                 </>
               ) : (
                 <>
                   <Button label={t('auth.createAccount')} onPress={() => go()} fullWidth />
-                  <Button label={t('auth.signIn')} onPress={() => go()} variant="secondary" fullWidth />
+                  <Button label={t('auth.signIn')} onPress={() => go({ signIn: true })} variant="secondary" fullWidth />
                 </>
               )}
               <Button

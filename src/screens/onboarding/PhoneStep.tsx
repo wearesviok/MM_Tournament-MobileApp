@@ -39,7 +39,7 @@ function GoogleG() {
 export function PhoneStep() {
   const { country, phone, set, showToast } = useOnboarding();
   const { saved, signIn } = useSession();
-  const { returnTo, useSaved } = useLocalSearchParams<{ returnTo?: string; useSaved?: string }>();
+  const { returnTo, useSaved, signIn: signingIn } = useLocalSearchParams<{ returnTo?: string; useSaved?: string; /** "Sign in" was tapped, not "Create account". */ signIn?: string }>();
   useEffect(() => {
     if (returnTo) set({ returnTo });
   }, [returnTo, set]);
@@ -73,7 +73,10 @@ export function PhoneStep() {
     setTimeout(() => {
       // A returning player: Welcome takes over the Verified page in place, without a page slide.
       if (next === '/onboarding/done') router.push({ pathname: next, params: { verified: '1' } });
-      else router.push(next);
+      else {
+        if (signingIn && res.isNewUser) showToast('No account with this number yet. Let’s create one.');
+        router.push(next);
+      }
       // Once this page is covered, put it back to the number, for anyone who comes Back to it.
       setTimeout(() => {
         setMerging(null);
@@ -190,7 +193,7 @@ export function PhoneStep() {
         }
       >
         <Title>{"What's your\nmobile number?"}</Title>
-        <Sub>{"We'll send a 6-digit OTP to verify it"}</Sub>
+        <Sub>{signingIn ? 'Use the number of your account. The OTP is all you need to sign in.' : "We'll send a 6-digit OTP to verify it"}</Sub>
 
         <View style={[styles.field, { borderBottomColor: sent ? ob.white18 : focused ? ob.lime : ob.white30 }]}>
           <Pressable
