@@ -48,7 +48,7 @@ describe('not connected yet', () => {
   });
 
   it('player, open and fitness challenges, squads, organisers and account pages start empty', async () => {
-    const user = { id: 'MM_1', name: 'Asha Rao', verified: true, sports: [], dob: { dd: '02', mm: '04', yyyy: '1995' } };
+    const user = { id: 'MM_1', mmId: 'MM-0000-0001', name: 'Asha Rao', verified: true, sports: [], dob: { dd: '02', mm: '04', yyyy: '1995' } };
     await bindFitnessUser(user);
     expect(getFitness().challenges).toEqual([]);
     expect(await listOpenChallenges()).toEqual([]);

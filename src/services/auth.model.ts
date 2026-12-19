@@ -8,7 +8,9 @@ export type OnboardingProfile = { phone?: string; name: string; dob: Dob; gender
 
 /** The signed-in player as the app holds it. */
 export type SessionUser = {
-  id: string; // mm-users id
+  id: string; // mm-users id: for the app and servers, never shown
+  /** The short ID people see and share: MM-4827-1936. */
+  mmId: string;
   name: string;
   role: Role;
   verified: boolean;

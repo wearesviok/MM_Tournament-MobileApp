@@ -112,7 +112,7 @@ export function AccountScreen({ user }: { user: SessionUser }) {
   const nameRef = useRef<RNView>(null);
   const outRef = useRef<RNView>(null);
 
-  const userKey = `${user.id}|${user.name}|${user.photo ?? ''}|${user.sports.map((s) => s.sport).join(',')}`;
+  const userKey = `${user.id}|${user.mmId}|${user.name}|${user.photo ?? ''}|${user.sports.map((s) => s.sport).join(',')}`;
   const fetch = useCallback(async () => {
     try {
       const r = await loadAccount({ ...user, sports: user.sports });

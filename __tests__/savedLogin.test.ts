@@ -1,7 +1,7 @@
 import { firstNameOf, maskedPhone, savedAfterLogout } from '@/state/savedLogin';
 import type { SessionUser } from '@/services/auth.model';
 
-const player = (id: string, name: string): SessionUser => ({ id, name, role: 'athlete', verified: true, sports: [], phone: '9876543210', dob: { dd: '01', mm: '02', yyyy: '2000' } });
+const player = (id: string, name: string): SessionUser => ({ mmId: 'MM-0000-0001', id, name, role: 'athlete', verified: true, sports: [], phone: '9876543210', dob: { dd: '01', mm: '02', yyyy: '2000' } });
 const sajin = player('MM_1', 'Sajin K');
 const arun = player('MM_2', 'Arun Thomas');
 

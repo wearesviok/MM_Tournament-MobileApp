@@ -43,7 +43,7 @@ Every endpoint is `POST {BASE}/organise/{name}`, or `POST {BASE}/organise/admin/
 | addOrgDocument / removeOrgDocument | orgId, kind, file / docId | Only in `not_submitted` or `changes_required`. PDF, JPG or PNG, up to 10 MB. |
 | submitOrganisation | orgId | Needs every required field and the required documents. Opens both checks. |
 | registerOrganisation | input, docs[{ kind, file }], orgId? | The one-screen registration: saves the organisation and its documents, and submits both checks. The registration certificate is optional for School, College / University and Other; the authorisation letter is always required (`Upload the <document> to continue`). With `representative.self` the signed-in user is the representative and needs no separate ID. |
-| addMember | orgId, { userId, name, role } | Needs manage_members. Only an owner can add an owner. |
+| addMember | orgId, { userId, mmId?, name, role } | Needs manage_members. Only an owner can add an owner. |
 | updateMember | orgId, userId, role \| null | `null` removes the member |
 
 Organisation status: `not_submitted → submitted → under_review → verified | changes_required | rejected`.

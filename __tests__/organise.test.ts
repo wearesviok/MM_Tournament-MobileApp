@@ -71,9 +71,10 @@ describe('organise · gating and permissions', () => {
     expect(await fails(server.updateMember(ARUN, kcc.id, ARUN.userId!, null))).toBe('LAST_OWNER');
     expect(await fails(server.addMember(ARUN, kcc.id, { userId: 'MM_310001', name: 'x', role: 'viewer' }))).toBe('DUPLICATE_MEMBER');
   });
-  it('a member is added by MM_ id however it was typed, and other ids are refused', async () => {
+  it('a member keeps the MM ID they were added with, and other account ids are refused', async () => {
     const { server, kcc } = await setup();
-    await server.addMember(ARUN, kcc.id, { userId: ' mm_K3J9X0A1B2C3D4E5 ', name: 'Typed Id', role: 'viewer' });
+    await server.addMember(ARUN, kcc.id, { userId: 'MM_k3j9x0a1b2c3d4e5', mmId: 'MM-4827-1936', name: 'Typed Id', role: 'viewer' });
+    expect((await server.getOrganisation(ARUN, kcc.id)).members.find((m) => m.userId === 'MM_k3j9x0a1b2c3d4e5')?.mmId).toBe('MM-4827-1936');
     expect((await server.getOrganisation({ userId: 'MM_k3j9x0a1b2c3d4e5', name: 'Typed Id' }, kcc.id)).id).toBe(kcc.id);
     for (const userId of ['MM-310009', 'usr_k3j9x0a1b2c3d4e5', 'MM_']) {
       expect(await fails(server.addMember(ARUN, kcc.id, { userId, name: 'x', role: 'viewer' }))).toBe('VALIDATION');

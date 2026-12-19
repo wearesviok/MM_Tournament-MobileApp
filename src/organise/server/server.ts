@@ -860,16 +860,16 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
     },
 
     // ---------- members ----------
-    async addMember(ctx: Ctx, orgId: string, input: { userId: string; name: string; role: OrgRole }): Promise<MyOrganisation> {
+    async addMember(ctx: Ctx, orgId: string, input: { userId: string; mmId?: string; name: string; role: OrgRole }): Promise<MyOrganisation> {
       const { role: mine } = requirePerm(ctx, orgId, 'manage_members');
       if (!ORG_ROLES.includes(input.role)) throw new OrganiseError('VALIDATION', 'Pick a role.', { role: 'invalid' });
       if (input.role === 'owner' && mine !== 'owner') throw new OrganiseError('FORBIDDEN', 'Only an owner can add another owner.');
-      const userId = trim(input.userId, 40).toLowerCase().replace(/^mm_/, 'MM_'); // phone keyboards capitalise
-      if (!/^MM_[a-z0-9]{4,}$/.test(userId)) throw new OrganiseError('VALIDATION', 'Enter their Mera Maidaan ID, like MM_k3j9x0a1b2c3d4e5.', { userId: 'invalid' });
+      const userId = trim(input.userId, 40); // the screen looks it up from the MM ID typed
+      if (!/^MM_[a-z0-9]{4,}$/.test(userId)) throw new OrganiseError('VALIDATION', 'Enter their Mera Maidaan ID, like MM-4827-1936.', { userId: 'invalid' });
       if (s().members.some((m) => m.orgId === orgId && m.userId === userId)) throw new OrganiseError('DUPLICATE_MEMBER', 'They are already a member.');
       const name = trim(input.name, 80) || s().users[userId]?.name || userId;
       s().users[userId] ??= { id: userId, name };
-      s().members.push({ orgId, userId, name, role: input.role, addedAt: iso() });
+      s().members.push({ orgId, userId, ...(input.mmId && { mmId: trim(input.mmId, 12) }), name, role: input.role, addedAt: iso() });
       audit(ctx, 'organisation', orgId, 'member_added', `${name} · ${input.role}`);
       return changed(myOrgView(orgOr404(orgId), mine));
     },

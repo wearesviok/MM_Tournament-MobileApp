@@ -20,6 +20,7 @@ import type { MyResult } from '@/squad/types';
 
 export type AccountUser = {
   id: string;
+  mmId: string;
   name: string;
   photo?: string;
   phone?: string;
@@ -32,7 +33,7 @@ export type AccountUser = {
 /** `savedAt`: when the copy shown offline was saved. */
 export type AccountLoad = { data: AccountOverview; stale: boolean; savedAt?: number };
 
-const cacheKey = (userId: string) => `mm.account.v3:${userId}`;
+const cacheKey = (userId: string) => `mm.account.v4:${userId}`;
 const ROLE_KEY = 'mm.account.role.v1';
 
 async function rolesFor(): Promise<AccountRole[]> {
@@ -120,7 +121,7 @@ async function build(user: AccountUser): Promise<AccountOverview> {
   const [data, mine] = await Promise.all([loadAccountData(user), squads.mySquads()]);
   const personal = await readPersonal(user);
   return {
-    mmId: user.id,
+    mmId: user.mmId,
     name: user.name,
     photo: user.photo,
     roles: await rolesFor(),
@@ -180,7 +181,7 @@ async function readPersonal(user: AccountUser): Promise<PersonalInfo> {
     age: { state: checked && dob ? 'verified' : 'todo' },
   };
   return {
-    mmId: user.id,
+    mmId: user.mmId,
     name: user.name,
     photo: user.photo,
     dob,
