@@ -4,11 +4,11 @@ import { addDays, suggestedSchedule, ymd } from '@/organise/rules';
 import type { FileRef, OrganisationInput, StepPatch, Venue, VenueInput } from '@/organise/types';
 import type { Ctx, OrganiseServer } from '@/organise/server/server';
 
-const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
-const MEERA: Ctx = { userId: 'MM-204876', name: 'Meera Nair' };
-const ANAND: Ctx = { userId: 'MM-551204', name: 'Anand Krishnan' };
-const RAHUL: Ctx = { userId: 'MM-551301', name: 'Rahul Menon' };
-const ADMIN: Ctx = { userId: 'MM-ADMIN-01', name: 'Mera Maidaan', admin: true };
+const ARUN: Ctx = { userId: 'MM_482913', name: 'Arun Thomas' };
+const MEERA: Ctx = { userId: 'MM_204876', name: 'Meera Nair' };
+const ANAND: Ctx = { userId: 'MM_551204', name: 'Anand Krishnan' };
+const RAHUL: Ctx = { userId: 'MM_551301', name: 'Rahul Menon' };
+const ADMIN: Ctx = { userId: 'MM_admin01', name: 'Mera Maidaan', admin: true };
 const pdf = (name: string): FileRef => ({ uri: `seed://${name}.pdf`, name: `${name}.pdf`, mimeType: 'application/pdf', sizeBytes: 182_000 });
 const ALL_TICKED = Object.fromEntries(REVIEW_CHECKLIST.map((c) => [c.id, true]));
 
@@ -80,8 +80,8 @@ export async function seedOrganise(server: OrganiseServer) {
   await server.submitOrganisation(ARUN, kcc.id);
   await server.adminReviewOrganisation(ADMIN, kcc.id, 'start_review');
   await server.adminReviewOrganisation(ADMIN, kcc.id, 'verify');
-  await server.addMember(ARUN, kcc.id, { userId: 'MM-310001', name: 'Jithin Paul', role: 'organiser' });
-  await server.addMember(ARUN, kcc.id, { userId: 'MM-310002', name: 'Anjali Menon', role: 'viewer' });
+  await server.addMember(ARUN, kcc.id, { userId: 'MM_310001', name: 'Jithin Paul', role: 'organiser' });
+  await server.addMember(ARUN, kcc.id, { userId: 'MM_310002', name: 'Anjali Menon', role: 'viewer' });
 
   const home = await server.saveVenue(
     ARUN,
@@ -210,7 +210,7 @@ export async function seedOrganise(server: OrganiseServer) {
 
   // ---------- Phase 3–5 demo: entries, a live league, results, media, a complaint and a booked official ----------
   const squad = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => ({ name: `${prefix} Player ${i + 1}`, role: i === 0 ? 'Captain' : '' }));
-  const cap = (n: number, name: string): Ctx => ({ userId: `MM-5000${n}`, name });
+  const cap = (n: number, name: string): Ctx => ({ userId: `MM_5000${n}`, name });
 
   // T10 Cup: registration open, two teams in and one waiting for approval.
   const t10Teams = ['Kakkanad Strikers', 'InfoPark XI', 'Vyttila Warriors'];

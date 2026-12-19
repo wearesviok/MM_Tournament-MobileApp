@@ -7,7 +7,10 @@ import { ORG_ROLES, ROLE_LABEL, ROLE_PERMISSIONS, type OrgRole } from '@/organis
 import type { MyOrganisation, OrgMember } from '@/organise/types';
 import { T } from '@/screens/onboarding/kit';
 import { Btn, Card, ErrorNote, Loading, OptionSheet, Pill, SectionLabel, sq, SubHeader } from '@/screens/squad/kit';
+import { isApiError } from '@/api/errors';
+import { findPlayerByMmId, parseMmId } from '@/services/findPlayer';
 import { errorText, organise } from '@/services/organise';
+import { useSession } from '@/state/session';
 import { useToast } from '@/state/toast';
 import { Input, Select, useOrganiseSession } from './kit';
 
@@ -26,6 +29,7 @@ export function MembersScreen() {
   const dockSpace = useTabBarSpace();
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const { me } = useOrganiseSession();
+  const { user } = useSession();
   const toast = useToast();
   const [org, setOrg] = useState<MyOrganisation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,15 +48,19 @@ export function MembersScreen() {
   useEffect(load, [load]);
 
   const canManage = !!org?.permissions.includes('manage_members');
+  const mmId = parseMmId(newId);
   const add = async () => {
+    if (!mmId) return;
     setBusy(true);
     try {
-      setOrg(await organise.addMember(orgId, { userId: newId, name: newName, role: newRole }));
+      const player = await findPlayerByMmId(mmId);
+      if (!player) return toast.show(`Nobody has the ID ${mmId}. Check the numbers.`);
+      setOrg(await organise.addMember(orgId, { userId: player.id, mmId, name: newName.trim() || player.displayName, role: newRole }));
       setNewId('');
       setNewName('');
       toast.show('Member added');
     } catch (e) {
-      toast.show(errorText(e));
+      toast.show(isApiError(e) ? e.message : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -86,7 +94,7 @@ export function MembersScreen() {
                   {m.userId === me?.id ? ' (you)' : ''}
                 </T>
                 <T size={12.5} color={sq.muted}>
-                  {m.userId} · {roleHint(m.role)}
+                  {[m.userId === me?.id ? user?.mmId : m.mmId, roleHint(m.role)].filter(Boolean).join(' · ')}
                 </T>
               </View>
               <Pill label={ROLE_LABEL[m.role].split(' ·')[0]!} tone={m.role === 'owner' ? 'lime' : 'grey'} />
@@ -98,7 +106,7 @@ export function MembersScreen() {
             <>
               <SectionLabel>Add a member</SectionLabel>
               <Card style={styles.card}>
-                <Input label="Mera Maidaan ID" required value={newId} onChange={setNewId} placeholder="MM-310001" hint="They find it on their Passport." />
+                <Input label="Mera Maidaan ID" required value={newId} onChange={setNewId} placeholder="MM-4827-1936" hint="They find it in My Account." />
                 <Input label="Name" value={newName} onChange={setNewName} />
                 <Select
                   label="Role"
@@ -106,7 +114,7 @@ export function MembersScreen() {
                   options={ORG_ROLES.filter((r) => r !== 'owner' || org.myRole === 'owner').map((r) => ({ label: ROLE_LABEL[r], v: r, hint: roleHint(r) }))}
                   onChange={setNewRole}
                 />
-                <Btn label="Add member" icon="person-add" onPress={add} busy={busy} disabled={newId.trim().length < 6} />
+                <Btn label="Add member" icon="person-add" onPress={add} busy={busy} disabled={!mmId} />
               </Card>
             </>
           )}

@@ -137,7 +137,8 @@ describe('clubs and payments', () => {
 
 describe('one record behind every page', () => {
   const user = {
-    id: 'MM-482913',
+    id: 'MM_482913',
+    mmId: 'MM-4827-1936',
     name: 'Anu Mary Joseph',
     dob: { dd: '14', mm: '06', yyyy: '1998' },
     sports: [{ sport: 'football' }, { sport: 'cricket' }, { sport: 'badminton' }],
@@ -145,6 +146,7 @@ describe('one record behind every page', () => {
   it('My Account, Performance, Awards and Challenges show the same numbers', async () => {
     const today = dayKey(new Date());
     const main = (await loadAccount(user)).data;
+    expect(main.mmId).toBe('MM-4827-1936'); // never the long id
     const r = reportFor(main.record, today, today);
     const perf = await loadPerformance(user);
     expect(performanceReport(perf.record, 'all', today)).toMatchObject({ played: r.played, won: r.won, winRate: r.winRate });

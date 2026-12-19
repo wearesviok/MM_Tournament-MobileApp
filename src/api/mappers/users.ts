@@ -14,6 +14,7 @@ export function dobToIso(d: Dob): string {
 export function meToSessionUser(me: Me): SessionUser {
   return {
     id: me.id,
+    mmId: me.mmId,
     name: me.fullName ?? '',
     role: 'athlete',
     verified: false,

@@ -4,8 +4,8 @@ import { createOrganiseServer, type Ctx } from '@/organise/server/server';
 import { createStore } from '@/organise/server/store';
 import type { FileRef, OrganisationInput } from '@/organise/types';
 
-const NEW: Ctx = { userId: 'MM-700001', name: 'Divya Raj' };
-const ADMIN: Ctx = { userId: 'MM-ADMIN-01', admin: true };
+const NEW: Ctx = { userId: 'MM_700001', name: 'Divya Raj' };
+const ADMIN: Ctx = { userId: 'MM_admin01', admin: true };
 const ALL = Object.fromEntries(REVIEW_CHECKLIST.map((c) => [c.id, true]));
 const pdf = (name: string): FileRef => ({ uri: `test://${name}`, name: `${name}.pdf`, mimeType: 'application/pdf', sizeBytes: 90_000 });
 const face: FileRef = { uri: 'test://face.jpg', name: 'face.jpg', mimeType: 'image/jpeg', sizeBytes: 60_000 };

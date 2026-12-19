@@ -1,19 +1,13 @@
+import { apiDataService } from './apiDataService';
 import type { DataService } from './DataService';
-import { emptyDataService } from './emptyDataService';
-import type { Ground, Tournament } from './types';
+import { refCache, type GroundRef, type TournamentRef } from './refCache';
 
 /** The data behind Home, clubs and live scores. Screens import only `data`. */
-export const data: DataService = emptyDataService;
+export const data: DataService = apiDataService;
 
-/** Names used by cards. TODO(api): put the ground / tournament name on the match and tournament responses instead. */
-export const groundById = (id: string): Ground | undefined => {
-  void id;
-  return undefined;
-};
-export const tournamentById = (id: string): Tournament | undefined => {
-  void id;
-  return undefined;
-};
+/** Names used by cards, known once a match that mentions them has loaded. */
+export const groundById = (id: string): GroundRef | undefined => refCache.grounds.get(id);
+export const tournamentById = (id: string): TournamentRef | undefined => refCache.tournaments.get(id);
 
 export { OfflineError } from './DataService';
 export * from './types';

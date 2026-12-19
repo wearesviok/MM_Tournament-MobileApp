@@ -28,8 +28,8 @@ export type MatchQuery = {
 };
 
 /**
- * The only contract screens depend on. Today: `emptyDataService` (not connected yet).
- * Next: an API implementation of the same interface; screens stay unchanged.
+ * The only contract screens depend on. `apiDataService` implements it; what it hasn't connected yet
+ * comes from `emptyDataService`.
  *
  * All methods return GUEST-SAFE data: unapproved/private clips, private profiles
  * and personal contact fields are filtered server-side, never in the UI.

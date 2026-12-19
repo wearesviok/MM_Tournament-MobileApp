@@ -7,10 +7,10 @@ import { createStore } from '@/organise/server/store';
 import { OrganiseError } from '@/organise/server/errors';
 import type { FormatInfo, Match, Schedule } from '@/organise/types';
 
-const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
-const JITHIN: Ctx = { userId: 'MM-310001', name: 'Jithin Paul' };
-const PLAYER: Ctx = { userId: 'MM-777001', name: 'Rahul K' };
-const ADMIN: Ctx = { userId: 'MM-ADMIN-01', admin: true };
+const ARUN: Ctx = { userId: 'MM_482913', name: 'Arun Thomas' };
+const JITHIN: Ctx = { userId: 'MM_310001', name: 'Jithin Paul' };
+const PLAYER: Ctx = { userId: 'MM_777001', name: 'Rahul K' };
+const ADMIN: Ctx = { userId: 'MM_admin01', admin: true };
 const fails = (p: Promise<unknown>) =>
   p.then(
     () => null,
@@ -131,9 +131,9 @@ describe('ops · registrations and squads', () => {
     const e = await server.registerEntry(PLAYER, t10, { kind: 'team', name: 'Edappally Eagles', phone: '9847011111', players: squad(11) });
     expect(e.status).toBe('pending');
     expect(await fails(server.registerEntry(PLAYER, t10, { kind: 'team', name: 'Again', phone: '9847011111', players: squad(11) }))).toBe('CONFLICT');
-    expect(await fails(server.registerEntry({ userId: 'MM-777002', name: 'X' }, t10, { kind: 'individual', name: '', phone: '9847011112', players: squad(1) }))).toBe('VALIDATION');
+    expect(await fails(server.registerEntry({ userId: 'MM_777002', name: 'X' }, t10, { kind: 'individual', name: '', phone: '9847011112', players: squad(1) }))).toBe('VALIDATION');
     expect((await server.updateSquad(PLAYER, e.id, squad(13))).players).toHaveLength(13);
-    expect(await fails(server.updateSquad({ userId: 'MM-777003' }, e.id, squad(12)))).toBe('FORBIDDEN');
+    expect(await fails(server.updateSquad({ userId: 'MM_777003' }, e.id, squad(12)))).toBe('FORBIDDEN');
   });
   it('organisers approve up to the team limit and players are notified', async () => {
     const { server, t10 } = await setup();

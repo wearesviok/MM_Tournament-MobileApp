@@ -72,7 +72,7 @@ describe('badge choice: photo > icon > initials on the name colour', () => {
   });
 
   test('default colour is stable per user id, one of the 8, and never Lime', () => {
-    const ids = Array.from({ length: 400 }, (_, i) => `MM-${100000 + i * 37}`);
+    const ids = Array.from({ length: 400 }, (_, i) => `MM_${100000 + i * 37}`);
     for (const id of ids) {
       const c = defaultNameColor(id);
       expect(c).toBe(defaultNameColor(id));
@@ -166,13 +166,13 @@ describe('server: badge data', () => {
   test('player cards carry all of the player’s sports, and the seed shows a mix of tiers and badges', async () => {
     const { server } = setup();
     await seedSquads(server);
-    const page = await server.listPlayers({ userId: 'MM-482913' }, { sport: 'cricket', pageSize: 50 });
-    const jithin = page.items.find((p) => p.id === 'MM-310001')!;
+    const page = await server.listPlayers({ userId: 'MM_482913' }, { sport: 'cricket', pageSize: 50 });
+    const jithin = page.items.find((p) => p.id === 'MM_310001')!;
     expect(jithin.sports.map((x) => x.sport).sort()).toEqual(['badminton', 'cricket', 'volleyball']);
     // Listed under cricket, but volleyball is his gold sport; badminton has no matches (grey).
     expect(sportTiers(jithin.sports).map((t) => `${t.sport}:${t.tier}`)).toEqual(['volleyball:gold', 'cricket:silver', 'badminton:grey']);
     expect(jithin.avatar.iconId).toBe('bolt');
-    const vishnu = page.items.find((p) => p.id === 'MM-310004')!;
+    const vishnu = page.items.find((p) => p.id === 'MM_310004')!;
     expect(sportTiers(vishnu.sports).every((t) => t.tier === 'grey')).toBe(true);
     const withThree = page.items.filter((p) => p.sports.length === 3).length;
     expect(withThree).toBeGreaterThanOrEqual(3);
@@ -185,8 +185,8 @@ describe('server: badge data', () => {
   test('squad members carry their sports for badges', async () => {
     const { server } = setup();
     await seedSquads(server);
-    const list = (await server.listSquads({ userId: 'MM-482913' }, { sport: 'cricket', q: 'Kakkanad' })).items[0]!;
-    const d = await server.getSquad({ userId: 'MM-482913' }, list.id);
+    const list = (await server.listSquads({ userId: 'MM_482913' }, { sport: 'cricket', q: 'Kakkanad' })).items[0]!;
+    const d = await server.getSquad({ userId: 'MM_482913' }, list.id);
     expect(d.memberList!.every((m) => Array.isArray(m.sports) && m.sports.length >= 1 && m.avatar.nameColor)).toBe(true);
   });
 });

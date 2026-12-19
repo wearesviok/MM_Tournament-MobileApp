@@ -5,12 +5,12 @@ import { seedOrganise } from './fixtures/seedOrganise';
 import { createStore } from '@/organise/server/store';
 import { OrganiseError } from '@/organise/server/errors';
 
-const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
-const JITHIN: Ctx = { userId: 'MM-310001', name: 'Jithin Paul' };
-const ANJALI: Ctx = { userId: 'MM-310002', name: 'Anjali Menon' };
-const MEERA: Ctx = { userId: 'MM-204876', name: 'Meera Nair' };
-const STRANGER: Ctx = { userId: 'MM-999999', name: 'Stranger' };
-const ADMIN: Ctx = { userId: 'MM-ADMIN-01', admin: true };
+const ARUN: Ctx = { userId: 'MM_482913', name: 'Arun Thomas' };
+const JITHIN: Ctx = { userId: 'MM_310001', name: 'Jithin Paul' };
+const ANJALI: Ctx = { userId: 'MM_310002', name: 'Anjali Menon' };
+const MEERA: Ctx = { userId: 'MM_204876', name: 'Meera Nair' };
+const STRANGER: Ctx = { userId: 'MM_999999', name: 'Stranger' };
+const ADMIN: Ctx = { userId: 'MM_admin01', admin: true };
 const ALL = Object.fromEntries(REVIEW_CHECKLIST.map((c) => [c.id, true]));
 const fails = (p: Promise<unknown>) =>
   p.then(
@@ -63,13 +63,22 @@ describe('organise · gating and permissions', () => {
   it('admin endpoints need an MM Admin', async () => {
     const { server } = await setup();
     expect(await fails(server.adminQueue(ARUN))).toBe('FORBIDDEN');
-    expect(await fails(server.adminQueue({ userId: 'MM-482913', admin: true }))).toBe('FORBIDDEN');
+    expect(await fails(server.adminQueue({ userId: 'MM_482913', admin: true }))).toBe('FORBIDDEN');
     expect((await server.adminQueue(ADMIN)).counts.organisations).toBe(1);
   });
   it('the last owner cannot be removed; members are unique', async () => {
     const { server, kcc } = await setup();
     expect(await fails(server.updateMember(ARUN, kcc.id, ARUN.userId!, null))).toBe('LAST_OWNER');
-    expect(await fails(server.addMember(ARUN, kcc.id, { userId: 'MM-310001', name: 'x', role: 'viewer' }))).toBe('DUPLICATE_MEMBER');
+    expect(await fails(server.addMember(ARUN, kcc.id, { userId: 'MM_310001', name: 'x', role: 'viewer' }))).toBe('DUPLICATE_MEMBER');
+  });
+  it('a member keeps the MM ID they were added with, and other account ids are refused', async () => {
+    const { server, kcc } = await setup();
+    await server.addMember(ARUN, kcc.id, { userId: 'MM_k3j9x0a1b2c3d4e5', mmId: 'MM-4827-1936', name: 'Typed Id', role: 'viewer' });
+    expect((await server.getOrganisation(ARUN, kcc.id)).members.find((m) => m.userId === 'MM_k3j9x0a1b2c3d4e5')?.mmId).toBe('MM-4827-1936');
+    expect((await server.getOrganisation({ userId: 'MM_k3j9x0a1b2c3d4e5', name: 'Typed Id' }, kcc.id)).id).toBe(kcc.id);
+    for (const userId of ['MM-310009', 'usr_k3j9x0a1b2c3d4e5', 'MM_']) {
+      expect(await fails(server.addMember(ARUN, kcc.id, { userId, name: 'x', role: 'viewer' }))).toBe('VALIDATION');
+    }
   });
   it('organisation submission requires the registration certificate and authorisation letter', async () => {
     const { server, kcc } = await setup();

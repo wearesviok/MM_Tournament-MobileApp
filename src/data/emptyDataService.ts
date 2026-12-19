@@ -4,8 +4,8 @@ import type { Team } from './types';
 const UNKNOWN_TEAM: Omit<Team, 'id'> = { name: 'TBD', shortName: 'TBD', color: '#A9B1C5' };
 
 /**
- * Home, clubs and live scores are NOT CONNECTED YET: every list is empty and every lookup is null,
- * so the screens show their empty states. TODO(api): replace method by method with mm-tournaments-backend.
+ * What is NOT CONNECTED YET: every list is empty and every lookup is null, so the screens show their
+ * empty states. `apiDataService` replaces it method by method. TODO(api): the rest.
  */
 export const emptyDataService: DataService = {
   getHomeFeed: async () => ({ live: [], promos: [], upcomingTournaments: [], nearYou: [], highlights: [], grounds: [] }),

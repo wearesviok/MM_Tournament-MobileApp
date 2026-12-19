@@ -101,7 +101,7 @@ describe('My Squads → Players: listFriends', () => {
   test('counts: "Players {n}" is connections only; "Squads {n}" is squads the user is in', async () => {
     const { server, as } = setup();
     await seedSquads(server);
-    const me = as('MM-482913');
+    const me = as('MM_482913');
     const [l, o] = await Promise.all([server.listFriends(me), server.mySquads(me)]);
     // DEV seed: 1 incoming, 1 sent, 4 connections (one with 3 sports, one with no squad), 1 invitation.
     expect(l.incoming).toHaveLength(1);

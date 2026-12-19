@@ -3,6 +3,7 @@ import type { Me } from '@/api/types';
 
 const me: Me = {
   id: 'u1',
+  mmId: 'MM-4827-1936',
   phone: '+919800000001',
   fullName: 'Arun Thomas',
   dateOfBirth: '2001-04-09',
@@ -22,6 +23,7 @@ describe('user mappers', () => {
   it('maps Me to SessionUser', () => {
     const u = meToSessionUser(me);
     expect(u.id).toBe('u1');
+    expect(u.mmId).toBe('MM-4827-1936');
     expect(u.name).toBe('Arun Thomas');
     expect(u.role).toBe('athlete');
     expect(u.verified).toBe(false);

@@ -23,7 +23,7 @@ import {
 } from '@/screens/organise/wizardModel';
 
 const TODAY = ymd(new Date(2026, 11, 13));
-const NEW: Ctx = { userId: 'MM-700001', name: 'Divya Raj' };
+const NEW: Ctx = { userId: 'MM_700001', name: 'Divya Raj' };
 const face: FileRef = { uri: 'test://face.jpg', name: 'face.jpg', mimeType: 'image/jpeg', sizeBytes: 60_000 };
 const pdf = (name: string): FileRef => ({ uri: `test://${name}`, name: `${name}.pdf`, mimeType: 'application/pdf', sizeBytes: 90_000 });
 const png: FileRef = { uri: 'test://my-poster.png', name: 'my-poster.png', mimeType: 'image/png', sizeBytes: 300_000 };

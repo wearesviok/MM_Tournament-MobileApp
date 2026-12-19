@@ -12,6 +12,8 @@ export type SportEntry = { sport: string; level: SkillLevel | null };
 
 export type Me = {
   id: string;
+  /** The short ID people see and share: MM-4827-1936. */
+  mmId: string;
   phone: string;
   fullName: string | null;
   dateOfBirth: string | null;
@@ -26,6 +28,7 @@ export type Me = {
 
 export type PublicUser = {
   id: string;
+  mmId: string;
   displayName: string;
   initials: string;
   isMinor: boolean;

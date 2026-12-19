@@ -30,7 +30,7 @@ function inApp<T>(admin: boolean): T {
     async (...args: unknown[]) => {
       await organiseServerReady();
       // The in-app MM Admin is a development identity only; in production the role comes from the access token.
-      const ctx: Ctx = admin ? { userId: 'MM-ADMIN-01', name: 'Mera Maidaan', admin: __DEV__ } : { userId: identity?.id ?? null, name: identity?.name };
+      const ctx: Ctx = admin ? { userId: 'MM_admin01', name: 'Mera Maidaan', admin: __DEV__ } : { userId: identity?.id ?? null, name: identity?.name };
       const fn = organiseServer[name] as unknown as Fn;
       return structuredClone(await fn(ctx, ...(args as never[])));
     };

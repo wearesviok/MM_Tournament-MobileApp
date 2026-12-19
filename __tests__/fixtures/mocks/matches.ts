@@ -35,11 +35,11 @@ const live: Match[] = [
     ],
     lineups: {
       home: [
-        { name: 'Arun T.', role: 'C · Bat', playerId: 'MM-482913' }, { name: 'Jithin S.', role: 'Bowl', playerId: 'MM-482914' }, { name: 'Akhil R.', role: 'WK', playerId: 'MM-482915' },
+        { name: 'Arun T.', role: 'C · Bat', playerId: 'MM_482913' }, { name: 'Jithin S.', role: 'Bowl', playerId: 'MM_482914' }, { name: 'Akhil R.', role: 'WK', playerId: 'MM_482915' },
         { name: 'Nikhil G.', role: 'Bat' }, { name: 'Vishnu P.', role: 'All-rounder' }, { name: 'Sreejith K.', role: 'Bowl' },
       ],
       away: [
-        { name: 'Sanju V.', role: 'C · Bat', playerId: 'MM-660392' }, { name: 'Rahul P.', role: 'Bat' }, { name: 'Abhinav M.', role: 'WK' },
+        { name: 'Sanju V.', role: 'C · Bat', playerId: 'MM_660392' }, { name: 'Rahul P.', role: 'Bat' }, { name: 'Abhinav M.', role: 'WK' },
         { name: 'Basil J.', role: 'Bowl' }, { name: 'Ajmal H.', role: 'All-rounder' }, { name: 'Gokul D.', role: 'Bowl' },
       ],
     },
@@ -65,8 +65,8 @@ const live: Match[] = [
       { id: 'f4', minute: "12'", type: 'goal', side: 'home', player: 'Kevin T.', text: 'GOAL! Kevin T. header from a corner.' },
     ],
     lineups: {
-      home: [{ name: 'Aaron J.', number: 10, playerId: 'MM-559184' }, { name: 'Kevin T.', number: 5, playerId: 'MM-559185' }, { name: 'Sidharth R.', number: 1 }, { name: 'Adithya M.', number: 7 }],
-      away: [{ name: 'Fahad K.', number: 9, playerId: 'MM-318745' }, { name: 'Nihal S.', number: 4 }, { name: 'Joel P.', number: 1, playerId: 'MM-318746' }, { name: 'Ameen A.', number: 11 }],
+      home: [{ name: 'Aaron J.', number: 10, playerId: 'MM_559184' }, { name: 'Kevin T.', number: 5, playerId: 'MM_559185' }, { name: 'Sidharth R.', number: 1 }, { name: 'Adithya M.', number: 7 }],
+      away: [{ name: 'Fahad K.', number: 9, playerId: 'MM_318745' }, { name: 'Nihal S.', number: 4 }, { name: 'Joel P.', number: 1, playerId: 'MM_318746' }, { name: 'Ameen A.', number: 11 }],
     },
   },
   {
@@ -87,7 +87,7 @@ const live: Match[] = [
       { id: 'b1', minute: 'G2', type: 'point', side: 'home', text: 'Arjun M. wins a 24-shot rally.' },
       { id: 'b2', minute: 'G1', type: 'info', side: 'home', text: 'Arjun M. takes Game 1, 21–18.' },
     ],
-    lineups: { home: [{ name: 'Arjun M.', playerId: 'MM-110457' }], away: [{ name: 'Rohan K.' }] },
+    lineups: { home: [{ name: 'Arjun M.', playerId: 'MM_110457' }], away: [{ name: 'Rohan K.' }] },
   },
   {
     id: 'm-live-pickle-pool',
@@ -104,7 +104,7 @@ const live: Match[] = [
     stage: 'Pool A',
     lastUpdated: minutesAgo(1),
     events: [{ id: 'p1', minute: 'G1', type: 'info', side: 'home', text: 'Thomas / Nair take Game 1, 11–8.' }],
-    lineups: { home: [{ name: 'Rejo Thomas', playerId: 'MM-905113' }, { name: 'Vivek Nair' }], away: [{ name: 'Siby Varghese', playerId: 'MM-336018' }, { name: 'Anand Pillai' }] },
+    lineups: { home: [{ name: 'Rejo Thomas', playerId: 'MM_905113' }, { name: 'Vivek Nair' }], away: [{ name: 'Siby Varghese', playerId: 'MM_336018' }, { name: 'Anand Pillai' }] },
   },
 ];
 
@@ -266,13 +266,13 @@ function r(
 }
 
 const PLAYER_OF_MATCH: Record<string, string> = {
-  'm-res-10': 'MM-482914',
-  'm-t20-g1': 'MM-482913',
-  'm-t20-g14': 'MM-660392',
-  'm-res-4': 'MM-318746',
-  'm-res-7': 'MM-773021',
-  'm-u17-l2': 'MM-318745',
-  'm-u17-l7': 'MM-559184',
+  'm-res-10': 'MM_482914',
+  'm-t20-g1': 'MM_482913',
+  'm-t20-g14': 'MM_660392',
+  'm-res-4': 'MM_318746',
+  'm-res-7': 'MM_773021',
+  'm-u17-l2': 'MM_318745',
+  'm-u17-l7': 'MM_559184',
 };
 
 /** Only the sports the app runs today (CORE_SPORTS). */

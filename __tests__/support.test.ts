@@ -5,9 +5,9 @@ import { createStore } from '@/organise/server/store';
 import type { FileRef, NewSupportRequest } from '@/organise/types';
 import { firstLine } from '@/support/config';
 
-const ARUN: Ctx = { userId: 'MM-482913', name: 'Arun Thomas' };
-const MEERA: Ctx = { userId: 'MM-204876', name: 'Meera Nair' };
-const ADMIN: Ctx = { userId: 'MM-ADMIN-01', admin: true };
+const ARUN: Ctx = { userId: 'MM_482913', name: 'Arun Thomas' };
+const MEERA: Ctx = { userId: 'MM_204876', name: 'Meera Nair' };
+const ADMIN: Ctx = { userId: 'MM_admin01', admin: true };
 const shot = (n: number, sizeBytes = 900_000): FileRef => ({ uri: `test://shot${n}.png`, name: `shot${n}.png`, mimeType: 'image/png', sizeBytes });
 const DIAG = { appVersion: '1.0.0', os: 'ios 18.2', device: 'iPhone 15', lastScreen: '/tournament/trn_1' };
 const req = (over: Partial<NewSupportRequest> = {}): NewSupportRequest => ({

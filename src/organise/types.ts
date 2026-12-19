@@ -52,7 +52,8 @@ export type Organisation = OrganisationInput & {
   submittedAt: string | null;
   verifiedAt: string | null;
 };
-export type OrgMember = { orgId: string; userId: string; name: string; role: OrgRole; addedAt: string };
+/** `mmId`: the short ID shown for a member added by it. */
+export type OrgMember = { orgId: string; userId: string; mmId?: string; name: string; role: OrgRole; addedAt: string };
 /** One of the two separate MM checks on an organisation (the organisation, and its authorised representative). */
 export type OrganisationVerification = {
   id: string;
