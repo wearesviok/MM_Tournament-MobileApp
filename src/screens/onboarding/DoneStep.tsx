@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useOnboarding } from '@/state/onboarding';
@@ -12,14 +12,17 @@ import { T } from './kit';
 /** From the words starting to Home opening. */
 const READ_MS = 2500;
 const BAR_W = 120;
+/** The page fades in first; the round pops only once it can be seen. */
+const FADE_MS = 260;
 
-/** Rises into place `delay` ms after the page opens. */
-function Rise({ delay, children }: { delay: number; children: ReactNode }) {
+/** Rises into place `delay` ms after `go`. */
+function Rise({ go, delay, children }: { go: boolean; delay: number; children: ReactNode }) {
   const reduced = useReducedMotion();
   const v = useSharedValue(0);
   useEffect(() => {
+    if (!go) return;
     v.set(reduced ? withTiming(1, { duration: 200 }) : withDelay(delay, withTiming(1, { duration: 480, easing: Easing.out(Easing.cubic) })));
-  }, [v, delay, reduced]);
+  }, [v, go, delay, reduced]);
   const a = useAnimatedStyle(() => ({ opacity: v.get(), transform: [{ translateY: reduced ? 0 : 18 * (1 - v.get()) }] }));
   return <Animated.View style={[styles.rise, a]}>{children}</Animated.View>;
 }
@@ -33,7 +36,7 @@ export function DoneStep() {
   const { name, isGuest, returnTo } = useOnboarding();
   const { finishOnboarding } = useSession();
   const { verified } = useLocalSearchParams<{ verified?: string }>();
-  const start = verified ? 60 : 420; // when the words begin
+  const [go, setGo] = useState(false); // the round is in: beat, ring and words begin
   const pop = useSharedValue(verified ? 1 : 0);
   const tick = useSharedValue(verified ? 1 : 0);
   const beat = useSharedValue(1);
@@ -44,17 +47,24 @@ export function DoneStep() {
 
   useEffect(() => {
     if (isGuest) finishOnboarding('guest');
-    if (!verified) {
+    let t: ReturnType<typeof setTimeout>;
+    // Each step sets the timer of the next, so a busy moment (saving, changing page) delays the show but never skips a part of it.
+    const welcome = () => {
+      setGo(true);
+      leave.set(withTiming(1, { duration: 220 }));
+      if (!reduced) {
+        beat.set(withSequence(withTiming(1.14, { duration: 170, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 300, easing: Easing.inOut(Easing.quad) })));
+        ring.set(withTiming(1, { duration: 950, easing: Easing.out(Easing.cubic) }));
+      }
+      bar.set(withDelay(500, withTiming(1, { duration: READ_MS - 700, easing: Easing.linear })));
+      t = setTimeout(leaveForHome, READ_MS);
+    };
+    const popIn = () => {
       pop.set(reduced ? withTiming(1, { duration: 200 }) : withSpring(1, { duration: 480, dampingRatio: 0.6 }));
       tick.set(reduced ? 1 : withDelay(220, withTiming(1, { duration: 340, easing: Easing.out(Easing.cubic) })));
-    }
-    leave.set(withDelay(start, withTiming(1, { duration: 220 })));
-    if (!reduced) {
-      beat.set(withDelay(start, withSequence(withTiming(1.14, { duration: 170, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 300, easing: Easing.inOut(Easing.quad) }))));
-      ring.set(withDelay(start, withTiming(1, { duration: 950, easing: Easing.out(Easing.cubic) })));
-    }
-    bar.set(withDelay(start + 500, withTiming(1, { duration: READ_MS - 700, easing: Easing.linear })));
-    const t = setTimeout(() => {
+      t = setTimeout(welcome, 560);
+    };
+    const leaveForHome = () => {
       // Signed in from a gated action: go back to where the guest was (the gate resumes the action).
       if (returnTo) {
         router.dismissTo(returnTo as Href);
@@ -63,7 +73,8 @@ export function DoneStep() {
       // Leave onboarding for good: Back can't return here.
       router.dismissAll();
       router.replace('/(tabs)');
-    }, start + READ_MS);
+    };
+    t = verified ? setTimeout(welcome, 60) : setTimeout(popIn, FADE_MS);
     return () => clearTimeout(t);
     // Run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,29 +98,29 @@ export function DoneStep() {
         </Animated.View>
       )}
       <View style={styles.words}>
-        <Rise delay={start + 120}>
+        <Rise go={go} delay={120}>
           <T size={12} w={800} em={0.3} color={ob.lime}>
             {"YOU'RE IN"}
           </T>
         </Rise>
         <View style={styles.title} accessible accessibilityRole="header" accessibilityLabel={`Welcome, ${who}`}>
-          <Rise delay={start + 200}>
+          <Rise go={go} delay={200}>
             <T size={34} w={900}>
               Welcome,
             </T>
           </Rise>
-          <Rise delay={start + 320}>
+          <Rise go={go} delay={320}>
             <T size={34} w={900} align="center" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
               {who}
             </T>
           </Rise>
         </View>
-        <Rise delay={start + 440}>
+        <Rise go={go} delay={440}>
           <T size={17} color={ob.white80} align="center" style={styles.sub}>
             {isGuest ? 'Have a look around' : 'Your passport is ready'}
           </T>
         </Rise>
-        <Rise delay={start + 500}>
+        <Rise go={go} delay={500}>
           <View style={styles.track}>
             <Animated.View style={[styles.fill, barStyle]} />
           </View>

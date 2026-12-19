@@ -20,8 +20,12 @@ export default function OnboardingLayout() {
           <Stack.Screen name="index" options={{ animation: 'none' }} />
           <Stack.Screen
             name="done"
-            // Straight from "Verified": the same round stays in place, so nothing may slide.
-            options={({ route }) => ({ gestureEnabled: false, animation: (route.params as { verified?: string } | undefined)?.verified ? 'none' : 'slide_from_right' })}
+            // Never slides: the round must appear in its place. Straight from "Verified" it is already there, so no fade either.
+            options={({ route }) => ({
+              gestureEnabled: false,
+              animation: (route.params as { verified?: string } | undefined)?.verified ? 'none' : 'fade',
+              animationDuration: 220,
+            })}
           />
         </Stack>
         <Toast />
