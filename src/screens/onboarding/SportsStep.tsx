@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -24,6 +23,7 @@ const selection = () => {
 function SportTileOb({ sport, level, width, onPress }: { sport: CatalogSport; level?: SkillLevel; width: number; onPress: () => void }) {
   const on = !!level;
   const lv = level ? skillLevel(level) : undefined;
+  const narrow = width < 150; // small phones: room for "Intermediate" without the bars
   return (
     <Pressable
       onPress={onPress}
@@ -31,27 +31,24 @@ function SportTileOb({ sport, level, width, onPress }: { sport: CatalogSport; le
       accessibilityState={{ selected: on }}
       accessibilityLabel={on ? `${sport.name}, ${lv!.label}` : sport.name}
       accessibilityHint={on ? 'Change level or remove' : 'Choose your skill level'}
-      style={({ pressed }) => [styles.tile, { width, backgroundColor: on ? ob.lime : ob.white }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, narrow && styles.tileNarrow, { width, backgroundColor: on ? ob.lime : ob.white }, pressed && styles.pressed]}
     >
-      <View style={[styles.tileCircle, { backgroundColor: on ? ob.blue : ob.paleLime }]}>
-        <CatalogGlyph icon={sport.icon} size={26} color={on ? ob.lime : ob.sportAccent} />
+      <View style={[styles.tileCircle, narrow && styles.circleNarrow, { backgroundColor: on ? ob.blue : ob.paleLime }]}>
+        <CatalogGlyph icon={sport.icon} size={20} color={on ? ob.lime : ob.sportAccent} />
       </View>
-      <T size={13.5} w={700} color={ob.ink} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} align="center" style={styles.tileName}>
-        {sport.name}
-      </T>
-      {lv && (
-        <View style={styles.levelTag}>
-          <LevelBars filled={lv.bars} color={ob.lime} scale={0.6} />
-          <T size={10.5} w={800} color={ob.lime} upper numberOfLines={1} maxFontSizeMultiplier={1}>
-            {lv.label}
-          </T>
-        </View>
-      )}
-      {on && (
-        <View style={styles.tick}>
-          <Ionicons name="checkmark" size={13} color={ob.lime} />
-        </View>
-      )}
+      <View style={styles.tileText}>
+        <T size={14} w={700} color={ob.ink} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {sport.name}
+        </T>
+        {lv && (
+          <View style={styles.levelRow}>
+            {!narrow && <LevelBars filled={lv.bars} color={ob.ink} scale={0.6} />}
+            <T size={12} w={600} color={ob.ink} numberOfLines={1} maxFontSizeMultiplier={1.1} style={styles.levelName}>
+              {lv.label}
+            </T>
+          </View>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -140,10 +137,12 @@ const styles = StyleSheet.create({
   head: { gap: 16 },
   count: { marginTop: 22 },
   grid: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: GAP },
-  tile: { height: 112, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, gap: 6 },
+  tile: { minHeight: 60, borderRadius: 18, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, gap: 10 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
-  tileCircle: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  tileName: { alignSelf: 'stretch' },
-  levelTag: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: ob.blue, borderRadius: 8, paddingHorizontal: 6, height: 18, marginTop: -2 },
-  tick: { position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10, backgroundColor: ob.blue, alignItems: 'center', justifyContent: 'center' },
+  tileCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  tileNarrow: { paddingHorizontal: 8, gap: 8 },
+  circleNarrow: { width: 32, height: 32, borderRadius: 16 },
+  tileText: { flex: 1, minWidth: 0, gap: 1 },
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  levelName: { flexShrink: 1 },
 });
