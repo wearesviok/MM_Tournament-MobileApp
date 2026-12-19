@@ -11,7 +11,7 @@ import type { BottomTabBarProps } from 'expo-router/tabs';
 import { FEATURES } from '@/config/features';
 import { useScrollUnder } from '@/components/ui/useScrollUnder';
 import { useT, type TKey } from '@/i18n';
-import { useLoginGate } from '@/state/loginGate';
+import { useLoginGate, type GateAction } from '@/state/loginGate';
 import { MINI_HEIGHT, openFromDock, useMini, useMiniTucked } from '@/state/miniPlayer';
 import { DOUBLE_TAP_MS, isDoubleTap, scrollToTop } from '@/state/scrollTop';
 import { colors } from '@/theme';
@@ -33,6 +33,8 @@ export const TABS: Record<string, { label: TKey; icon: IconKind }> = {
 /** The buttons shown: a tab whose page isn't built yet stays out of the bar. */
 export const DOCK_TABS = Object.keys(TABS).filter((name) => name !== 'highlights' || FEATURES.highlights);
 const PASSPORT = 'passport';
+/** Guests are asked to sign in on these; Home and the Tournaments list are open to them. */
+const ASK: Record<string, GateAction> = { challenges: 'sendChallenge', highlights: 'highlights' };
 
 /** Height of the pill and the Passport circle. */
 export const DOCK_HEIGHT = 64;
@@ -301,7 +303,10 @@ export function FloatingDockTabBar({ state, emitter, navigateToTab }: BottomTabB
       active={active}
       profileOn={active === PASSPORT}
       profileLabel={t('tabs.passport')}
-      onTab={press}
+      onTab={(name) => {
+        if (ASK[name]) requireAuth(ASK[name], () => press(name));
+        else press(name);
+      }}
       onTabLongPress={(name) => emitter.emit({ type: 'tabLongPress', target: state.routes.find((r) => r.name === name)?.key })}
       // Guests get the same sign-in sheet as everywhere else.
       onProfile={() => {
@@ -329,8 +334,12 @@ export function AppDock() {
       profileOn={false}
       profileLabel={t('tabs.passport')}
       onTab={(name) => {
-        router.dismissTo(name === 'index' ? '/(tabs)' : `/(tabs)/${name as 'tournaments' | 'challenges' | 'highlights'}`);
-        if (name === 'highlights') openFromDock(false);
+        const go = () => {
+          router.dismissTo(name === 'index' ? '/(tabs)' : `/(tabs)/${name as 'tournaments' | 'challenges' | 'highlights'}`);
+          if (name === 'highlights') openFromDock(false);
+        };
+        if (ASK[name]) requireAuth(ASK[name], go);
+        else go();
       }}
       onProfile={() => requireAuth('passport', () => router.dismissTo('/(tabs)/passport'))}
     />

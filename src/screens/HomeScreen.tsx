@@ -83,6 +83,8 @@ export function HomeScreen() {
 
   const openMatch = useCallback((id: string) => requireAuth('follow', () => router.push({ pathname: '/match/[id]', params: { id } })), [requireAuth]);
   const openTournament = useOpenTournament();
+  // On Home a guest is asked to sign in wherever they tap; the Tournaments button in the bar shows them the list.
+  const openTournaments = useCallback(() => requireAuth('joinTournament', () => router.navigate('/(tabs)/tournaments')), [requireAuth]);
   const openClub = useCallback((id: string) => requireAuth('joinGroup', () => router.push({ pathname: '/groups/[id]', params: { id } })), [requireAuth]);
   const joinClub = useCallback((id: string) => requireAuth('joinGroup', () => router.push({ pathname: '/groups/[id]', params: { id } })), [requireAuth]);
   const organise = useCallback(() => requireAuth('createTournament', () => router.push('/organise')), [requireAuth]);
@@ -113,7 +115,7 @@ export function HomeScreen() {
     ...promos.map((p) => ({ k: 'promo' as const, p })),
   ].slice(0, 5);
   const openPromo = (p: HomePromo) =>
-    p.tournamentId ? openTournament(p.tournamentId) : toast.show(`${p.title}: store coming soon`); // TODO(ads): open the advertiser link
+    p.tournamentId ? openTournament(p.tournamentId) : requireAuth('account', () => toast.show(`${p.title}: store coming soon`)); // TODO(ads): open the advertiser link
 
   return (
     <View style={styles.root}>
@@ -128,7 +130,7 @@ export function HomeScreen() {
           unread={unread}
           onAvatar={() => requireAuth('account', () => router.push('/profile'))}
           onLocation={() => setAreaOpen(true)}
-          onNotifications={() => router.push('/notifications')}
+          onNotifications={() => requireAuth('account', () => router.push('/notifications'))}
           onLight
         />
       </PageTop>
@@ -177,7 +179,7 @@ export function HomeScreen() {
               metaValue={countLabel(st?.openTournaments)}
               metaLabel={t('home.metaEvents')}
               metaLoading={stats.status === 'loading'}
-              onPress={() => router.navigate('/(tabs)/tournaments')}
+              onPress={openTournaments}
             />
             <ActionCard
               width={cardW}
@@ -187,7 +189,7 @@ export function HomeScreen() {
               metaValue={countLabel(st?.activeTeams)}
               metaLabel={t('home.metaTeams')}
               metaLoading={stats.status === 'loading'}
-              onPress={() => router.navigate('/(tabs)/challenges')}
+              onPress={() => requireAuth('sendChallenge', () => router.navigate('/(tabs)/challenges'))}
             />
             <ActionCard
               width={cardW}
@@ -197,7 +199,7 @@ export function HomeScreen() {
               metaValue={countLabel(st?.playersNearby)}
               metaLabel={t('home.metaPlayers')}
               metaLoading={stats.status === 'loading'}
-              onPress={() => router.push('/players')}
+              onPress={() => requireAuth('squad', () => router.push('/players'))}
             />
             <ActionCard
               width={cardW}
@@ -207,7 +209,7 @@ export function HomeScreen() {
               metaValue={countLabel(st?.availableVenues)}
               metaLabel={t('home.metaVenues')}
               metaLoading={stats.status === 'loading'}
-              onPress={() => router.push('/venues')}
+              onPress={() => requireAuth('bookGround', () => router.push('/venues'))}
             />
           </View>
 
@@ -232,7 +234,7 @@ export function HomeScreen() {
 
           {/* 6 · Upcoming tournaments */}
           <View style={styles.section}>
-            <SectionHeader title={t('home.upcoming')} link={t('home.viewAll')} onLink={() => router.navigate('/(tabs)/tournaments')} />
+            <SectionHeader title={t('home.upcoming')} link={t('home.viewAll')} onLink={openTournaments} />
             <Text variant="v2Meta" color="muted" style={styles.subhead} numberOfLines={1}>
               {t('home.swipeToExplore')}
             </Text>
@@ -284,7 +286,7 @@ export function HomeScreen() {
                   {t('home.clubs')}
                 </Text>
                 <PressableScale
-                  onPress={() => router.push('/groups')}
+                  onPress={() => requireAuth('joinGroup', () => router.push('/groups'))}
                   accessibilityRole="link"
                   accessibilityLabel={`${t('home.viewAll')}: ${t('home.clubs')}`}
                   style={styles.viewAll}
@@ -307,7 +309,7 @@ export function HomeScreen() {
                   <Text variant="v2Section" color="onBlue" numberOfLines={2} style={styles.flex}>
                     {t('home.exploreClubsTitle')}
                   </Text>
-                  <Button label={t('home.exploreClubsBtn')} size="sm" onPress={() => router.push('/groups')} />
+                  <Button label={t('home.exploreClubsBtn')} size="sm" onPress={() => requireAuth('joinGroup', () => router.push('/groups'))} />
                 </View>
               )}
             </View>

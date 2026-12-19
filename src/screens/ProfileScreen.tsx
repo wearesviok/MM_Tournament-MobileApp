@@ -66,8 +66,7 @@ function GuestProfile() {
             </Text>
           </View>
         </View>
-        <Button label={t('auth.createAccount')} fullWidth onPress={() => requireAuth('account')} />
-        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => requireAuth('account')} />
+        <Button label={t('auth.signUp')} fullWidth onPress={() => requireAuth('account')} />
 
         <Card style={styles.card}>
           <Text variant="overline" color="textSecondary">

@@ -46,8 +46,7 @@ function GuestPassport() {
             </View>
           ))}
         </View>
-        <Button label={t('auth.createAccount')} fullWidth onPress={() => requireAuth('passport')} />
-        <Button label={t('auth.signIn')} variant="secondary" fullWidth onPress={() => requireAuth('passport')} />
+        <Button label={t('auth.signUp')} fullWidth onPress={() => requireAuth('passport')} />
       </ScrollView>
     </View>
   );

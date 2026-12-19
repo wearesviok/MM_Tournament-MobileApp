@@ -34,7 +34,7 @@ export function TournamentHeader() {
         onLight
         onAvatar={() => requireAuth('account', () => router.push('/profile'))}
         onLocation={() => setAreaOpen(true)}
-        onNotifications={() => router.push('/notifications')}
+        onNotifications={() => requireAuth('account', () => router.push('/notifications'))}
       />
       <AreaSheet
         visible={areaOpen}

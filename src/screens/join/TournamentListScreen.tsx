@@ -14,7 +14,7 @@ import { PageDots } from '@/components/ui/PageDots';
 import { useScrollTop } from '@/state/useScrollTop';
 import { useJoin } from '@/state/join';
 import { useT } from '@/i18n';
-import { useOpenTournament } from '@/state/loginGate';
+import { useLoginGate, useOpenTournament } from '@/state/loginGate';
 import { useSession } from '@/state/session';
 import { fontFamily, jt, lv } from '@/theme';
 import { activeFilters, nextRange, presetRange } from './format';
@@ -192,6 +192,7 @@ export function TournamentListScreen() {
   const userSports = (user?.skills?.map((s) => s.sport) ?? []).filter((s) => catalogById(s) && isActiveSport(s));
   const chipSports = [...new Set([...userSports, ...CHIP_SPORTS])];
 
+  const { requireAuth } = useLoginGate();
   const openTournament = useOpenTournament();
   const open = useCallback(
     (t: JoinTournamentItem) => {
@@ -307,7 +308,7 @@ export function TournamentListScreen() {
         )}
 
         <View style={styles.block}>
-          <ViewCard value={view} first={featured ? 'More tournaments' : 'Tournaments'} onPick={setView} />
+          <ViewCard value={view} first={featured ? 'More tournaments' : 'Tournaments'} onPick={(v) => (v === 'more' ? setView(v) : requireAuth('account', () => setView(v)))} />
           {view === 'more' && (
             <View style={styles.sort}>
               <Pressable onPress={() => setSheet('sort')} accessibilityRole="button" accessibilityLabel={`Sort: ${sortLabel(j.sort)}. Change`} hitSlop={10}>

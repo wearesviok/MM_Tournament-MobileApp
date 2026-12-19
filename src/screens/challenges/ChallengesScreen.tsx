@@ -448,7 +448,7 @@ export function ChallengesScreen() {
           unread={unread}
           onAvatar={() => requireAuth('account', () => router.push('/profile'))}
           onLocation={() => setAreaOpen(true)}
-          onNotifications={() => router.push('/notifications')}
+          onNotifications={() => requireAuth('account', () => router.push('/notifications'))}
           onLight
         />
       </PageTop>
