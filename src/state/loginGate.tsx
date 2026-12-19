@@ -49,6 +49,12 @@ const ICON: Record<GateAction, keyof typeof Ionicons.glyphMap> = {
   comment: 'chatbubble-ellipses',
 };
 
+/** Home, from any tab or a page opened over the tabs. (dismissTo alone leaves another tab open.) */
+const openHome = () => {
+  if (router.canDismiss()) router.dismissAll();
+  router.navigate('/(tabs)');
+};
+
 export function LoginGateProvider({ children }: { children: ReactNode }) {
   const { isGuest, saved, logInSaved } = useSession();
   const { t } = useT();
@@ -100,10 +106,10 @@ export function LoginGateProvider({ children }: { children: ReactNode }) {
     router.push({ pathname: '/onboarding/phone', params: { returnTo: returnTo.current, ...(useSaved && { useSaved: '1' }) } });
   };
 
-  // The saved player is back in one tap, without a code, and always lands on their profile (the effect above opens it).
+  // The saved player is back in one tap, without a code, and always lands on Home (the effect above opens it).
   const goSaved = async () => {
     const tapped = pending.current;
-    pending.current = () => router.navigate('/profile');
+    pending.current = openHome;
     setBusy(true);
     setOffline(false);
     try {
