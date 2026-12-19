@@ -1,14 +1,11 @@
-import { highlights } from '@/mocks/highlights';
 import { addComment, cleanComment, COMMENT_MAX, commentName, commentsOf, removeComment } from '@/services/comments';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const me = { id: 'MM-1', name: 'Arun Thomas' };
 
-it('every sample video has comments, each with its own id', () => {
-  for (const v of highlights) expect(commentsOf(v.id).length).toBeGreaterThanOrEqual(3);
-  const ids = highlights.flatMap((v) => commentsOf(v.id).map((x) => x.id));
-  expect(new Set(ids).size).toBe(ids.length);
+it('a video starts with no comments (no sample data)', () => {
+  expect(commentsOf('h1')).toEqual([]);
 });
 
 it('a new comment comes last under its own video and only its writer can delete it', async () => {

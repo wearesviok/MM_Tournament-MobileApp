@@ -1,10 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { isMinor } from '@/account/details';
-import { sampleComments, type VideoComment } from '@/mocks/comments';
-import { useSession, type MockUser } from '@/state/session';
+import type { SessionUser } from '@/services/auth.model';
+import { useSession } from '@/state/session';
 
-export type { VideoComment };
+export type VideoComment = {
+  id: string;
+  videoId: string;
+  /** MM-ID of the writer. */
+  userId?: string;
+  name: string;
+  text: string;
+  at: string;
+};
 
 /**
  * Comments under highlight videos. The ones written here are kept on this phone.
@@ -29,7 +37,7 @@ const load = () =>
 const save = () => AsyncStorage.setItem(KEY, JSON.stringify(written)).catch(() => {});
 
 /** Under 18 only the first name and an initial are shown, as everywhere else in public. */
-export function commentName(user: Pick<MockUser, 'name' | 'dob'>, now = new Date()): string {
+export function commentName(user: Pick<SessionUser, 'name' | 'dob'>, now = new Date()): string {
   const [first = '', ...rest] = user.name.trim().split(/\s+/);
   const last = rest.at(-1);
   return last && isMinor(user.dob ?? null, now) ? `${first} ${last[0]!.toUpperCase()}.` : user.name.trim();
@@ -38,7 +46,7 @@ export function commentName(user: Pick<MockUser, 'name' | 'dob'>, now = new Date
 /** One line of text, without extra spaces; empty when there is nothing to post. */
 export const cleanComment = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, COMMENT_MAX);
 
-export async function addComment(videoId: string, user: Pick<MockUser, 'id' | 'name' | 'dob'>, text: string) {
+export async function addComment(videoId: string, user: Pick<SessionUser, 'id' | 'name' | 'dob'>, text: string) {
   const clean = cleanComment(text);
   if (!clean) return;
   // Saved ones must be in before one is added, or the save would drop them.
@@ -53,7 +61,7 @@ export async function removeComment(id: string, userId: string) {
   await save();
 }
 /** Oldest first. */
-export const commentsOf = (videoId: string, own = written) => [...sampleComments, ...own].filter((x) => x.videoId === videoId);
+export const commentsOf = (videoId: string, own = written) => own.filter((x) => x.videoId === videoId);
 
 export function useComments(videoId: string): { list: VideoComment[]; me: string | null } {
   const { user, isGuest } = useSession();
