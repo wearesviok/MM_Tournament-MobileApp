@@ -19,7 +19,6 @@ import {
 } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import { PickleballGlyph } from '@/components/ui/SportIcon';
 import type { CatalogIcon } from '@/data/sportsCatalog';
 import { useFontsReady } from '@/state/fontsReady';
@@ -100,24 +99,15 @@ export function PressScale({
   );
 }
 
-/** Ink long arrow (56×24, stroke 3) for the lime CTA. */
-export function LongArrow({ color = ob.ink }: { color?: string }) {
-  return (
-    <Svg width={56} height={24} viewBox="0 0 56 24">
-      <Path d="M2 12h50M42 3l10 9-10 9" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </Svg>
-  );
-}
-
 /** Soft neumorphic shadow for the lime arrow on light (white) pages. */
 const SOFT_LIGHT = '6px 6px 14px rgba(150,163,190,0.55), -6px -6px 14px #FFFFFF';
 export type CtaTone = 'dark' | 'light';
 
-/** 120×66 lime arrow button. `tone="light"` adds the soft shadow used on white pages. */
+/** 60 pt round lime arrow button, same as the welcome screen's. `tone="light"` adds the soft shadow used on white pages. */
 export function ArrowButton({ onPress, disabled, label, tone = 'dark' }: { onPress: () => void; disabled?: boolean; label: string; tone?: CtaTone }) {
   return (
     <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={[styles.arrowBtn, tone === 'light' && styles.arrowLight]}>
-      <LongArrow />
+      <Ionicons name="arrow-forward" size={28} color={ob.blue} />
     </PressScale>
   );
 }
@@ -287,7 +277,7 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: SIDE, paddingTop: 10, gap: 18 },
   disabled: { opacity: 0.35 },
   dim: { opacity: 0.55 },
-  arrowBtn: { width: 120, height: 66, borderRadius: 33, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
+  arrowBtn: { width: 60, height: 60, borderRadius: 30, backgroundColor: ob.lime, alignItems: 'center', justifyContent: 'center' },
   ctaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ctaLabel: { flexShrink: 1, marginRight: 12 },
   arrowLight: { boxShadow: SOFT_LIGHT },

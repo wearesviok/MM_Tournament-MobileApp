@@ -16,7 +16,7 @@ import { BackButton, CtaRow, PressScale, Progress, Screen, Sub, T, Title } from 
 /** Multicolour Google "G" (brand mark). */
 function GoogleG() {
   return (
-    <Svg width={26} height={26} viewBox="0 0 48 48">
+    <Svg width={20} height={20} viewBox="0 0 48 48">
       <Path
         fill={ob.google.yellow}
         d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
@@ -90,9 +90,7 @@ export function PhoneStep() {
               onPress={social}
               accessibilityRole="button"
               accessibilityLabel="Continue with Google"
-              accessibilityState={{ disabled: true }}
               accessibilityHint="Coming soon"
-              wrapStyle={styles.soon}
               style={styles.social}
             >
               <GoogleG />
@@ -102,12 +100,10 @@ export function PhoneStep() {
               onPress={social}
               accessibilityRole="button"
               accessibilityLabel="Continue with Apple"
-              accessibilityState={{ disabled: true }}
               accessibilityHint="Coming soon"
-              wrapStyle={styles.soon}
               style={styles.social}
             >
-              <Ionicons name="logo-apple" size={28} color={ob.black} />
+              <Ionicons name="logo-apple" size={22} color={ob.black} />
             </PressScale>
           </View>
           <T size={11.5} color={ob.white50} align="center" lh={16}>
@@ -171,7 +167,6 @@ export function PhoneStep() {
 
 const styles = StyleSheet.create({
   head: { gap: 18 },
-  soon: { opacity: 0.5 },
   field: { marginTop: 40, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, paddingBottom: 8 },
   country: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   input: { outlineWidth: 0, flex: 1, minWidth: 0, fontFamily: fontFamily.bodyHeavy, fontSize: 26, letterSpacing: 1, color: ob.white, paddingVertical: 4 },
@@ -179,5 +174,5 @@ const styles = StyleSheet.create({
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   line: { flex: 1, height: 1, backgroundColor: ob.white20 },
   socialRow: { flexDirection: 'row', justifyContent: 'center', gap: 20 },
-  social: { width: 56, height: 56, borderRadius: 28, backgroundColor: ob.white, alignItems: 'center', justifyContent: 'center' },
+  social: { width: 44, height: 44, borderRadius: 22, backgroundColor: ob.white, alignItems: 'center', justifyContent: 'center' },
 });
