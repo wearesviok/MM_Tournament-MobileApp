@@ -50,6 +50,8 @@ export const ROLE_PERMISSIONS: Record<OrgRole, readonly OrgPermission[]> = {
   organiser: ['manage_venues', 'create_tournament'],
   viewer: [],
 };
+/** How many organisations one account can own (owner's rule, Dec 2026). Organisations you only help with don't count. */
+export const MAX_ORGANISATIONS = 4;
 export const ROLE_LABEL: Record<OrgRole, string> = { owner: 'Owner · authorised representative', admin: 'Admin', organiser: 'Organiser', viewer: 'Viewer' };
 export const can = (role: OrgRole | null | undefined, p: OrgPermission) => !!role && ROLE_PERMISSIONS[role].includes(p);
 

@@ -12,7 +12,7 @@ import type { IndividualProfile, MyOrganisation } from '@/organise/types';
 import { select } from '@/screens/join/parts';
 import { T } from '@/screens/onboarding/kit';
 import { OptionSheet } from '@/screens/squad/kit';
-import { organise } from '@/services/organise';
+import { canSeeAdminConsole, organise } from '@/services/organise';
 import { useLoginGate } from '@/state/loginGate';
 import { fontFamily } from '@/theme';
 import { CtaFooter, fk } from './flowKit';
@@ -105,11 +105,18 @@ export function OrganiseStart({ onBack }: { onBack: () => void }) {
             <Pressable onPress={onBack} style={s.circle} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4}>
               <Ionicons name="chevron-back" size={22} color={NAVY} />
             </Pressable>
-            <View style={s.pill}>
-              <Ionicons name="shield-checkmark" size={14} color={LIME} />
-              <T size={13} w={700} color={fk.white}>
-                Organise
-              </T>
+            <View style={s.topRight}>
+              {canSeeAdminConsole() ? (
+                <Pressable onPress={() => router.push('/mm-admin')} style={[s.circle, s.circleSmall]} accessibilityRole="button" accessibilityLabel="Open MM Admin console (development)" hitSlop={6}>
+                  <Ionicons name="shield-half" size={16} color={NAVY} />
+                </Pressable>
+              ) : null}
+              <View style={s.pill}>
+                <Ionicons name="shield-checkmark" size={14} color={LIME} />
+                <T size={13} w={700} color={fk.white}>
+                  Organise
+                </T>
+              </View>
             </View>
           </View>
         </View>
@@ -190,6 +197,8 @@ const s = StyleSheet.create({
   heroImg: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   topRow: { position: 'absolute', left: 18, right: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   circle: { width: 46, height: 46, borderRadius: 23, backgroundColor: fk.white, alignItems: 'center', justifyContent: 'center', boxShadow: RAISED_WHITE },
+  circleSmall: { width: 34, height: 34, borderRadius: 17 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   pill: { height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: NAVY, flexDirection: 'row', alignItems: 'center', gap: 6 },
   content: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 8 },
   headline: { marginBottom: 18 },

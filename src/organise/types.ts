@@ -51,6 +51,8 @@ export type Organisation = OrganisationInput & {
   createdAt: string;
   submittedAt: string | null;
   verifiedAt: string | null;
+  /** Deleted by its owner: only the name stays, for the results of its finished tournaments. */
+  deletedAt?: string | null;
 };
 /** `mmId`: the short ID shown for a member added by it. */
 export type OrgMember = { orgId: string; userId: string; mmId?: string; name: string; role: OrgRole; addedAt: string };

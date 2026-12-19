@@ -6,6 +6,7 @@ import {
   MM_ADMIN_IDS,
   MM_RUN_MODELS,
   ORG_CAN_PREPARE,
+  MAX_ORGANISATIONS,
   ORG_CHECKS,
   ORG_ROLES,
   orgTypeLabel,
@@ -28,6 +29,7 @@ import {
   issueCount,
   materialChanges,
   organisationIssues,
+  holdsOrganisation,
   phaseOf,
   requiredOrgDocs,
   tournamentIssues,
@@ -600,6 +602,8 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       const clean = cleanOrg(input);
       if (clean.name.length < 3) throw new OrganiseError('VALIDATION', 'Enter the organisation’s name.', { name: 'required' });
       if (!orgId) {
+        if (s().members.filter((m) => m.userId === u.id && m.role === 'owner').length >= MAX_ORGANISATIONS)
+          throw new OrganiseError('CONFLICT', `You can have up to ${MAX_ORGANISATIONS} organisations. Delete one to add another.`);
         const o: Organisation = { ...clean, id: id('org'), status: 'not_submitted', documents: [], reviewNote: null, createdAt: iso(), submittedAt: null, verifiedAt: null };
         s().organisations[o.id] = o;
         s().members.push({ orgId: o.id, userId: u.id, name: u.name, role: 'owner', addedAt: iso() });
@@ -622,6 +626,40 @@ export function createOrganiseServer(opts: { store?: Store; onChange?: () => voi
       Object.assign(o, clean);
       audit(ctx, 'organisation', o.id, 'edited');
       return changed(myOrgView(o, role));
+    },
+    /**
+     * Owner only, and not while a tournament still needs it (`holdsOrganisation`). Its members, documents, checks and
+     * unsent tournaments go; the name stays on finished tournaments, so players keep their results.
+     */
+    async deleteOrganisation(ctx: Ctx, orgId: string): Promise<{ ok: true }> {
+      const { role } = requirePerm(ctx, orgId, 'manage_org');
+      if (role !== 'owner') throw new OrganiseError('FORBIDDEN', 'Only the owner can delete this organisation.');
+      const o = orgOr404(orgId);
+      if (o.status === 'suspended') throw new OrganiseError('INVALID_STATUS', 'Contact Mera Maidaan to delete this organisation.');
+      const ts = Object.values(s().tournaments).filter((t) => t.orgId === orgId);
+      const held = ts.find((t) => holdsOrganisation({ status: t.status, phase: phaseOf(t, today()) }));
+      if (held) throw new OrganiseError('INVALID_STATUS', `${held.basics.name} has to finish before you can delete ${o.name}.`);
+      for (const t of ts.filter((x) => x.status !== 'published')) {
+        for (const q of Object.values(s().requests)) if (q.tournamentId === t.id) delete s().requests[q.id];
+        delete s().tournaments[t.id];
+      }
+      for (const v of Object.values(s().venues)) if (v.orgId === orgId) v.archived = true;
+      for (const c of checksOf(orgId)) delete s().verifications[c.id];
+      s().members = s().members.filter((m) => m.orgId !== orgId);
+      Object.assign(o, {
+        // An organisation that was still with MM leaves its queue.
+        status: o.status === 'verified' ? 'verified' : 'not_submitted',
+        documents: [],
+        logo: null,
+        phone: '',
+        email: '',
+        website: '',
+        registrationNumber: '',
+        representative: { name: '', designation: '', idType: '', idNumber: '' },
+        deletedAt: iso(),
+      });
+      audit(ctx, 'organisation', orgId, 'deleted');
+      return changed({ ok: true as const });
     },
     async addOrgDocument(ctx: Ctx, orgId: string, kind: OrgDocument['kind'], file: FileRef): Promise<MyOrganisation> {
       const { role } = requirePerm(ctx, orgId, 'manage_org');

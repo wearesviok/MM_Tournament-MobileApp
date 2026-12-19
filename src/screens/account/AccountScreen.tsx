@@ -24,6 +24,7 @@ import { CalendarDialog, ReportBox, WeekStrip } from './DateReport';
 import { AccountRow, ExpandCard } from './ExpandCard';
 import { OfflineNote } from './kit';
 import { MyAvatar } from '@/components/ui/MyAvatar';
+import { MyOrganisationCard } from '@/screens/organise/MyOrganisationCard';
 import { PhotoSheet } from './PhotoSheet';
 import { PlayerVisual } from './PlayerVisual';
 import { ConfirmSheet } from './pageParts';
@@ -53,7 +54,7 @@ const ROW_ICON: Record<RowId, Icon> = {
   help: 'help-circle-outline',
 };
 const ROW_HREF: Partial<Record<RowId, Href>> = {
-  management: '/organise',
+  management: '/profile/organisation', // goes on to /organise without a verified organisation
   organisers: '/profile/organisers',
   details: '/profile/details',
   sports: '/profile/sports',
@@ -494,6 +495,7 @@ function Main({
         <ExpandCard icon={ROLE_ICON[role]} title={A.card[role]} sub={A.card.roleSub} tag={todo ? fill(A.card.todo, { n: todo }) : null} open={openRole} onToggle={toggleRole}>
           {roleRows(role, ACCOUNT_PHASE).map(row)}
         </ExpandCard>
+        <MyOrganisationCard />
         <ExpandCard icon="options-outline" title={A.card.management} sub={ACCOUNT_PHASE === 'p2' ? A.card.managementSubPay : A.card.managementSub} open={openManage} onToggle={toggleManage}>
           {managementRows(ACCOUNT_PHASE).map(row)}
         </ExpandCard>

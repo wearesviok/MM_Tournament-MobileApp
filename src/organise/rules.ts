@@ -10,6 +10,7 @@ import {
   MM_TERMS,
   regOptional,
   MATERIAL_FIELDS,
+  MAX_ORGANISATIONS,
   RESPONSIBILITIES,
   SCHEDULE_DEFAULTS,
   SCHEDULE_LIMITS,
@@ -17,7 +18,7 @@ import {
   type Party,
   type ResponsibilityId,
 } from './config';
-import type { Address, IndividualInput, Identity, Management, OrganisationInput, OrgTournament, TournamentDraft, TournamentPhase, ValidationIssues, VenueInput } from './types';
+import type { Address, IndividualInput, Identity, Management, MyOrganisation, Organisation, OrganisationInput, OrgTournament, TournamentDraft, TournamentPhase, ValidationIssues, VenueInput } from './types';
 
 // ---------- dates (YYYY-MM-DD, local calendar days) ----------
 const toDate = (ymd: string) => {
@@ -310,6 +311,18 @@ export function phaseOf(t: Pick<OrgTournament, 'status' | 'schedule'>, today: st
   if (today <= s.regClose) return 'registration_open';
   return 'registration_closed';
 }
+
+/**
+ * A tournament that keeps its organisation from being deleted: teams may be in it (published and not over yet), or
+ * Mera Maidaan is working on it. Drafts and refused ones go with the organisation; finished ones stay for the players.
+ */
+export const holdsOrganisation = (t: { status: OrgTournament['status']; phase: TournamentPhase | null }) =>
+  t.status === 'published' ? t.phase !== 'completed' : ['submitted', 'under_review', 'approved', 'suspended'].includes(t.status);
+
+/** My Account › My Organisation shows an organisation only once Mera Maidaan has verified it (owner's rule, Dec 2026). */
+export const inMyAccount = (o: Pick<Organisation, 'status'>) => o.status === 'verified';
+/** Room for one more? Only the organisations you own count. */
+export const canAddOrganisation = (orgs: Pick<MyOrganisation, 'myRole'>[]) => orgs.filter((o) => o.myRole === 'owner').length < MAX_ORGANISATIONS;
 
 // ---------- material changes ----------
 const get = (o: unknown, path: string) => path.split('.').reduce<unknown>((x, k) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined), o);

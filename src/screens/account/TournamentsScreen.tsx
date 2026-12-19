@@ -30,7 +30,7 @@ export function TournamentsScreen({ user }: { user: SessionUser }) {
   const [allPlayed, setAllPlayed] = useState(filter === 'completed');
   const [showWithdrawn, setShowWithdrawn] = useState(filter === 'withdrawn');
   const load = usePageLoad(`tournaments:${user.id}`, loadTournamentEntries);
-  if (filter === 'organising') return <Redirect href="/organise" />;
+  if (filter === 'organising') return <Redirect href="/profile/organisation" />;
   const today = dayKey(new Date());
   const entries = load.data ?? [];
   const s = tournamentSections(entries, today);
