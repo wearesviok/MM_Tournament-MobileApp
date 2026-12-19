@@ -36,7 +36,7 @@ const countLabel = (n?: number) => (n === undefined ? undefined : n >= 25 ? `${M
 
 const PAD = 14;
 /** Time on each live / promo card (owner request, Dec 2026). */
-const CAROUSEL_MS = 1050;
+const CAROUSEL_MS = 1800;
 const AREAS: Area[] = ['Kakkanad', 'Edappally', 'Kaloor', 'Vyttila', 'Fort Kochi', 'Panampilly Nagar', 'Palarivattom', 'Thrippunithura', 'Aluva', 'Marine Drive'];
 /** Explore sports: the app's sports (CORE_SPORTS), all in one row. */
 const TILE_SPORTS: readonly Sport[] = CORE_SPORTS;
