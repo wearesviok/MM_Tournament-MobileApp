@@ -3,46 +3,49 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { NeuTabs } from '@/components/ui/NeuTabs';
-import { PageBackground } from '@/components/ui/PageBackground';
-import { PageTop } from '@/components/ui/PageTop';
 import { AppDock, useTabBarSpace } from '@/components/ui/TabBar';
 import { UserBadge } from '@/components/ui/UserBadge';
+import { TabChips } from '@/screens/account/kit';
 import { T } from '@/screens/onboarding/kit';
+import { fk } from '@/screens/organise/flowKit';
 import type { ChatRow } from '@/squad/types';
 import { useLoginGate } from '@/state/loginGate';
-import { ch, fontFamily, lv } from '@/theme';
+import { ch, fontFamily } from '@/theme';
 import { TeamCrest } from '../challenges/TeamChallengeList';
 import { openChat } from '../squad/actions';
-import { EmptyNote, ErrorNote, Loading } from '../squad/kit';
+import { EmptyNote, ErrorNote, Loading, SubHeader } from '../squad/kit';
 import { SquadCrest } from '../squad/SquadCard';
-import { chatTime, inGroup, lastLine, unreadIn } from './model';
+import { chatTime, inGroup, lastLine, unreadIn, type ChatTab } from './model';
 import { useChats } from './useChats';
 
-type Group = ChatRow['group'];
+const TABS: { key: ChatTab; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'player', label: 'Players' },
+  { key: 'team', label: 'Teams' },
+];
+const GUTTER = 18;
 
-/** Messages: everything you wrote to players and teams anywhere in the app, in two groups. */
+/** Messages, laid out like Notifications: everything you wrote to players and teams anywhere in the app. Header, buttons, search, chats. */
 export function MessagesScreen() {
   const space = useTabBarSpace();
   const { requireAuth } = useLoginGate();
   const { rows, error, reload, isGuest } = useChats();
-  const [group, setGroup] = useState<Group>('player');
+  const [group, setGroup] = useState<ChatTab>('all');
   const [q, setQ] = useState('');
   const list = rows ? inGroup(rows, group, q) : [];
-  const find = group === 'player' ? 'Search players' : 'Search teams';
+  const unread = unreadIn(rows ?? [], 'all');
+  const find = group === 'all' ? 'Search players and teams' : group === 'player' ? 'Search players' : 'Search teams';
 
   const top = (
     <View style={styles.top}>
-      <NeuTabs<Group>
+      <TabChips<ChatTab>
+        tabs={TABS.map((x) => ({ ...x, count: unreadIn(rows ?? [], x.key) || undefined }))}
         value={group}
         onChange={(v) => {
           setGroup(v);
           setQ('');
         }}
-        items={[
-          { v: 'player', label: 'PLAYERS', icon: 'person', count: unreadIn(rows ?? [], 'player') },
-          { v: 'team', label: 'TEAMS', icon: 'shield', count: unreadIn(rows ?? [], 'team') },
-        ]}
+        gutter={GUTTER}
       />
       <View style={styles.search}>
         <Ionicons name="search-outline" size={20} color={ch.muted} />
@@ -62,6 +65,8 @@ export function MessagesScreen() {
       ) : list.length === 0 ? (
         q.trim() ? (
           <EmptyNote title="No chats match" body="Try another name." />
+        ) : group === 'all' ? (
+          <EmptyNote title="No messages yet" body="Chats with players and teams show here." action="Find players" onAction={() => router.push('/players?section=players')} />
         ) : group === 'player' ? (
           <EmptyNote title="No messages with players yet" body="Open a player and tap the message button." action="Find players" onAction={() => router.push('/players?section=players')} />
         ) : (
@@ -74,20 +79,13 @@ export function MessagesScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
-      <PageBackground />
-      <PageTop title="Messages" about="Chats with players and teams, in one place.">
-        <View style={styles.bar}>
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
-            <Ionicons name="arrow-back" size={22} color={ch.navy} />
-          </Pressable>
-        </View>
-      </PageTop>
+      <SubHeader title="Messages" sub={unread ? `${unread} new` : undefined} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <FlatList
         data={list}
         keyExtractor={(r) => r.conversationId}
         ListHeaderComponent={top}
         renderItem={({ item }) => <Row r={item} />}
-        contentContainerStyle={{ paddingBottom: space + 12 }}
+        contentContainerStyle={{ paddingTop: GUTTER, paddingBottom: space + 12 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
@@ -132,15 +130,12 @@ function Row({ r }: { r: ChatRow }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: lv.pageTop },
+  root: { flex: 1, backgroundColor: fk.page },
   flex: { flex: 1, minWidth: 0 },
-  // As tall as the profile header, so the page's name sits where it does on the other pages.
-  bar: { height: 64, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' },
-  back: { width: 46, height: 46, borderRadius: 23, backgroundColor: ch.card, alignItems: 'center', justifyContent: 'center', boxShadow: ch.rowShadow },
-  top: { paddingHorizontal: 20, gap: 14, marginBottom: 12 },
+  top: { paddingHorizontal: GUTTER, gap: 12, marginBottom: 12 },
   search: { height: 52, borderRadius: 26, backgroundColor: ch.card, borderWidth: 1, borderColor: ch.border, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 },
   input: { flex: 1, minWidth: 0, height: 50, fontFamily: fontFamily.body, fontSize: 15, color: ch.text },
-  row: { marginHorizontal: 20, marginBottom: 10, minHeight: 72, borderRadius: 18, backgroundColor: ch.card, borderWidth: 1, borderColor: ch.border, boxShadow: ch.rowShadow, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  row: { marginHorizontal: GUTTER, marginBottom: 10, minHeight: 72, borderRadius: 18, backgroundColor: ch.card, borderWidth: 1, borderColor: ch.border, boxShadow: ch.rowShadow, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   pressed: { opacity: 0.75 },
   end: { alignItems: 'flex-end', alignSelf: 'stretch', gap: 4, paddingTop: 3 },
   count: { minWidth: 21, height: 21, borderRadius: 11, paddingHorizontal: 5, backgroundColor: ch.navy, alignItems: 'center', justifyContent: 'center' },

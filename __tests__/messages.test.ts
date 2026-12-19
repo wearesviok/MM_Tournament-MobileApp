@@ -31,6 +31,9 @@ test('a message to a team is under Teams for the sender and under Players for th
   expect((await server.listChats(as('b')))[0]).toMatchObject({ group: 'team', title: 'Hill Rovers' });
   const captain = await server.listChats(as('a'));
   expect(inGroup(captain, 'player')[0]).toMatchObject({ title: 'B Player', unread: 1 });
+  expect(inGroup(captain, 'all').map((r) => r.title).sort()).toEqual(['B Player', 'Hill Rovers']);
+  expect(inGroup(captain, 'all', 'hill')).toHaveLength(1);
+  expect(unreadIn(captain, 'all')).toBe(1);
   expect(inGroup(captain, 'team')[0]).toMatchObject({ title: 'Hill Rovers', last: null });
 });
 

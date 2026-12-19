@@ -18,8 +18,11 @@ export function lastLine(r: ChatRow) {
   return who + r.last.text;
 }
 
-export const inGroup = (rows: ChatRow[], group: ChatRow['group'], q = '') => {
+/** The buttons at the top of Messages. */
+export type ChatTab = 'all' | ChatRow['group'];
+
+export const inGroup = (rows: ChatRow[], group: ChatTab, q = '') => {
   const s = q.trim().toLowerCase();
-  return rows.filter((r) => r.group === group && (!s || r.title.toLowerCase().includes(s)));
+  return rows.filter((r) => (group === 'all' || r.group === group) && (!s || r.title.toLowerCase().includes(s)));
 };
-export const unreadIn = (rows: ChatRow[], group: ChatRow['group']) => inGroup(rows, group).reduce((n, r) => n + r.unread, 0);
+export const unreadIn = (rows: ChatRow[], group: ChatTab) => inGroup(rows, group).reduce((n, r) => n + r.unread, 0);
