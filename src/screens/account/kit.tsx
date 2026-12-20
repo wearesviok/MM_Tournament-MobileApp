@@ -486,7 +486,7 @@ const st = StyleSheet.create({
   track: { width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: 'center' },
   knob: { width: 22, height: 22, borderRadius: 11 },
   dim: { opacity: 0.45 },
-  tabsWrap: { flexGrow: 0 },
+  tabsWrap: { flexGrow: 0, flexShrink: 0 },
   tabs: { gap: 8 },
   tab: { minHeight: 44, borderRadius: 22, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: ac.navy },

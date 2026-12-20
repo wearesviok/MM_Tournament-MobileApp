@@ -79,6 +79,7 @@ export function OpsScreen() {
     <View style={styles.root}>
       <StatusBar style="dark" />
       <SubHeader
+        tabs
         title={t.basics.name}
         sub="Tournament operations"
         onBack={() => router.back()}
@@ -668,8 +669,9 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   two: { flexDirection: 'row', gap: 10 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tabsScroll: { flexGrow: 0, backgroundColor: sq.white, borderBottomWidth: 1, borderBottomColor: sq.border },
-  tabs: { paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  // Never squeezed by the page below, or the tabs end up on the line. Same space above (from the title) and below.
+  tabsScroll: { flexGrow: 0, flexShrink: 0, backgroundColor: sq.white, borderBottomWidth: 1, borderBottomColor: sq.border },
+  tabs: { paddingHorizontal: 14, paddingBottom: 18, gap: 6 },
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 13, borderRadius: 18, backgroundColor: sq.page },
   tabOn: { backgroundColor: sq.lime },
   count: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: sq.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },

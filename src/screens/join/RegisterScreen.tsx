@@ -512,15 +512,17 @@ export function RegisterScreen() {
         </ScrollView>
 
         <View style={[styles.sticky, { paddingBottom: insets.bottom + 16 }]}>
-          <Svg style={styles.fade} width="100%" height={36} pointerEvents="none">
-            <Defs>
-              <LinearGradient id="cfade" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={jt.cool} stopOpacity={0} />
-                <Stop offset="1" stopColor={jt.cool} stopOpacity={1} />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height={36} fill="url(#cfade)" />
-          </Svg>
+          <View style={styles.fade} pointerEvents="none">
+            <Svg width="100%" height={36}>
+              <Defs>
+                <LinearGradient id="cfade" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={jt.cool} stopOpacity={0} />
+                  <Stop offset="1" stopColor={jt.cool} stopOpacity={1} />
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height={36} fill="url(#cfade)" />
+            </Svg>
+          </View>
           <View>
             <T size={10.5} w={800} em={0.14} color={jt.mute}>
               TOTAL

@@ -140,7 +140,7 @@ export function PublicTournamentScreen() {
             <Info icon="people" k="Teams" v={`${t.teams.length} / ${t.format.maxTeams}`} />
             <Info
               icon="calendar"
-              k={regOpen ? 'Registration closes' : 'Registration'}
+              k={regOpen ? 'Reg. closes' : 'Registration'}
               v={regOpen ? dateLabel(t.schedule.regClose) : t.phase === 'upcoming' ? `Opens ${dateLabel(t.schedule.regOpen)}` : 'Closed'}
             />
             <Info icon="cash" k="Entry fee" v={t.registration.feeType === 'free' ? 'Free' : `${inr(t.registration.fee)} / ${t.registration.feeUnit}`} />
@@ -209,16 +209,20 @@ export function PublicTournamentScreen() {
           {tab === 'overview' && (
             <>
               {t.announcements[0] ? <Banner tone="navy" icon="megaphone" title="Latest update" body={t.announcements[0].text} /> : null}
-              <Card style={styles.gap8}>
-                <T size={14} color={sq.text} lh={20}>
-                  {t.basics.description}
-                </T>
-                {t.basics.objectives ? (
-                  <T size={13} color={sq.muted} lh={18}>
-                    {t.basics.objectives}
-                  </T>
-                ) : null}
-              </Card>
+              {t.basics.description || t.basics.objectives ? (
+                <Card style={styles.gap8}>
+                  {t.basics.description ? (
+                    <T size={14} color={sq.text} lh={20}>
+                      {t.basics.description}
+                    </T>
+                  ) : null}
+                  {t.basics.objectives ? (
+                    <T size={13} color={sq.muted} lh={18}>
+                      {t.basics.objectives}
+                    </T>
+                  ) : null}
+                </Card>
+              ) : null}
               <Card style={styles.gap2}>
                 <KV k="Format" v={`${formatLabel(t.format.type)} · ${t.format.matchDuration} ${DURATION_LABEL[t.format.durationUnit]}`} />
                 <KV k="Squad" v={`${t.format.playersPerTeam} on the field · up to ${t.format.squadSize} players`} />
