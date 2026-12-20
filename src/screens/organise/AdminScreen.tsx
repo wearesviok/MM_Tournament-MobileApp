@@ -111,7 +111,7 @@ export function AdminScreen() {
   return (
     <View style={styles.root}>
       <StatusBar style="dark" />
-      <SubHeader title="MM Admin" sub="Verification, approvals and services" onBack={() => router.back()} />
+      <SubHeader tabs title="MM Admin" sub="Verification, approvals and services" onBack={() => router.back()} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs} accessibilityRole="tablist">
         {TABS.map((x) => {
           const on = x.id === tab;
@@ -790,8 +790,9 @@ const styles = StyleSheet.create({
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: sq.redTint, borderRadius: 8, padding: 8 },
   auditRow: { gap: 2, borderBottomWidth: 1, borderBottomColor: sq.border, paddingBottom: 8 },
   check: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
-  tabsScroll: { flexGrow: 0, backgroundColor: sq.white, borderBottomWidth: 1, borderBottomColor: sq.border },
-  tabs: { paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  // Never squeezed by the page below, or the tabs end up on the line. Same space above (from the title) and below.
+  tabsScroll: { flexGrow: 0, flexShrink: 0, backgroundColor: sq.white, borderBottomWidth: 1, borderBottomColor: sq.border },
+  tabs: { paddingHorizontal: 14, paddingBottom: 18, gap: 6 },
   tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: sq.page },
   tabOn: { backgroundColor: sq.lime },
   count: { minWidth: 18, height: 18, borderRadius: 9, backgroundColor: sq.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },

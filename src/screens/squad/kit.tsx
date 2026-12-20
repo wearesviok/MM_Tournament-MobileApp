@@ -109,19 +109,22 @@ export function useMyProfile() {
   return { profile: id ? profile : null, reload };
 }
 
-/** Navy "neumorphic" fill from the canvas (145° #1A2A57 → #0B1633), drawn behind a card's content. */
+/** Navy "neumorphic" fill from the canvas (145° #1A2A57 → #0B1633), drawn behind a card's content.
+ * The fill sits in a View: on iPhone and Android a "100%" size leaves out the parent's padding. */
 export function NavyFill({ radius }: { radius: number }) {
   const gid = `navy${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#1A2A57" />
-          <Stop offset="0.7" stopColor="#0B1633" />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" rx={radius} ry={radius} fill={`url(#${gid})`} />
-    </Svg>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#1A2A57" />
+            <Stop offset="0.7" stopColor="#0B1633" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" rx={radius} ry={radius} fill={`url(#${gid})`} />
+      </Svg>
+    </View>
   );
 }
 
@@ -135,10 +138,10 @@ export function Label({ children, style, color = '#5B6A94' }: { children: ReactN
 }
 
 /** White sub-page header from the canvas: grey round back button, italic title, one meta line. */
-export function SubHeader({ title, sub, onBack, right }: { title: string; sub?: string; onBack: () => void; right?: ReactNode }) {
+export function SubHeader({ title, sub, onBack, right, tabs }: { title: string; sub?: string; onBack: () => void; right?: ReactNode; /** White tabs follow straight below: no round corners between them. */ tabs?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.sub, { paddingTop: insets.top + 14 }]}>
+    <View style={[styles.sub, { paddingTop: insets.top + 14 }, tabs && styles.subTabs]}>
       <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={styles.xbtn}>
         <Ionicons name="chevron-back" size={22} color={sq.text} />
       </Pressable>
@@ -604,6 +607,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 24,
     boxShadow: '0px 6px 18px rgba(10,20,51,0.06)',
   },
+  subTabs: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, boxShadow: 'none' },
   xbtn: {
     width: 48,
     height: 48,

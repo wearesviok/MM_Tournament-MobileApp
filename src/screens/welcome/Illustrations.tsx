@@ -9,12 +9,14 @@ import { colors, palette, radius, shadow, spacing } from '@/theme';
 /** Faint pitch markings, echoing the splash (navy panel background). */
 export function PitchBackdrop() {
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
-      <Rect x="14" y="14" width="272" height="272" rx="4" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
-      <Path d="M14 150H106M194 150H286" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
-      <Circle cx="150" cy="150" r="44" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
-      <Path d="M105 14V60H195V14M105 286V240H195V286" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
-    </Svg>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%" viewBox="0 0 300 300" preserveAspectRatio="xMidYMid slice">
+        <Rect x="14" y="14" width="272" height="272" rx="4" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
+        <Path d="M14 150H106M194 150H286" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
+        <Circle cx="150" cy="150" r="44" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
+        <Path d="M105 14V60H195V14M105 286V240H195V286" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
+      </Svg>
+    </View>
   );
 }
 

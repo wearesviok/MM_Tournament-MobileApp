@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import type { Sport } from '@/data/types';
 import { colors } from '@/theme';
@@ -39,21 +39,23 @@ export function PhotoBackdrop({
   return (
     <>
       {has && <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" transition={150} />}
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id={`pv${k}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={tint} stopOpacity={has ? stops[0] : 1} />
-            <Stop offset="0.5" stopColor={tint} stopOpacity={has ? stops[1] : 1} />
-            <Stop offset="1" stopColor={tint} stopOpacity={has ? stops[2] : 1} />
-          </LinearGradient>
-          <LinearGradient id={`ph${k}`} x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={tint} stopOpacity={leftShade} />
-            <Stop offset="0.7" stopColor={tint} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#pv${k})`} />
-        {leftShade > 0 && <Rect x="0" y="0" width="100%" height="100%" fill={`url(#ph${k})`} />}
-      </Svg>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg width="100%" height="100%" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id={`pv${k}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={tint} stopOpacity={has ? stops[0] : 1} />
+              <Stop offset="0.5" stopColor={tint} stopOpacity={has ? stops[1] : 1} />
+              <Stop offset="1" stopColor={tint} stopOpacity={has ? stops[2] : 1} />
+            </LinearGradient>
+            <LinearGradient id={`ph${k}`} x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor={tint} stopOpacity={leftShade} />
+              <Stop offset="0.7" stopColor={tint} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#pv${k})`} />
+          {leftShade > 0 && <Rect x="0" y="0" width="100%" height="100%" fill={`url(#ph${k})`} />}
+        </Svg>
+      </View>
     </>
   );
 }

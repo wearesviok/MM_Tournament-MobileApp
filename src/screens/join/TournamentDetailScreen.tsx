@@ -331,15 +331,17 @@ export function TournamentDetailScreen() {
 
       {/* sticky register bar */}
       <View style={[styles.sticky, { paddingBottom: insets.bottom + 16 }]}>
-        <Svg style={styles.fade} width="100%" height={40} pointerEvents="none">
-          <Defs>
-            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={jt.white} stopOpacity={0} />
-              <Stop offset="1" stopColor={jt.white} stopOpacity={1} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height={40} fill="url(#fade)" />
-        </Svg>
+        <View style={styles.fade} pointerEvents="none">
+          <Svg width="100%" height={40}>
+            <Defs>
+              <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={jt.white} stopOpacity={0} />
+                <Stop offset="1" stopColor={jt.white} stopOpacity={1} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height={40} fill="url(#fade)" />
+          </Svg>
+        </View>
         {mine ? (
           <>
             <View style={styles.shrink}>
