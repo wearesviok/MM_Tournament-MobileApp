@@ -1,30 +1,42 @@
-import { addComment, cleanComment, COMMENT_MAX, commentName, commentsOf, removeComment } from '@/services/comments';
+import { addComment, cleanComment, COMMENT_MAX, commentName, commentsOf, loadComments, removeComment } from '@/services/comments';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const me = { id: 'MM-1', name: 'Arun Thomas' };
 
-it('a video starts with no comments (no sample data)', () => {
-  expect(commentsOf('h1')).toEqual([]);
+const calls: string[] = [];
+beforeEach(() => {
+  calls.length = 0;
+  let n = 0;
+  globalThis.fetch = jest.fn(async (url: string, init: { method: string; body?: string }) => {
+    calls.push(`${init.method} ${String(url).split('/v1')[1]}`);
+    const videoId = String(url).split('/highlights/')[1]?.split('/')[0] ?? '';
+    const row = (text: string) => ({ id: `cmt_${++n}`, videoId, userId: 'MM-1', name: 'Arun Thomas', text, at: '2026-12-01T10:00:00Z' });
+    const data = init.method === 'POST' ? row(JSON.parse(init.body!).text) : videoId === 'h3' ? [row('From the server')] : [];
+    const status = init.method === 'DELETE' ? 204 : 200;
+    return { status, headers: { get: () => null }, text: async () => (status === 204 ? '' : JSON.stringify({ data })) };
+  }) as never;
 });
 
-it('a new comment comes last under its own video and only its writer can delete it', async () => {
-  const before = commentsOf('h1').length;
-  const other = commentsOf('h2').length;
+it('loads the comments of a video from the server', async () => {
+  await loadComments('h3');
+  expect(commentsOf('h3').map((c) => c.text)).toEqual(['From the server']);
+});
+
+it('posts a cleaned comment and deletes it on the server, only for its writer', async () => {
   await addComment('h1', me, '  Great \n goal  ');
   const mine = commentsOf('h1').at(-1)!;
-  expect(mine).toMatchObject({ text: 'Great goal', name: 'Arun Thomas', userId: 'MM-1' });
-  expect(commentsOf('h2')).toHaveLength(other);
+  expect(mine).toMatchObject({ text: 'Great goal', userId: 'MM-1' });
   await removeComment(mine.id, 'MM-2');
-  expect(commentsOf('h1')).toHaveLength(before + 1);
+  expect(commentsOf('h1')).toHaveLength(1);
   await removeComment(mine.id, 'MM-1');
-  expect(commentsOf('h1')).toHaveLength(before);
+  expect(commentsOf('h1')).toHaveLength(0);
+  expect(calls).toEqual(['POST /highlights/h1/comments', `DELETE /comments/${mine.id}`]);
 });
 
 it('empty comments are not posted and long ones are cut', async () => {
-  const before = commentsOf('h1').length;
   await addComment('h1', me, '   \n ');
-  expect(commentsOf('h1')).toHaveLength(before);
+  expect(calls).toEqual([]);
   expect(cleanComment('a'.repeat(500))).toHaveLength(COMMENT_MAX);
 });
 
