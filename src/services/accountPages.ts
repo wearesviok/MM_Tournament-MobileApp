@@ -1,5 +1,6 @@
 import type { Award } from '@/account/awards';
 import type { Club } from '@/account/clubs';
+import { tournamentApi } from '@/api/client';
 import { readRecord, writeRecord } from '@/services/records';
 import { aroundMe } from '@/account/challenges';
 import type { Payment } from '@/account/payments';
@@ -97,7 +98,4 @@ export const loadPublicProfile = (user: AccountUser): Promise<{ profile: PlayerP
   });
 
 // ---------- Payments & Transactions ----------
-/**
- * No payment provider is connected yet, so there is nothing to show. TODO(api): GET /me/payments.
- */
-export const loadPayments = async (): Promise<Payment[]> => [];
+export const loadPayments = async (): Promise<Payment[]> => tournamentApi.get<Payment[]>('/me/payments').catch(() => []);

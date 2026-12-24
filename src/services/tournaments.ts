@@ -8,7 +8,7 @@ import { NotConnectedError } from './notConnected';
 
 /**
  * Join-a-tournament service. Tournaments come from mm-tournaments-backend, plus the ones published through
- * Organise. Free entries register on the server. NOT CONNECTED YET: paying.
+ * Organise. Entries register on the server; paying works with its test gateway only.
  */
 
 export type LatLng = { lat: number; lng: number };
@@ -81,7 +81,7 @@ export type ListResult = {
 export type MyTeam = { id: string; name: string; initials: string; color: string; sport: string; players: number };
 export type Partner = { id: string; name: string; initials: string; phoneMasked: string };
 export type Quote = { lines: { label: string; amount: number }[]; total: number };
-export type PaymentOrder = { orderId: string; amount: number };
+export type PaymentOrder = { provider: string; orderId: string; amount: number };
 export type RegisterInput = { tournamentId: string; mode: 'team' | 'solo' | 'singles' | 'doubles'; teamId?: string; partnerId?: string };
 export type RegStatus = 'confirmed' | 'squad-short' | 'partner-pending' | 'waitlisted' | 'cancelled';
 export type Registration = {
@@ -322,10 +322,13 @@ export const getQuote = (t: JoinTournament, mode: RegisterInput['mode']) => tour
  * entry with a fee is refused here, before the server holds a place for it.
  */
 export async function registerTournament(input: RegisterInput): Promise<{ registrationId: string; paymentOrder: PaymentOrder | null }> {
-  const quote = await getQuote({ id: input.tournamentId } as JoinTournament, input.mode);
-  if (quote.total > 0) throw new NotConnectedError();
   try {
     const r = await tournamentApi.post<{ registrationId: string; paymentOrder: PaymentOrder | null }>('/registrations', input);
+    // Only the test gateway can be paid from the app so far: give any other held place straight back.
+    if (r.paymentOrder && r.paymentOrder.provider !== 'test') {
+      await tournamentApi.post(`/registrations/${encodeURIComponent(r.registrationId)}/cancel`).catch(() => {});
+      throw new NotConnectedError();
+    }
     return { registrationId: r.registrationId, paymentOrder: r.paymentOrder };
   } catch (e) {
     if (isApiError(e) && e.code === 'SLOT_TAKEN') throw new SlotTakenError();
@@ -337,16 +340,16 @@ export async function registerTournament(input: RegisterInput): Promise<{ regist
 export type PaymentOutcome = 'success' | 'cancelled' | 'failed';
 
 /**
- * TODO(payments): open the payment provider checkout (e.g. Razorpay) with the
- * server order. Never collect or store card details in the app.
+ * The test gateway moves no money (the server refuses it in production), so there is no checkout to show.
+ * TODO(payments): open Razorpay Checkout with the server order. Never collect or store card details in the app.
  */
 export async function startPayment(order: PaymentOrder | null): Promise<PaymentOutcome> {
-  if (!order) return 'success'; // free entry
+  if (!order || order.provider === 'test') return 'success';
   throw new NotConnectedError();
 }
 
-/** A free entry is already confirmed. TODO(payments): POST /registrations/:id/confirm with the provider's proof. */
-export async function confirmPayment(registrationId: string): Promise<Registration> {
+export async function confirmPayment(registrationId: string, order?: PaymentOrder | null): Promise<Registration> {
+  if (order?.provider === 'test') return tournamentApi.post<Registration>(`/registrations/${encodeURIComponent(registrationId)}/confirm`, { testOutcome: 'success' });
   const reg = await getRegistration(registrationId);
   if (!reg) throw new NotConnectedError();
   return reg;

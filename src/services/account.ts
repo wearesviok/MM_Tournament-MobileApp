@@ -352,7 +352,7 @@ async function tournamentEntries(): Promise<TournamentEntry[]> {
 }
 
 // ---------- Notifications › Activity ----------
-/** What the player did. TODO(api): GET /me/activity. */
+/** What the player did, newest first. */
 export async function loadActivity(): Promise<ActivityItem[]> {
-  return [];
+  return tournamentApi.get<ActivityItem[]>('/me/activity').catch(() => []);
 }

@@ -161,7 +161,7 @@ function Details({ p, onClose }: { p: Payment | null; onClose: () => void }) {
       <View style={st.sheet}>
         <KVRow label={P.amount} value={rupees(shown.amount)} />
         {shown.date ? <KVRow label={P.date} value={day(shown.date)} /> : null}
-        <KVRow label={P.method} value={P.methods[shown.method]} />
+        {shown.method ? <KVRow label={P.method} value={P.methods[shown.method]} /> : null}
         <KVRow label={P.statusLabel} value={P.status[shown.status]} />
         <KVRow label={P.reference} value={shown.reference} last />
         {shown.status === 'on_hold' || shown.status === 'failed' ? (

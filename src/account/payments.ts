@@ -14,7 +14,8 @@ export type Payment = {
   date: DayKey | null;
   /** In paise, from the server: never worked out in the app. */
   amount: number;
-  method: 'upi' | 'card' | 'netbanking' | 'wallet';
+  /** Missing when the gateway didn't say (the test gateway never does). */
+  method?: 'upi' | 'card' | 'netbanking' | 'wallet';
   status: PaymentStatus;
   refund?: { amount: number; reason: 'withdrew' | 'not_approved' | 'cancelled'; asked: DayKey; sent?: DayKey; received?: DayKey };
   /** The organiser's or provider's PDF. */

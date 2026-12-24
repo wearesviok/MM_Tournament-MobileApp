@@ -38,27 +38,36 @@ describe('registering through the tournament server', () => {
   });
 
   it('enters a free tournament: nothing to pay, confirmed', async () => {
-    ok({ lines: [], total: 0 });
     reply(201, { data: { registrationId: 'reg_1', registration: reg, paymentOrder: null } });
     const r = await registerTournament({ tournamentId: 'trn_1', mode: 'team', teamId: 'tem_1' });
     expect(r).toEqual({ registrationId: 'reg_1', paymentOrder: null });
-    expect(JSON.parse(asked(1).body)).toEqual({ tournamentId: 'trn_1', mode: 'team', teamId: 'tem_1' });
+    expect(JSON.parse(asked(0).body)).toEqual({ tournamentId: 'trn_1', mode: 'team', teamId: 'tem_1' });
     expect(await startPayment(r.paymentOrder)).toBe('success');
     ok([{ ...reg, tournament }]);
     expect(await confirmPayment('reg_1')).toMatchObject({ registrationId: 'reg_1', status: 'confirmed' });
   });
 
-  it('holds no place for a paid entry until payments are connected', async () => {
-    ok({ lines: [{ label: 'Entry fee', amount: 500 }], total: 500 });
+  it('pays a paid entry through the test gateway, which moves no money', async () => {
+    reply(201, { data: { registrationId: 'reg_1', registration: reg, paymentOrder: { provider: 'test', orderId: 'o1', amount: 500 } } });
+    const r = await registerTournament({ tournamentId: 'trn_1', mode: 'team', teamId: 'tem_1' });
+    expect(await startPayment(r.paymentOrder)).toBe('success');
+    ok({ ...reg, paid: true });
+    expect(await confirmPayment('reg_1', r.paymentOrder)).toMatchObject({ registrationId: 'reg_1', paid: true });
+    expect(asked(1).url).toMatch(/\/registrations\/reg_1\/confirm$/);
+    expect(JSON.parse(asked(1).body)).toEqual({ testOutcome: 'success' });
+  });
+
+  it('gives the place back when the gateway is not connected in the app yet', async () => {
+    reply(201, { data: { registrationId: 'reg_1', registration: reg, paymentOrder: { provider: 'razorpay', orderId: 'o1', amount: 500 } } });
+    ok({});
     await expect(registerTournament({ tournamentId: 'trn_1', mode: 'team', teamId: 'tem_1' })).rejects.toBeInstanceOf(NotConnectedError);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(asked(1).url).toMatch(/\/registrations\/reg_1\/cancel$/);
   });
 
   it.each([
     ['SLOT_TAKEN', SlotTakenError],
     ['REGISTRATION_CLOSED', RegistrationClosedError],
   ])('turns %s into its own error', async (code, kind) => {
-    ok({ lines: [], total: 0 });
     reply(409, { error: { code, message: 'no' } });
     await expect(registerTournament({ tournamentId: 'trn_1', mode: 'solo' })).rejects.toBeInstanceOf(kind);
   });

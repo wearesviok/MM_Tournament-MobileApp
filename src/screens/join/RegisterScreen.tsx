@@ -191,7 +191,7 @@ export function RegisterScreen() {
         toast.show("Payment failed. You weren't charged.");
         return;
       }
-      const reg = await confirmPayment(registrationId);
+      const reg = await confirmPayment(registrationId, paymentOrder);
       // Optimistic: badge, list card, detail bar and slots update straight away; the refetch confirms.
       j.addUpcoming({ ...reg, tournament: { ...t, slotsFilled: Math.min(t.slotsTotal, t.slotsFilled + 1) } });
       j.bump();
