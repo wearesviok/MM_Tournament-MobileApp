@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { T } from '@/screens/onboarding/kit';
 import { BADGE_PALETTE, badgeOf, saveBadge, type Badge } from '@/services/badges';
+import { actionErrorMessage } from '@/services/notConnected';
 import { useToast } from '@/state/toast';
 import { ch } from '@/theme';
 import { Heavy } from './ChallengeSheet';
@@ -47,7 +48,11 @@ export function BadgeSheet({ target, onClose }: { target: { id: string; name: st
   };
   const save = async () => {
     if (!target) return;
-    await saveBadge(target.id, preview);
+    try {
+      await saveBadge(target.id, preview);
+    } catch (e) {
+      return void toast.show(actionErrorMessage(e));
+    }
     toast.show('Badge saved', undefined, { bar: true });
     onClose();
   };

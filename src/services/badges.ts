@@ -1,10 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { tournamentApi } from '@/api/client';
+import { apiConfig } from '@/api/config';
+import { uploadPart } from './uploadPart';
 
 /**
  * Team / player badge (their identity, never our brand colours), set in the profile and used
  * everywhere a crest appears: an uploaded logo, else a chosen colour, else default (white + initials).
- * TODO(api): GET/PUT /teams/:id/badge and /players/:id/badge (logo upload → CDN URL).
+ * Badges of the tournament server's teams and players are kept there; others stay on the phone.
  */
 /** `fit`: 'contain' for a team logo, 'cover' for a player photo. */
 export type Badge = { logo?: string; fit?: 'contain' | 'cover'; color?: string };
@@ -36,11 +39,42 @@ export function badgeOf(id: string): Badge {
   return saved[id] ?? NONE;
 }
 
-/** Save a badge (logo, colour, or `{}` for the default). */
-export async function saveBadge(id: string, b: Badge) {
-  saved = { ...saved, [id]: b.logo ? { logo: b.logo, fit: b.fit ?? 'contain' } : b.color ? { color: b.color } : {} };
+/** Where the server keeps this badge; null for one that only lives on the phone. */
+const serverPath = (id: string) => (id.startsWith('tem_') ? `/teams/${id}/badge` : id.startsWith('MM_') ? `/players/${id}/badge` : null);
+/** The server sends the logo as a path on itself. */
+const withHost = (b: Badge): Badge => (b.logo?.startsWith('/') ? { ...b, logo: apiConfig.apiBaseUrl.replace(/\/v1$/, '') + b.logo } : b);
+
+async function keep(id: string, b: Badge) {
+  saved = { ...saved, [id]: b };
   emit();
   await AsyncStorage.setItem(KEY, JSON.stringify(saved)).catch(() => {});
+}
+
+const asked = new Set<string>();
+/** Reads a server badge once per app run. Keeps what is on the phone when the server can't be reached. */
+export async function refreshBadge(id: string) {
+  const path = serverPath(id);
+  if (!path || asked.has(id)) return;
+  asked.add(id);
+  try {
+    await keep(id, withHost(await tournamentApi.get<Badge>(path)));
+  } catch {
+    asked.delete(id);
+  }
+}
+
+/** Save a badge (logo, colour, or `{}` for the default). Throws, changing nothing, when the server refuses. */
+export async function saveBadge(id: string, b: Badge) {
+  let next: Badge = b.logo ? { logo: b.logo, fit: b.fit ?? 'contain' } : b.color ? { color: b.color } : {};
+  const path = serverPath(id);
+  // An unchanged logo is already on the server.
+  if (path && !(next.logo && next.logo === badgeOf(id).logo)) {
+    const form = new FormData();
+    if (next.logo) form.append('logo', await uploadPart(next.logo));
+    form.append('color', next.color ?? '');
+    next = withHost(await tournamentApi.put<Badge>(path, form));
+  }
+  await keep(id, next);
 }
 
 const subscribe = (l: () => void) => {
@@ -49,6 +83,9 @@ const subscribe = (l: () => void) => {
 };
 /** Live badge for a crest: re-renders when it is saved. */
 export function useBadge(id: string): Badge {
+  useEffect(() => {
+    refreshBadge(id);
+  }, [id]);
   return useSyncExternalStore(
     subscribe,
     () => badgeOf(id),

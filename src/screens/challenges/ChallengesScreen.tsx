@@ -1,3 +1,4 @@
+import { useNotificationCenter } from '@/services/notifyCenter';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -154,7 +155,8 @@ export function ChallengesScreen() {
   }, [text, query, setQuery]);
 
   const stats = useAsync(() => data.getHomeStats(j.area), [j.area]);
-  const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
+  const centre = useNotificationCenter();
+  const unread = !isGuest ? centre.unread : 0;
   const firstName = isGuest ? 'Guest' : (user?.name.trim().split(/\s+/)[0] ?? '');
 
   const mine = useMyRows();

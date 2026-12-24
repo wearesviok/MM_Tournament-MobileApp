@@ -1,3 +1,4 @@
+import { useNotificationCenter } from '@/services/notifyCenter';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -20,7 +21,8 @@ export function TournamentHeader() {
   const j = useJoin();
   const [areaOpen, setAreaOpen] = useState(false);
   const stats = useAsync(() => data.getHomeStats(j.area), [j.area]);
-  const unread = !isGuest && stats.status === 'success' ? (stats.data.unreadNotifications ?? 0) : 0;
+  const centre = useNotificationCenter();
+  const unread = !isGuest ? centre.unread : 0;
   const firstName = isGuest || !user ? 'Guest' : (user.name.trim().split(/\s+/)[0] ?? 'Guest');
 
   return (

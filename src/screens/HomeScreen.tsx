@@ -1,3 +1,4 @@
+import { useNotificationCenter } from '@/services/notifyCenter';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -78,7 +79,8 @@ export function HomeScreen() {
   // Upcoming tournament cards: ~40 pt of the next card peeks on the right.
   const tourW = width - PAD * 2 - 40;
   const st = stats.status === 'success' ? stats.data : undefined;
-  const unread = !isGuest ? (st?.unreadNotifications ?? 0) : 0;
+  const centre = useNotificationCenter();
+  const unread = !isGuest ? centre.unread : 0;
   const firstName = isGuest ? t('home.guestName') : (user?.name.split(' ')[0] ?? '');
 
   const openMatch = useCallback((id: string) => requireAuth('follow', () => router.push({ pathname: '/match/[id]', params: { id } })), [requireAuth]);

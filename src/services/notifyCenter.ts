@@ -2,11 +2,13 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { onOrganiseChange, organiseServer, organiseServerReady } from '@/organise/server';
 import type { AppNotification } from '@/organise/types';
 import { organise, organiseIsRemote } from '@/services/organise';
+import { listServerNotifications, markServerRead } from '@/services/serverNotifications';
 
 /**
  * The notification centre: the signed-in user's notifications, the unread count, and an event for each new arrival
  * (Profile refreshes its organiser accounts on it; phones show it as a push). Organise ones come from its server, asked
- * once a minute. Challenge ones are still made on the phone (see challengeNotify), and are mixed in here.
+ * once a minute, and so are the tournament server's. Challenge ones are still made on the phone (see challengeNotify),
+ * and are mixed in here.
  */
 /** Challenge notifications made on this phone. */
 const onPhone = async (userId: string): Promise<AppNotification[]> => {
@@ -32,8 +34,8 @@ export async function refreshNotifications(): Promise<void> {
   const who = user;
   if (!who) return;
   try {
-    const [server, phone] = await Promise.all([organise.myNotifications(), onPhone(who)]);
-    const list = phone.length ? [...server, ...phone].sort((a, b) => b.at.localeCompare(a.at)) : server;
+    const [organised, phone, server] = await Promise.all([organise.myNotifications(), onPhone(who), listServerNotifications().catch(() => [])]);
+    const list = [...organised, ...phone, ...server].sort((a, b) => b.at.localeCompare(a.at));
     if (who !== user) return;
     const fresh = known ? list.filter((n) => !known!.has(n.id) && !n.read) : [];
     known = new Set(list.map((n) => n.id));
@@ -62,10 +64,10 @@ export function startNotificationCenter(userId: string | null) {
   if (!userId) return;
   refreshNotifications();
   const off = onOrganiseChange(soon);
-  const timer = organiseIsRemote ? setInterval(refreshNotifications, 60_000) : null;
+  const timer = setInterval(refreshNotifications, 60_000);
   stop = () => {
     off();
-    if (timer) clearInterval(timer);
+    clearInterval(timer);
   };
 }
 
@@ -75,6 +77,7 @@ export async function markRead(ids?: string[]) {
     await organiseServer.markNotificationsRead({ userId: user }, ids);
   }
   await organise.markNotificationsRead(ids);
+  await markServerRead(ids).catch(() => {});
   await refreshNotifications();
 }
 
