@@ -5,23 +5,23 @@ import { TournamentDetailScreen } from '@/screens/join/TournamentDetailScreen';
 import { PublicTournamentScreen } from '@/screens/organise/PublicTournamentScreen';
 import { TournamentHubScreen } from '@/screens/tournament/TournamentHubScreen';
 import { tournamentById } from '@/data';
-import { isOurTournament, whoseTournament } from '@/services/tournaments';
+import { pageFor } from '@/services/tournaments';
 import { jt } from '@/theme';
 
 /**
- * Organiser tournaments have their own public page; the tournament server's use the Join detail screen. Other ids: one
- * already being played (or over) shows its fixtures, results and table.
+ * Organiser tournaments have their own public page; the tournament server's use the Join detail screen until they are
+ * being played (or over), then fixtures, results and table. So do other ids that a match card mentioned.
  */
 export default function Route() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const server = id.startsWith('trn_');
-  const [found, setFound] = useState<{ id: string; whose: 'ours' | 'organiser' } | null>(null);
+  const [found, setFound] = useState<{ id: string; page: Awaited<ReturnType<typeof pageFor>> } | null>(null);
   useEffect(() => {
-    if (!server || isOurTournament(id)) return;
+    if (!server) return;
     let alive = true;
-    whoseTournament(id).then(
-      (whose) => alive && setFound({ id, whose }),
-      () => alive && setFound({ id, whose: 'ours' }), // offline: its page says it isn't available
+    pageFor(id).then(
+      (page) => alive && setFound({ id, page }),
+      () => alive && setFound({ id, page: 'join' }), // offline: its page says it isn't available
     );
     return () => {
       alive = false;
@@ -29,9 +29,10 @@ export default function Route() {
   }, [id, server]);
 
   if (server) {
-    const whose = isOurTournament(id) ? 'ours' : found?.id === id ? found.whose : null;
-    if (whose === 'ours') return <TournamentDetailScreen />;
-    if (whose === 'organiser') return <PublicTournamentScreen />;
+    const page = found?.id === id ? found.page : null;
+    if (page === 'hub') return <TournamentHubScreen />;
+    if (page === 'join') return <TournamentDetailScreen />;
+    if (page === 'organiser') return <PublicTournamentScreen />;
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={jt.blue} />

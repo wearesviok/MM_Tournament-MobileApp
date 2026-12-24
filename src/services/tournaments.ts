@@ -198,10 +198,7 @@ type ApiTournament = Omit<JoinTournament, 'venue'> & { venue: { name: string; ar
 const PAGE_MAX = 50; // the most the server sends at once
 const MAX_PAGES = 10;
 
-/** Ids the tournament server has, so their page opens without asking again. */
-const ours = new Set<string>();
 function fromApi({ venue: v, ...t }: ApiTournament): JoinTournament {
-  ours.add(t.id);
   const at = v.lat !== null && v.lng !== null ? { lat: v.lat, lng: v.lng } : { ...AREA_CENTRES.Kaloor, approx: true };
   return closeBeforeStart({ ...t, venue: { name: v.name || 'Venue to be announced', area: v.area || 'Kerala', ...at } });
 }
@@ -250,10 +247,11 @@ async function oneFromServer(id: string): Promise<JoinTournament | null> {
   }
 }
 
-/** Organiser tournaments open on their own public page (src/screens/organise/PublicTournamentScreen); ids look alike. */
-export const isOurTournament = (id: string) => ours.has(id);
-export async function whoseTournament(id: string): Promise<'ours' | 'organiser'> {
-  return isOurTournament(id) || (await oneFromServer(id)) ? 'ours' : 'organiser';
+/** Which page a server tournament id opens: fixtures and results once it is being played. */
+export async function pageFor(id: string): Promise<'hub' | 'join' | 'organiser'> {
+  const t = await oneFromServer(id);
+  if (!t) return 'organiser';
+  return t.phase === 'live' || t.phase === 'completed' ? 'hub' : 'join';
 }
 
 // ── endpoints ──────────────────────────────────────────────────────────────

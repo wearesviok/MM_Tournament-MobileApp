@@ -1,4 +1,5 @@
 import { refCache } from '@/data/refCache';
+import { tournamentFromApi, type ApiTournamentCard } from '@/api/mappers/tournament';
 import { isActiveSport, type Area, type HomeFeed, type HomePromo, type Match, type Team } from '@/data/types';
 
 /** A match as mm-tournaments-backend sends it: teams, tournament and venue are inside it. */
@@ -14,8 +15,7 @@ export type ApiMatch = Omit<Match, 'sport' | 'result'> & {
 /** An ad: unused fields are empty strings, and `colors` may be missing some or all of its colours. */
 export type ApiPromo = Omit<HomePromo, 'colors' | 'tournamentId'> & { colors: Partial<HomePromo['colors']>; tournamentId: string | null };
 
-/** GET /home. It also has `upcomingTournaments` and `stats`, which the app doesn't use yet. */
-export type ApiHome = { live: ApiMatch[]; promos: ApiPromo[] };
+export type ApiHome = { live: ApiMatch[]; promos: ApiPromo[]; upcomingTournaments: ApiTournamentCard[]; stats: Record<string, number | null> };
 
 const BRAND_COLORS: HomePromo['colors'] = { bg: '#071B49', fg: '#FFFFFF', accent: '#D7FF00', accentFg: '#071B49' };
 
@@ -59,8 +59,7 @@ export function homeFeedFromApi(h: ApiHome): HomeFeed {
   return {
     live: h.live.map(matchFromApi).filter((m) => m !== null),
     promos: h.promos.map(promoFromApi),
-    // TODO(api): connect together with the tournament pages these cards open.
-    upcomingTournaments: [],
+    upcomingTournaments: h.upcomingTournaments.filter((t) => isActiveSport(t.sport)).map(tournamentFromApi),
     nearYou: [],
     highlights: [],
     grounds: [],

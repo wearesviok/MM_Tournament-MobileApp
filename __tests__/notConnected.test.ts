@@ -18,7 +18,6 @@ const any = {} as never;
 /** Pages that aren't connected to the backend yet: no made-up data, and no pretend success. */
 describe('not connected yet', () => {
   it('reads are empty', async () => {
-    expect(await data.getHomeStats('Kakkanad')).toEqual({});
     expect(await data.listGroups()).toEqual([]);
     expect(await challenges.getChallengeHub()).toEqual({ needsYou: [], opponents: [], openNearby: [], openTotal: 0 });
     expect(challenges.GROUNDS).toEqual([]);

@@ -28,10 +28,14 @@ export function useLiveTournaments() {
   const [list, setList] = useState<LiveTournament[] | null>(null);
   const fetchLive = useCallback(
     () =>
-      Promise.all([data.listTournaments(), data.listMatches({ status: 'live' })]).then(
-        ([t, m]) => liveTournaments(t, m),
-        () => [],
-      ),
+      data
+        .listMatches({ status: 'live' })
+        .then(async (m) => {
+          const ids = [...new Set(m.flatMap((x) => (x.tournamentId ? [x.tournamentId] : [])))];
+          const t = await Promise.all(ids.map((i) => data.getTournament(i)));
+          return liveTournaments(t.filter((x) => x !== null), m);
+        })
+        .catch(() => []),
     [],
   );
   useEffect(() => {

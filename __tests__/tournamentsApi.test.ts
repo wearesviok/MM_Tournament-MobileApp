@@ -1,5 +1,5 @@
 import { organise } from '@/services/organise';
-import { getTournament, isClosed, listTournaments, whoseTournament } from '@/services/tournaments';
+import { getTournament, isClosed, listTournaments } from '@/services/tournaments';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
@@ -73,12 +73,6 @@ describe('one tournament', () => {
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/v1\/tournaments\/trn_old$/);
   });
 
-  it('is an organiser tournament when the tournament server has no such one', async () => {
-    reply(200, { data: row('trn_x1') });
-    expect(await whoseTournament('trn_x1')).toBe('ours');
-    reply(404, { error: { code: 'NOT_FOUND', message: 'x' } });
-    expect(await whoseTournament('trn_x2')).toBe('organiser');
-  });
 });
 
 describe('registration state from the server', () => {
