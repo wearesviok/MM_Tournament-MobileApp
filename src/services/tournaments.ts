@@ -42,6 +42,8 @@ export type JoinTournament = {
   prizeSplit: [number, number, number];
   level: Level;
   registrationClosesAt: string; // ISO datetime
+  /** Where the organiser has moved it to; absent for Organise tournaments. */
+  phase?: 'registration_open' | 'registration_closed' | 'live' | 'completed' | 'cancelled';
   /** yyyy-mm-dd, when registration hasn't opened yet. */
   opensOn?: string;
   featured: boolean;
@@ -157,7 +159,8 @@ export function closeBeforeStart<T extends Pick<JoinTournament, 'startDate' | 's
 const todayIso = () => iso(0);
 
 export const spotsLeft = (t: JoinTournament) => Math.max(0, t.slotsTotal - t.slotsFilled);
-export const isClosed = (t: JoinTournament, now = Date.now()) => new Date(t.registrationClosesAt).getTime() <= now;
+export const isClosed = (t: JoinTournament, now = Date.now()) =>
+  (t.phase !== undefined && t.phase !== 'registration_open') || new Date(t.registrationClosesAt).getTime() <= now;
 
 /** A tournament published by a verified organisation (Organise module), in the Explore shape. */
 const LEVEL: Record<string, Level> = { 'All levels': 'All levels', Beginner: 'Beginner friendly', Intermediate: 'Intermediate+', Advanced: 'Intermediate+' };

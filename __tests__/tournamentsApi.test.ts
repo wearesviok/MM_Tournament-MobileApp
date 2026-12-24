@@ -1,5 +1,5 @@
 import { organise } from '@/services/organise';
-import { getTournament, listTournaments, whoseTournament } from '@/services/tournaments';
+import { getTournament, isClosed, listTournaments, whoseTournament } from '@/services/tournaments';
 
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
@@ -78,5 +78,16 @@ describe('one tournament', () => {
     expect(await whoseTournament('trn_x1')).toBe('ours');
     reply(404, { error: { code: 'NOT_FOUND', message: 'x' } });
     expect(await whoseTournament('trn_x2')).toBe('organiser');
+  });
+});
+
+describe('registration state from the server', () => {
+  it('is closed once the organiser closes it, whatever the date says', async () => {
+    for (const phase of ['registration_closed', 'live', 'completed', 'cancelled']) {
+      reply(200, { data: row('trn_a', { phase }) });
+      expect(isClosed((await getTournament('trn_a'))!)).toBe(true);
+    }
+    reply(200, { data: row('trn_a', { phase: 'registration_open' }) });
+    expect(isClosed((await getTournament('trn_a'))!)).toBe(false);
   });
 });
