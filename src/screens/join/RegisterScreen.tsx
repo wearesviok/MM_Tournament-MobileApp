@@ -111,7 +111,7 @@ export function RegisterScreen() {
       setT(r);
       if (r.entryMode === 'team') setMode('team');
       if (r.entryMode === 'solo') setMode('solo');
-      getMyTeams(r.sport).then(setTeams);
+      getMyTeams(r.sport).then(setTeams, () => setTeams([]));
     });
   }, [id, j.centre]);
   useEffect(() => {
@@ -164,14 +164,16 @@ export function RegisterScreen() {
   const inviteText = (link: string) => `Join my team "${newName.trim()}" for ${t.name} on Mera Maidaan: ${link}`;
   const whatsapp = async () => {
     if (newName.trim().length < 2) return toast.show('Add a team name first');
-    const tm = await ensureNewTeam();
+    const tm = await ensureNewTeam().catch((e) => void toast.show(actionErrorMessage(e)));
+    if (!tm) return;
     Linking.openURL(`whatsapp://send?text=${encodeURIComponent(inviteText(tm.inviteLink))}`).catch(() =>
       Linking.openURL(`https://wa.me/?text=${encodeURIComponent(inviteText(tm.inviteLink))}`),
     );
   };
   const copyLink = async () => {
     if (newName.trim().length < 2) return toast.show('Add a team name first');
-    const tm = await ensureNewTeam();
+    const tm = await ensureNewTeam().catch((e) => void toast.show(actionErrorMessage(e)));
+    if (!tm) return;
     await Clipboard.setStringAsync(tm.inviteLink);
     toast.show('Invite link copied');
   };

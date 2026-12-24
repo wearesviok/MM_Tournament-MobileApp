@@ -1,4 +1,4 @@
-import { tournamentApi } from '@/api/client';
+import { tournamentApi, usersApi } from '@/api/client';
 import { isApiError } from '@/api/errors';
 import type { Area } from '@/data/types';
 import { isActiveSport } from '@/data/types';
@@ -8,9 +8,7 @@ import { NotConnectedError } from './notConnected';
 
 /**
  * Join-a-tournament service. Tournaments come from mm-tournaments-backend, plus the ones published through
- * Organise. NOT CONNECTED YET: registering and paying throw `NotConnectedError`.
- * TODO(api): replace each function body with the real endpoint; screens only
- * depend on these types and signatures.
+ * Organise. Free entries register on the server. NOT CONNECTED YET: paying.
  */
 
 export type LatLng = { lat: number; lng: number };
@@ -306,35 +304,36 @@ export async function getTournament(id: string, from?: LatLng): Promise<JoinTour
   return { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 };
 }
 
-/** TODO(api): GET /me/teams?sport */
-export async function getMyTeams(sport: string): Promise<MyTeam[]> {
-  void sport;
-  return [];
-}
+export const getMyTeams = (sport: string) => tournamentApi.get<MyTeam[]>('/me/teams', { query: { sport } });
 
-/** TODO(api): POST /teams → the captain is the only player until invites are accepted. */
-export async function createTeam(input: { name: string; sport: string }): Promise<MyTeam & { inviteLink: string }> {
-  void input;
-  throw new NotConnectedError();
-}
+/** The captain is the only player until invites are accepted. */
+export const createTeam = (input: { name: string; sport: string }) => tournamentApi.post<MyTeam & { inviteLink: string }>('/teams', input);
 
-/** TODO(api): GET /players/search?q (public profiles only). */
+/** Players by name or MM ID. The server never gives out phone numbers, so the MM ID is shown in their place. */
 export async function searchPartners(q: string): Promise<Partner[]> {
-  void q;
-  return [];
+  if (q.trim().length < 2) return [];
+  const found = await usersApi.get<{ id: string; mmId: string; displayName: string; initials: string }[]>('/users/search', { query: { q: q.trim() } });
+  return found.map((u) => ({ id: u.id, name: u.displayName, initials: u.initials, phoneMasked: u.mmId }));
 }
 
-/** TODO(api): GET /tournaments/:id/quote?mode — fees are always decided by the server. */
-export async function getQuote(t: JoinTournament, mode: RegisterInput['mode']): Promise<Quote> {
-  void t;
-  void mode;
-  throw new NotConnectedError();
-}
+/** Fees are always decided by the server. */
+export const getQuote = (t: JoinTournament, mode: RegisterInput['mode']) => tournamentApi.get<Quote>(`/tournaments/${encodeURIComponent(t.id)}/quote`, { query: { mode } });
 
-/** TODO(api): POST /registrations → holds a slot and returns a payment order (SlotTakenError when full). */
-export async function registerTournament(input: RegisterInput): Promise<{ registrationId: string; paymentOrder: PaymentOrder }> {
-  void input;
-  throw new NotConnectedError();
+/**
+ * Enters the tournament. A free entry is confirmed at once (`paymentOrder` null). Paying isn't connected yet, so an
+ * entry with a fee is refused here, before the server holds a place for it.
+ */
+export async function registerTournament(input: RegisterInput): Promise<{ registrationId: string; paymentOrder: PaymentOrder | null }> {
+  const quote = await getQuote({ id: input.tournamentId } as JoinTournament, input.mode);
+  if (quote.total > 0) throw new NotConnectedError();
+  try {
+    const r = await tournamentApi.post<{ registrationId: string; paymentOrder: PaymentOrder | null }>('/registrations', input);
+    return { registrationId: r.registrationId, paymentOrder: r.paymentOrder };
+  } catch (e) {
+    if (isApiError(e) && e.code === 'SLOT_TAKEN') throw new SlotTakenError();
+    if (isApiError(e) && e.code === 'REGISTRATION_CLOSED') throw new RegistrationClosedError();
+    throw e;
+  }
 }
 
 export type PaymentOutcome = 'success' | 'cancelled' | 'failed';
@@ -343,21 +342,27 @@ export type PaymentOutcome = 'success' | 'cancelled' | 'failed';
  * TODO(payments): open the payment provider checkout (e.g. Razorpay) with the
  * server order. Never collect or store card details in the app.
  */
-export async function startPayment(order: PaymentOrder): Promise<PaymentOutcome> {
-  void order;
+export async function startPayment(order: PaymentOrder | null): Promise<PaymentOutcome> {
+  if (!order) return 'success'; // free entry
   throw new NotConnectedError();
 }
 
-/** TODO(api): POST /registrations/:id/confirm with the provider's payment id + signature. */
+/** A free entry is already confirmed. TODO(payments): POST /registrations/:id/confirm with the provider's proof. */
 export async function confirmPayment(registrationId: string): Promise<Registration> {
-  void registrationId;
-  throw new NotConnectedError();
+  const reg = await getRegistration(registrationId);
+  if (!reg) throw new NotConnectedError();
+  return reg;
 }
 
-/** TODO(api): GET /registrations/:id */
+type ApiEntry = Registration & { tournament: ApiTournament };
+const upcomingFromServer = (from?: LatLng) => tournamentApi.get<ApiEntry[]>('/me/registrations', { query: { status: 'upcoming', lat: from?.lat, lng: from?.lng } });
+
+/** The server has no single-registration read: it is among my upcoming ones. */
 export async function getRegistration(registrationId: string): Promise<Registration | null> {
-  void registrationId;
-  return null;
+  const found = (await upcomingFromServer()).find((r) => r.registrationId === registrationId);
+  if (!found) return null;
+  const { tournament: _, ...registration } = found;
+  return registration;
 }
 
 /** TODO(notifications): schedule local reminders 24 h and 2 h before the report time (expo-notifications). */
@@ -365,15 +370,16 @@ export async function scheduleReminders(t: JoinTournament): Promise<void> {
   void t;
 }
 
-/** TODO(api): GET /me/registrations?status=upcoming — soonest first. */
+/** My live entries, soonest first. */
 export async function myUpcoming(from?: LatLng): Promise<UpcomingEntry[]> {
-  void from;
-  return [];
+  return (await upcomingFromServer(from)).map(({ tournament, ...r }) => {
+    const t = fromApi(tournament);
+    return { ...r, tournament: { ...t, distanceKm: from ? haversineKm(from, t.venue) : 0 } };
+  });
 }
 
-/** TODO(api): GET /me/registrations?status=completed&page — newest first. Also feeds the Sports Passport. */
-export async function myCompleted(page = 0, pageSize = 10): Promise<{ items: CompletedEntry[]; hasMore: boolean; stats: { played: number; titles: number; podiums: number; won: number } }> {
-  void page;
-  void pageSize;
-  return { items: [], hasMore: false, stats: { played: 0, titles: 0, podiums: 0, won: 0 } };
-}
+/** Newest first. Also feeds the Sports Passport. */
+export const myCompleted = (page = 0, pageSize = 10) =>
+  tournamentApi.get<{ items: CompletedEntry[]; hasMore: boolean; stats: { played: number; titles: number; podiums: number; won: number } }>('/me/registrations', {
+    query: { status: 'completed', page, pageSize },
+  });

@@ -20,7 +20,6 @@ describe('not connected yet', () => {
   it('reads are empty', async () => {
     expect(await data.getHomeStats('Kakkanad')).toEqual({});
     expect(await data.listGroups()).toEqual([]);
-    expect(await tournaments.myUpcoming()).toEqual([]);
     expect(await challenges.getChallengeHub()).toEqual({ needsYou: [], opponents: [], openNearby: [], openTotal: 0 });
     expect(challenges.GROUNDS).toEqual([]);
     expect(await team.allMyTeamChallenges()).toEqual([]);
@@ -30,10 +29,6 @@ describe('not connected yet', () => {
 
   it('actions fail instead of pretending to work', async () => {
     const actions: (() => Promise<unknown>)[] = [
-      () => tournaments.createTeam(any),
-      () => tournaments.registerTournament(any),
-      () => tournaments.startPayment(any),
-      () => tournaments.confirmPayment('r'),
       () => challenges.sendChallenge(any),
       () => challenges.createChallenge(any),
       () => challenges.takeOpen('o'),
