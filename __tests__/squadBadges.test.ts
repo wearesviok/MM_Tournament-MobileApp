@@ -89,8 +89,9 @@ describe('badge choice: photo > icon > initials on the name colour', () => {
 });
 
 describe('server: badge data', () => {
-  function setup() {
-    let t = Date.parse('2026-12-12T10:00:00Z');
+  // The seed dates its results from today, so a test that seeds passes Date.now().
+  function setup(start = Date.parse('2026-12-12T10:00:00Z')) {
+    let t = start;
     const server = createSquadServer({ store: createStore({ now: () => t }), messaging: createInAppMessages() });
     const KOCHI = { state: 'Kerala', district: 'Ernakulam', city: 'Kochi' };
     return { server, KOCHI, advance: (ms: number) => (t += ms) };
@@ -164,7 +165,7 @@ describe('server: badge data', () => {
   });
 
   test('player cards carry all of the player’s sports, and the seed shows a mix of tiers and badges', async () => {
-    const { server } = setup();
+    const { server } = setup(Date.now());
     await seedSquads(server);
     const page = await server.listPlayers({ userId: 'MM_482913' }, { sport: 'cricket', pageSize: 50 });
     const jithin = page.items.find((p) => p.id === 'MM_310001')!;
@@ -183,7 +184,7 @@ describe('server: badge data', () => {
   });
 
   test('squad members carry their sports for badges', async () => {
-    const { server } = setup();
+    const { server } = setup(Date.now());
     await seedSquads(server);
     const list = (await server.listSquads({ userId: 'MM_482913' }, { sport: 'cricket', q: 'Kakkanad' })).items[0]!;
     const d = await server.getSquad({ userId: 'MM_482913' }, list.id);
