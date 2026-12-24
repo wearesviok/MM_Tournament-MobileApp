@@ -70,6 +70,7 @@
     "doctor": "expo-doctor",
     "test": "jest && bun test server/organise",
     "squad:server": "node --import ./server/squad/loader.mjs server/squad/main.ts",
+    "organise:pg": "node --import ./server/squad/loader.mjs server/organise/node.ts",
     "organise:server": "ORGANISE_ALLOW_MOVE=1 bun server/organise/main.ts"
   },
   "private": true,

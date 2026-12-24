@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isMadePoster } from '@/organise/poster';
 import { OrganiseError } from '@/organise/server/errors';
 import type { FileRef } from '@/organise/types';
-import type { Db } from './db';
+type Db = { fileInfo(id: string): { id: string; name: string; mimeType: string; sizeBytes: number } | null };
 
 /** How an uploaded file is written in the saved data. */
 const KEPT = 'mmfile:';

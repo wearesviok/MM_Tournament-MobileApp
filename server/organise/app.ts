@@ -6,6 +6,9 @@ import { minePart, takeIn } from '@/organise/server/move';
 import { createStore, STORE_VERSION, type StoreData } from '@/organise/server/store';
 import type { Caller, Verify } from './auth';
 import type { Db } from './db';
+import type { PgDb } from './pgdb';
+
+type AnyDb = Db | PgDb;
 import { createFiles, sniff } from './files';
 
 const HEADERS = {
@@ -23,7 +26,7 @@ const PER_MINUTE = { player: 300, guest: 120 };
 const UPLOADS_PER_HOUR = 80;
 
 export type AppOptions = {
-  db: Db;
+  db: AnyDb;
   verify: Verify;
   /** The address phones use, when a proxy changes it. Otherwise the one the request came to. */
   publicUrl?: string;
@@ -43,10 +46,10 @@ export function createApp(o: AppOptions) {
     store.data = data;
   }
   let last = JSON.stringify(store.data);
-  const save = () => {
+  const save = async () => {
     const next = JSON.stringify(store.data);
     if (next === last) return;
-    o.db.set('data', next);
+    await o.db.set('data', next);
     last = next;
   };
   let changed = false;
@@ -61,7 +64,7 @@ export function createApp(o: AppOptions) {
       changed = false;
       try {
         const out = await fn();
-        if (changed) save();
+        if (changed) await save();
         return structuredClone(out);
       } catch (e) {
         store.data = JSON.parse(last) as StoreData;
@@ -108,7 +111,7 @@ export function createApp(o: AppOptions) {
     const mimeType = sniff(bytes);
     if (!mimeType) throw new OrganiseError('VALIDATION', 'Upload a PDF, JPG, PNG or WebP file.', { file: 'type' });
     const id = `file_${randomUUID().replaceAll('-', '')}`;
-    o.db.addFile({ id, name: part.name.slice(0, 120) || 'file', mimeType, sizeBytes: bytes.length, body: bytes }, who.userId, now());
+    await o.db.addFile({ id, name: part.name.slice(0, 120) || 'file', mimeType, sizeBytes: bytes.length, body: bytes }, who.userId, now());
     return { uri: files.link(base, id), mimeType, sizeBytes: bytes.length };
   };
 
@@ -121,7 +124,7 @@ export function createApp(o: AppOptions) {
 
     if (req.method === 'GET' && path.startsWith('/organise/files/')) {
       const id = files.opened(req.url);
-      const f = id ? o.db.file(id) : null;
+      const f = id ? await o.db.file(id) : null;
       if (!f) return fail(404, 'NOT_FOUND', 'This file isn’t available.');
       return new Response(f.body as BodyInit, {
         headers: {
