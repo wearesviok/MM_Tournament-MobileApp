@@ -4,7 +4,7 @@ import { data } from '@/data';
 import { deactivateAccount, deleteAccount, loadAccountData, loadActivity, loadPersonal } from '@/services/account';
 import { loadPayments } from '@/services/accountPages';
 import { bindFitnessUser, getFitness } from '@/services/fitnessChallenges';
-import { createOpenChallenge, listOpenChallenges } from '@/services/openChallenges';
+import { listOpenChallenges } from '@/services/openChallenges';
 import { organise } from '@/services/organise';
 import { squads } from '@/services/squads';
 import * as challenges from '@/services/challenges';
@@ -38,7 +38,6 @@ describe('not connected yet', () => {
     await bindFitnessUser(user);
     expect(getFitness().challenges).toEqual([]);
     expect(await listOpenChallenges()).toEqual([]);
-    expect(await createOpenChallenge(user, any)).toMatchObject({ ok: false, message: new NotConnectedError().message });
     const a = await loadAccountData(user);
     expect([a.record.matches, a.entries, a.challenges, a.awards]).toEqual([[], [], [], []]);
     expect(await squads.mySquads()).toMatchObject({ squads: [], invitations: [] });

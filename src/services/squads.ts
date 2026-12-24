@@ -72,7 +72,14 @@ const qs = (q: object = {}) => {
   const p = Object.entries(q).filter(([, v]) => v !== undefined && v !== null && v !== '');
   return p.length ? `?${p.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&')}` : '';
 };
+/** The server only knows a player's sports and age group once their app has told it. */
+let synced: { who: NonNullable<SquadIdentity>; done: Promise<unknown> } | null = null;
 async function http<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (identity && authToken && synced?.who !== identity && path !== '/squad/me/sync') {
+    const who = identity;
+    synced = { who, done: http('PUT', '/squad/me/sync', { name: who.name, minor: who.minor, sports: who.sports }).catch(() => (synced = null)) };
+  }
+  if (path !== '/squad/me/sync') await synced?.done;
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
@@ -176,7 +183,8 @@ export const squadsIsRemote = !!BASE;
 export const squads: SquadClient = BASE ? httpClient : inApp();
 
 /** Conversations through the Messages integration layer (one messaging system). */
-export const squadMessages = {
+const conversation = (c: string) => `/squad/conversations/${id(c)}`;
+const phoneMessages = {
   async get(conversationId: string): Promise<ConversationSummary> {
     if (!identity) throw new SquadError('UNAUTHORIZED', 'Log in to see messages.');
     return messaging.getConversation(conversationId, identity.id);
@@ -208,6 +216,19 @@ export const squadMessages = {
   },
   me: () => identity?.id ?? null,
 };
+
+/** With a server, everybody reads and writes the same conversations. */
+export const squadMessages: typeof phoneMessages = BASE
+  ? {
+      ...phoneMessages,
+      get: (c: string) => http('GET', conversation(c)),
+      list: (c: string, before?: string) => http('GET', `${conversation(c)}/messages${qs({ before })}`),
+      send: (c: string, text: string, clientMessageId: string) => http('POST', `${conversation(c)}/messages`, { text, clientMessageId }),
+      markRead: async (c: string) => {
+        if (identity) await http('POST', `${conversation(c)}/read`);
+      },
+    }
+  : phoneMessages;
 
 /** A message for any thrown error, for toasts and inline errors. */
 export const squadErrorText = (e: unknown) =>

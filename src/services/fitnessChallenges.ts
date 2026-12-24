@@ -9,7 +9,6 @@ import {
   draftProblems,
   endOf,
   joined,
-  MAX_GROUP,
   phaseOf,
   progressOf,
   rankingOf,
@@ -21,19 +20,18 @@ import {
   type Log,
   type Member,
 } from '@/fitness/model';
+import { tournamentApi } from '@/api/client';
+import { isApiError } from '@/api/errors';
 import type { AccountUser } from './account';
-import { notifyChallenge } from './challengeNotify';
 import { accessOf, deny, mayCreate, mayJoin, type Done } from './challengeRules';
 import { health } from './health/source';
 import type { HealthStatus } from './health/types';
 import { ME, registerChallengeSource, type TeamChallengeRow } from './teamChallenges';
 
 /**
- * Fitness challenges and the player's own activity, saved on this phone.
- * My activity is real: read from Apple Health / Health Connect (verified) or typed in (manual).
- * Other people's activity needs the server, so it stays empty here.
- * TODO(api): /challenges/fitness (create, invite, answer, members, cancel) · PUT /me/activity (daily totals, checked
- * server-side) · GET /challenges/fitness/:id/progress (everyone's verified totals).
+ * Fitness challenges and the player's own activity. Challenges are kept by the tournament server, with a copy on
+ * this phone for offline viewing. My activity is read from Apple Health / Health Connect (verified) or typed in
+ * (manual) and sent to the server, which shows others the verified numbers only.
  */
 export type FitnessState = {
   ready: boolean;
@@ -86,8 +84,23 @@ export function bindFitnessUser(user: AccountUser | null): Promise<void> {
       // A damaged save: start again rather than fail.
     }
     set({ ...saved, challenges: saved.challenges ?? [], ready: true }, false);
+    await refreshFitness();
   })();
   return loading;
+}
+/** Reads my challenges again; signed out or offline keeps the copy. */
+export async function refreshFitness(): Promise<void> {
+  const who = me?.id;
+  try {
+    const list = await tournamentApi.get<FitnessChallenge[]>('/fitness-challenges');
+    if (me?.id === who && Array.isArray(list)) set({ challenges: list });
+  } catch {
+    // The copy stays.
+  }
+}
+/** Sends my daily totals for one activity. */
+function pushActivity(activity: Activity, days: Log) {
+  tournamentApi.put('/me/activity', { activity, days }).catch(() => {});
 }
 const subscribe = (fn: () => void) => {
   subs.add(fn);
@@ -103,16 +116,25 @@ export const useFitness = () =>
     () => EMPTY,
   );
 /** Everyone's logs for a challenge: mine from this phone, others from the server. */
-export const logsFor = (c: FitnessChallenge, s: FitnessState, meId: string): Record<string, Log | undefined> => ({ [meId]: s.mine[c.activity] });
+export const logsFor = (c: FitnessChallenge, s: FitnessState, meId: string): Record<string, Log | undefined> => ({ ...c.logs, [meId]: s.mine[c.activity] ?? c.logs?.[meId] });
 
 // ── Challenges ───────────────────────────────────────────────────────────
 const link = (id: string) => `/challenge/fitness/${id}`;
 const find = (id: string) => state.challenges.find((c) => c.id === id);
 const put = (c: FitnessChallenge): Done<FitnessChallenge> => {
-  set({ challenges: state.challenges.map((x) => (x.id === c.id ? c : x)) });
+  set({ challenges: state.challenges.some((x) => x.id === c.id) ? state.challenges.map((x) => (x.id === c.id ? c : x)) : [c, ...state.challenges] });
   return { ok: true, row: c };
 };
-const GONE = deny('changed', 'This challenge could not be found.');
+const path = (id: string, rest: string) => `/fitness-challenges/${encodeURIComponent(id)}${rest}`;
+/** One change on the server; its refusal is shown as it is. */
+async function send(run: () => Promise<FitnessChallenge>): Promise<Done<FitnessChallenge>> {
+  try {
+    return put(await run());
+  } catch (e) {
+    if (!isApiError(e)) throw e;
+    return deny(e.status === 403 ? 'not_allowed' : e.status === 422 ? 'invalid' : 'changed', e.message);
+  }
+}
 
 export async function createFitnessChallenge(user: AccountUser, d: FitnessDraft): Promise<Done<FitnessChallenge>> {
   await bindFitnessUser(user);
@@ -120,28 +142,8 @@ export async function createFitnessChallenge(user: AccountUser, d: FitnessDraft)
   if (bad) return bad;
   const fields = draftProblems(d, user.id, today());
   if (Object.keys(fields).length) return deny('invalid', Object.values(fields)[0]!, fields);
-  const end = addDays(d.start, d.days - 1);
-  const who = [...d.invite.map((p) => p.id)].sort().join();
-  const same = state.challenges.some(
-    (c) => !c.cancelledAt && c.format === d.format && c.activity === d.activity && c.goal === d.goal && c.start <= end && endOf(c) >= d.start && c.members.filter((m) => m.id !== user.id).map((m) => m.id).sort().join() === who,
-  );
-  if (same) return deny('duplicate', 'You already have this challenge on these dates.');
-  const row: FitnessChallenge = {
-    id: `fc-${Date.now().toString(36)}`,
-    name: d.name?.trim() || undefined,
-    activity: d.activity,
-    goal: d.goal,
-    days: d.days,
-    start: d.start,
-    format: d.format,
-    organizerId: user.id,
-    members: [{ id: user.id, name: user.name, initials: initials(user.name), state: 'joined' }, ...d.invite.map((p) => ({ ...p, state: 'invited' as const }))],
-    createdAt: Date.now(),
-  };
-  set({ challenges: [row, ...state.challenges] });
-  if (d.invite.length) notifyChallenge(d.invite.map((p) => p.id), `${user.name} invited you`, `${titleOfGoal(row)} for ${d.days} day${d.days === 1 ? '' : 's'}.`, link(row.id));
-  notifyChallenge([user.id], d.invite.length ? 'Fitness challenge sent' : 'Fitness challenge started', titleOfGoal(row), link(row.id), 'ok');
-  return { ok: true, row };
+  const { name, invite, ...rest } = d;
+  return send(() => tournamentApi.post<FitnessChallenge>('/fitness-challenges', { ...rest, ...(name?.trim() ? { name: name.trim() } : {}), invite: invite.map((p) => p.id) }));
 }
 
 export async function answerFitnessInvite(user: AccountUser, id: string, accept: boolean): Promise<Done<FitnessChallenge>> {
@@ -149,56 +151,12 @@ export async function answerFitnessInvite(user: AccountUser, id: string, accept:
     const bad = mayJoin(await accessOf(user));
     if (bad) return bad;
   }
-  const c = find(id);
-  if (!c) return GONE;
-  if (c.members.find((m) => m.id === user.id)?.state !== 'invited' || ['cancelled', 'finished'].includes(phaseOf(c, today()))) return deny('changed', 'This invitation is no longer open.');
-  notifyChallenge([c.organizerId], `${user.name} ${accept ? 'joined' : 'declined'}`, c.name ?? titleOfGoal(c), link(id), accept ? 'ok' : 'info');
-  return put(stateOf(c, user.id, accept ? 'joined' : 'declined'));
+  return send(() => tournamentApi.post<FitnessChallenge>(path(id, '/answer'), { accept }));
 }
-const stateOf = (c: FitnessChallenge, id: string, s: Member['state']): FitnessChallenge => ({ ...c, members: c.members.map((m) => (m.id === id ? { ...m, state: s } : m)) });
-
-/** Organizer only, while the challenge is running or to come. */
-function managed(user: AccountUser, id: string): FitnessChallenge | ReturnType<typeof deny> {
-  const c = find(id);
-  if (!c) return GONE;
-  if (c.organizerId !== user.id) return deny('not_allowed', 'Only the person who created the challenge can do this.');
-  return ['cancelled', 'finished'].includes(phaseOf(c, today())) ? deny('closed', 'This challenge is over.') : c;
-}
-export async function inviteMembers(user: AccountUser, id: string, people: { id: string; name: string; initials: string }[]): Promise<Done<FitnessChallenge>> {
-  const c = managed(user, id);
-  if ('code' in c) return c;
-  if (c.format !== 'group') return deny('not_allowed', 'Only a group can grow.');
-  const active = new Set(c.members.filter((m) => m.state === 'joined' || m.state === 'invited').map((m) => m.id));
-  const fresh = people.filter((p) => !active.has(p.id));
-  if (!fresh.length) return deny('duplicate', 'They are already in or invited.');
-  if (active.size + fresh.length > MAX_GROUP) return deny('full', `A group can have up to ${MAX_GROUP} people.`);
-  const ids = new Set(fresh.map((p) => p.id));
-  notifyChallenge([...ids], `${user.name} invited you`, c.name ?? titleOfGoal(c), link(id));
-  return put({ ...c, members: [...c.members.filter((m) => !ids.has(m.id)), ...fresh.map((p) => ({ id: p.id, name: p.name, initials: p.initials, state: 'invited' as const }))] });
-}
-export async function removeMember(user: AccountUser, id: string, memberId: string): Promise<Done<FitnessChallenge>> {
-  const c = managed(user, id);
-  if ('code' in c) return c;
-  if (memberId === user.id) return deny('not_allowed', 'Cancel the challenge instead.');
-  const m = c.members.find((x) => x.id === memberId);
-  if (!m || !['joined', 'invited'].includes(m.state)) return deny('changed', 'They already left.');
-  notifyChallenge([memberId], m.state === 'invited' ? 'Invitation withdrawn' : 'Removed from a challenge', c.name ?? titleOfGoal(c), link(id));
-  return put(stateOf(c, memberId, 'removed'));
-}
-export async function leaveFitness(user: AccountUser, id: string): Promise<Done<FitnessChallenge>> {
-  const c = find(id);
-  if (!c) return GONE;
-  if (c.organizerId === user.id) return deny('not_allowed', 'You created this challenge. Cancel it instead.');
-  if (c.members.find((m) => m.id === user.id)?.state !== 'joined') return deny('changed', "You're not in this challenge.");
-  notifyChallenge([c.organizerId], `${user.name} left`, c.name ?? titleOfGoal(c), link(id));
-  return put(stateOf(c, user.id, 'left'));
-}
-export async function cancelFitness(user: AccountUser, id: string): Promise<Done<FitnessChallenge>> {
-  const c = managed(user, id);
-  if ('code' in c) return c;
-  notifyChallenge(c.members.filter((m) => m.id !== user.id && ['joined', 'invited'].includes(m.state)).map((m) => m.id), 'Challenge cancelled', c.name ?? titleOfGoal(c), link(id), 'bad');
-  return put({ ...c, cancelledAt: Date.now() });
-}
+export const inviteMembers = (user: AccountUser, id: string, people: { id: string; name: string; initials: string }[]) => (void user, send(() => tournamentApi.post<FitnessChallenge>(path(id, '/invite'), { userIds: people.map((p) => p.id) })));
+export const removeMember = (user: AccountUser, id: string, memberId: string) => (void user, send(() => tournamentApi.delete<FitnessChallenge>(path(id, `/members/${encodeURIComponent(memberId)}`))));
+export const leaveFitness = (user: AccountUser, id: string) => (void user, send(() => tournamentApi.post<FitnessChallenge>(path(id, '/leave'))));
+export const cancelFitness = (user: AccountUser, id: string) => (void user, send(() => tournamentApi.post<FitnessChallenge>(path(id, '/cancel'))));
 // ── My activity ──────────────────────────────────────────────────────────
 /** Activity typed in by hand: replaces that day's manual value; 0 clears it. Verified values are never touched. */
 export function setManual(activity: Activity, day: Day, value: number): Done<DayLog> {
@@ -206,7 +164,9 @@ export function setManual(activity: Activity, day: Day, value: number): Done<Day
   if (!(value >= 0 && value <= s.max)) return deny('invalid', `Enter up to ${s.max.toLocaleString('en-IN')} ${s.unit}.`);
   if (day > today()) return deny('invalid', 'You cannot add activity for a later day.');
   const log = state.mine[activity] ?? {};
-  set({ mine: { ...state.mine, [activity]: { ...log, [day]: { verified: log[day]?.verified ?? 0, manual: value } } } });
+  const total = { verified: log[day]?.verified ?? 0, manual: value };
+  set({ mine: { ...state.mine, [activity]: { ...log, [day]: total } } });
+  pushActivity(activity, { [day]: total });
   return { ok: true, row: { day, value } };
 }
 type DayLog = { day: Day; value: number };
@@ -263,6 +223,7 @@ async function run() {
         else delete log[d];
       }
       mine[k] = log;
+      if (Object.keys(log).length) pushActivity(k, log);
     }
     set({ mine, lastSync: Date.now(), syncing: false });
   } catch {

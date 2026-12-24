@@ -116,6 +116,16 @@ type ServerRow = TeamChallengeRow & { venue?: { name: string; area: string; lat:
 function keepGround(id: string, v: { name: string; area: string; lat?: number | null; lng?: number | null }) {
   if (id && !GROUNDS.some((g) => g.id === id)) GROUNDS.push({ id, name: v.name, area: v.area, lat: v.lat ?? 0, lng: v.lng ?? 0 });
 }
+let grounds: Promise<void> | null = null;
+/** Every ground, once, so a challenge's ground id can be shown as a place. */
+export function rememberGrounds(): Promise<void> {
+  return (grounds ??= tournamentApi
+    .get<{ id: string; name: string; area: string; lat: number | null; lng: number | null }[]>('/grounds')
+    .then((list) => list.forEach((g) => keepGround(g.id, g)))
+    .catch(() => {
+      grounds = null;
+    }));
+}
 function fromServer({ venue, ...r }: ServerRow): TeamChallengeRow {
   if (venue && r.groundId) keepGround(r.groundId, venue);
   return r;

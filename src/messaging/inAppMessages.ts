@@ -18,7 +18,8 @@ type ConvRow = {
  * In-app adapter for the Messages port: conversations and messages kept in memory (reset on reload), with the same
  * membership rules the shared Messages service enforces. Replace with an HTTP adapter when the app is wired to it.
  */
-export function createInAppMessages(): MessagingPort & { reset(): void } {
+/** `dump` / `restore` let the Squad server keep conversations between restarts. */
+export function createInAppMessages(): MessagingPort & { reset(): void; dump(): unknown; restore(saved: unknown): void } {
   let convs = new Map<string, ConvRow>();
   let byKey = new Map<string, string>();
   let seq = 0;
@@ -47,6 +48,12 @@ export function createInAppMessages(): MessagingPort & { reset(): void } {
   };
 
   return {
+    dump() {
+      return { convs, byKey, seq };
+    },
+    restore(saved) {
+      ({ convs, byKey, seq } = saved as { convs: typeof convs; byKey: typeof byKey; seq: number });
+    },
     reset() {
       convs = new Map();
       byKey = new Map();

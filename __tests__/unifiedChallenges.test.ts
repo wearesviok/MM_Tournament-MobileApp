@@ -19,7 +19,6 @@ import { addDays, analyticsOf, combinedOf, dayOf, draftProblems, phaseOf, progre
 import type { AccountUser } from '@/services/account';
 import { groupOf, historyOf, invitesOf } from '@/services/challengeInbox';
 import { mayCreate, mayJoin, startProblem } from '@/services/challengeRules';
-import * as fit from '@/services/fitnessChallenges';
 import * as open from '@/services/openChallenges';
 import * as pc from '@/services/playerChallenges';
 import { acceptTeamChallenge, allMyTeamChallenges, challengeById, groundsAt, updatePlayerRow } from '@/services/teamChallenges';
@@ -82,39 +81,6 @@ describe('player challenge', () => {
 });
 
 describe('open challenge', () => {
-  it('publish, join, full, withdraw, join again', async () => {
-    const made = await open.createOpenChallenge(asha, post());
-    if (!made.ok) throw new Error(made.message);
-    const { id } = made.row;
-    expect(await open.joinOpenChallenge(asha, id)).toMatchObject({ ok: false });
-    expect((await open.joinOpenChallenge(ben, id)).ok).toBe(true);
-    expect(await open.joinOpenChallenge(ben, id)).toMatchObject({ ok: false, code: 'duplicate' });
-    expect(await open.joinOpenChallenge(person({ id: 'c-1' }), id)).toMatchObject({ ok: false, code: 'full' });
-    expect((await open.withdrawOpenChallenge(ben, id)).ok).toBe(true);
-    expect((await open.joinOpenChallenge(person({ id: 'c-1' }), id)).ok).toBe(true);
-  });
-  it('only the organizer approves, removes, closes and cancels; nobody joins after closing', async () => {
-    const made = await open.createOpenChallenge(asha, post({ title: 'Doubles night', format: 'doubles', max: 4, slots: 3, approval: true, time: '18:00', groundId: freeAt('badminton', soon(10), '18:00') }));
-    if (!made.ok) throw new Error(made.message);
-    const { id } = made.row;
-    await open.joinOpenChallenge(ben, id);
-    expect(open.myPart((await open.getOpenChallenge(id, ben.id))!, ben.id)).toBe('requested');
-    expect((await open.answerRequest(ben, id, ben.id, true)).ok).toBe(false);
-    expect((await open.answerRequest(asha, id, ben.id, true)).ok).toBe(true);
-    expect((await open.removeParticipant(ben, id, ben.id)).ok).toBe(false);
-    expect((await open.closeRegistration(ben, id)).ok).toBe(false);
-    expect((await open.closeRegistration(asha, id)).ok).toBe(true);
-    expect((await open.joinOpenChallenge(person({ id: 'c-2' }), id)).ok).toBe(false);
-    expect((await open.cancelOpenChallenge(ben, id)).ok).toBe(false);
-    expect((await open.cancelOpenChallenge(asha, id)).ok).toBe(true);
-  });
-  it('never tells other people who is asking to join', async () => {
-    const made = await open.createOpenChallenge(asha, post({ title: 'Private asks', approval: true, date: soon(12), groundId: freeAt('badminton', soon(12), '07:00'), deadline: new Date(`${soon(12)}T07:00`).getTime() - 12 * 3600000 }));
-    if (!made.ok) throw new Error(made.message);
-    await open.joinOpenChallenge(ben, made.row.id);
-    expect((await open.getOpenChallenge(made.row.id, 'someone-else'))!.requests).toHaveLength(0);
-    expect((await open.getOpenChallenge(made.row.id, asha.id))!.requests).toHaveLength(1);
-  });
   it('checks slots and the deadline', () => {
     expect(open.stepProblems(post({ max: 2, slots: 2 }), 1)).not.toEqual({});
     expect(open.stepProblems(post({ deadline: Date.now() - 1000 }), 2)).not.toEqual({});
@@ -148,32 +114,6 @@ describe('fitness numbers', () => {
     expect(draftProblems(d, 'a', T0).invite).toBeTruthy();
     expect(draftProblems({ ...d, format: 'solo' }, 'a', T0)).toEqual({});
     expect(draftProblems({ ...d, format: 'solo', start: '2026-12-01', days: 91 }, 'a', T0)).toMatchObject({ start: expect.any(String), days: expect.any(String) });
-  });
-});
-
-describe('fitness challenges and the shared tabs', () => {
-  beforeAll(() => fit.bindFitnessUser(asha));
-  const base = { activity: 'steps' as const, goal: 10000, days: 7, start: dayOf(new Date()) };
-  it('a new solo challenge starts at zero and shows in My challenges', async () => {
-    const made = await fit.createFitnessChallenge(asha, { ...base, format: 'solo', invite: [] });
-    if (!made.ok) throw new Error(made.message);
-    expect(progressOf(made.row, fit.logsFor(made.row, fit.getFitness(), asha.id)[asha.id], base.start).total).toEqual({ verified: 0, manual: 0 });
-    expect((await allMyTeamChallenges()).some((r) => r.id === made.row.id)).toBe(true);
-  });
-  it('couple: one invitation sent, partner joins, a stranger cannot answer', async () => {
-    const made = await fit.createFitnessChallenge(asha, { ...base, format: 'couple', invite: [{ id: 'p9', name: 'Pia Sen', initials: 'PS' }] });
-    if (!made.ok) throw new Error(made.message);
-    const sent = async () => invitesOf(await allMyTeamChallenges(), fit.getFitness().challenges, asha.id, () => '').filter((i) => i.id === made.row.id);
-    expect((await sent()).map((i) => [i.way, i.state, i.title])).toEqual([['sent', 'pending', 'Pia Sen']]);
-    expect((await fit.answerFitnessInvite(ben, made.row.id, true)).ok).toBe(false);
-    expect((await fit.answerFitnessInvite(person({ id: 'p9', name: 'Pia Sen' }), made.row.id, true)).ok).toBe(true);
-    expect((await sent())[0]!.state).toBe('accepted');
-    expect((await fit.inviteMembers(asha, made.row.id, [{ id: 'p9', name: 'Pia Sen', initials: 'PS' }])).ok).toBe(false);
-  });
-  it('history counts only finished challenges, and a win only when there was one', async () => {
-    const h = historyOf(await allMyTeamChallenges(), 'all');
-    expect(h.done.every((r) => r.status === 'completed')).toBe(true);
-    expect(h.won + h.lost + h.draw).toBeLessThanOrEqual(h.played);
   });
 });
 

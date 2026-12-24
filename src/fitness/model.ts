@@ -22,6 +22,8 @@ export type FitnessChallenge = {
   members: Member[];
   createdAt: number;
   cancelledAt?: number;
+  /** Everyone's daily totals from the server (others' typed-in numbers are never sent). */
+  logs?: Record<string, Log>;
 };
 type Spec = { label: string; short: string; unit: string; per: string; presets: number[]; step: number; min: number; max: number };
 /** `max` is also the most one day may hold when typed in by hand. */
