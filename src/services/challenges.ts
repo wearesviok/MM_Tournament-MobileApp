@@ -1,15 +1,12 @@
 import type { SkillLevel } from '@/components/ui/SkillLevel';
+import { tournamentApi } from '@/api/client';
 import { CORE_SPORTS } from '@/data/types';
 import { NotConnectedError } from './notConnected';
 import { getMyTeams, type LatLng, type MyTeam } from './tournaments';
 
 /**
- * Challenges service (friendlies between teams / players). NOT CONNECTED
- * YET: reads are empty and actions throw `NotConnectedError`. TODO(api): replace bodies with the real endpoints:
- *   GET  /challenges/search?q&sport&level&from&to&status
- *   GET  /me/challenges/recent?limit   ·  GET /me/challenges?status
- *   GET  /teams/recommended?sports&levels&lat&lng
- *   POST /challenges  (also used for rematches: { rematchOf })
+ * Challenges service (friendlies between teams / players), from the tournament server.
+ * The one-tap sheet actions at the bottom have no screen yet and still throw `NotConnectedError`.
  */
 
 export type ChallengeStatus = 'open' | 'upcoming' | 'pending' | 'completed';
@@ -55,31 +52,28 @@ export type RankedTeam = ExploreTeam & { distanceKm?: number };
 /** Opponent state used for rematch eligibility (exists / has blocked me). */
 export type OpponentState = { exists: boolean; blockedMe: boolean };
 
+/** A list that is empty when signed out or offline. */
+const list = <T>(path: string, query?: Record<string, string | number | undefined>): Promise<T[]> => tournamentApi.get<T[]>(path, { query }).catch(() => []);
+
 /** All challenges the player can see (open ones + their own). */
-export async function listChallenges(): Promise<Challenge[]> {
-  return [];
-}
+export const listChallenges = () => list<Challenge>('/challenges');
 
 /** Completed, newest first. */
-export async function myHistory(limit?: number): Promise<Challenge[]> {
-  void limit;
-  return [];
-}
+export const myHistory = (limit?: number) => list<Challenge>('/me/challenges/recent', { limit });
 
 /** Active: accepted (upcoming) + sent / received (pending). */
-export async function myActive(): Promise<Challenge[]> {
-  return [];
-}
+export const myActive = () => list<Challenge>('/me/challenges', { status: 'upcoming,pending' });
 
+/** The server has no list of who has blocked whom: a rematch it refuses says why. */
 export async function opponentStates(): Promise<Record<string, OpponentState>> {
   return {};
 }
 
 /** Teams directory near the player (recommendations are ranked client-side by `rankTeams`). */
-export async function teamDirectory(centre?: LatLng): Promise<RankedTeam[]> {
-  void centre;
-  return [];
-}
+export const teamDirectory = (centre?: LatLng) => list<RankedTeam>('/teams/recommended', { lat: centre?.lat, lng: centre?.lng });
+
+/** Grounds to pick from. */
+export const listGrounds = () => list<Ground>('/grounds');
 
 /** The player's teams (excluded from recommendations; used as "Challenge as"). */
 export async function myTeams(sport?: string): Promise<MyTeam[]> {
@@ -101,14 +95,16 @@ export type NewChallenge = {
 };
 
 /** Sends a challenge (pending until the opponent accepts). */
-export async function createChallenge(input: NewChallenge): Promise<Challenge> {
-  void input;
-  throw new NotConnectedError();
+export async function createChallenge({ opponent, venue, ...rest }: NewChallenge): Promise<Challenge> {
+  return tournamentApi.post<Challenge>('/challenges', {
+    ...rest,
+    venue: { name: venue.name, area: venue.area, lat: venue.lat, lng: venue.lng },
+    opponent: { kind: opponent.kind, id: opponent.id },
+  });
 }
 
 export async function getChallenge(id: string): Promise<Challenge | null> {
-  void id;
-  return null;
+  return tournamentApi.get<Challenge>(`/challenges/${encodeURIComponent(id)}`).catch(() => null);
 }
 
 // ── Challenges hub (owner spec, Dec 2026) ─────────────────────────────────
@@ -141,7 +137,7 @@ export type SignOff = { mine: boolean; theirs: boolean };
 export const resultIsVerified = (s: SignOff) => s.mine && s.theirs;
 
 export type Ground = Challenge['venue'] & { id: string };
-/** Grounds to pick from. TODO(api): GET /grounds. */
+/** Grounds seen so far, to look one up by id. */
 export const GROUNDS: Ground[] = [];
 
 export type LastMatch = { outcome: 'win' | 'loss' | 'draw'; score?: string; date: string; time: string; groundId: string; format: string };

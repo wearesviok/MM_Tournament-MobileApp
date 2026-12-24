@@ -25,7 +25,6 @@ describe('not connected yet', () => {
   it('actions fail instead of pretending to work', async () => {
     const actions: (() => Promise<unknown>)[] = [
       () => challenges.sendChallenge(any),
-      () => challenges.createChallenge(any),
       () => challenges.takeOpen('o'),
     ];
     for (const a of actions) await expect(a()).rejects.toBeInstanceOf(NotConnectedError);

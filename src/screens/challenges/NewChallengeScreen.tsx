@@ -8,7 +8,7 @@ import { SKILL_LEVELS, type SkillLevel } from '@/components/ui/SkillLevel';
 import { dayLabel, time12, toDay } from '@/screens/join/format';
 import { ChoiceChips } from '@/screens/join/parts';
 import { PressScale, T } from '@/screens/onboarding/kit';
-import { createChallenge, getChallenge, GROUNDS, myTeams, teamDirectory, type Challenge, type Side } from '@/services/challenges';
+import { createChallenge, getChallenge, listGrounds, myTeams, teamDirectory, type Challenge, type Side } from '@/services/challenges';
 import { actionErrorMessage } from '@/services/notConnected';
 import type { MyTeam } from '@/services/tournaments';
 import { useJoin } from '@/state/join';
@@ -44,7 +44,14 @@ export function NewChallengeScreen() {
   const [level, setLevel] = useState<SkillLevel>('intermediate');
   const [date, setDate] = useState(nextDays(7)[6]!);
   const [time, setTime] = useState('07:00');
-  const [venue, setVenue] = useState<Challenge['venue'] | undefined>(GROUNDS[0]);
+  const [venue, setVenue] = useState<Challenge['venue'] | undefined>();
+  const [grounds, setGrounds] = useState<Challenge['venue'][]>([]);
+  useEffect(() => {
+    listGrounds().then((all) => {
+      setGrounds(all);
+      setVenue((v) => v ?? all[0]);
+    });
+  }, []);
   const [missing, setMissing] = useState(false);
   const [teams, setTeams] = useState<MyTeam[] | null>(null);
   const [asTeam, setAsTeam] = useState<string | undefined>();
@@ -180,8 +187,8 @@ export function NewChallengeScreen() {
           <T size={13} w={800} em={0.16} color={jt.mute} style={styles.label}>
             VENUE
           </T>
-          {GROUNDS.length > 0 ? (
-            <ChoiceChips options={GROUNDS.map((v) => ({ label: v.name, v: v.name }))} value={venue?.name ?? ''} onPick={(n) => setVenue(GROUNDS.find((v) => v.name === n))} />
+          {grounds.length > 0 ? (
+            <ChoiceChips options={grounds.map((v) => ({ label: v.name, v: v.name }))} value={venue?.name ?? ''} onPick={(n) => setVenue(grounds.find((v) => v.name === n))} />
           ) : (
             <T size={13.5} color={jt.mute}>
               {venue?.name ?? 'No grounds yet. Grounds near you will appear here.'}
