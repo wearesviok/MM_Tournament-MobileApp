@@ -1,3 +1,5 @@
+import { createSessionClient } from '@/api/client';
+import { ApiError } from '@/api/errors';
 import { isMinor, type Dob } from '@/account/details';
 import { messaging } from '@/messaging';
 import { challengeResultsFeed } from '@/services/teamChallenges';
@@ -74,41 +76,32 @@ const qs = (q: object = {}) => {
 };
 /** The server only knows a player's sports and age group once their app has told it. */
 let synced: { who: NonNullable<SquadIdentity>; done: Promise<unknown> } | null = null;
+const squadApi = createSessionClient(BASE ?? '', () => authToken);
+const asSquadError = (e: unknown, code: SquadErrorCode) => {
+  if (e instanceof ApiError) return new SquadError((e.code as SquadErrorCode) ?? code, e.message, e.fields);
+  return new SquadError('CONFLICT', 'Unable to reach the server. Check your connection.');
+};
 async function http<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (identity && authToken && synced?.who !== identity && path !== '/squad/me/sync') {
+  if (identity && synced?.who !== identity && path !== '/squad/me/sync') {
     const who = identity;
     synced = { who, done: http('PUT', '/squad/me/sync', { name: who.name, minor: who.minor, sports: who.sports }).catch(() => (synced = null)) };
   }
   if (path !== '/squad/me/sync') await synced?.done;
-  let res: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
-      method,
-      headers: { 'Content-Type': 'application/json', ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new SquadError('CONFLICT', 'Unable to reach the server. Check your connection.');
+    if (method === 'GET') return await squadApi.get<T>(path);
+    if (method === 'DELETE') return await squadApi.delete<T>(path);
+    return await squadApi[method.toLowerCase() as 'post' | 'put' | 'patch']<T>(path, body);
+  } catch (e) {
+    throw asSquadError(e, 'CONFLICT');
   }
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const e = json?.error ?? {};
-    throw new SquadError((e.code as SquadErrorCode) ?? 'CONFLICT', e.message ?? 'Request failed', e.fields);
-  }
-  return json.data as T;
 }
 async function uploadAvatarPhoto(photo: { uri: string; mimeType: string; sizeBytes: number }) {
   const form = new FormData();
   form.append('photo', { uri: photo.uri, name: 'avatar', type: photo.mimeType } as unknown as Blob);
-  let res: Response;
   try {
-    res = await fetch(`${BASE}/squad/me/avatar/photo`, { method: 'POST', headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}, body: form });
-  } catch {
-    throw new SquadError('CONFLICT', 'Unable to reach the server. Check your connection.');
-  }
-  if (!res.ok) {
-    const e = (await res.json().catch(() => ({})))?.error ?? {};
-    throw new SquadError((e.code as SquadErrorCode) ?? 'VALIDATION', e.message ?? 'The photo could not be uploaded.', e.fields);
+    await squadApi.post('/squad/me/avatar/photo', form);
+  } catch (e) {
+    throw asSquadError(e, 'VALIDATION');
   }
 }
 const id = encodeURIComponent;

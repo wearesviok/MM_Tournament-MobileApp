@@ -172,6 +172,10 @@ const refresh = createRefresher({
   onAuthLost: () => authLostHandler(),
 });
 
+/** A server that trusts the same login as the others, with its own address. `token` replaces the stored one. */
+export const createSessionClient = (baseUrl: string, token: () => string | null): ApiClient =>
+  createApiClient({ baseUrl, refresh, tokens: { ...tokenStore, peekAccess: () => token() ?? tokenStore.peekAccess() } });
+
 export const usersApi: ApiClient = createApiClient({ baseUrl: apiConfig.usersBaseUrl, tokens: tokenStore, refresh });
 export const tournamentApi: ApiClient = createApiClient({ baseUrl: apiConfig.apiBaseUrl, tokens: tokenStore, refresh });
 /** Null when Organise runs on the phone itself. */
