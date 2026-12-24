@@ -11,7 +11,7 @@ import { en } from '@/i18n/en';
 import { arrangeTournaments } from '@/organise/rules';
 import type { OrgTournamentSummary } from '@/organise/types';
 import { organise } from '@/services/organise';
-import { bindSquadSession, squadIdentity, squads, squadsIsRemote } from '@/services/squads';
+import { bindSquadSession, forgetMySquadData, squadIdentity, squads, squadsIsRemote } from '@/services/squads';
 import { allMyTeamChallenges, canManageResult, groundById, myTeams, type TeamChallengeRow } from '@/services/teamChallenges';
 import { myCompleted, myUpcoming } from '@/services/tournaments';
 import type { MyResult } from '@/squad/types';
@@ -262,6 +262,8 @@ export async function sendDeleteCode(phone: string): Promise<string> {
 }
 export async function deleteAccount(requestId: string, otp: string): Promise<void> {
   await usersApi.post('/me/delete', { requestId, otp });
+  // The login is gone now; what the other servers hold about this player goes while the token still works.
+  await Promise.allSettled([tournamentApi.delete('/me/data'), forgetMySquadData()]);
 }
 /** Logging in with the number switches it back on. */
 export async function deactivateAccount(): Promise<void> {

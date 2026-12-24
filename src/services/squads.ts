@@ -104,6 +104,10 @@ async function uploadAvatarPhoto(photo: { uri: string; mimeType: string; sizeByt
     throw asSquadError(e, 'VALIDATION');
   }
 }
+/** Part of deleting an account: connections, messages and squad places go from the squad server too. */
+export const forgetMySquadData = async () => {
+  if (BASE) await squadApi.delete('/squad/me');
+};
 const id = encodeURIComponent;
 const httpClient: SquadClient = {
   listPlayers: (q: PlayerQuery) => http('GET', `/squad/players${qs(q)}`),

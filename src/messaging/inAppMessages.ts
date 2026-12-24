@@ -19,7 +19,7 @@ type ConvRow = {
  * membership rules the shared Messages service enforces. Replace with an HTTP adapter when the app is wired to it.
  */
 /** `dump` / `restore` let the Squad server keep conversations between restarts. */
-export function createInAppMessages(): MessagingPort & { reset(): void; dump(): unknown; restore(saved: unknown): void } {
+export function createInAppMessages(): MessagingPort & { reset(): void; dump(): unknown; restore(saved: unknown): void; forget(userId: string): void } {
   let convs = new Map<string, ConvRow>();
   let byKey = new Map<string, string>();
   let seq = 0;
@@ -53,6 +53,13 @@ export function createInAppMessages(): MessagingPort & { reset(): void; dump(): 
     },
     restore(saved) {
       ({ convs, byKey, seq } = saved as { convs: typeof convs; byKey: typeof byKey; seq: number });
+    },
+    /** A deleted account: its messages go, and nobody can write to it again. */
+    forget(userId) {
+      for (const c of convs.values()) {
+        c.messages = c.messages.filter((m) => m.senderId !== userId);
+        if (c.members.delete(userId) && c.key?.startsWith('direct:')) c.archived = true;
+      }
     },
     reset() {
       convs = new Map();

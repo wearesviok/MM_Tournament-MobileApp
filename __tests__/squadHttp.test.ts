@@ -64,4 +64,26 @@ describe('squad server over HTTP', () => {
     await call(app, 't-ben', 'POST', `/squad/conversations/${conversationId}/read`);
     expect((await data(call(app, 't-ben', 'GET', `/squad/conversations/${conversationId}`))).unread).toBe(0);
   });
+
+  it('forgets a player who deletes their account: connections, messages, name and admin role', async () => {
+    const app = await start();
+    await sync(app, 't-asha');
+    await sync(app, 't-ben');
+    const made = await data(call(app, 't-asha', 'POST', '/squads', squad));
+    const id = made.id ?? made.squad?.id;
+    await data(call(app, 't-ben', 'POST', `/squads/${id}/join-requests`, { position: 'Bowler' }));
+    const asked = await data(call(app, 't-asha', 'GET', `/squads/${id}/join-requests`));
+    await data(call(app, 't-asha', 'POST', `/squad-join-requests/${(asked.items ?? asked)[0].id}/approve`));
+    await call(app, 't-asha', 'PUT', '/follows/MM_ben');
+    const { conversationId } = await data(call(app, 't-asha', 'POST', '/squad/players/MM_ben/message'));
+    await data(call(app, 't-asha', 'POST', `/squad/conversations/${conversationId}/messages`, { text: 'Hi' }));
+
+    await data(call(app, 't-asha', 'DELETE', '/squad/me'));
+
+    expect((await data(call(app, 't-ben', 'GET', `/squad/conversations/${conversationId}/messages`))).messages).toEqual([]);
+    const left = await data(call(app, 't-ben', 'GET', '/squad/me/overview'));
+    expect(left.squads[0].my.role).toBe('admin');
+    expect(saved).not.toContain('"Asha"');
+    expect((await call(app, '', 'DELETE', '/squad/me')).status).toBe(401);
+  });
 });

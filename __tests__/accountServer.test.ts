@@ -43,5 +43,5 @@ it('deletes with a code and deactivates without one', async () => {
   expect(await sendDeleteCode('9876543210')).toBe('otp_1');
   await deleteAccount('otp_1', '123456');
   await deactivateAccount();
-  expect(calls).toEqual(['POST /auth/otp/send', 'POST /me/delete', 'POST /me/deactivate']);
+  expect(calls).toEqual(['POST /auth/otp/send', 'POST /me/delete', 'DELETE /me/data', 'POST /me/deactivate']);
 });

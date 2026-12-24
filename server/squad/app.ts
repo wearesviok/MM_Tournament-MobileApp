@@ -143,6 +143,33 @@ export async function createSquadApp(deps: Deps) {
     return undefined;
   }
 
+  /** A deleted account. Match results stay for the others' records, without the name. */
+  function forget(userId: string) {
+    for (const squad of store.squads.values()) {
+      const mine = store.members.find((m) => m.squadId === squad.id && m.userId === userId && m.status === 'active');
+      if (!mine) continue;
+      const others = store.members.filter((m) => m.squadId === squad.id && m.userId !== userId && m.status === 'active');
+      const next = others.find((m) => m.role === 'captain') ?? others[0];
+      if (mine.role === 'admin' && next) next.role = 'admin';
+      if (!next) Object.assign(squad, { status: 'archived', archivedAt: Date.now() });
+      Object.assign(mine, { status: 'left', leftAt: Date.now() });
+    }
+    const other = (a: string, b: string) => a !== userId && b !== userId;
+    store.friends = store.friends.filter((f) => other(f.low, f.high));
+    store.follows = store.follows.filter((f) => other(f.follower, f.target));
+    store.blocks = store.blocks.filter((b) => other(b.by, b.target));
+    store.playerSports = store.playerSports.filter((p) => p.userId !== userId);
+    for (const [k, v] of store.invitations) if (v.userId === userId) store.invitations.delete(k);
+    for (const [k, v] of store.joinRequests) if (v.userId === userId) store.joinRequests.delete(k);
+    const user = store.users.get(userId);
+    if (user) {
+      Object.assign(user, { name: 'Deleted player', avatar: { ...user.avatar, photoUrl: null, iconId: null }, location: { state: '', district: '', city: '' } });
+      user.privacy = { profile: 'members', messages: user.privacy.messages, showStats: false };
+    }
+    messaging.forget(userId);
+    return { ok: true };
+  }
+
   const error = (status: number, code: string, message: string, fields?: unknown): SquadResponse => ({ status, body: { error: { code, message, ...(fields ? { fields } : {}) } } });
 
   return {
@@ -157,6 +184,8 @@ export async function createSquadApp(deps: Deps) {
         let out: unknown;
         if (method === 'PUT' && path === '/squad/me/sync') {
           out = await server.syncUser({ id: caller!.userId, name: caller!.name || b?.name || 'Player', minor: b?.minor === undefined ? undefined : !!b.minor, sports: Array.isArray(b?.sports) ? b.sports : undefined });
+        } else if (method === 'DELETE' && path === '/squad/me') {
+          out = forget(caller!.userId);
         } else if (path.startsWith('/squad/conversations/')) {
           if (!caller) return error(401, 'UNAUTHORIZED', 'Log in to see messages.');
           out = await chat(caller.userId, caller.name || 'Player', method, path, query, b);
