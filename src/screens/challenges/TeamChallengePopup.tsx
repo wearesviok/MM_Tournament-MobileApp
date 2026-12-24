@@ -4,7 +4,8 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type Scro
 import Svg, { Path } from 'react-native-svg';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { T } from '@/screens/onboarding/kit';
-import { autoGround, groundsAt, sendTeamChallenge, suggestTeamSlots, usualFor, type MyTeamInfo, type RankedTeamRow, type TeamChallengeRow } from '@/services/teamChallenges';
+import { autoGround, sendTeamChallenge, suggestTeamSlots, usualFor, type MyTeamInfo, type RankedTeamRow, type TeamChallengeRow } from '@/services/teamChallenges';
+import { useGrounds } from '@/services/useGrounds';
 import { actionErrorMessage } from '@/services/notConnected';
 import type { LatLng } from '@/services/tournaments';
 import { useToast } from '@/state/toast';
@@ -143,7 +144,7 @@ export function TeamChallengePopup({
   const chosen = pick === 'custom' && custom ? custom : (slots[typeof pick === 'number' ? pick : 0] ?? slots[0]);
 
   // Ground: auto = the nearest free one; the user's choice stays only while it is free at the chosen time.
-  const options = useMemo(() => (chosen ? groundsAt(sport, chosen.date, chosen.time, centre) : []), [sport, chosen?.date, chosen?.time, centre]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = useGrounds(sport, chosen?.date, chosen?.time, centre);
   const userOk = userGround !== null && !!options.find((o) => o.id === userGround && o.free);
   if (userGround !== null && !userOk) setUserGround(null); // booked at the new time → back to AUTO
   const ground = userOk ? options.find((o) => o.id === userGround) : autoGround(options);

@@ -21,9 +21,6 @@ describe('not connected yet', () => {
     expect(await data.listGroups()).toEqual([]);
     expect(await challenges.getChallengeHub()).toEqual({ needsYou: [], opponents: [], openNearby: [], openTotal: 0 });
     expect(challenges.GROUNDS).toEqual([]);
-    expect(await team.allMyTeamChallenges()).toEqual([]);
-    expect(await team.topTeams('cricket', team.DEFAULT_FILTERS)).toEqual([]);
-    expect(await team.myTeams()).toEqual([]);
   });
 
   it('actions fail instead of pretending to work', async () => {
@@ -31,9 +28,9 @@ describe('not connected yet', () => {
       () => challenges.sendChallenge(any),
       () => challenges.createChallenge(any),
       () => challenges.takeOpen('o'),
-      () => team.sendTeamChallenge(any),
     ];
     for (const a of actions) await expect(a()).rejects.toBeInstanceOf(NotConnectedError);
+    // Team challenges are on the server; rows the server doesn't know still can't be answered.
     expect(await team.acceptTeamChallenge('c')).toMatchObject({ ok: false });
     expect(await team.confirmResult('c')).toMatchObject({ ok: false });
   });

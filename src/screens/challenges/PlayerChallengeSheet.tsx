@@ -5,7 +5,8 @@ import { T } from '@/screens/onboarding/kit';
 import { ymdOf } from '@/services/challengeBrowse';
 import { squadMessages } from '@/services/squads';
 import { MESSAGE_MAX, sendPlayerChallenge, type PlayerTarget } from '@/services/playerChallenges';
-import { autoGround, groundsAt, type TeamChallengeRow } from '@/services/teamChallenges';
+import { autoGround, type TeamChallengeRow } from '@/services/teamChallenges';
+import { useGrounds } from '@/services/useGrounds';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch } from '@/theme';
@@ -44,7 +45,7 @@ function Form({ target, visible, onClose, onSent }: { target: Target; visible: b
   const [slot, setSlot] = useState(0);
   const [own, setOwn] = useState<{ date: string; time: string } | null>(null);
   const when = own ?? slots[slot]!;
-  const grounds = useMemo(() => groundsAt(sport, when.date, when.time, centre), [sport, when.date, when.time, centre]);
+  const grounds = useGrounds(sport, when.date, when.time, centre);
   const [picked, setPicked] = useState<string | null>(null);
   const [venues, setVenues] = useState(false);
   const [message, setMessage] = useState('');

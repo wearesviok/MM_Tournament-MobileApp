@@ -2,17 +2,13 @@ import type { SkillLevel } from '@/components/ui/SkillLevel';
 import { TEAM_CHALLENGE_SPORT_IDS } from '@/config/challengeSports';
 import { GROUNDS, type Ground } from './challenges';
 import { advance, complete, matchStart, outcomeOf, type Score, type TeamStatus } from './challengeLifecycle';
-import { NotConnectedError } from './notConnected';
+import { tournamentApi } from '@/api/client';
+import { isApiError } from '@/api/errors';
 import { haversineKm, type LatLng } from './tournaments';
 
 /**
- * Team challenges (owner spec, Dec 2026). NOT CONNECTED YET: there are no teams, rankings or
- * grounds, and sending throws `NotConnectedError`. The rules below (lifecycle, stakes, slots, integrity) are real.
- * TODO(api):
- *   GET  /me/teams                               → the player's teams (one per sport)
- *   GET  /teams/:id/challenges?limit=10           → latest team challenges + total
- *   GET  /rankings/teams?sport&withinKm&season&level&lat&lng
- *   POST /teams/:id/challenges { opponentId, date, time, groundId }   · POST /challenges/:id/withdraw
+ * Team challenges (owner spec, Dec 2026). Teams, rankings, grounds and challenges come from the tournament server,
+ * which also runs the lifecycle for its challenges (ids `chl_…`). The rules below mirror it for rows held here.
  *
  * Challenge points come only from VERIFIED results: a team challenge counts for
  * points and the Sports Passport after BOTH captains sign off the result.
@@ -111,12 +107,35 @@ export const DEFAULT_FILTERS: RankFilters = { withinKm: 10, season: 'season', le
 
 const DAY = 86400000;
 const HOUR = 3600000;
-/** The player's challenges in this session. TODO(api): from GET /me/challenges. */
+/** The server's challenges as last read, and any made here that it doesn't have. */
 let HISTORY: TeamChallengeRow[] = [];
+const onServer = (id: string) => id.startsWith('chl_');
+type ServerRow = TeamChallengeRow & { venue?: { name: string; area: string; lat: number | null; lng: number | null } };
+
+/** Cards and details look the place up by ground id. */
+function keepGround(id: string, v: { name: string; area: string; lat?: number | null; lng?: number | null }) {
+  if (id && !GROUNDS.some((g) => g.id === id)) GROUNDS.push({ id, name: v.name, area: v.area, lat: v.lat ?? 0, lng: v.lng ?? 0 });
+}
+function fromServer({ venue, ...r }: ServerRow): TeamChallengeRow {
+  if (venue && r.groundId) keepGround(r.groundId, venue);
+  return r;
+}
+/** Puts one server row in place of what was held for it. */
+function hold(row: TeamChallengeRow) {
+  HISTORY = HISTORY.some((h) => h.id === row.id) ? HISTORY.map((h) => (h.id === row.id ? row : h)) : [row, ...HISTORY];
+}
+async function load(): Promise<void> {
+  try {
+    const d = await tournamentApi.get<{ months: { data: ServerRow[] }[] }>('/me/challenges/history', { query: { limit: 200 } });
+    HISTORY = [...d.months.flatMap((m) => m.data).map(fromServer), ...HISTORY.filter((h) => !onServer(h.id))];
+  } catch {
+    // Offline or signed out: keep what was read.
+  }
+}
 
 /** Applies the time-based lifecycle changes (TODO(api): the server's scheduler does this). */
 function tick(now = Date.now()) {
-  HISTORY = HISTORY.map((r) => advance(r.pointsWin === undefined ? withStakes(r) : r, now));
+  HISTORY = HISTORY.map((r) => (onServer(r.id) ? r : advance(r.pointsWin === undefined ? withStakes(r) : r, now)));
 }
 
 /** Sports with a final score between two sides (fitness has none). */
@@ -152,10 +171,15 @@ async function withSources(rows: TeamChallengeRow[]): Promise<TeamChallengeRow[]
   return [...extra, ...rows.filter((r) => !ids.has(r.id))];
 }
 
-/** One challenge (Challenge details). TODO(api): GET /challenges/:id. */
+/** One challenge (Challenge details). */
 export async function challengeById(id: string): Promise<TeamChallengeRow | undefined> {
+  await load();
   tick();
-  return (await withSources(HISTORY)).find((h) => h.id === id);
+  const found = (await withSources(HISTORY)).find((h) => h.id === id);
+  if (found || !onServer(id)) return found;
+  // An open one the player isn't in has no row.
+  const d = await tournamentApi.get<{ row: ServerRow | null }>(`/challenges/${id}`).catch(() => ({ row: null }));
+  return d.row ? fromServer(d.row) : undefined;
 }
 
 /** Fill the stakes; a row already scored without them gets points that match. */
@@ -178,9 +202,8 @@ export const formatOf = (r: Pick<TeamChallengeRow, 'format' | 'sport' | 'title'>
 
 /** A team's season rank and points in a sport (undefined for players / unknown teams). */
 export function standingOf(sport: string, teamId: string): { rank: number; points: number } | undefined {
-  void sport;
-  void teamId;
-  return undefined; // TODO(api): comes with the challenge
+  const t = RANKED.get(teamId);
+  return t && t.sport === sport ? { rank: t.rank, points: t.points } : undefined;
 }
 /**
  * Points at stake. Team: beating a higher-ranked team is worth more (+40 / −15), a lower-ranked
@@ -205,10 +228,11 @@ export type Seed = Omit<RankedTeamRow, 'rank' | 'distanceKm' | 'mine' | 'sport'>
 export const RANKED_SPORTS = TEAM_CHALLENGE_SPORT_IDS;
 
 export type TeamHit = { id: string; name: string; short: string; initials: string; sport: string; code: string; points: number; mine: boolean };
-/** Teams by name or team ID ("eagles", "MM-4821", "4821"). Phase-one sports only. TODO(api). */
+/** Teams by name or team ID ("eagles", "MM-4821", "4821"). Phase-one sports only. */
 export async function searchTeams(q: string): Promise<TeamHit[]> {
-  void q;
-  return [];
+  if (q.trim().length < 2) return [];
+  const found = await tournamentApi.get<TeamHit[]>('/teams/search', { query: { q: q.trim() } });
+  return found.filter((t) => (RANKED_SPORTS as readonly string[]).includes(t.sport));
 }
 
 /** Season points by default; "all" ranks on all-time points. Ties: more wins, then name. */
@@ -235,9 +259,16 @@ export function rankTeams(seeds: Seed[], sport: string, f: RankFilters, centre: 
     }));
 }
 
+let MY_TEAMS: MyTeamInfo[] = [];
 /** Every team the player is in (Profile → Badge: captains and admins can set the team badge). */
 export async function myTeams(): Promise<MyTeamInfo[]> {
-  return [];
+  try {
+    const list = await tournamentApi.get<MyTeamInfo[]>('/me/teams');
+    MY_TEAMS = list.map(({ id, name, short, initials, sport, role }) => ({ id, name, short, initials, sport, role }));
+  } catch {
+    // Offline or signed out: keep what was read.
+  }
+  return MY_TEAMS;
 }
 /** The player's team in a sport (undefined when they have none). */
 export async function myTeamFor(sport: string): Promise<MyTeamInfo | undefined> {
@@ -251,34 +282,34 @@ export function orderChallenges(rows: TeamChallengeRow[]): TeamChallengeRow[] {
 
 /** Every team challenge of all the player's teams (Profile → Challenge history), newest first. */
 export async function allMyTeamChallenges(): Promise<TeamChallengeRow[]> {
+  await load();
   tick();
   return orderChallenges(await withSources(HISTORY));
 }
 
+const RANKED = new Map<string, RankedTeamRow & { usual?: Usual[] }>();
 export async function topTeams(sport: string, f: RankFilters, centre?: LatLng): Promise<RankedTeamRow[]> {
-  void sport;
-  void f;
-  void centre;
-  return [];
+  const rows = await tournamentApi.get<(RankedTeamRow & { usual?: Usual[] })[]>('/rankings/teams', {
+    query: { sport, withinKm: centre ? (f.withinKm ?? undefined) : undefined, season: f.season, level: f.level ?? undefined, lat: centre?.lat, lng: centre?.lng },
+  });
+  const out = rows.map((r) => ({ ...r, distanceKm: r.distanceKm ?? undefined }));
+  for (const r of out) RANKED.set(r.id, r);
+  return out;
 }
 
-/** One team with its place in its sport (no distance or level filter), or undefined. TODO(api): GET /teams/:id. */
+/** One team with its place in its sport (no distance or level filter), or undefined. */
 export async function rankedTeam(teamId: string, centre?: LatLng): Promise<RankedTeamRow | undefined> {
-  void teamId;
-  void centre;
-  return undefined;
+  const team = await tournamentApi.get<{ sport: string }>(`/teams/${encodeURIComponent(teamId)}`).catch(() => null);
+  if (!team) return undefined;
+  return (await topTeams(team.sport, { withinKm: null, season: 'season', level: null }, centre)).find((r) => r.id === teamId);
 }
 /** The ranked team behind a squad: same name, same sport. TODO(api): squads and ranked teams share one id. */
-export const teamIdFor = (name: string, sport: string): string | undefined => {
-  void name;
-  void sport;
-  return undefined;
-};
+export const teamIdFor = (name: string, sport: string): string | undefined =>
+  [...RANKED.values()].find((t) => t.sport === sport && t.name === name)?.id;
 
 export const groundById = (id: string): Ground | undefined => GROUNDS.find((x) => x.id === id);
 
-/** Sends a team challenge: saved straight away as Pending (also listed under Profile → My challenges).
- *  TODO(api): the server notifies the opponent's captain (Accept / Decline). */
+/** Sends a team challenge: saved straight away as Pending; the server tells the opponent's captain. */
 export async function sendTeamChallenge(input: {
   fromTeamId: string;
   opponent: RankedTeamRow;
@@ -287,8 +318,16 @@ export async function sendTeamChallenge(input: {
   time: string;
   groundId: string;
 }): Promise<TeamChallengeRow> {
-  void input;
-  throw new NotConnectedError();
+  const row = fromServer(
+    await tournamentApi.post<ServerRow>(`/teams/${encodeURIComponent(input.fromTeamId)}/challenges`, {
+      opponentId: input.opponent.id,
+      date: input.date,
+      time: input.time,
+      groundId: input.groundId,
+    }),
+  );
+  hold(row);
+  return row;
 }
 
 /**
@@ -320,8 +359,16 @@ export function withdrawNotice(teamName: string, row: Pick<TeamChallengeRow, 'da
  */
 export async function removeTeamChallenge(id: string, fallbackTeam?: MyTeamInfo): Promise<RemoveResult | undefined> {
   tick();
-  const row = HISTORY.find((h) => h.id === id);
+  let row = HISTORY.find((h) => h.id === id);
+  if (!row && onServer(id)) row = await challengeById(id);
   if (!row) return undefined;
+  if (onServer(id)) {
+    const team = (await myTeams()).find((t) => t.id === row.fromTeamId) ?? fallbackTeam ?? { id: String(row.fromTeamId), name: 'Your team' };
+    if (row.status !== 'pending') return { ok: false, reason: row.status, row };
+    const res = await act(id, 'withdraw');
+    if (res.ok) return { ok: true, row: res.row, notice: withdrawNotice(team.name, row) };
+    return res.row ? { ok: false, reason: res.row.status, row: res.row } : undefined;
+  }
   // The withdrawing team is the challenge's own team (the sender), whatever page it was removed from.
   const team = myTeamById(row.fromTeamId) ?? fallbackTeam ?? { id: String(row.fromTeamId), name: 'Your team' };
   if (row.status !== 'pending') return { ok: false, reason: row.status, row };
@@ -345,11 +392,8 @@ export const updatePlayerRow = (id: string, ok: (r: TeamChallengeRow) => boolean
   update(id, (r) => r.category === 'player' && ok(r), change);
 
 // ── Results: enter · confirm · dispute ───────────────────────────────────
-/** The player's own team by id. TODO(api): from GET /me/teams. */
-export const myTeamById = (id: string): MyTeamInfo | undefined => {
-  void id;
-  return undefined;
-};
+/** The player's own team by id, once `myTeams` has read them. */
+export const myTeamById = (id: string): MyTeamInfo | undefined => MY_TEAMS.find((t) => t.id === id);
 /** The player's role in the team a challenge belongs to. */
 export const roleFor = (fromTeamId: string) => myTeamById(fromTeamId)?.role ?? 'member';
 /** Team: only a captain or admin can answer, enter, confirm or dispute. Player / Open / Fitness: the player. */
@@ -358,6 +402,19 @@ export const canManageResult = (row: Pick<TeamChallengeRow, 'fromTeamId' | 'cate
 export const needsAction = (row: Pick<TeamChallengeRow, 'status' | 'fromTeamId' | 'category'>) => row.status === 'result_pending' && canManageResult(row);
 
 export type ResultAction = { ok: true; row: TeamChallengeRow } | { ok: false; reason: 'not-allowed' | 'changed'; row?: TeamChallengeRow };
+/** An answer to a server challenge. The server checks who may act and that nothing changed meanwhile. */
+async function act(id: string, path: string, body?: object): Promise<ResultAction> {
+  try {
+    const d = await tournamentApi.post<{ row: ServerRow }>(`/challenges/${id}/${path}`, body);
+    const row = fromServer(d.row);
+    hold(row);
+    return { ok: true, row };
+  } catch (e) {
+    if (!isApiError(e) || ![403, 404, 409].includes(e.status)) throw e;
+    await load();
+    return { ok: false, reason: e.status === 403 ? 'not-allowed' : 'changed', row: HISTORY.find((h) => h.id === id) };
+  }
+}
 async function update(id: string, ok: (r: TeamChallengeRow) => boolean, change: (r: TeamChallengeRow) => TeamChallengeRow): Promise<ResultAction> {
   tick();
   const row = HISTORY.find((h) => h.id === id);
@@ -371,7 +428,7 @@ async function update(id: string, ok: (r: TeamChallengeRow) => boolean, change: 
 /** Our captain enters the score → Awaiting confirm; their captain is notified (TODO(api): POST /challenges/:id/result). */
 /** Accept a received Pending challenge → Accepted (Upcoming). TODO(api): POST /challenges/:id/accept. */
 export const acceptTeamChallenge = (id: string) =>
-  update(
+  onServer(id) ? act(id, 'accept') : update(
     id,
     (r) => r.status === 'pending' && r.direction === 'received',
     // Player challenges: the sender still confirms that the match is on.
@@ -379,20 +436,20 @@ export const acceptTeamChallenge = (id: string) =>
   );
 /** Decline a received Pending challenge → Declined (history only); their captain is told. */
 export const declineTeamChallenge = (id: string) =>
-  update(
+  onServer(id) ? act(id, 'decline') : update(
     id,
     (r) => r.status === 'pending' && r.direction === 'received',
     (r) => ({ ...r, status: 'declined', closedAt: Date.now() }),
   );
 export const enterResult = (id: string, score: Score) =>
-  update(
+  onServer(id) ? act(id, 'result', { us: Math.max(0, score.us), them: Math.max(0, score.them) }) : update(
     id,
     (r) => r.status === 'result_pending' && r.enteredBy !== 'them',
     (r) => ({ ...r, status: 'awaiting_confirm', score: { us: Math.max(0, score.us), them: Math.max(0, score.them) }, enteredBy: 'us', resultAt: Date.now() }),
   );
 /** Confirm the other captain's result → Completed, verified by both; points count. */
 export const confirmResult = (id: string) =>
-  update(
+  onServer(id) ? act(id, 'result/confirm') : update(
     id,
     (r) => r.status === 'result_pending' && r.enteredBy === 'them' && !!r.score,
     (r) => complete({ ...r, ...stakesOf(r) }, 'both'),
@@ -406,6 +463,7 @@ export const isLateWithdrawal = (r: Pick<TeamChallengeRow, 'date' | 'time'>, now
  * TODO(api): POST /challenges/:id/withdraw.
  */
 export async function withdrawFromMatch(id: string): Promise<ResultAction> {
+  if (onServer(id)) return act(id, 'withdraw');
   const res = await update(
     id,
     (r) => r.status === 'accepted' || r.status === 'match_day',
@@ -417,7 +475,7 @@ export async function withdrawFromMatch(id: string): Promise<ResultAction> {
 export const DISPUTE_REASON_MAX = 200;
 /** Dispute the other captain's result → Under review; the admin and their captain are notified. */
 export const disputeResult = (id: string, reason = '') =>
-  update(
+  onServer(id) ? act(id, 'result/dispute', { reason: reason.trim().slice(0, DISPUTE_REASON_MAX) }) : update(
     id,
     (r) => r.status === 'result_pending' && r.enteredBy === 'them',
     (r) => ({ ...r, status: 'disputed', disputeReason: reason.trim().slice(0, DISPUTE_REASON_MAX) || undefined }),
@@ -452,8 +510,8 @@ const WEEKEND_MORNINGS: Usual[] = [
 ];
 /** When a team usually plays; weekend mornings until it is known. TODO(api): from the team. */
 export const usualFor = (teamId?: string): Usual[] => {
-  void teamId;
-  return WEEKEND_MORNINGS;
+  const usual = RANKED.get(teamId ?? '')?.usual;
+  return usual?.length ? usual : WEEKEND_MORNINGS;
 };
 
 export type WhenSlot = { date: string; time: string; best: boolean };
@@ -493,13 +551,20 @@ export function suggestTeamSlots(mine: Usual[], theirs: Usual[], now = new Date(
 // ── Ground: free grounds / turfs at the chosen time ───────────────────────
 /** Cycling uses a club ride's start point instead of a ground. */
 export type GroundOption = { id: string; name: string; kind: 'Ground' | 'Turf' | 'Court' | 'Start point'; area: string; distanceKm?: number; rating: number; free: boolean };
-/** Grounds for the sport, nearest first (ties: better rated), with availability at date + time. TODO(api): GET /grounds?sport&date&time. */
+const FREE = new Map<string, GroundOption[]>();
+const slot = (sport: string, date: string, time: string) => `${sport}|${date}|${time}`;
+/** Reads the grounds for a sport with their availability at date + time, nearest first. */
+export async function loadGrounds(sport: string, date: string, time: string, centre?: LatLng): Promise<GroundOption[]> {
+  const list = await tournamentApi.get<(GroundOption & { lat?: number; lng?: number })[]>('/grounds/availability', { query: { sport, date, time, lat: centre?.lat, lng: centre?.lng } });
+  for (const g of list) keepGround(g.id, g);
+  const out = list.map((g) => ({ ...g, distanceKm: g.distanceKm ?? undefined }));
+  FREE.set(slot(sport, date, time), out);
+  return out;
+}
+/** What `loadGrounds` last read for that sport and time. */
 export function groundsAt(sport: string, date: string, time: string, centre?: LatLng): GroundOption[] {
-  void sport;
-  void date;
-  void time;
   void centre;
-  return [];
+  return FREE.get(slot(sport, date, time)) ?? [];
 }
 /** Auto pick: the nearest free one (the list is already nearest / best-rated first). */
 export const autoGround = (options: GroundOption[]) => options.find((o) => o.free);

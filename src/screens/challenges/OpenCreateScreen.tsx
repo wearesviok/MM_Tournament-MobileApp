@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 import { SKILL_LEVELS } from '@/components/ui/SkillLevel';
 import { OPEN_CHALLENGE_SPORTS, openFormat, openFormatsOf } from '@/config/challengeFormats';
@@ -9,6 +9,7 @@ import { ymdOf } from '@/services/challengeBrowse';
 import { matchStart } from '@/services/challengeLifecycle';
 import { createOpenChallenge, OPEN_LIMITS, stepProblems, type OpenDraft } from '@/services/openChallenges';
 import { groundsAt } from '@/services/teamChallenges';
+import { useGrounds } from '@/services/useGrounds';
 import { useJoin } from '@/state/join';
 import { useSession } from '@/state/session';
 import { ch } from '@/theme';
@@ -43,7 +44,7 @@ export function OpenCreateScreen() {
     const slot = suggestSlots()[0]!;
     return { title: '', sport, format: fm.id, description: '', rules: '', skill: 'any', ages: 'any', mode: 'individual', max: fm.players, slots: fm.players - 1, approval: false, closes: 12, date: slot.date, time: slot.time, groundId: '', city: 'Kochi' };
   });
-  const grounds = useMemo(() => groundsAt(f.sport, f.date, f.time, centre), [f.sport, f.date, f.time, centre]);
+  const grounds = useGrounds(f.sport, f.date, f.time, centre);
   // The chosen venue while it is free; otherwise the nearest free one.
   const ground = grounds.find((g) => g.id === f.groundId && g.free) ?? grounds.find((g) => g.free);
   const draft: OpenDraft = { ...f, groundId: ground?.id ?? '', deadline: matchStart(f) - f.closes * HOUR };
