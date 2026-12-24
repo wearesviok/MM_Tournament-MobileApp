@@ -66,7 +66,7 @@ export type TournamentEntry = {
   result?: string;
   played?: number;
   won?: number;
-  /** A PDF from the organiser (TODO(api): GET /me/certificates). */
+  /** A PDF from the organiser. */
   certificate?: Certificate;
   /** Refund wording for withdrawn or cancelled entries. */
   refund?: string;

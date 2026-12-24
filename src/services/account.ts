@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { usersApi } from '@/api/client';
+import { tournamentApi, usersApi } from '@/api/client';
 import { readRecord, writeRecord } from '@/services/records';
 import { type AccountSettings, defaultSettings, type Dob, type Gender, type Guardian, isMinor, type PersonalInfo, profileFilled, shareIdentity, type SkillLevel, type SportEntry, type SportsProfile } from '@/account/details';
-import type { ActivityItem, TournamentEntry } from '@/account/lists';
+import type { ActivityItem, Certificate, TournamentEntry } from '@/account/lists';
 import type { AccountOverview, AccountRole, Verification } from '@/account/model';
 import { allAwards, type Award } from '@/account/awards';
 import { toAnswer } from '@/account/challenges';
@@ -90,9 +90,12 @@ export type AccountData = { record: AccountRecord; entries: TournamentEntry[]; c
  * The player's one record: verified results from the Squad backend (squad matches and challenges), official tournament
  * finishes, and what is booked next. Every My Account page starts from this, so no two pages can disagree.
  */
+/** A squad server keeps only squads, so there the results come from the tournament server, which keeps the challenges. */
+const myResults = () => (squadsIsRemote ? tournamentApi.get<MyResult[]>('/me/results').catch(() => []) : squads.myResults());
+
 export async function loadAccountData(user: AccountUser): Promise<AccountData> {
   await asPlayer(user);
-  const [results, entries, challenges, teams] = await Promise.all([squads.myResults(), tournamentEntries(), allMyTeamChallenges(), myTeams()]);
+  const [results, entries, challenges, teams] = await Promise.all([myResults(), tournamentEntries(), allMyTeamChallenges(), myTeams()]);
   const today = dayKey(new Date());
   const teamName = new Map(teams.map((x) => [String(x.id), x.name]));
   const matches = results.map(playerMatch);
@@ -338,6 +341,12 @@ async function tournamentEntries(): Promise<TournamentEntry[]> {
       status: m.status === 'completed' || m.endDate < today ? 'completed' : m.status === 'registered' ? 'pending' : 'approved',
       reason: m.status === 'registered' ? 'Waiting for the organiser' : undefined,
     });
+  }
+  // Certificates the organiser issued, on the finished entry they belong to.
+  const certs = await tournamentApi.get<(Certificate & { tournamentId: string })[]>('/me/certificates').catch(() => []);
+  for (const e of list) {
+    const c = e.status === 'completed' ? certs.find((x) => x.tournamentId === e.tournamentId) : undefined;
+    if (c) e.certificate = { kind: c.kind, url: c.url };
   }
   return list;
 }
