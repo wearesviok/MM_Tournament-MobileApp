@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NotConnectedError } from '@/services/notConnected';
+import { usersApi } from '@/api/client';
+import { readRecord, writeRecord } from '@/services/records';
 import { type AccountSettings, defaultSettings, type Dob, type Gender, type Guardian, isMinor, type PersonalInfo, profileFilled, shareIdentity, type SkillLevel, type SportEntry, type SportsProfile } from '@/account/details';
 import type { ActivityItem, TournamentEntry } from '@/account/lists';
 import type { AccountOverview, AccountRole, Verification } from '@/account/model';
@@ -170,8 +171,7 @@ type PersonalExtras = Partial<Pick<PersonalInfo, 'email' | 'state' | 'district' 
 const personalKey = (id: string) => `mm.personal.v1:${id}`;
 
 async function readExtras(id: string): Promise<PersonalExtras> {
-  const raw = await AsyncStorage.getItem(personalKey(id)).catch(() => null);
-  return raw ? (JSON.parse(raw) as PersonalExtras) : {};
+  return (await readRecord<PersonalExtras>('personal', personalKey(id))) ?? {};
 }
 
 async function readPersonal(user: AccountUser): Promise<PersonalInfo> {
@@ -211,7 +211,7 @@ export async function savePersonal(user: AccountUser, patch: PersonalExtras): Pr
   const cur = await readExtras(user.id);
   const next: PersonalExtras = { ...cur, ...patch };
   if (patch.email !== undefined && patch.email !== cur.email) next.emailVerified = false;
-  await AsyncStorage.setItem(personalKey(user.id), JSON.stringify(next));
+  await writeRecord('personal', personalKey(user.id), next);
 }
 
 /** Guardian details and consent (under 18). TODO(api): PUT /me/guardian. */
@@ -225,13 +225,13 @@ const LEVELS: SkillLevel[] = ['beginner', 'intermediate', 'advanced', 'professio
 const asLevel = (l?: string): SkillLevel | undefined => (LEVELS.includes(l as SkillLevel) ? (l as SkillLevel) : undefined);
 
 export async function loadSportsProfile(user: AccountUser): Promise<SportsProfile> {
-  const raw = await AsyncStorage.getItem(sportsKey(user.id)).catch(() => null);
-  if (raw) return JSON.parse(raw) as SportsProfile;
+  const saved = await readRecord<SportsProfile>('sports-profile', sportsKey(user.id));
+  if (saved) return saved;
   const sports: SportEntry[] = user.sports.map((s) => ({ sport: s.sport, position: s.position, level: asLevel(user.skills?.find((k) => k.sport === s.sport)?.level) }));
   return { sports, availability: {}, places: [] };
 }
 export async function saveSportsProfile(user: AccountUser, p: SportsProfile): Promise<void> {
-  await AsyncStorage.setItem(sportsKey(user.id), JSON.stringify(p));
+  await writeRecord('sports-profile', sportsKey(user.id), p);
 }
 
 // ---------- Settings & Privacy ----------
@@ -239,9 +239,9 @@ const settingsKey = (id: string) => `mm.settings.v1:${id}`;
 /** Privacy lives on the Squad backend (it enforces it); the rest are this account's own switches. */
 export async function loadSettings(user: AccountUser): Promise<AccountSettings> {
   await asPlayer(user);
-    const [raw, me, blocked] = await Promise.all([AsyncStorage.getItem(settingsKey(user.id)).catch(() => null), squads.getPlayer(user.id), squads.listBlocked()]);
+    const [own, me, blocked] = await Promise.all([readRecord<Partial<AccountSettings>>('settings', settingsKey(user.id)), squads.getPlayer(user.id), squads.listBlocked()]);
     const base = defaultSettings(isMinor(user.dob ?? null, new Date()));
-    const saved = raw ? (JSON.parse(raw) as Partial<AccountSettings>) : {};
+    const saved = own ?? {};
     return { ...base, ...saved, publicProfile: me.privacy?.profile === 'public', showRanking: me.privacy?.showStats ?? base.showRanking, blocked };
 }
 export async function saveSettings(user: AccountUser, s: AccountSettings): Promise<void> {
@@ -249,17 +249,20 @@ export async function saveSettings(user: AccountUser, s: AccountSettings): Promi
   await squads.updateMyProfile({ privacy: { profile: s.publicProfile ? 'public' : 'members', showStats: s.showRanking } });
   const { blocked: _blocked, ...own } = s;
   void _blocked;
-  await AsyncStorage.setItem(settingsKey(user.id), JSON.stringify(own));
+  await writeRecord('settings', settingsKey(user.id), own);
 }
 
-/** TODO(api): mm-users has no way to delete an account yet, so nothing is removed and the player is told so. */
-export async function deleteAccount(): Promise<void> {
-  throw new NotConnectedError();
+/** Deleting is asked for twice: a code goes to the player's number first. */
+export async function sendDeleteCode(phone: string): Promise<string> {
+  const e164 = phone.startsWith('+') ? phone : `+91${phone}`;
+  return (await usersApi.post<{ requestId: string }>('/auth/otp/send', { phone: e164 }, { auth: 'none' })).requestId;
 }
-
-/** TODO(api): mm-users has no self-service deactivate yet (only staff can switch an account off), so nothing changes and the player is told so. */
+export async function deleteAccount(requestId: string, otp: string): Promise<void> {
+  await usersApi.post('/me/delete', { requestId, otp });
+}
+/** Logging in with the number switches it back on. */
 export async function deactivateAccount(): Promise<void> {
-  throw new NotConnectedError();
+  await usersApi.post('/me/deactivate');
 }
 
 // ---------- My Tournaments (GET /me/tournaments, player entries) ----------

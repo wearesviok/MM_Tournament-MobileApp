@@ -1,6 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Award } from '@/account/awards';
 import type { Club } from '@/account/clubs';
+import { readRecord, writeRecord } from '@/services/records';
 import { aroundMe } from '@/account/challenges';
 import type { Payment } from '@/account/payments';
 import type { AccountRecord } from '@/account/report';
@@ -46,8 +46,7 @@ export type TeamRow = { squad: SquadCard & { position: string | null }; /** Firs
 export type TeamsData = { invitations: Invitation[]; teams: TeamRow[]; clubs: Club[] };
 const clubsKey = (id: string) => `mm.clubs.v1:${id}`;
 const readClubs = async (id: string): Promise<Club[]> => {
-  const raw = await AsyncStorage.getItem(clubsKey(id)).catch(() => null);
-  return raw ? (JSON.parse(raw) as Club[]) : [];
+  return (await readRecord<Club[]>('clubs', clubsKey(id))) ?? [];
 };
 export const loadTeams = (user: AccountUser): Promise<TeamsData> =>
   respond(
@@ -63,8 +62,8 @@ export const loadTeams = (user: AccountUser): Promise<TeamsData> =>
       return { invitations: mine.invitations, teams, clubs };
     },
   );
-/** TODO(api): PUT /me/clubs. Added by the player, so nothing official reads them. */
-export const saveClubs = (user: AccountUser, list: Club[]) => AsyncStorage.setItem(clubsKey(user.id), JSON.stringify(list));
+/** Added by the player, so nothing official reads them. */
+export const saveClubs = (user: AccountUser, list: Club[]) => writeRecord('clubs', clubsKey(user.id), list);
 
 // ---------- My Challenges ----------
 export type ChallengesData = { record: AccountRecord; rows: TeamChallengeRow[]; ranking: { sport: string; around: RankedTeamRow[] } | null };
