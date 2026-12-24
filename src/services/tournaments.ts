@@ -5,10 +5,12 @@ import { isActiveSport } from '@/data/types';
 import type { PublishedTournament } from '@/organise/types';
 import { organise } from '@/services/organise';
 import { NotConnectedError } from './notConnected';
+import { openCheckout } from './razorpay';
+import type { CheckoutProof } from './razorpay.types';
 
 /**
  * Join-a-tournament service. Tournaments come from mm-tournaments-backend, plus the ones published through
- * Organise. Entries register on the server; paying works with its test gateway only.
+ * Organise. Entries register on the server; paying goes through Razorpay (or the server’s test gateway).
  */
 
 export type LatLng = { lat: number; lng: number };
@@ -81,7 +83,8 @@ export type ListResult = {
 export type MyTeam = { id: string; name: string; initials: string; color: string; sport: string; players: number };
 export type Partner = { id: string; name: string; initials: string; phoneMasked: string };
 export type Quote = { lines: { label: string; amount: number }[]; total: number };
-export type PaymentOrder = { provider: string; orderId: string; amount: number };
+/** `amount` is in rupees; Razorpay also sends its key id and the amount in paise. */
+export type PaymentOrder = { provider: string; orderId: string; amount: number; amountPaise?: number; currency?: string; keyId?: string };
 export type RegisterInput = { tournamentId: string; mode: 'team' | 'solo' | 'singles' | 'doubles'; teamId?: string; partnerId?: string };
 export type RegStatus = 'confirmed' | 'squad-short' | 'partner-pending' | 'waitlisted' | 'cancelled';
 export type Registration = {
@@ -324,9 +327,9 @@ export const getQuote = (t: JoinTournament, mode: RegisterInput['mode']) => tour
 export async function registerTournament(input: RegisterInput): Promise<{ registrationId: string; paymentOrder: PaymentOrder | null }> {
   try {
     const r = await tournamentApi.post<{ registrationId: string; paymentOrder: PaymentOrder | null }>('/registrations', input);
-    // Only the test gateway can be paid from the app so far: give any other held place straight back.
-    if (r.paymentOrder && r.paymentOrder.provider !== 'test') {
-      await tournamentApi.post(`/registrations/${encodeURIComponent(r.registrationId)}/cancel`).catch(() => {});
+    // A gateway this app can't open: give the held place straight back.
+    if (r.paymentOrder && !['test', 'razorpay'].includes(r.paymentOrder.provider)) {
+      await releaseHold(r.registrationId);
       throw new NotConnectedError();
     }
     return { registrationId: r.registrationId, paymentOrder: r.paymentOrder };
@@ -339,21 +342,35 @@ export async function registerTournament(input: RegisterInput): Promise<{ regist
 
 export type PaymentOutcome = 'success' | 'cancelled' | 'failed';
 
+/** What Razorpay returned for each order, until the server has confirmed it. */
+const proofs = new Map<string, CheckoutProof>();
+
 /**
- * The test gateway moves no money (the server refuses it in production), so there is no checkout to show.
- * TODO(payments): open Razorpay Checkout with the server order. Never collect or store card details in the app.
+ * The test gateway moves no money (the server refuses it in production), so there is nothing to show. Razorpay opens
+ * its own checkout: card and UPI details are never typed into the app.
  */
 export async function startPayment(order: PaymentOrder | null): Promise<PaymentOutcome> {
   if (!order || order.provider === 'test') return 'success';
-  throw new NotConnectedError();
+  if (order.provider !== 'razorpay' || !order.keyId || !order.amountPaise) throw new NotConnectedError();
+  const proof = await openCheckout({ key: order.keyId, order_id: order.orderId, amount: order.amountPaise, currency: order.currency ?? 'INR', name: 'Mera Maidaan', theme: { color: '#071B49' } });
+  if (!proof) return 'cancelled';
+  proofs.set(order.orderId, proof);
+  return 'success';
 }
 
 export async function confirmPayment(registrationId: string, order?: PaymentOrder | null): Promise<Registration> {
-  if (order?.provider === 'test') return tournamentApi.post<Registration>(`/registrations/${encodeURIComponent(registrationId)}/confirm`, { testOutcome: 'success' });
+  if (order) {
+    const p = proofs.get(order.orderId);
+    const body = order.provider === 'test' ? { testOutcome: 'success' } : p && { razorpayOrderId: p.razorpay_order_id, razorpayPaymentId: p.razorpay_payment_id, razorpaySignature: p.razorpay_signature };
+    if (body) return tournamentApi.post<Registration>(`/registrations/${encodeURIComponent(registrationId)}/confirm`, body);
+  }
   const reg = await getRegistration(registrationId);
   if (!reg) throw new NotConnectedError();
   return reg;
 }
+
+/** Gives back the place held for an entry that wasn't paid, so the player can try again. */
+export const releaseHold = (registrationId: string) => tournamentApi.post(`/registrations/${encodeURIComponent(registrationId)}/cancel`).catch(() => {});
 
 type ApiEntry = Registration & { tournament: ApiTournament };
 const upcomingFromServer = (from?: LatLng) => tournamentApi.get<ApiEntry[]>('/me/registrations', { query: { status: 'upcoming', lat: from?.lat, lng: from?.lng } });

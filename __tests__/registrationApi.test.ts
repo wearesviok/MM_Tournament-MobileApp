@@ -5,6 +5,7 @@ import {
   registerTournament, searchPartners, startPayment, RegistrationClosedError, SlotTakenError,
 } from '@/services/tournaments';
 
+jest.mock('@/services/razorpay', () => ({ openCheckout: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
 const fetchMock = jest.fn();
@@ -57,8 +58,8 @@ describe('registering through the tournament server', () => {
     expect(JSON.parse(asked(1).body)).toEqual({ testOutcome: 'success' });
   });
 
-  it('gives the place back when the gateway is not connected in the app yet', async () => {
-    reply(201, { data: { registrationId: 'reg_1', registration: reg, paymentOrder: { provider: 'razorpay', orderId: 'o1', amount: 500 } } });
+  it('gives the place back for a gateway the app cannot open', async () => {
+    reply(201, { data: { registrationId: 'reg_1', registration: reg, paymentOrder: { provider: 'stripe', orderId: 'o1', amount: 500 } } });
     ok({});
     await expect(registerTournament({ tournamentId: 'trn_1', mode: 'team', teamId: 'tem_1' })).rejects.toBeInstanceOf(NotConnectedError);
     expect(asked(1).url).toMatch(/\/registrations\/reg_1\/cancel$/);

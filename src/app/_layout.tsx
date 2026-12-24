@@ -14,6 +14,7 @@ import { guestCanOpen } from '@/state/guestPages';
 import { JoinProvider } from '@/state/join';
 import { LoginGateProvider } from '@/state/loginGate';
 import { SessionProvider } from '@/state/session';
+import { RazorpayHost } from '@/components/RazorpayHost';
 import { ToastProvider } from '@/state/toast';
 import { colors, fontAssets, ob } from '@/theme';
 
@@ -58,6 +59,7 @@ export default function RootLayout() {
               <MiniPlayer />
             </LoginGateProvider>
             </JoinProvider>
+              <RazorpayHost />
             </ToastProvider>
           </SessionProvider>
         </FontsSettledContext.Provider>

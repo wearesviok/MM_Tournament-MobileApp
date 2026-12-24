@@ -19,6 +19,7 @@ import {
   getQuote,
   getTournament,
   registerTournament,
+  releaseHold,
   scheduleReminders,
   searchPartners,
   RegistrationClosedError,
@@ -185,7 +186,11 @@ export function RegisterScreen() {
       let tid = pickedTeam?.id;
       if (isTeam && teamId === NEW) tid = (await ensureNewTeam()).id;
       const { registrationId, paymentOrder } = await registerTournament({ tournamentId: t.id, mode, teamId: tid, partnerId: partner?.id });
-      const outcome = await startPayment(paymentOrder);
+      const outcome = await startPayment(paymentOrder).catch(async (e) => {
+        await releaseHold(registrationId);
+        throw e;
+      });
+      if (outcome !== 'success') await releaseHold(registrationId);
       if (outcome === 'cancelled') return; // stay, no error
       if (outcome === 'failed') {
         toast.show("Payment failed. You weren't charged.");
