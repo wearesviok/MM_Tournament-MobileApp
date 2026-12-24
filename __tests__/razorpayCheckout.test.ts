@@ -25,6 +25,12 @@ it('opens the checkout with the server’s order and confirms with what it retur
   expect(sent[0]!.body).toEqual({ razorpayOrderId: 'order_1', razorpayPaymentId: 'pay_1', razorpaySignature: 'sig' });
 });
 
+it('fills in the logged-in account’s number, not one the browser remembers', async () => {
+  open.mockResolvedValue(null);
+  await startPayment(order, { name: 'Ui Tester', contact: '+919800000700' });
+  expect(open.mock.calls[0][0].prefill).toEqual({ name: 'Ui Tester', contact: '+919800000700' });
+});
+
 it('says cancelled when the player closes the checkout', async () => {
   open.mockResolvedValue(null);
   expect(await startPayment(order)).toBe('cancelled');

@@ -6,7 +6,7 @@ import type { PublishedTournament } from '@/organise/types';
 import { organise } from '@/services/organise';
 import { NotConnectedError } from './notConnected';
 import { openCheckout } from './razorpay';
-import type { CheckoutProof } from './razorpay.types';
+import type { CheckoutOptions, CheckoutProof } from './razorpay.types';
 
 /**
  * Join-a-tournament service. Tournaments come from mm-tournaments-backend, plus the ones published through
@@ -349,10 +349,10 @@ const proofs = new Map<string, CheckoutProof>();
  * The test gateway moves no money (the server refuses it in production), so there is nothing to show. Razorpay opens
  * its own checkout: card and UPI details are never typed into the app.
  */
-export async function startPayment(order: PaymentOrder | null): Promise<PaymentOutcome> {
+export async function startPayment(order: PaymentOrder | null, payer?: CheckoutOptions['prefill']): Promise<PaymentOutcome> {
   if (!order || order.provider === 'test') return 'success';
   if (order.provider !== 'razorpay' || !order.keyId || !order.amountPaise) throw new NotConnectedError();
-  const proof = await openCheckout({ key: order.keyId, order_id: order.orderId, amount: order.amountPaise, currency: order.currency ?? 'INR', name: 'Mera Maidaan', theme: { color: '#071B49' } });
+  const proof = await openCheckout({ key: order.keyId, order_id: order.orderId, amount: order.amountPaise, currency: order.currency ?? 'INR', name: 'Mera Maidaan', theme: { color: '#071B49' }, prefill: payer });
   if (!proof) return 'cancelled';
   proofs.set(order.orderId, proof);
   return 'success';
