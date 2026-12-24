@@ -1,13 +1,14 @@
 import { playerFormat } from '@/config/challengeFormats';
+import { isApiError } from '@/api/errors';
 import type { AccountUser } from './account';
 import { notifyChallenge } from './challengeNotify';
 import { accessOf, deny, mayCreate, mayJoin, notAvailable, startProblem, type Done } from './challengeRules';
-import { acceptTeamChallenge, addPlayerRow, declineTeamChallenge, groundsAt, ME, playerRows, removeTeamChallenge, updatePlayerRow, type ResultAction, type TeamChallengeRow } from './teamChallenges';
+import { acceptTeamChallenge, declineTeamChallenge, groundsAt, ME, playerRows, removeTeamChallenge, sendPlayerRow, updatePlayerRow, type ResultAction, type TeamChallengeRow } from './teamChallenges';
 
 /**
  * Player vs player challenges: send → pending → accepted / declined → the sender confirms → played → both
  * confirm the result (the shared challenge lifecycle). Rows live in the shared challenge store.
- * TODO(api): POST /challenges/player · POST /challenges/:id/{accept,decline,confirm,cancel} · PUT /challenges/:id/partner
+ * New ones are sent to the tournament server.
  */
 export type PlayerTarget = { id: string; name: string; initials: string };
 export type PlayerDraft = { opponent: PlayerTarget; sport: string; format: string; date: string; time: string; groundId: string; message?: string };
@@ -33,27 +34,13 @@ export async function sendPlayerChallenge(user: AccountUser, d: PlayerDraft): Pr
   const bad = mayCreate(await accessOf(user)) ?? (groundsAt(d.sport, d.date, d.time).length ? null : notAvailable()) ?? draftProblem(d, user.id, playerRows());
   if (bad) return bad;
   const f = playerFormat(d.sport, d.format)!;
-  const row: TeamChallengeRow = {
-    id: `pc-${Date.now().toString(36)}`,
-    category: 'player',
-    fromTeamId: ME,
-    toTeamId: d.opponent.id,
-    opponent: { ...d.opponent, short: first(d.opponent.name) },
-    sport: d.sport,
-    format: f.label,
-    rules: f.rules,
-    status: 'pending',
-    direction: 'sent',
-    date: d.date,
-    time: d.time,
-    groundId: d.groundId,
-    message: d.message?.trim() || undefined,
-    createdAt: Date.now(),
-  };
-  addPlayerRow(row);
-  notifyChallenge([d.opponent.id], `${user.name} challenged you`, `${f.label}. Accept or decline in Invitations.`, link(row.id));
-  notifyChallenge([user.id], `Challenge sent to ${d.opponent.name}`, 'We will tell you when they reply.', link(row.id), 'wait');
-  return { ok: true, row };
+  try {
+    const row = await sendPlayerRow({ sport: d.sport, format: f.label, date: d.date, time: d.time, groundId: d.groundId, note: d.message?.trim() || undefined, opponent: { kind: 'player', id: d.opponent.id } });
+    return { ok: true, row };
+  } catch (e) {
+    if (!isApiError(e)) throw e;
+    return deny(e.code === 'GROUND_TAKEN' ? 'duplicate' : 'invalid', e.message);
+  }
 }
 
 const done = (r: ResultAction): Done<TeamChallengeRow> => (r.ok ? r : r.reason === 'not-allowed' ? deny('not_allowed', 'You cannot change this challenge.') : deny('changed', 'This challenge has already changed.'));
@@ -64,7 +51,8 @@ export async function answerPlayerChallenge(user: AccountUser, id: string, accep
     if (bad) return bad;
   }
   const res = done(await (accept ? acceptTeamChallenge(id) : declineTeamChallenge(id)));
-  if (res.ok) {
+  // The server tells both sides about its own challenges.
+  if (res.ok && !id.startsWith('chl_')) {
     notifyChallenge([res.row.opponent.id], `${user.name} ${accept ? 'accepted' : 'declined'} your challenge`, accept ? 'Confirm the match to make it final.' : 'You can send another one any time.', link(id), accept ? 'ok' : 'info');
     notifyChallenge([user.id], accept ? `You accepted ${res.row.opponent.name}'s challenge` : `You declined ${res.row.opponent.name}'s challenge`, accept ? `${res.row.opponent.short} now confirms the match.` : 'They have been told.', link(id), accept ? 'ok' : 'info');
   }
@@ -82,7 +70,7 @@ export async function cancelPlayerChallenge(user: AccountUser, id: string): Prom
   const res = await removeTeamChallenge(id);
   if (!res) return deny('changed', 'This challenge could not be found.');
   if (!res.ok) return deny('changed', 'This challenge has already changed.');
-  notifyChallenge([res.row.opponent.id, user.id], 'Challenge cancelled', `${user.name} cancelled the challenge to ${res.row.opponent.name}.`, link(id));
+  if (!id.startsWith('chl_')) notifyChallenge([res.row.opponent.id, user.id], 'Challenge cancelled', `${user.name} cancelled the challenge to ${res.row.opponent.name}.`, link(id));
   return { ok: true, row: res.row };
 }
 

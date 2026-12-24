@@ -1,9 +1,18 @@
 /// <reference types="jest" />
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 /** The grounds list is not connected yet, so the tests bring their own. */
+let mockSent = 0;
 jest.mock('@/services/teamChallenges', () => ({
   ...jest.requireActual('@/services/teamChallenges'),
   groundsAt: () => [{ id: 'g1', name: 'Test Court', kind: 'Court', area: 'Kakkanad', rating: 4, free: true }],
+  // Sending goes to the server (playerChallengesApi.test.ts); here the sent row stays local.
+  sendPlayerRow: async (b: { sport: string; format: string; date: string; time: string; groundId: string; note?: string; opponent: { id: string } }) => {
+    const t = jest.requireActual('@/services/teamChallenges');
+    const id = `pc-${++mockSent}`;
+    const row = { ...b, id, category: 'player', fromTeamId: t.ME, toTeamId: b.opponent.id, opponent: { id: b.opponent.id, name: 'Dev Nair', short: 'Dev', initials: 'DN' }, message: b.note, status: 'pending', direction: 'sent', createdAt: Date.now() };
+    t.addPlayerRow(row);
+    return row;
+  },
 }));
 import { playerFormatsOf } from '@/config/challengeFormats';
 import { addDays, analyticsOf, combinedOf, dayOf, draftProblems, phaseOf, progressOf, rankingOf, type FitnessChallenge, type Log } from '@/fitness/model';

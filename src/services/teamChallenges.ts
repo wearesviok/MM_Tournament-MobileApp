@@ -330,6 +330,14 @@ export async function sendTeamChallenge(input: {
   return row;
 }
 
+/** Sends a challenge to a player (POST /challenges). */
+export async function sendPlayerRow(body: object): Promise<TeamChallengeRow> {
+  const d = await tournamentApi.post<{ row: ServerRow }>('/challenges', body);
+  const row = fromServer(d.row);
+  hold(row);
+  return row;
+}
+
 /**
  * ✕ shows only on Pending challenges your team SENT (owner spec, Dec 2026). Received ones are
  * answered with Accept / Decline. Status compared lower-case.
