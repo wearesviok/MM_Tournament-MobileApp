@@ -10,6 +10,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { REFERRAL_BONUS_POINTS } from '@/config/rewards';
 import { useT, type TKey } from '@/i18n';
+import { useLoginGate } from '@/state/loginGate';
 import { colors } from '@/theme';
 
 const GAP = 12;
@@ -69,6 +70,7 @@ const ACTIVITIES: Activity[] = [
  */
 export function EarnRewards({ width, pad }: { width: number; pad: number }) {
   const { t } = useT();
+  const { requireAuth } = useLoginGate();
   const reduced = useReducedMotion();
   const listRef = useRef<ScrollViewInstance>(null);
   const [page, setPage] = useState(0);
@@ -87,7 +89,7 @@ export function EarnRewards({ width, pad }: { width: number; pad: number }) {
     return (
       <PressableScale
         key={a.key}
-        onPress={() => router.push(a.href)}
+        onPress={() => requireAuth('account', () => router.push(a.href))}
         pressedScale={0.97}
         accessibilityRole="button"
         accessibilityLabel={`${title}. ${t(a.body)} ${reward}. ${t(a.cta)}`}

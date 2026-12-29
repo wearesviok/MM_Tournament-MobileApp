@@ -7,6 +7,6 @@ export const FEATURES: { highlights: boolean; clubs: boolean; rewards: boolean }
   highlights: true,
   /** "Find your sports community" on Home. */
   clubs: false,
-  /** "Earn More Rewards" on Home (refer, shop, steps). */
-  rewards: false,
+  /** "Earn More Rewards" on Home (refer, shop, steps). Shown at the owner's request; its pages still say "coming soon". */
+  rewards: true,
 };

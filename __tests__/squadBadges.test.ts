@@ -165,7 +165,9 @@ describe('server: badge data', () => {
 
   test('player cards carry all of the player’s sports, and the seed shows a mix of tiers and badges', async () => {
     const { server } = setup();
-    await seedSquads(server);
+    // The sample matches are dated back from Date.now(): hold it at the server's own clock, or the 90 days drift apart.
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-12T10:00:00Z'));
+    await seedSquads(server).finally(() => now.mockRestore());
     const page = await server.listPlayers({ userId: 'MM_482913' }, { sport: 'cricket', pageSize: 50 });
     const jithin = page.items.find((p) => p.id === 'MM_310001')!;
     expect(jithin.sports.map((x) => x.sport).sort()).toEqual(['badminton', 'cricket', 'volleyball']);

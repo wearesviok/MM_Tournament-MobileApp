@@ -1267,8 +1267,8 @@ export const en = {
     st_totalPoints: 'Total points',
   },
   placeholder: {
-    comingSoon: 'Designed in the next step',
-    body: 'This screen is part of the next design batch (screens 3–8).',
+    comingSoon: 'Coming soon',
+    body: 'We are still building this page. Check back in a later update.',
   },
 } as const;
 
