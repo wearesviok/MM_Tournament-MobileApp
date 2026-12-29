@@ -64,7 +64,7 @@ export function ageFromDob({ dd, mm, yyyy }: Dob, now = new Date()): number | nu
 /** 60 → "1:00", 5 → "0:05". */
 export const countdownText = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-/** After a successful OTP: a finished profile goes straight to Done, anything else to About you. */
-export function nextRouteAfterVerify(o: Extract<VerifyOutcome, { ok: true }>): '/onboarding/done' | '/onboarding/about' {
-  return o.profileComplete ? '/onboarding/done' : '/onboarding/about';
+/** After a successful OTP: a finished profile goes straight to Done, anything else to the invite code and then About you. */
+export function nextRouteAfterVerify(o: Extract<VerifyOutcome, { ok: true }>): '/onboarding/done' | '/onboarding/invite' {
+  return o.profileComplete ? '/onboarding/done' : '/onboarding/invite';
 }

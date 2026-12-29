@@ -8,8 +8,8 @@ describe('onboarding helpers', () => {
     expect(nextRouteAfterVerify({ ok: true, user, isNewUser: false, profileComplete: true })).toBe('/onboarding/done');
   });
 
-  it('sends an incomplete profile to About you', () => {
-    expect(nextRouteAfterVerify({ ok: true, user, isNewUser: false, profileComplete: false })).toBe('/onboarding/about');
+  it('asks a new player for an invite code first', () => {
+    expect(nextRouteAfterVerify({ ok: true, user, isNewUser: false, profileComplete: false })).toBe('/onboarding/invite');
   });
 
   it('writes the resend countdown as minutes and seconds', () => {
